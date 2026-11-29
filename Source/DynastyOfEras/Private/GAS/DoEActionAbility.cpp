@@ -1,5 +1,6 @@
 #include "GAS/DoEActionAbility.h"
 
+#include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayTags.h"
 
 UDoEActionAbility::UDoEActionAbility()
@@ -16,4 +17,9 @@ void UDoEActionAbility::SetActionEventTag(const FGameplayTag& EventTag)
 	Trigger.TriggerTag = EventTag;
 	Trigger.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(Trigger);
+}
+
+const FDoEActionTargetData* UDoEActionAbility::GetActionTargetData(const FGameplayEventData* TriggerEventData)
+{
+	return TriggerEventData ? FDoEActionTargetData::FromHandle(TriggerEventData->TargetData) : nullptr;
 }
