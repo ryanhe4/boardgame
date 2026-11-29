@@ -151,6 +151,7 @@ void UDoETradeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 UDoEGrowAbility::UDoEGrowAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Grow;
+	bUsesDieValue = false;
 }
 
 void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)

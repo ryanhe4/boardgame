@@ -104,7 +104,8 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 
 	if (bSpendsActionDie)
 	{
-		if (Data->DieSteps != 0)
+		// A bonus action leaves its die unspent, so its adjustment must not outlive the action.
+		if (Data->HasDieAdjustment() && !Data->bUseGoldenAgeBonus)
 		{
 			DoE::GAS::SetActionDie(*Asc, Data->ActionDie, DieValue);
 		}
@@ -153,6 +154,11 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 		if (AdjustmentRejection != EActionRejection::None)
 		{
 			return ToActionRejection(AdjustmentRejection);
+		}
+		if (!bUsesDieValue && Data.HasDieAdjustment())
+		{
+			// Paying to adjust a value the action ignores is never what the Player meant.
+			return EDoEActionRejection::InvalidDieAdjustment;
 		}
 		OutDieValue = ApplyDieAdjustment(FMath::RoundToInt32(Asc.GetNumericAttribute(Die->Value)), Adjustment);
 		OutCost = DieAdjustmentCost(Adjustment);

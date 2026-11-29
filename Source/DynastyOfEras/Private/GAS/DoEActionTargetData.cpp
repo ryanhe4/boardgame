@@ -47,13 +47,13 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	Ar << ActionDie;
 
 	// One bit per optional group, then only the groups that are present.
-	uint8 bHasAdjustment = DieSteps != 0 || GoldDieSteps != 0;
+	uint8 bHasAdjustment = HasDieAdjustment();
 	uint8 bBonus = bUseGoldenAgeBonus;
 	uint8 bHasSector = HasMarketSector();
 	uint8 bHasTile = !MarketTile.IsNone();
 	uint8 bHasSlot = HasHoldingAreaSlot();
 	uint8 bHasHex = bHasTargetHex;
-	uint8 bHasTrade = TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold;
+	uint8 bHasTrade = HasTrade();
 	uint8 bHasChoice = GoldenAgeChoice != EDoEGoldenAgeChoice::None;
 	for (uint8* Bit : { &bHasAdjustment, &bBonus, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice })
 	{
@@ -112,7 +112,7 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 FString FDoEActionTargetData::ToString() const
 {
 	FString Result = FString::Printf(TEXT("ActionDie=%d"), ActionDie);
-	if (DieSteps != 0 || GoldDieSteps != 0)
+	if (HasDieAdjustment())
 	{
 		Result += FString::Printf(TEXT(" DieSteps=%d GoldDieSteps=%d"), DieSteps, GoldDieSteps);
 	}
@@ -136,7 +136,7 @@ FString FDoEActionTargetData::ToString() const
 	{
 		Result += FString::Printf(TEXT(" TargetHex=(%d, %d)"), TargetHexQ, TargetHexR);
 	}
-	if (TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0)
+	if (HasTrade())
 	{
 		Result += FString::Printf(TEXT(" Trade=%d/%d/%d for %s"), TradeFood, TradeMaterials, TradeLuxuries,
 			TradeFor == EDoETradeFor::Gold ? TEXT("Gold") : TEXT("VictoryPoints"));

@@ -326,14 +326,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGoldenAgeTest, "DynastyOfEras.Rules.Actions
 
 bool FDoEGoldenAgeTest::RunTest(const FString& Parameters)
 {
-	FActionDiceRoll Doubles;
-	Doubles[0] = 4;
-	Doubles[1] = 4;
+	FActionDiceRoll GoldenAgeRoll;
+	GoldenAgeRoll[0] = 4;
+	GoldenAgeRoll[1] = 4;
 	FActionDiceRoll Mixed;
 	Mixed[0] = 4;
 	Mixed[1] = 5;
 
-	TestTrue(TEXT("Two dice showing 4 are a Golden Age"), IsGoldenAge(Doubles));
+	TestTrue(TEXT("Two dice showing 4 are a Golden Age"), IsGoldenAge(GoldenAgeRoll));
 	TestFalse(TEXT("A 4 and a 5 are not a Golden Age"), IsGoldenAge(Mixed));
 	TestEqual(TEXT("A Golden Age may be taken as 2 Gold"), GoldenAgeGoldGain().Resources.Gold, 2);
 	return true;

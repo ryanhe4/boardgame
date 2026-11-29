@@ -84,6 +84,8 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }
+	bool HasDieAdjustment() const { return DieSteps != 0 || GoldDieSteps != 0; }
+	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold; }
 
 	TOptional<DoE::Rules::FHex> GetTargetHex() const;
 	void SetTargetHex(const DoE::Rules::FHex& Hex);

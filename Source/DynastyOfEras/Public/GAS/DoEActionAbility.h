@@ -69,6 +69,9 @@ protected:
 	/** Whether the action is paid for by an Action Die. True for the four actions. */
 	bool bSpendsActionDie = true;
 
+	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
+	bool bUsesDieValue = true;
+
 private:
 	/** Judges the whole request: die, adjustment, CheckAction and affordability. Sets the die value and total cost. */
 	EDoEActionRejection CheckRequest(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32& OutDieValue,

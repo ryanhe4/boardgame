@@ -333,10 +333,10 @@ bool FDoERollTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoeClaimGoldTest, "DynastyOfEras.GAS.Actions.GoldenAge.ClaimAsGold",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEClaimGoldTest, "DynastyOfEras.GAS.Actions.GoldenAge.ClaimAsGold",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoeClaimGoldTest::RunTest(const FString& Parameters)
+bool FDoEClaimGoldTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	FDoEActionTargetData Claim;
@@ -358,10 +358,10 @@ bool FDoeClaimGoldTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoeClaimBonusTest, "DynastyOfEras.GAS.Actions.GoldenAge.BonusActionSpendsNoDie",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEClaimBonusTest, "DynastyOfEras.GAS.Actions.GoldenAge.BonusActionSpendsNoDie",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoeClaimBonusTest::RunTest(const FString& Parameters)
+bool FDoEClaimBonusTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	Test.Roll(3, 3);
@@ -383,6 +383,47 @@ bool FDoeClaimBonusTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("The bonus action spent no other die"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
 	TestEqual(TEXT("A second bonus action is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Bonus).Rejection,
 		EDoEActionRejection::NoGoldenAgeBonus);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBonusAdjustmentTest, "DynastyOfEras.GAS.Actions.GoldenAge.BonusAdjustmentLastsOneAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBonusAdjustmentTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Host->Market[3] = { TEXT("Farm") };
+	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 1.f);
+	Test.Roll(3, 3);
+	FDoEActionTargetData Claim;
+	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
+	Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim);
+
+	// The bonus action uses die 1's 3, adjusted up one, without spending die 1.
+	FDoEActionTargetData Bonus = Die(1);
+	Bonus.bUseGoldenAgeBonus = true;
+	Bonus.DieSteps = 1;
+	Bonus.MarketSector = 4;
+	Bonus.MarketTile = TEXT("Farm");
+	TestTrue(TEXT("The adjusted bonus action takes from Sector 4"), Test.Act(DoE::Tags::Event_Action_Acquire, Bonus).IsActivated());
+	TestEqual(TEXT("The unspent die keeps its rolled value"), Test.Get(UDoEAttributeSet::GetActionDie1Attribute()), 3.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGrowNoAdjustmentTest, "DynastyOfEras.GAS.Actions.Grow.RejectsDieAdjustment",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGrowNoAdjustmentTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 1.f);
+	Test.Roll(3, 5);
+
+	FDoEActionTargetData Adjusted = Die(1);
+	Adjusted.DieSteps = 1;
+	TestEqual(TEXT("Grow ignores the die value, so adjusting it is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Adjusted).Rejection,
+		EDoEActionRejection::InvalidDieAdjustment);
+	TestEqual(TEXT("No Population is paid"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 1.f);
 	return true;
 }
 
