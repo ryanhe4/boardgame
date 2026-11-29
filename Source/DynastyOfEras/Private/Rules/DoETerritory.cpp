@@ -45,6 +45,16 @@ namespace DoE::Rules
 		return true;
 	}
 
+	bool FTerritory::MoveLeader(const FHex& Hex)
+	{
+		if (!Tiles.Contains(Hex))
+		{
+			return false;
+		}
+		LeaderHex = Hex;
+		return true;
+	}
+
 	TArray<FHex> FTerritory::CityRing(const FHex& SettlementHex) const
 	{
 		TArray<FHex> Ring;

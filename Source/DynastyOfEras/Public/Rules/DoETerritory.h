@@ -84,10 +84,17 @@ namespace DoE::Rules
 		/** The City Ring of the Settlement on a hex: its neighbors that lie on the Territory. Empty if the hex holds no Settlement. */
 		TArray<FHex> CityRing(const FHex& SettlementHex) const;
 
+		/** The hex the Leader stands on: the Capital at first, then the hex of the last Build. */
+		FHex GetLeaderHex() const { return LeaderHex; }
+
+		/** Moves the Leader onto a hex holding a tile. Returns false, changing nothing, for an empty or off-Territory hex. */
+		bool MoveLeader(const FHex& Hex);
+
 	private:
 		FTerritory() = default;
 
 		TMap<FHex, ETerrain> Terrain;
 		TMap<FHex, FPlacedTile> Tiles;
+		FHex LeaderHex = Center();
 	};
 }

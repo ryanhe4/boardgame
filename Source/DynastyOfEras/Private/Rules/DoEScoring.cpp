@@ -1,0 +1,202 @@
+#include "Rules/DoEScoring.h"
+
+namespace DoE::Rules
+{
+	namespace
+	{
+		bool BonusMatches(const FAdjacencyBonus& Bonus, const FTerritory& Territory, const FHex& Neighbor)
+		{
+			if (const ETerrain* Terrain = Bonus.Neighbor.TryGet<ETerrain>())
+			{
+				return Territory.GetTerrain(Neighbor) == TOptional<ETerrain>(*Terrain);
+			}
+			const FPlacedTile* Tile = Territory.GetTile(Neighbor);
+			if (Tile == nullptr)
+			{
+				return false;
+			}
+			if (const ETileCategory* Category = Bonus.Neighbor.TryGet<ETileCategory>())
+			{
+				return Tile->Category == *Category;
+			}
+			return Tile->TileId == Bonus.Neighbor.Get<FTileTypeRef>().TileId;
+		}
+	}
+
+	int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FScoringRules& Rules)
+	{
+		int32 Points = Tile.BaseVictoryPoints;
+		for (const FHex& Neighbor : Hex.Neighbors())
+		{
+			if (!Territory.Contains(Neighbor))
+			{
+				continue;
+			}
+			for (const FAdjacencyBonus& Bonus : Tile.AdjacencyBonuses)
+			{
+				if (BonusMatches(Bonus, Territory, Neighbor))
+				{
+					Points += Bonus.VictoryPointsEach;
+				}
+			}
+		}
+		if (FHex::AreAdjacent(Hex, Territory.GetLeaderHex()))
+		{
+			Points += Rules.LeaderAdjacencyVictoryPoints;
+		}
+		return Points;
+	}
+
+	bool IsCityComplete(const FTerritory& Territory, const FHex& SettlementHex)
+	{
+		const FPlacedTile* Tile = Territory.GetTile(SettlementHex);
+		if (Tile == nullptr || Tile->Category != ETileCategory::Settlement)
+		{
+			return false;
+		}
+		for (const FHex& RingHex : Territory.CityRing(SettlementHex))
+		{
+			if (Territory.GetTile(RingHex) == nullptr)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	int32 CountCompletedCities(const FTerritory& Territory)
+	{
+		int32 Count = 0;
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			Count += IsCityComplete(Territory, Placed.Key) ? 1 : 0;
+		}
+		return Count;
+	}
+
+	TArray<FHex> FindCitiesCompletedBy(const FTerritory& Territory, const FHex& BuiltHex)
+	{
+		// The Built hex lies in the City Ring of each neighboring Settlement, so a ring complete now was completed by this Build.
+		TArray<FHex> Completed;
+		if (IsCityComplete(Territory, BuiltHex))
+		{
+			Completed.Add(BuiltHex);
+		}
+		for (const FHex& Neighbor : BuiltHex.Neighbors())
+		{
+			if (IsCityComplete(Territory, Neighbor))
+			{
+				Completed.Add(Neighbor);
+			}
+		}
+		return Completed;
+	}
+
+	int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules)
+	{
+		const int32 Index = static_cast<int32>(Era);
+		return Rules.CityCompletionVictoryPoints.IsValidIndex(Index) ? Rules.CityCompletionVictoryPoints[Index] : 0;
+	}
+
+	TArray<int32> RankVictoryPoints(TConstArrayView<int32> Values, TConstArrayView<int32> PointsByRank)
+	{
+		TArray<int32> Points;
+		Points.Reserve(Values.Num());
+		for (const int32 Value : Values)
+		{
+			// A value's place is the number of values above it, so tied values share the higher place.
+			int32 Place = 0;
+			for (const int32 Other : Values)
+			{
+				Place += Other > Value ? 1 : 0;
+			}
+			Points.Add(Value > 0 && PointsByRank.IsValidIndex(Place) ? PointsByRank[Place] : 0);
+		}
+		return Points;
+	}
+
+	namespace
+	{
+		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field)
+		{
+			int32 Sum = 0;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				if (const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId))
+				{
+					Sum += Spec.GetValue().*Field;
+				}
+			}
+			return Sum;
+		}
+	}
+
+	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture);
+	}
+
+	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Science);
+	}
+
+	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	{
+		TArray<int32> Culture;
+		TArray<int32> Science;
+		for (const FTerritory* Territory : Territories)
+		{
+			Culture.Add(TerritoryCulture(*Territory, Lookup));
+			Science.Add(TerritoryScience(*Territory, Lookup));
+		}
+		const TArray<int32> CulturePoints = RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
+		const TArray<int32> SciencePoints = RankVictoryPoints(Science, Rules.ScienceRankVictoryPoints);
+		TArray<int32> Points;
+		for (int32 Index = 0; Index < Territories.Num(); ++Index)
+		{
+			Points.Add(CulturePoints[Index] + SciencePoints[Index]);
+		}
+		return Points;
+	}
+
+	int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	{
+		int32 Points = SumOverTiles(Territory, Lookup, &FTileSpec::EndGameVictoryPoints);
+		if (Rules.ResourcesPerVictoryPoint > 0)
+		{
+			const int32 NumResources = Leftover.Gold + Leftover.Food + Leftover.Materials + Leftover.Luxuries;
+			Points += NumResources / Rules.ResourcesPerVictoryPoint;
+		}
+		return Points;
+	}
+
+	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
+	{
+		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CompletedCities, Standing.Gold); };
+		TArray<int32> Winners;
+		for (int32 Index = 0; Index < Standings.Num(); ++Index)
+		{
+			if (Winners.IsEmpty() || Key(Standings[Winners[0]]) < Key(Standings[Index]))
+			{
+				Winners = { Index };
+			}
+			else if (Key(Standings[Winners[0]]) == Key(Standings[Index]))
+			{
+				Winners.Add(Index);
+			}
+		}
+		return Winners;
+	}
+
+	int32 FEraPioneers::RecordCityCompletion(EEra Era, int32 Player, const FScoringRules& Rules)
+	{
+		TArray<int32>& Pioneers = PioneersByEra.FindOrAdd(Era);
+		if (Pioneers.Contains(Player))
+		{
+			return 0;
+		}
+		const int32 Place = Pioneers.Add(Player);
+		return Rules.EraPioneerVictoryPoints.IsValidIndex(Place) ? Rules.EraPioneerVictoryPoints[Place] : 0;
+	}
+}

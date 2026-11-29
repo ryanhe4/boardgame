@@ -83,7 +83,7 @@ A tile that grants culture, science or commerce effects, such as a temple, libra
 _Avoid_: Structure, district
 
 **Wonder**:
-A powerful, expensive tile of which only one copy exists in the whole game.
+A powerful, expensive tile of which only one copy exists in the whole game. It scores extra **Victory Points** at the end of the game.
 _Avoid_: Monument, landmark
 
 **Great Person**:
@@ -99,7 +99,7 @@ A label on a tile type that rules and effects can ask about. A tile has one cate
 _Avoid_: Tag (in prose), keyword, attribute
 
 **Leader**:
-A **Player**'s character piece that stands on a hex of their **Territory**. Its position grants a small rule effect.
+A **Player**'s character piece that stands on a hex of their **Territory**: the **Capital** at first, then the hex of their latest **Build**. A Build next to the Leader's hex scores extra **Victory Points**.
 _Avoid_: Avatar, pawn, little legend, mascot
 
 ### Board and scoring
@@ -129,7 +129,7 @@ A **Player** among the first to achieve a **City Completion** in a given **Era**
 _Avoid_: First-finisher bonus, race bonus
 
 **Victory Points**:
-The single score that decides the winner. All scoring, whatever its source, ends up as Victory Points.
+The single score that decides the winner. All scoring, whatever its source, ends up as Victory Points. At the end of the game, leftover Gold and goods convert into Victory Points without being spent. A tie goes to the Player with more **City Completions**, then more **Gold**; Players still tied share the win.
 _Avoid_: VP (in prose), score, points (unqualified), fame
 
 **Golden Age**:
@@ -151,7 +151,7 @@ The three goods produced by **Developments** and converted by **Trade**.
 _Avoid_: Goods (when meaning one specific type), commodities, wares
 
 **Culture**, **Science**:
-Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**; no rule reads them yet.
+Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**. At the end of each **Era**, the **Players** with the most Culture on their **Territory**, and separately the most Science, score Victory Points by place; tied Players share the higher place.
 _Avoid_: Culture points, science points
 
 ### Participants

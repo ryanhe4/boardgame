@@ -4,6 +4,7 @@
 
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoELeaderDefinition.h"
+#include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Engine/AssetManagerSettings.h"
@@ -24,6 +25,7 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		{ TEXT("EraDefinition"), UDoEEraDefinition::StaticClass() },
 		{ TEXT("TerritoryMapDefinition"), UDoETerritoryMapDefinition::StaticClass() },
 		{ TEXT("LeaderDefinition"), UDoELeaderDefinition::StaticClass() },
+		{ TEXT("ScoringDefinition"), UDoEScoringDefinition::StaticClass() },
 	};
 
 	const UAssetManagerSettings* Settings = GetDefault<UAssetManagerSettings>();

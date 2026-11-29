@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
+#include "Rules/DoEScoring.h"
 #include "DoEActionHost.generated.h"
 
 class UDoETileDefinition;
@@ -13,8 +14,8 @@ class UDoEActionHost : public UInterface
 };
 
 /**
- * What the action Abilities need from the running game beyond the acting Player's own state: the Market and
- * the tile definitions. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
+ * What the action Abilities need from the running game beyond the acting Player's own state: the Market, the
+ * tile definitions, the current Era and the scoring numbers. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
  * PlayerState is given its host with ADoEPlayerState::SetActionHost.
  */
 class DYNASTYOFERAS_API IDoEActionHost
@@ -30,4 +31,16 @@ public:
 
 	/** The definition of the tile type with this id, or null if there is none. */
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const = 0;
+
+	/** The Era being played. */
+	virtual DoE::Rules::EEra GetEra() const = 0;
+
+	/** The game's scoring numbers, from its ScoringDefinition. */
+	virtual const DoE::Rules::FScoringRules& GetScoringRules() const = 0;
+
+	/**
+	 * Records a City Completion by the Player with this PlayerId in the current Era and returns their Era Pioneer
+	 * bonus (DoE::Rules::FEraPioneers): non-zero only for their first completion of the Era, among the first few Players.
+	 */
+	virtual int32 RecordCityCompletion(int32 PlayerId) = 0;
 };

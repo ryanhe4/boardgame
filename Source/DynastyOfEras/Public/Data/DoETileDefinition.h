@@ -44,6 +44,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 BaseVictoryPoints = 0;
 
+	/** Victory Points this tile scores at the end of the game while on a Territory, such as a Wonder's bonus. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 EndGameVictoryPoints = 0;
+
 	/** Gold and resources paid to Build this tile. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEResourceAmounts Cost;

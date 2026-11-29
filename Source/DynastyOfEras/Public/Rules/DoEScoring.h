@@ -1,0 +1,105 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Rules/DoEEraSpec.h"
+#include "Rules/DoETerritory.h"
+#include "Rules/DoETileSpec.h"
+
+namespace DoE::Rules
+{
+	/**
+	 * The scoring numbers (#8). They are content, not rules: the game reads them from a ScoringDefinition
+	 * DataAsset (ADR-0002), and tests inject their own. A list indexed by Era or by place scores 0 past its end.
+	 */
+	struct FScoringRules
+	{
+		/** Victory Points for a City Completion, by the Era it happens in (index EEra). */
+		TArray<int32> CityCompletionVictoryPoints;
+		/** Victory Points for the first, second, ... Player to complete a city in an Era. */
+		TArray<int32> EraPioneerVictoryPoints;
+		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. */
+		TArray<int32> CultureRankVictoryPoints;
+		/** The same for Science. */
+		TArray<int32> ScienceRankVictoryPoints;
+		/** Victory Points for Building next to the hex the Leader stands on. */
+		int32 LeaderAdjacencyVictoryPoints = 0;
+		/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
+		int32 ResourcesPerVictoryPoint = 0;
+	};
+
+	/**
+	 * The Victory Points a Build of Tile on Hex scores at once: its base Victory Points, its Adjacency Bonuses for
+	 * the neighbors on the Territory, and the Leader bonus when Hex is next to the Leader. Call it before the
+	 * Leader moves onto Hex; whether the tile is already placed does not matter.
+	 */
+	DYNASTYOFERAS_API int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FScoringRules& Rules);
+
+	/** Whether the Settlement on a hex has every hex of its City Ring (those on the Territory) holding a tile. False if the hex holds no Settlement. */
+	DYNASTYOFERAS_API bool IsCityComplete(const FTerritory& Territory, const FHex& SettlementHex);
+
+	/** How many Settlements on the Territory, the Capital included, have a complete City Ring. */
+	DYNASTYOFERAS_API int32 CountCompletedCities(const FTerritory& Territory);
+
+	/**
+	 * The Settlements whose City Completion a Build on BuiltHex just caused, once the tile is placed: each
+	 * neighboring Settlement whose City Ring is now complete, and the Built tile itself if it is a Settlement
+	 * Built into a complete ring.
+	 */
+	DYNASTYOFERAS_API TArray<FHex> FindCitiesCompletedBy(const FTerritory& Territory, const FHex& BuiltHex);
+
+	/** The Victory Points one City Completion in Era scores. */
+	DYNASTYOFERAS_API int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules);
+
+	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
+	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
+
+	/**
+	 * The Victory Points each value's place scores, indexed like Values: the highest value takes PointsByRank[0], the
+	 * next PointsByRank[1], and so on. Tied values share the higher place and the places they fill are skipped
+	 * (5, 5, 2 places first, first, third). A value of 0 or less scores nothing.
+	 */
+	DYNASTYOFERAS_API TArray<int32> RankVictoryPoints(TConstArrayView<int32> Values, TConstArrayView<int32> PointsByRank);
+
+	/** The Culture of every tile placed on the Territory, added up. */
+	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup);
+	/** The Science of every tile placed on the Territory, added up. */
+	DYNASTYOFERAS_API int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup);
+
+	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place plus their Science place. */
+	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);
+
+	/**
+	 * The Victory Points a Player scores at the end of the game: the end-game Victory Points of every tile on their
+	 * Territory (a Wonder's bonus), plus one per ResourcesPerVictoryPoint leftover Gold, Food, Materials and Luxuries
+	 * counted together, rounded down. Leftover resources are counted, not spent: Gold still breaks ties.
+	 */
+	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules);
+
+	/** What decides the winner once all scoring is done. */
+	struct FFinalStanding
+	{
+		int32 VictoryPoints = 0;
+		int32 CompletedCities = 0;
+		int32 Gold = 0;
+	};
+
+	/**
+	 * The indices of the winning Players, ascending: the most Victory Points, ties broken by more completed cities,
+	 * then by more Gold. Players still tied all win.
+	 */
+	DYNASTYOFERAS_API TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings);
+
+	/** Which Players have become Era Pioneers in each Era so far, in the order they completed their first city. */
+	class DYNASTYOFERAS_API FEraPioneers
+	{
+	public:
+		/**
+		 * Records that Player completed a city in Era and returns their Era Pioneer bonus: the bonus for their place
+		 * if this is their first City Completion of the Era, otherwise 0.
+		 */
+		int32 RecordCityCompletion(EEra Era, int32 Player, const FScoringRules& Rules);
+
+	private:
+		TMap<EEra, TArray<int32>> PioneersByEra;
+	};
+}

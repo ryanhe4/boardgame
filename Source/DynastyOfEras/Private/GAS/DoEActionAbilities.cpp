@@ -6,6 +6,7 @@
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEScoring.h"
 
 using namespace DoE::Rules;
 
@@ -113,10 +114,24 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	const FBuildTile Tile = FindBuildTile(Player, Data);
+	const FHex Hex = Data.GetTargetHex().GetValue();
+	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
-	Player.GetMutableTerritory()->PlaceTile(Data.GetTargetHex().GetValue(), FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+
+	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
+	IDoEActionHost& Host = *Player.GetActionHost();
+	const FScoringRules& Rules = Host.GetScoringRules();
+	FPlayerStock Score;
+	Score.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(), Rules);
+	for (int32 Completed = FindCitiesCompletedBy(Territory, Hex).Num(); Completed > 0; --Completed)
+	{
+		Score.VictoryPoints += CityCompletionVictoryPoints(Host.GetEra(), Rules) + Host.RecordCityCompletion(Player.GetPlayerId());
+	}
+	Territory.MoveLeader(Hex);
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
+	DoE::GAS::ApplyStockChange(Asc, Score);
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)

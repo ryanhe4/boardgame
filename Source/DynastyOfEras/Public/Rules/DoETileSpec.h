@@ -39,6 +39,8 @@ namespace DoE::Rules
 		/** The Terrain the tile may be Built on. */
 		TArray<ETerrain> AllowedTerrain;
 		int32 BaseVictoryPoints = 0;
+		/** Victory Points the tile scores at the end of the game while on a Territory, such as a Wonder's bonus. */
+		int32 EndGameVictoryPoints = 0;
 		FResources Cost;
 		FResources Production;
 		int32 Culture = 0;

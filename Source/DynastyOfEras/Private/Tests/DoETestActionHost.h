@@ -5,7 +5,7 @@
 #include "GAS/DoEActionHost.h"
 #include "DoETestActionHost.generated.h"
 
-/** Test-only action host: a Market the test fills by hand and tile definitions it creates. */
+/** Test-only action host: a Market the test fills by hand, tile definitions it creates, and scoring numbers it sets. */
 UCLASS(NotBlueprintable, HideDropdown)
 class UDoETestActionHost : public UObject, public IDoEActionHost
 {
@@ -28,6 +28,12 @@ public:
 		return Found ? Found->Get() : nullptr;
 	}
 
+	virtual DoE::Rules::EEra GetEra() const override { return Era; }
+
+	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
+
+	virtual int32 RecordCityCompletion(int32 PlayerId) override { return EraPioneers.RecordCityCompletion(Era, PlayerId, ScoringRules); }
+
 	/** Creates a tile definition allowed on Plains, owned by this host. */
 	UDoETileDefinition& AddTile(FName TileId, EDoETileCategory Category = EDoETileCategory::Development)
 	{
@@ -39,6 +45,10 @@ public:
 	}
 
 	TArray<FName> Market[6];
+	DoE::Rules::EEra Era = DoE::Rules::EEra::Ancient;
+	/** No scoring numbers by default, so a Build scores only its tile's own Victory Points. */
+	DoE::Rules::FScoringRules ScoringRules;
+	DoE::Rules::FEraPioneers EraPioneers;
 
 private:
 	UPROPERTY()
