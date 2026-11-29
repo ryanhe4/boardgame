@@ -4,6 +4,8 @@
 #include "Abilities/GameplayAbility.h"
 #include "DoEActionAbility.generated.h"
 
+struct FDoEActionTargetData;
+
 /**
  * Base of every action Ability (Acquire, Build, Trade, Grow) (ADR-0004).
  * Runs on the server only, without prediction, instanced per actor, and requires
@@ -22,4 +24,7 @@ public:
 protected:
 	/** Makes this Ability trigger on the given action event. Call from a subclass constructor. */
 	void SetActionEventTag(const FGameplayTag& EventTag);
+
+	/** The action's arguments as sent to the server action entry point, or null when the event carries none. */
+	static const FDoEActionTargetData* GetActionTargetData(const FGameplayEventData* TriggerEventData);
 };

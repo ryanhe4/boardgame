@@ -31,3 +31,34 @@ void UDoETestActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	ApplyGameplayEffectToOwner(Handle, ActorInfo, ActivationInfo, GetDefault<UDoETestGoldEffect>(), 1.f);
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
+
+namespace
+{
+	TOptional<FDoEActionTargetData> GReceivedTargetData;
+}
+
+UDoETestTargetDataAbility::UDoETestTargetDataAbility()
+{
+	SetActionEventTag(DoETags::Event_Action_Build);
+}
+
+void UDoETestTargetDataAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
+{
+	GReceivedTargetData.Reset();
+	if (const FDoEActionTargetData* TargetData = GetActionTargetData(TriggerEventData))
+	{
+		GReceivedTargetData = *TargetData;
+	}
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+const FDoEActionTargetData* UDoETestTargetDataAbility::GetReceived()
+{
+	return GReceivedTargetData.GetPtrOrNull();
+}
+
+void UDoETestTargetDataAbility::ResetReceived()
+{
+	GReceivedTargetData.Reset();
+}

@@ -7,6 +7,8 @@
 #include "GAS/DoEAttributeSet.h"
 #include "UObject/Package.h"
 
+using DoETest::FDoEActionTestWorld;
+
 namespace
 {
 	/** Applies a one-modifier instant GameplayEffect to the test Player's own ASC. */

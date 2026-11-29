@@ -3,8 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEActionTestWorld.h"
-#include "GAS/DoEGameplayTags.h"
-#include "Game/DoEPlayerState.h"
+
+using DoETest::FDoEActionTestWorld;
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionEventOnTurnTest, "DynastyOfEras.GAS.ActionEvent.RunsAbilityOnTurn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

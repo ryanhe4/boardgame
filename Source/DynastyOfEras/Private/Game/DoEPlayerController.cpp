@@ -1,0 +1,18 @@
+#include "Game/DoEPlayerController.h"
+
+#include "DynastyOfEras.h"
+#include "Game/DoEPlayerState.h"
+
+void ADoEPlayerController::ServerRequestAction_Implementation(FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)
+{
+	ADoEPlayerState* DoEPlayerState = GetPlayerState<ADoEPlayerState>();
+	if (!DoEPlayerState)
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s requested %s without an ADoEPlayerState"), *GetName(), *EventTag.ToString());
+		return;
+	}
+
+	const FDoEActionResult Result = DoEPlayerState->ServerHandleAction(EventTag, TargetData);
+	UE_LOG(LogDynastyOfEras, Log, TEXT("%s requested %s: %s"), *DoEPlayerState->GetPlayerName(), *EventTag.ToString(),
+		Result.bActivated ? TEXT("activated") : *UEnum::GetValueAsString(Result.Rejection));
+}
