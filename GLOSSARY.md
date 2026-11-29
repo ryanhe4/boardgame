@@ -1,0 +1,137 @@
+# Dynasty of Eras (working title)
+
+An original 2–4 player online board game. Each player leads a dynasty through successive **Eras**, drafting tiles from a shared **Market** to build up their own territory.
+
+## Language
+
+### Game structure
+
+**Era**:
+One of the successive historical periods the game moves through, in a fixed order (Ancient → Classical → Medieval → Renaissance → Industrial). Each Era determines which tiles can appear in the **Market**.
+_Avoid_: Age, phase, epoch, round (when meaning an Era)
+
+**Market**:
+The shared pool of tiles that every **Player** draws from. Its contents are replaced when a new **Era** begins.
+_Avoid_: Shop, supply, display
+
+**Action Die**:
+One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve.
+_Avoid_: Dice (unqualified), worker
+
+**Market Sector**:
+One of the six numbered divisions (1–6) of the **Market**. An **Acquire** action may take a tile only from the Sector matching its **Action Die** value.
+_Avoid_: Slot, column, depot
+
+**Holding Area**:
+A **Player**'s three slots for tiles that have been **Acquired** but not yet **Built**.
+_Avoid_: Storage, hand, reserve
+
+### Actions
+
+**Acquire**:
+An action that takes one tile from a **Market Sector** into the **Player**'s holding area.
+_Avoid_: Buy, take, draft (for tiles)
+
+**Build**:
+An action that places a tile from the holding area onto the **Territory**, triggering its placement effect. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values.
+_Avoid_: Place, construct, play
+
+**Trade**:
+An action that converts resources the **Player** holds into gold or **Victory Points**.
+_Avoid_: Sell, ship, market (as a verb)
+
+**Grow**:
+An action that gains a fixed amount of **Population**, whatever the **Action Die** value.
+_Avoid_: Recruit, take workers
+
+**Population**:
+Tokens a **Player** spends to adjust an **Action Die** value by ±1.
+_Avoid_: Workers, citizens, people
+
+### Tiles
+
+**Tile Value**:
+The **Action Die** value recorded on a tile when it is **Built**.
+_Avoid_: Tile number, cost, rank
+
+**Settlement**:
+A tile that founds a city, with its own **City Ring**. Settlements must be at least three hexes apart.
+_Avoid_: City, town, castle
+
+**Capital**:
+The **Settlement** that every **Player** starts with at the center of their **Territory**. Any **Action Die** value may be used to **Build** next to it.
+_Avoid_: Starting castle, home city
+
+**Development**:
+A tile that produces resources, such as a farm, mine or pasture.
+_Avoid_: Improvement, field, resource tile
+
+**Building**:
+A tile that grants culture, science or commerce effects, such as a temple, library or market.
+_Avoid_: Structure, district
+
+**Wonder**:
+A powerful, expensive tile of which only one copy exists in the whole game.
+_Avoid_: Monument, landmark
+
+**Great Person**:
+A one-use tile with an immediate effect.
+_Avoid_: Hero, specialist, knowledge tile
+
+**Leader**:
+A **Player**'s character piece that stands on a hex of their **Territory**. Its position grants a small rule effect.
+_Avoid_: Avatar, pawn, little legend, mascot
+
+### Board and scoring
+
+**Territory**:
+A **Player**'s personal board: a hex grid of **Terrain** on which they place tiles. Every Player starts from the same Territory map.
+_Avoid_: Estate, domain, player board, map (when meaning one Player's board)
+
+**Terrain**:
+The land type of a hex in a **Territory** (Plains, Hills, River, Coast, Mountain). It restricts which tiles may be placed there.
+_Avoid_: Biome, land type, ground
+
+**Adjacency Bonus**:
+Extra **Victory Points** earned when a tile is **Built** next to specific **Terrain** or tiles.
+_Avoid_: Combo, synergy, neighbor bonus
+
+**City Ring**:
+The six hexes surrounding a **Settlement**.
+_Avoid_: Region, area, district, neighborhood
+
+**City Completion**:
+The moment every hex of a **City Ring** holds a tile. It scores **Victory Points** at once, and scores more the earlier the **Era** in which it happens.
+_Avoid_: Region completion, area bonus, filled region
+
+**Era Pioneer**:
+A **Player** among the first to achieve a **City Completion** in a given **Era**, who earns extra **Victory Points** for it.
+_Avoid_: First-finisher bonus, race bonus
+
+**Victory Points**:
+The single score that decides the winner. All scoring, whatever its source, ends up as Victory Points.
+_Avoid_: VP (in prose), score, points (unqualified), fame
+
+**Golden Age**:
+The bonus a **Player** earns when both of their **Action Dice** show the same value.
+_Avoid_: Doubles bonus, jackpot
+
+### Resources
+
+**Gold**:
+The general-purpose currency, spent to adjust **Action Die** values and to pay extra costs.
+_Avoid_: Money, coins, silverlings
+
+**Food**, **Materials**, **Luxuries**:
+The three goods produced by **Developments** and converted by **Trade**.
+_Avoid_: Goods (when meaning one specific type), commodities, wares
+
+### Participants
+
+**Player**:
+A human who takes part in a game and leads one dynasty. Every seat in the first version is a human Player.
+_Avoid_: User, account, seat
+
+**Host**:
+The **Player** whose game instance runs the online session that the other Players join by invitation.
+_Avoid_: Server, room owner, lobby leader
