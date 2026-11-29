@@ -22,6 +22,7 @@ namespace DoE::Rules
 		Development,
 		Building,
 		Wonder,
+		GreatPerson,
 	};
 
 	/** A tile placed on a Territory hex. */

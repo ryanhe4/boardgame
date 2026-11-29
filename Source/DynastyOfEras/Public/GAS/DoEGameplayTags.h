@@ -22,10 +22,7 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_1_Used);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_2_Used);
 
-	/**
-	 * Tile categories, one per tile kind in GLOSSARY.md. Placeholders: tile DataAssets (#5)
-	 * decide how they are used; no rule depends on them yet.
-	 */
+	/** Tile categories, one per tile kind in GLOSSARY.md. A tile definition's category maps to one of these. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Settlement);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Settlement_Capital);
@@ -33,4 +30,7 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Building);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Wonder);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_GreatPerson);
+
+	/** Parent of tile trait tags. Its children are content: add them in the project's tag settings, not in C++. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Trait);
 }
