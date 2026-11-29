@@ -15,10 +15,18 @@ using DoE::Rules::FTileTypeRef;
 
 namespace
 {
+	/** A tile that converts: it may be Built on Plains and has nothing else set. */
+	UDoETileDefinition* MakePlainsTile()
+	{
+		UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GetTransientPackage());
+		Tile->AllowedTerrain = { EDoETerrain::Plains };
+		return Tile;
+	}
+
 	FDoEAdjacencyBonus TileBonus(UDoETileDefinition* Neighbor, int32 VictoryPointsEach)
 	{
 		FDoEAdjacencyBonus Bonus;
-		Bonus.NeighborKind = EDoEAdjacencyNeighbor::Tile;
+		Bonus.NeighborKind = EDoEAdjacencyNeighbor::TileType;
 		Bonus.NeighborTile = Neighbor;
 		Bonus.VictoryPointsEach = VictoryPointsEach;
 		return Bonus;
@@ -102,9 +110,41 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsBonusWithoutTileTest, 
 
 bool FDoETileDefinitionRejectsBonusWithoutTileTest::RunTest(const FString& Parameters)
 {
-	UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GetTransientPackage());
+	UDoETileDefinition* Tile = MakePlainsTile();
 	Tile->AdjacencyBonuses = { TileBonus(nullptr, 2) };
 	TestFalse(TEXT("A tile-type Adjacency Bonus that names no tile is rejected"), Tile->ToTileSpec().IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsWorthlessBonusTest, "DynastyOfEras.Data.TileDefinition.RejectsWorthlessBonus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionRejectsWorthlessBonusTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Neighbor = MakePlainsTile();
+
+	UDoETileDefinition* Zero = MakePlainsTile();
+	Zero->AdjacencyBonuses = { TileBonus(Neighbor, 0) };
+	TestFalse(TEXT("An Adjacency Bonus worth 0 Victory Points is rejected"), Zero->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Negative = MakePlainsTile();
+	Negative->AdjacencyBonuses = { TileBonus(Neighbor, -1) };
+	TestFalse(TEXT("An Adjacency Bonus worth negative Victory Points is rejected"), Negative->ToTileSpec().IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsBadTerrainTest, "DynastyOfEras.Data.TileDefinition.RejectsBadTerrainList",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionRejectsBadTerrainTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Nowhere = MakePlainsTile();
+	Nowhere->AllowedTerrain.Reset();
+	TestFalse(TEXT("A tile with no allowed Terrain is rejected"), Nowhere->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Twice = MakePlainsTile();
+	Twice->AllowedTerrain = { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::Plains };
+	TestFalse(TEXT("A tile listing the same Terrain twice is rejected"), Twice->ToTileSpec().IsSet());
 	return true;
 }
 
@@ -127,7 +167,7 @@ bool FDoETileDefinitionCategoryTest::RunTest(const FString& Parameters)
 		{ EDoETileCategory::GreatPerson, ETileCategory::GreatPerson, DoE::Tags::Tile_Category_GreatPerson },
 	};
 
-	UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GetTransientPackage());
+	UDoETileDefinition* Tile = MakePlainsTile();
 	for (const FCase& Case : Cases)
 	{
 		Tile->Category = Case.Asset;
@@ -135,6 +175,14 @@ bool FDoETileDefinitionCategoryTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s converts to the rule-core category"), *Name), Tile->ToTileSpec()->Category, Case.Rules);
 		TestEqual(FString::Printf(TEXT("%s has its Tile.Category tag"), *Name), Tile->GetCategoryTag(), Case.Tag);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionTerrainTest, "DynastyOfEras.Data.TileDefinition.EveryTerrainConverts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionTerrainTest::RunTest(const FString& Parameters)
+{
 
 	const struct
 	{

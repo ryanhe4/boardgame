@@ -53,7 +53,7 @@ enum class EDoEAdjacencyNeighbor : uint8
 	Terrain,
 	TileCategory,
 	/** One specific tile type. */
-	Tile,
+	TileType,
 };
 
 /** An amount of each resource. */
@@ -92,13 +92,13 @@ struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "NeighborKind == EDoEAdjacencyNeighbor::TileCategory", EditConditionHides))
 	EDoETileCategory NeighborCategory = EDoETileCategory::Development;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "NeighborKind == EDoEAdjacencyNeighbor::Tile", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "NeighborKind == EDoEAdjacencyNeighbor::TileType", EditConditionHides))
 	TObjectPtr<UDoETileDefinition> NeighborTile;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	int32 VictoryPointsEach = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 1))
+	int32 VictoryPointsEach = 1;
 
-	/** Unset if the bonus counts a tile type but names no tile. */
+	/** Unset if the bonus counts a tile type but names no tile, or is worth less than 1 Victory Point. */
 	TOptional<DoE::Rules::FAdjacencyBonus> ToRules() const;
 };
 

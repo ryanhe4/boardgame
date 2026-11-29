@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if an Adjacency Bonus counts a tile type but names no tile. */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, or if an Adjacency Bonus is invalid (see FDoEAdjacencyBonus::ToRules). */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 	/** The Tile.Category.* tag matching Category. */
@@ -37,7 +37,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	EDoETileCategory Category = EDoETileCategory::Development;
 
-	/** The Terrain this tile may be Built on. */
+	/** The Terrain this tile may be Built on: at least one, each listed once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	TArray<EDoETerrain> AllowedTerrain;
 

@@ -78,6 +78,10 @@ _Avoid_: Monument, landmark
 A one-use tile with an immediate effect.
 _Avoid_: Hero, specialist, knowledge tile
 
+**Trait**:
+A label on a tile type that rules and effects can ask about. A tile has one category (**Settlement**, **Development**, **Building**, **Wonder** or **Great Person**) and any number of Traits.
+_Avoid_: Tag (in prose), keyword, attribute
+
 **Leader**:
 A **Player**'s character piece that stands on a hex of their **Territory**. Its position grants a small rule effect.
 _Avoid_: Avatar, pawn, little legend, mascot

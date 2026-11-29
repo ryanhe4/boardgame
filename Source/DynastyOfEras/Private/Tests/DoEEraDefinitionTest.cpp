@@ -84,6 +84,15 @@ bool FDoEEraDefinitionRejectsBadEntryTest::RunTest(const FString& Parameters)
 	UDoEEraDefinition* SameTileTwice = MakeClassicalEra();
 	SameTileTwice->MarketTiles[1].Tile = SameTileTwice->MarketTiles[0].Tile;
 	TestFalse(TEXT("Two entries for the same tile are rejected"), SameTileTwice->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* TwoWonders = MakeClassicalEra();
+	TwoWonders->MarketTiles[1].Tile->Category = EDoETileCategory::Wonder;
+	TwoWonders->MarketTiles[1].Count = 2;
+	TestFalse(TEXT("More than one copy of a Wonder is rejected"), TwoWonders->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* OneWonder = MakeClassicalEra();
+	OneWonder->MarketTiles[1].Tile->Category = EDoETileCategory::Wonder;
+	TestTrue(TEXT("One copy of a Wonder is accepted"), OneWonder->ToEraSpec().IsSet());
 	return true;
 }
 

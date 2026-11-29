@@ -5,7 +5,39 @@
 
 namespace
 {
-	/** The one place a tile category is mapped: to the rule core and to its tag. */
+	/** Finds the row of a mirror-enum value in its mapping table. Every value has a row; a missing one is a bug. */
+	template <typename RowType, int32 N, typename EnumType>
+	const RowType& FindRow(const RowType (&Rows)[N], EnumType Value)
+	{
+		for (const RowType& Row : Rows)
+		{
+			if (Row.Asset == Value)
+			{
+				return Row;
+			}
+		}
+		checkNoEntry();
+		return Rows[0];
+	}
+
+	struct FTerrainRow
+	{
+		EDoETerrain Asset;
+		DoE::Rules::ETerrain Rules;
+	};
+
+	const FTerrainRow TerrainRows[] = {
+		{ EDoETerrain::Plains, DoE::Rules::ETerrain::Plains },
+		{ EDoETerrain::Hills, DoE::Rules::ETerrain::Hills },
+		{ EDoETerrain::River, DoE::Rules::ETerrain::River },
+		{ EDoETerrain::Coast, DoE::Rules::ETerrain::Coast },
+		{ EDoETerrain::Mountain, DoE::Rules::ETerrain::Mountain },
+	};
+
+	/**
+	 * Maps a tile definition's category to the rule core and to its tag. The Capital has no
+	 * tile definition, so Tile.Category.Settlement.Capital is not mapped here.
+	 */
 	struct FCategoryRow
 	{
 		EDoETileCategory Asset;
@@ -15,6 +47,7 @@ namespace
 
 	const FCategoryRow& FindCategory(EDoETileCategory Category)
 	{
+		// Function-local so the native tags are constructed before the table refers to them.
 		static const FCategoryRow Rows[] = {
 			{ EDoETileCategory::Settlement, DoE::Rules::ETileCategory::Settlement, DoE::Tags::Tile_Category_Settlement },
 			{ EDoETileCategory::Development, DoE::Rules::ETileCategory::Development, DoE::Tags::Tile_Category_Development },
@@ -22,16 +55,22 @@ namespace
 			{ EDoETileCategory::Wonder, DoE::Rules::ETileCategory::Wonder, DoE::Tags::Tile_Category_Wonder },
 			{ EDoETileCategory::GreatPerson, DoE::Rules::ETileCategory::GreatPerson, DoE::Tags::Tile_Category_GreatPerson },
 		};
-		for (const FCategoryRow& Row : Rows)
-		{
-			if (Row.Asset == Category)
-			{
-				return Row;
-			}
-		}
-		checkNoEntry();
-		return Rows[0];
+		return FindRow(Rows, Category);
 	}
+
+	struct FEraRow
+	{
+		EDoEEra Asset;
+		DoE::Rules::EEra Rules;
+	};
+
+	const FEraRow EraRows[] = {
+		{ EDoEEra::Ancient, DoE::Rules::EEra::Ancient },
+		{ EDoEEra::Classical, DoE::Rules::EEra::Classical },
+		{ EDoEEra::Medieval, DoE::Rules::EEra::Medieval },
+		{ EDoEEra::Renaissance, DoE::Rules::EEra::Renaissance },
+		{ EDoEEra::Industrial, DoE::Rules::EEra::Industrial },
+	};
 }
 
 DoE::Rules::FResources FDoEResourceAmounts::ToRules() const
@@ -41,6 +80,10 @@ DoE::Rules::FResources FDoEResourceAmounts::ToRules() const
 
 TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 {
+	if (VictoryPointsEach < 1)
+	{
+		return {};
+	}
 	DoE::Rules::FAdjacencyBonus Bonus;
 	switch (NeighborKind)
 	{
@@ -50,7 +93,7 @@ TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 	case EDoEAdjacencyNeighbor::TileCategory:
 		Bonus.Neighbor.Set<DoE::Rules::ETileCategory>(DoE::Data::ToRules(NeighborCategory));
 		break;
-	case EDoEAdjacencyNeighbor::Tile:
+	case EDoEAdjacencyNeighbor::TileType:
 		if (NeighborTile == nullptr)
 		{
 			return {};
@@ -66,16 +109,7 @@ namespace DoE::Data
 {
 	DoE::Rules::ETerrain ToRules(EDoETerrain Terrain)
 	{
-		switch (Terrain)
-		{
-		case EDoETerrain::Plains: return DoE::Rules::ETerrain::Plains;
-		case EDoETerrain::Hills: return DoE::Rules::ETerrain::Hills;
-		case EDoETerrain::River: return DoE::Rules::ETerrain::River;
-		case EDoETerrain::Coast: return DoE::Rules::ETerrain::Coast;
-		case EDoETerrain::Mountain: return DoE::Rules::ETerrain::Mountain;
-		}
-		checkNoEntry();
-		return DoE::Rules::ETerrain::Plains;
+		return FindRow(TerrainRows, Terrain).Rules;
 	}
 
 	DoE::Rules::ETileCategory ToRules(EDoETileCategory Category)
@@ -85,16 +119,7 @@ namespace DoE::Data
 
 	DoE::Rules::EEra ToRules(EDoEEra Era)
 	{
-		switch (Era)
-		{
-		case EDoEEra::Ancient: return DoE::Rules::EEra::Ancient;
-		case EDoEEra::Classical: return DoE::Rules::EEra::Classical;
-		case EDoEEra::Medieval: return DoE::Rules::EEra::Medieval;
-		case EDoEEra::Renaissance: return DoE::Rules::EEra::Renaissance;
-		case EDoEEra::Industrial: return DoE::Rules::EEra::Industrial;
-		}
-		checkNoEntry();
-		return DoE::Rules::EEra::Ancient;
+		return FindRow(EraRows, Era).Rules;
 	}
 
 	FGameplayTag ToTag(EDoETileCategory Category)

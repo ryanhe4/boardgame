@@ -17,6 +17,11 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 		{
 			return {};
 		}
+		// Only one copy of a Wonder exists in the whole game.
+		if (Entry.Tile->Category == EDoETileCategory::Wonder && Entry.Count > 1)
+		{
+			return {};
+		}
 		const FName TileId = Entry.Tile->GetTileId();
 		if (Spec.MarketTiles.ContainsByPredicate([TileId](const DoE::Rules::FMarketEntry& Added) { return Added.TileId == TileId; }))
 		{
