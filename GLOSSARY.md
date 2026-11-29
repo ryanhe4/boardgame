@@ -52,6 +52,10 @@ _Avoid_: Sell, ship, market (as a verb)
 An action that gains a fixed amount of **Population**, whatever the **Action Die** value.
 _Avoid_: Recruit, take workers
 
+**Inspire**:
+An action that spends one **Great Person** to give one placed tile an **Upgrade**, whatever the **Action Die** value.
+_Avoid_: Use Great Person, activate, recruit
+
 **Population**:
 Tokens a **Player** spends to adjust an **Action Die** value by ±1.
 _Avoid_: Workers, citizens, people
@@ -83,8 +87,12 @@ A powerful, expensive tile of which only one copy exists in the whole game.
 _Avoid_: Monument, landmark
 
 **Great Person**:
-A one-use tile with an immediate effect.
+A one-use tile a **Player** earns for each **City Completion**, rather than taking it from the **Market**. It is kept apart from the **Holding Area**, and is used by **Inspire**.
 _Avoid_: Hero, specialist, knowledge tile
+
+**Upgrade**:
+The one-step improvement a **Great Person** gives a placed **Development** or **Building**, strengthening that tile's effects and scoring from then on. A tile is either upgraded or not. Each Great Person can upgrade only certain categories.
+_Avoid_: Level up, enhance, promote
 
 **Trait**:
 A label on a tile type that rules and effects can ask about. A tile has one category (**Settlement**, **Development**, **Building**, **Wonder** or **Great Person**) and any number of Traits.
@@ -125,8 +133,12 @@ The single score that decides the winner. All scoring, whatever its source, ends
 _Avoid_: VP (in prose), score, points (unqualified), fame
 
 **Golden Age**:
-The bonus a **Player** earns when both of their **Action Dice** show the same value.
+The bonus a **Player** earns when both of their **Action Dice** show the same value: they choose, at the start of their first turn in the **Round**, either 2 **Gold** or a turn in the **Bonus Lap**. A Player who does not choose in time gets the Gold.
 _Avoid_: Doubles bonus, jackpot
+
+**Bonus Lap**:
+An extra **Lap** at the end of a **Round** in which only the **Players** who chose it as their **Golden Age** reward take a turn, in play order. Each rolls one fresh **Action Die** and takes one action with it, but may not **Acquire**.
+_Avoid_: Extra round, bonus round, bonus action
 
 ### Resources
 
