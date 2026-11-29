@@ -1,0 +1,219 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "DoEGameTestWorld.h"
+
+using DoE::Test::FDoEGameTestWorld;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartTest, "DynastyOfEras.Game.GameMode.StartsFirstTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeStartTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	if (!TestNotNull(TEXT("The GameMode spawns an ADoEGameState"), Test.GameState))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Before the start nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+
+	if (!TestTrue(TEXT("Two Players can start a game"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	TestFalse(TEXT("A game cannot be started twice"), Test.GameMode->StartDynastyGame());
+
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	TestEqual(TEXT("The game is in progress"), Progress.Phase, EDoEGamePhase::InProgress);
+	TestEqual(TEXT("It starts in the Ancient Era"), Progress.Era, EDoEEra::Ancient);
+	TestEqual(TEXT("Round 1"), Progress.Round, 1);
+	TestEqual(TEXT("Lap 1"), Progress.Lap, 1);
+	TestEqual(TEXT("Both Players are in the play order"), Test.GameState->GetPlayOrder().Num(), 2);
+	if (!TestNotNull(TEXT("Someone is active"), Test.Active()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The first Player in play order is active"), Test.GameState->GetPlayOrder()[0] == Test.Active());
+	TestTrue(TEXT("The active Player holds State.Turn.Active"), Test.HasTag(Test.Active(), DoE::Tags::State_Turn_Active));
+	TestFalse(TEXT("The waiting Player does not"), Test.HasTag(Test.Waiting(), DoE::Tags::State_Turn_Active));
+	TestTrue(TEXT("The turn has a deadline"), Progress.TurnDeadline > 0.0);
+
+	for (int32 Sector = 1; Sector <= 6; ++Sector)
+	{
+		TestEqual(FString::Printf(TEXT("Market Sector %d holds one tile more than there are Players"), Sector),
+			Test.GameState->GetMarketSector(Sector).Num(), 3);
+	}
+	for (APlayerState* Player : Test.GameState->PlayerArray)
+	{
+		const ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
+		TestNotNull(TEXT("Every Player has a Territory"), DoEPlayer->GetTerritory());
+		const float Die1 = Test.Attribute(DoEPlayer, UDoEAttributeSet::GetActionDie1Attribute());
+		TestTrue(TEXT("Every Player rolled Action Die 1"), Die1 >= 1.f && Die1 <= 6.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTurnPassesTest, "DynastyOfEras.Game.GameMode.TurnPassesAfterActionDieIsSpent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeTurnPassesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	ADoEPlayerState* Second = Test.Waiting();
+
+	TestTrue(TEXT("The first Player Grows"), Test.GrowActive().IsActivated());
+	TestTrue(TEXT("The turn passes to the second Player"), Test.Active() == Second);
+	TestEqual(TEXT("Still Lap 1"), Test.GameState->GetProgress().Lap, 1);
+	TestFalse(TEXT("The first Player's turn is closed"), Test.HasTag(First, DoE::Tags::State_Turn_Active));
+	TestTrue(TEXT("The second Player's turn is open"), Test.HasTag(Second, DoE::Tags::State_Turn_Active));
+
+	Test.GrowActive();
+	TestTrue(TEXT("Lap 2 starts with the first Player again"), Test.Active() == First);
+	TestEqual(TEXT("Lap 2"), Test.GameState->GetProgress().Lap, 2);
+
+	Test.GrowActive();
+	Test.GrowActive();
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	TestEqual(TEXT("Four turns end Round 1"), Progress.Round, 2);
+	TestEqual(TEXT("Round 2 starts in Lap 1"), Progress.Lap, 1);
+	TestTrue(TEXT("The first Player starts every Round of the Era"), Test.Active() == First);
+	TestFalse(TEXT("The new Round frees Action Die 1"), Test.HasTag(First, DoE::Tags::State_ActionDie_1_Used));
+	TestFalse(TEXT("The new Round frees Action Die 2"), Test.HasTag(First, DoE::Tags::State_ActionDie_2_Used));
+	TestEqual(TEXT("Each Player Grew twice"), Test.Attribute(Second, UDoEAttributeSet::GetPopulationAttribute()), 4.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraPassesTest, "DynastyOfEras.Game.GameMode.EraPassesAfterThreeRounds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* AncientStarter = Test.GameState->GetPlayOrder()[0];
+	Test.GameState->SetMarket({});
+
+	// Three Rounds of four turns each.
+	for (int32 Turn = 0; Turn < 12; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	TestEqual(TEXT("The Classical Era starts"), Progress.Era, EDoEEra::Classical);
+	TestEqual(TEXT("At Round 1"), Progress.Round, 1);
+	TestFalse(TEXT("The start Player moves one place along the play order"), Test.Active() == AncientStarter);
+	TestEqual(TEXT("The new Era's Market is dealt and published"), Test.GameState->GetMarketSector(1).Num(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeAcquirePublishesMarketTest, "DynastyOfEras.Game.GameMode.AcquirePublishesMarket",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeAcquirePublishesMarketTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 DieValue = FMath::RoundToInt32(Test.Attribute(Player, UDoEAttributeSet::GetActionDie1Attribute()));
+
+	FDoEActionTargetData Acquire = Test.Die(1);
+	Acquire.MarketSector = DieValue;
+	Acquire.MarketTile = TEXT("Farm");
+	TestTrue(TEXT("The active Player Acquires from the Sector of their Action Die"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).IsActivated());
+	TestEqual(TEXT("The published Sector lost the tile"), Test.GameState->GetMarketSector(DieValue).Num(), 2);
+	TestFalse(TEXT("Acquiring spent the turn"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimerTest, "DynastyOfEras.Game.GameMode.TurnTimesOutAfterActionTimeLimit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeTimerTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	// A timer set this frame starts counting on the timer manager's next tick.
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds - 1.f);
+	TestTrue(TEXT("Before the time limit the turn is still running"), Test.Active() == Player);
+
+	Test.AdvanceTimers(2.f);
+	TestFalse(TEXT("At the time limit the turn passes"), Test.Active() == Player);
+	TestEqual(TEXT("The timed-out Player Grew by default"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()), 2.f);
+	TestTrue(TEXT("The timed-out turn spent the lowest unused Action Die"), Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutGoldenAgeTest, "DynastyOfEras.Game.GameMode.TimeoutTakesGoldenAgeAsGold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeTimeoutGoldenAgeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	DoE::Rules::FActionDiceRoll Doubles;
+	Doubles[0] = 4;
+	Doubles[1] = 4;
+	Player->ApplyActionDiceRoll(Doubles);
+	const float GoldBefore = Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
+
+	Test.GameMode->HandleTurnTimeout();
+
+	TestFalse(TEXT("The Golden Age is no longer pending"), Test.HasTag(Player, DoE::Tags::State_GoldenAge_Pending));
+	TestEqual(TEXT("A Player who does not choose in time gets the Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
+		GoldBefore + 2.f);
+	TestEqual(TEXT("The default action still runs"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()), 2.f);
+	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeGameOverTest, "DynastyOfEras.Game.GameMode.LastTurnEndsGame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+
+	// 5 Eras x 3 Rounds x 2 Laps x 2 Players.
+	for (int32 Turn = 0; Turn < 60; ++Turn)
+	{
+		Test.GameMode->HandleTurnTimeout();
+	}
+
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	TestEqual(TEXT("The game is over"), Progress.Phase, EDoEGamePhase::GameOver);
+	TestNull(TEXT("Nobody is active"), Progress.ActivePlayer.Get());
+	TestEqual(TEXT("No turn is running"), Progress.TurnDeadline, 0.0);
+	TestTrue(TEXT("The winners are published"), Test.GameState->GetWinners().Num() >= 1);
+	for (APlayerState* Player : Test.GameState->PlayerArray)
+	{
+		const ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
+		TestFalse(TEXT("No turn is open"), Test.HasTag(DoEPlayer, DoE::Tags::State_Turn_Active));
+		TestEqual(TEXT("Every Player Grew in each of their 30 turns"), Test.Attribute(DoEPlayer, UDoEAttributeSet::GetPopulationAttribute()), 60.f);
+	}
+
+	Test.GameMode->HandleTurnTimeout();
+	TestEqual(TEXT("A timeout after the game changes nothing"), Progress.Phase, EDoEGamePhase::GameOver);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartNeedsPlayersTest, "DynastyOfEras.Game.GameMode.StartNeedsTwoPlayers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeStartNeedsPlayersTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(1);
+	TestFalse(TEXT("One Player cannot start a game"), Test.GameMode->StartDynastyGame());
+	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+	return true;
+}
+
+#endif

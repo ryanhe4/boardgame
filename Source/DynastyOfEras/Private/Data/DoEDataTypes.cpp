@@ -20,6 +20,21 @@ namespace
 		return Rows[0];
 	}
 
+	/** Finds the row of a rule-core value in a mapping table, for converting back to the mirror enum. */
+	template <typename RowType, int32 N, typename EnumType>
+	const RowType& FindRulesRow(const RowType (&Rows)[N], EnumType Value)
+	{
+		for (const RowType& Row : Rows)
+		{
+			if (Row.Rules == Value)
+			{
+				return Row;
+			}
+		}
+		checkNoEntry();
+		return Rows[0];
+	}
+
 	struct FTerrainRow
 	{
 		EDoETerrain Asset;
@@ -45,7 +60,8 @@ namespace
 		const FNativeGameplayTag& Tag;
 	};
 
-	const FCategoryRow& FindCategory(EDoETileCategory Category)
+	template <typename EnumType>
+	const FCategoryRow& FindCategory(EnumType Category)
 	{
 		// Function-local so the native tags are constructed before the table refers to them.
 		static const FCategoryRow Rows[] = {
@@ -55,7 +71,14 @@ namespace
 			{ EDoETileCategory::Wonder, DoE::Rules::ETileCategory::Wonder, DoE::Tags::Tile_Category_Wonder },
 			{ EDoETileCategory::GreatPerson, DoE::Rules::ETileCategory::GreatPerson, DoE::Tags::Tile_Category_GreatPerson },
 		};
-		return FindRow(Rows, Category);
+		if constexpr (std::is_same_v<EnumType, EDoETileCategory>)
+		{
+			return FindRow(Rows, Category);
+		}
+		else
+		{
+			return FindRulesRow(Rows, Category);
+		}
 	}
 
 	struct FEraRow
@@ -120,6 +143,21 @@ namespace DoE::Data
 	DoE::Rules::EEra ToRules(EDoEEra Era)
 	{
 		return FindRow(EraRows, Era).Rules;
+	}
+
+	EDoETerrain FromRules(DoE::Rules::ETerrain Terrain)
+	{
+		return FindRulesRow(TerrainRows, Terrain).Asset;
+	}
+
+	EDoETileCategory FromRules(DoE::Rules::ETileCategory Category)
+	{
+		return FindCategory(Category).Asset;
+	}
+
+	EDoEEra FromRules(DoE::Rules::EEra Era)
+	{
+		return FindRulesRow(EraRows, Era).Asset;
 	}
 
 	FGameplayTag ToTag(EDoETileCategory Category)

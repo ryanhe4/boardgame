@@ -1,10 +1,321 @@
 #include "Game/DoEGameMode.h"
 
+#include "AbilitySystemComponent.h"
+#include "Data/DoEEraDefinition.h"
+#include "Data/DoEScoringDefinition.h"
+#include "Data/DoETerritoryMapDefinition.h"
+#include "Data/DoETileDefinition.h"
+#include "DynastyOfEras.h"
+#include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEGameScoring.h"
+#include "GAS/DoEGameplayTags.h"
+
+using namespace DoE::Rules;
 
 ADoEGameMode::ADoEGameMode()
 {
 	PlayerControllerClass = ADoEPlayerController::StaticClass();
 	PlayerStateClass = ADoEPlayerState::StaticClass();
+	GameStateClass = ADoEGameState::StaticClass();
+}
+
+ADoEGameState* ADoEGameMode::GetDoEGameState() const
+{
+	return GetGameState<ADoEGameState>();
+}
+
+bool ADoEGameMode::StartDynastyGame()
+{
+	ADoEGameState* DoEGameState = GetDoEGameState();
+	if (Flow.IsSet() || DoEGameState == nullptr || TerritoryMap == nullptr || Scoring == nullptr)
+	{
+		return false;
+	}
+
+	TArray<ADoEPlayerState*> Joined;
+	for (APlayerState* Player : DoEGameState->PlayerArray)
+	{
+		ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
+		if (DoEPlayer && !DoEPlayer->IsSpectator() && !DoEPlayer->IsInactive())
+		{
+			Joined.Add(DoEPlayer);
+		}
+	}
+
+	TArray<FEraSpec> EraSpecs;
+	TMap<FName, TObjectPtr<UDoETileDefinition>> Tiles;
+	for (const UDoEEraDefinition* Era : Eras)
+	{
+		const TOptional<FEraSpec> Spec = Era ? Era->ToEraSpec() : TOptional<FEraSpec>();
+		if (!Spec.IsSet())
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: an Era definition is missing or invalid"), *GetName());
+			return false;
+		}
+		EraSpecs.Add(Spec.GetValue());
+		for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+		{
+			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
+		}
+	}
+	const TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
+	if (!Map.IsSet() || !FTerritory::CreateInitial(Map.GetValue()).IsSet())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: the Territory map is invalid"), *GetName());
+		return false;
+	}
+
+	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed);
+	if (!Started.IsSet())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players and these Eras"), *GetName(), Joined.Num());
+		return false;
+	}
+
+	Flow = MoveTemp(Started);
+	TileDefinitions = MoveTemp(Tiles);
+	ScoringRules = Scoring->ToScoringRules();
+	EraPioneers = FEraPioneers();
+	Players.Reset();
+	for (ADoEPlayerState* Player : Joined)
+	{
+		Players.Add(Player);
+		Player->SetActionHost(this);
+		Player->InitTerritory(Map.GetValue());
+		Player->OnActionActivated.AddUObject(this, &ADoEGameMode::HandleActionActivated);
+		Player->SetKeptOnDisconnect(true);
+	}
+
+	TArray<ADoEPlayerState*> PlayOrder;
+	for (const int32 Index : Flow->GetPlayOrder())
+	{
+		PlayOrder.Add(Players[Index]);
+	}
+	DoEGameState->SetPlayOrder(PlayOrder);
+	PublishMarket();
+	StartRound();
+	return true;
+}
+
+void ADoEGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	// Before Super, so the rest of the login sees the restored PlayerState.
+	RestoreDisconnectedPlayer(NewPlayer);
+	Super::PostLogin(NewPlayer);
+
+	ADoEGameState* DoEGameState = GetDoEGameState();
+	if (!Flow.IsSet() && AutoStartPlayerCount > 0 && DoEGameState && DoEGameState->PlayerArray.Num() >= AutoStartPlayerCount)
+	{
+		StartDynastyGame();
+	}
+}
+
+bool ADoEGameMode::RestoreDisconnectedPlayer(APlayerController* Controller)
+{
+	APlayerState* FreshState = Controller ? Controller->PlayerState.Get() : nullptr;
+	if (!Flow.IsSet() || Flow->IsGameOver() || FreshState == nullptr || !FreshState->GetUniqueId().IsValid())
+	{
+		return false;
+	}
+	const TObjectPtr<ADoEPlayerState>* Found = Players.FindByPredicate([FreshState](const ADoEPlayerState* Player)
+	{
+		return Player->IsInactive() && Player->GetUniqueId() == FreshState->GetUniqueId();
+	});
+	if (Found == nullptr)
+	{
+		return false;
+	}
+
+	ADoEPlayerState* Kept = *Found;
+	Controller->SetPlayerState(Kept);
+	Kept->SetOwner(Controller);
+	Kept->OnReactivated();
+	FreshState->Destroy();
+	UE_LOG(LogDynastyOfEras, Log, TEXT("%s reconnected into their game"), *Kept->GetPlayerName());
+	return true;
+}
+
+void ADoEGameMode::StartRound()
+{
+	const TArray<FActionDiceRoll> Rolls = Flow->RollActionDice();
+	for (int32 Index = 0; Index < Rolls.Num(); ++Index)
+	{
+		Players[Index]->ApplyActionDiceRoll(Rolls[Index]);
+	}
+	StartTurn();
+}
+
+void ADoEGameMode::StartTurn()
+{
+	const int32 Active = Flow->GetActivePlayer();
+	for (int32 Index = 0; Index < Players.Num(); ++Index)
+	{
+		Players[Index]->SetTurnActive(Index == Active);
+	}
+	PublishProgress();
+}
+
+void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
+{
+	if (!TryEndTurn(Player) && Flow.IsSet() && !Flow->IsGameOver() && Players.IsValidIndex(Flow->GetActivePlayer())
+		&& Players[Flow->GetActivePlayer()] == &Player)
+	{
+		// An action that spends no Action Die (a Golden Age claim or bonus action) keeps the turn and restarts its timer.
+		PublishProgress();
+	}
+}
+
+bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
+{
+	const int32 PlayerIndex = Players.IndexOfByKey(&Player);
+	if (!Flow.IsSet() || PlayerIndex == INDEX_NONE)
+	{
+		return false;
+	}
+	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, GetUsedDice(Player));
+	if (!TurnEnd.IsSet())
+	{
+		return false;
+	}
+
+	switch (TurnEnd.GetValue())
+	{
+	case ETurnEnd::NextTurn:
+		StartTurn();
+		break;
+	case ETurnEnd::NextRound:
+		StartRound();
+		break;
+	case ETurnEnd::NextEra:
+		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
+		PublishMarket();
+		StartRound();
+		break;
+	case ETurnEnd::GameOver:
+		EndGame();
+		break;
+	}
+	return true;
+}
+
+void ADoEGameMode::EndGame()
+{
+	for (ADoEPlayerState* Player : Players)
+	{
+		Player->SetTurnActive(false);
+		// Nothing is left to reconnect into.
+		Player->SetKeptOnDisconnect(false);
+	}
+	// The last Era ends with the game, so it scores like every other Era before the end-game scoring.
+	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
+	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
+	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));
+	PublishMarket();
+	PublishProgress();
+}
+
+void ADoEGameMode::HandleTurnTimeout()
+{
+	if (!Flow.IsSet() || Flow->IsGameOver())
+	{
+		return;
+	}
+	ADoEPlayerState* Player = Players[Flow->GetActivePlayer()];
+	if (Player->GetAbilitySystemComponent()->HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending))
+	{
+		FDoEActionTargetData Claim;
+		Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_ClaimGoldenAge, Claim.MakeHandle());
+	}
+
+	const TOptional<int32> TimeoutDie = Flow->GetTimeoutDie(GetUsedDice(*Player));
+	if (!TimeoutDie.IsSet())
+	{
+		return;
+	}
+	FDoEActionTargetData Grow;
+	Grow.ActionDie = TimeoutDie.GetValue();
+	if (!Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).IsActivated())
+	{
+		// The default action must never stall the game: without a Grow Ability the turn still spends its Action Die.
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not Grow; spending Action Die %d without an action"),
+			*Player->GetPlayerName(), TimeoutDie.GetValue());
+		Player->MarkActionDieUsed(TimeoutDie.GetValue());
+		TryEndTurn(*Player);
+	}
+}
+
+FUsedActionDice ADoEGameMode::GetUsedDice(const ADoEPlayerState& Player)
+{
+	const UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
+	return FUsedActionDice(Asc.HasMatchingGameplayTag(DoE::Tags::State_ActionDie_1_Used), Asc.HasMatchingGameplayTag(DoE::Tags::State_ActionDie_2_Used));
+}
+
+void ADoEGameMode::PublishProgress()
+{
+	ADoEGameState* DoEGameState = GetDoEGameState();
+	FDoEGameProgress Progress;
+	Progress.Phase = Flow->IsGameOver() ? EDoEGamePhase::GameOver : EDoEGamePhase::InProgress;
+	Progress.Era = DoE::Data::FromRules(Flow->GetEra());
+	Progress.Round = Flow->GetRound();
+	Progress.Lap = Flow->GetLap();
+	const int32 Active = Flow->GetActivePlayer();
+	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
+	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
+
+	FTimerManager& Timers = GetWorldTimerManager();
+	if (Progress.ActivePlayer)
+	{
+		Timers.SetTimer(TurnTimer, this, &ADoEGameMode::HandleTurnTimeout, ActionTimeLimitSeconds, false);
+	}
+	else
+	{
+		Timers.ClearTimer(TurnTimer);
+	}
+	DoEGameState->SetProgress(Progress);
+}
+
+void ADoEGameMode::PublishMarket()
+{
+	TArray<FDoEMarketSector> Market;
+	for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+	{
+		Market.Add(FDoEMarketSector{ TArray<FName>(Flow->GetMarketSector(Sector)) });
+	}
+	GetDoEGameState()->SetMarket(Market);
+}
+
+TConstArrayView<FName> ADoEGameMode::GetMarketSector(int32 Sector) const
+{
+	return Flow.IsSet() ? Flow->GetMarketSector(Sector) : TConstArrayView<FName>();
+}
+
+bool ADoEGameMode::TakeMarketTile(int32 Sector, FName TileId)
+{
+	if (!Flow.IsSet() || !Flow->TakeMarketTile(Sector, TileId))
+	{
+		return false;
+	}
+	PublishMarket();
+	return true;
+}
+
+const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const
+{
+	const TObjectPtr<UDoETileDefinition>* Found = TileDefinitions.Find(TileId);
+	return Found ? Found->Get() : nullptr;
+}
+
+EEra ADoEGameMode::GetEra() const
+{
+	return Flow.IsSet() ? Flow->GetEra() : EEra::Ancient;
+}
+
+int32 ADoEGameMode::RecordCityCompletion(int32 PlayerId)
+{
+	return EraPioneers.RecordCityCompletion(GetEra(), PlayerId, ScoringRules);
 }

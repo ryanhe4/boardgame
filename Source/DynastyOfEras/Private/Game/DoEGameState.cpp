@@ -1,0 +1,90 @@
+#include "Game/DoEGameState.h"
+
+#include "Game/DoEPlayerState.h"
+#include "Net/UnrealNetwork.h"
+#include "Rules/DoEGameFlow.h"
+
+ADoEGameState::ADoEGameState()
+{
+	Market.SetNum(DoE::Rules::FGameFlow::NumMarketSectors);
+}
+
+void ADoEGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ADoEGameState, Progress);
+	DOREPLIFETIME(ADoEGameState, PlayOrder);
+	DOREPLIFETIME(ADoEGameState, Winners);
+	DOREPLIFETIME(ADoEGameState, Market);
+}
+
+TArray<FName> ADoEGameState::GetMarketSector(int32 Sector) const
+{
+	return Market.IsValidIndex(Sector - 1) ? Market[Sector - 1].Tiles : TArray<FName>();
+}
+
+float ADoEGameState::GetTurnSecondsRemaining() const
+{
+	if (Progress.TurnDeadline <= 0.0)
+	{
+		return 0.f;
+	}
+	return static_cast<float>(FMath::Max(0.0, Progress.TurnDeadline - GetServerWorldTimeSeconds()));
+}
+
+void ADoEGameState::SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder)
+{
+	PlayOrder = InPlayOrder;
+	ForceNetUpdate();
+}
+
+void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress)
+{
+	const FDoEGameProgress OldProgress = Progress;
+	Progress = InProgress;
+	ForceNetUpdate();
+	// The listen server's own player gets no OnRep, so the server fires the events itself.
+	NotifyProgressChanged(OldProgress);
+}
+
+void ADoEGameState::SetMarket(const TArray<FDoEMarketSector>& InMarket)
+{
+	Market = InMarket;
+	ForceNetUpdate();
+	OnMarketChanged.Broadcast();
+}
+
+void ADoEGameState::SetWinners(const TArray<ADoEPlayerState*>& InWinners)
+{
+	Winners = InWinners;
+	ForceNetUpdate();
+}
+
+void ADoEGameState::OnRep_Progress(const FDoEGameProgress& OldProgress)
+{
+	NotifyProgressChanged(OldProgress);
+}
+
+void ADoEGameState::OnRep_Market()
+{
+	OnMarketChanged.Broadcast();
+}
+
+void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress)
+{
+	const bool bStarted = OldProgress.Phase != EDoEGamePhase::InProgress && Progress.Phase == EDoEGamePhase::InProgress;
+	if (Progress.Phase == EDoEGamePhase::InProgress && (bStarted || OldProgress.Era != Progress.Era))
+	{
+		OnEraStarted.Broadcast(Progress.Era);
+	}
+	if (Progress.Phase == EDoEGamePhase::InProgress && Progress.ActivePlayer
+		&& (bStarted || OldProgress.ActivePlayer != Progress.ActivePlayer || OldProgress.Round != Progress.Round
+			|| OldProgress.Lap != Progress.Lap || OldProgress.TurnDeadline != Progress.TurnDeadline))
+	{
+		OnTurnStarted.Broadcast(Progress.ActivePlayer);
+	}
+	if (OldProgress.Phase != EDoEGamePhase::GameOver && Progress.Phase == EDoEGamePhase::GameOver)
+	{
+		OnGameOver.Broadcast();
+	}
+}

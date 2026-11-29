@@ -4,6 +4,7 @@
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/PlayerState.h"
+#include "Game/DoEReplicatedTypes.h"
 #include "GAS/DoEActionHost.h"
 #include "Rules/DoEActions.h"
 #include "DoEPlayerState.generated.h"
@@ -78,6 +79,11 @@ struct FDoEActionResult
 	bool IsActivated() const { return Rejection == EDoEActionRejection::None; }
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerBoardChanged, ADoEPlayerState*, Player);
+
+/** Fired on the server after an action Ability carried out an action: the acting Player and the action's event tag. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/);
+
 /**
  * PlayerState C++ base (ADR-0004). Owns the Player's AbilitySystemComponent;
  * Owner and Avatar are both this PlayerState (the Leader pawn is never the Avatar).
@@ -92,6 +98,11 @@ public:
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
+	/** Keeps this PlayerState as inactive while SetKeptOnDisconnect is set; otherwise destroys it as usual. */
+	virtual void OnDeactivated() override;
+	/** Brings a kept PlayerState back into play under its new controller. */
+	virtual void OnReactivated() override;
+
 	/**
 	 * The server action entry point: the single way an action reaches GAS, for the
 	 * PlayerController Server RPC and for AI players alike. Rejects tags outside
@@ -102,6 +113,9 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Action")
 	FDoEActionResult HandleActionOnServer(FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData = FGameplayAbilityTargetDataHandle());
+
+	/** Fires after HandleActionOnServer carried out an action, so the GameMode can end the turn. Server only. */
+	FDoEOnActionActivated OnActionActivated;
 
 	/** Whether the action described by Result activated an Ability. */
 	UFUNCTION(BlueprintPure, Category = "Action")
@@ -141,23 +155,56 @@ public:
 
 	/** Creates this Player's starting Territory, Capital at the center. Returns false, changing nothing, if the map is not a valid Territory map. */
 	bool InitTerritory(const DoE::Rules::FTerritoryMap& Map);
-	/** This Player's Territory; null until InitTerritory. Server-side state: replication is #9. */
+	/**
+	 * This Player's Territory; null until InitTerritory. On clients it is rebuilt from the replicated
+	 * GetTerritoryState, so the same rules (such as FindBuildableHexes) work there.
+	 */
 	const DoE::Rules::FTerritory* GetTerritory() const { return Territory.GetPtrOrNull(); }
+	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
 	DoE::Rules::FTerritory* GetMutableTerritory() { return Territory.GetPtrOrNull(); }
 
-	/** This Player's Holding Area. Server-side state: replication is #9. */
+	/** This Player's Holding Area; on clients, rebuilt from the replicated slots. */
 	const DoE::Rules::FHoldingArea& GetHoldingArea() const { return HoldingArea; }
+	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
+
+	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
+
+	/** The replicated Holding Area: the tile id in slot 1 to 3 at index 0 to 2, None for an empty slot. */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	const TArray<FName>& GetHoldingAreaSlots() const { return HoldingAreaSlots; }
+
+	/**
+	 * While set (the GameMode sets it for a game in progress), a disconnect keeps this PlayerState as inactive
+	 * instead of destroying it, so the Player can reconnect into it. Server only.
+	 */
+	void SetKeptOnDisconnect(bool bKeep) { bKeptOnDisconnect = bKeep; }
+
+	/** Republishes the Territory and Holding Area for replication after a server-side change. Server only. */
+	void PublishBoard();
+
+	/** The Territory changed: fires on the server when published and on clients when it arrives. */
+	UPROPERTY(BlueprintAssignable, Category = "Territory")
+	FDoEOnPlayerBoardChanged OnTerritoryChanged;
+
+	/** The Holding Area changed: fires on the server when published and on clients when it arrives. */
+	UPROPERTY(BlueprintAssignable, Category = "Territory")
+	FDoEOnPlayerBoardChanged OnHoldingAreaChanged;
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Called by an action Ability that refuses the action it was triggered for, so the entry point can report why. */
 	void RejectCurrentAction(EDoEActionRejection Rejection) { CurrentActionRejection = Rejection; }
 
-	/** Action Abilities granted to this Player when it begins play on the server. */
+	/** Action Abilities granted to this Player when it begins play on the server. By default the five C++ actions. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Action")
 	TArray<TSubclassOf<UDoEActionAbility>> ActionAbilities;
 
 protected:
 	virtual void PostInitializeComponents() override;
+
 	virtual void BeginPlay() override;
 
 private:
@@ -170,8 +217,22 @@ private:
 	UPROPERTY()
 	TScriptInterface<IDoEActionHost> ActionHost;
 
+	UFUNCTION()
+	void OnRep_TerritoryState();
+
+	UFUNCTION()
+	void OnRep_HoldingAreaSlots();
+
 	TOptional<DoE::Rules::FTerritory> Territory;
 	DoE::Rules::FHoldingArea HoldingArea;
+
+	UPROPERTY(ReplicatedUsing = OnRep_TerritoryState)
+	FDoETerritoryState TerritoryState;
+
+	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
+	TArray<FName> HoldingAreaSlots;
+
+	bool bKeptOnDisconnect = false;
 
 	/** The refusal an action Ability reported while HandleActionOnServer dispatched the current action. */
 	TOptional<EDoEActionRejection> CurrentActionRejection;

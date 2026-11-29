@@ -2,14 +2,123 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "GameplayTagContainer.h"
+#include "GAS/DoEActionHost.h"
+#include "Rules/DoEGameFlow.h"
+#include "Rules/DoEScoring.h"
 #include "DoEGameMode.generated.h"
 
-/** GameMode C++ base: uses the project PlayerController and PlayerState. Turn flow (#6) is added here later. */
+class ADoEGameState;
+class ADoEPlayerState;
+class UDoEEraDefinition;
+class UDoEScoringDefinition;
+class UDoETerritoryMapDefinition;
+class UDoETileDefinition;
+
+/**
+ * GameMode C++ base (ADR-0001, ADR-0004): the server-only owner of one game. It runs the Era, Round and turn
+ * flow from the pure FGameFlow, opens each Player's turn with State.Turn.Active, ends a turn once the active
+ * Player has spent their Action Die for the Lap, and publishes every change to the ADoEGameState for clients.
+ * It is also the action host (IDoEActionHost) the action Abilities read the Market and tile definitions from.
+ */
 UCLASS(Blueprintable)
-class DYNASTYOFERAS_API ADoEGameMode : public AGameModeBase
+class DYNASTYOFERAS_API ADoEGameMode : public AGameModeBase, public IDoEActionHost
 {
 	GENERATED_BODY()
 
 public:
 	ADoEGameMode();
+
+	/**
+	 * Starts a game with the Players present (2 to 4, not spectating): random play order, the Ancient Era's Market,
+	 * a Territory for every Player and the first Round's roll. Returns false, changing nothing, if a game was
+	 * already started, the Player count is wrong or the content below is missing or invalid.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Game")
+	bool StartDynastyGame();
+
+	/**
+	 * Takes the default action for the active Player when their action time runs out: a pending Golden Age is taken
+	 * as Gold, then they Grow with their lowest unused Action Die (FGameFlow::GetTimeoutDie), which ends the turn.
+	 * The turn timer calls it; does nothing outside a game in progress.
+	 */
+	void HandleTurnTimeout();
+
+	/**
+	 * Gives a newly joined controller back the PlayerState its Player left behind when they disconnected during
+	 * the game, matched by unique net id (the Steam ID). The controller's fresh PlayerState is destroyed. Returns
+	 * false, changing nothing, if no inactive Player of this game has that id. Called from PostLogin.
+	 */
+	bool RestoreDisconnectedPlayer(APlayerController* Controller);
+
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+
+	/**
+	 * Starts the game on its own once this many Players have joined; 0 never does. A stand-in for the lobby (#10),
+	 * for PIE and playtests.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 0, ClampMax = 4))
+	int32 AutoStartPlayerCount = 0;
+
+	/** The five Era definitions, Ancient first. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TArray<TObjectPtr<UDoEEraDefinition>> Eras;
+
+	/** The Territory map every Player starts from. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoETerritoryMapDefinition> TerritoryMap;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoEScoringDefinition> Scoring;
+
+	/** Seconds the active Player has for each action, on the server's clock, before the default action is taken for them. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
+	float ActionTimeLimitSeconds = 30.f;
+
+	/** Seeds play order, Action Die rolls and Market shuffles; 0 picks a random seed per game. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game")
+	int32 Seed = 0;
+
+	// IDoEActionHost
+	virtual TConstArrayView<FName> GetMarketSector(int32 Sector) const override;
+	virtual bool TakeMarketTile(int32 Sector, FName TileId) override;
+	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
+	virtual DoE::Rules::EEra GetEra() const override;
+	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
+	virtual int32 RecordCityCompletion(int32 PlayerId) override;
+
+private:
+	ADoEGameState* GetDoEGameState() const;
+
+	/** Rolls every Player's Action Dice for a new Round and starts its first turn. */
+	void StartRound();
+	/** Gives State.Turn.Active to the active Player only and publishes the turn. */
+	void StartTurn();
+
+	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
+	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
+	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
+	bool TryEndTurn(ADoEPlayerState& Player);
+	/** Applies the Era end and end-game scoring and publishes the winners. */
+	void EndGame();
+
+	static DoE::Rules::FUsedActionDice GetUsedDice(const ADoEPlayerState& Player);
+
+	/** Publishes the turn and restarts the action timer for it (or clears the timer once the game is over). */
+	void PublishProgress();
+	void PublishMarket();
+
+	FTimerHandle TurnTimer;
+
+	TOptional<DoE::Rules::FGameFlow> Flow;
+
+	/** The Players by FGameFlow Player index. */
+	UPROPERTY()
+	TArray<TObjectPtr<ADoEPlayerState>> Players;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UDoETileDefinition>> TileDefinitions;
+
+	DoE::Rules::FScoringRules ScoringRules;
+	DoE::Rules::FEraPioneers EraPioneers;
 };

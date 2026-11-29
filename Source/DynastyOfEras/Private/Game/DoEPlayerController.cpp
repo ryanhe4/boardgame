@@ -15,4 +15,14 @@ void ADoEPlayerController::ServerRequestAction_Implementation(FGameplayTag Event
 	const FDoEActionResult Result = DoEPlayerState->HandleActionOnServer(EventTag, TargetData);
 	UE_LOG(LogDynastyOfEras, Log, TEXT("%s requested %s: %s"), *DoEPlayerState->GetPlayerName(), *EventTag.ToString(),
 		Result.IsActivated() ? TEXT("activated") : *UEnum::GetValueAsString(Result.Rejection));
+	if (!Result.IsActivated())
+	{
+		ClientActionRejected(EventTag, Result.Rejection);
+	}
+}
+
+void ADoEPlayerController::ClientActionRejected_Implementation(FGameplayTag EventTag, EDoEActionRejection Rejection)
+{
+	LastActionRejection = Rejection;
+	OnActionRejected.Broadcast(EventTag, Rejection);
 }

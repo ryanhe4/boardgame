@@ -1,11 +1,13 @@
 #include "Game/DoEPlayerState.h"
 
 #include "AbilitySystemComponent.h"
+#include "GAS/DoEActionAbilities.h"
 #include "GAS/DoEActionAbility.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Net/UnrealNetwork.h"
 
 ADoEPlayerState::ADoEPlayerState()
 {
@@ -18,9 +20,22 @@ ADoEPlayerState::ADoEPlayerState()
 
 	AttributeSet = CreateDefaultSubobject<UDoEAttributeSet>(TEXT("AttributeSet"));
 
+	ActionAbilities = { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass() };
+
+	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
+
 	// Turn-based: state changes rarely, and the action and turn paths below call ForceNetUpdate, so a
 	// modest rate only bounds the delay of changes made elsewhere.
 	SetNetUpdateFrequency(10.f);
+}
+
+void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// Territories and Holding Areas are public information, like resources.
+	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
+	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const
@@ -32,6 +47,28 @@ void ADoEPlayerState::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+}
+
+void ADoEPlayerState::OnDeactivated()
+{
+	if (!bKeptOnDisconnect || !HasAuthority())
+	{
+		Super::OnDeactivated();
+		return;
+	}
+	// Keep the whole Player (attributes, tags, Territory, Holding Area) for a reconnect; the turn flow carries on
+	// without them through the turn timeout.
+	SetIsInactive(true);
+	SetOwner(nullptr);
+	ForceNetUpdate();
+}
+
+void ADoEPlayerState::OnReactivated()
+{
+	Super::OnReactivated();
+	SetIsInactive(false);
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+	ForceNetUpdate();
 }
 
 void ADoEPlayerState::BeginPlay()
@@ -88,7 +125,8 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	}
 	else if (NumActivated > 0)
 	{
-		ForceNetUpdate();
+		PublishBoard();
+		OnActionActivated.Broadcast(*this, EventTag);
 	}
 	else
 	{
@@ -145,7 +183,37 @@ bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
 		return false;
 	}
 	Territory = MoveTemp(Created);
+	PublishBoard();
 	return true;
+}
+
+void ADoEPlayerState::PublishBoard()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
+	for (int32 Slot = 1; Slot <= DoE::Rules::FHoldingArea::NumSlots; ++Slot)
+	{
+		HoldingAreaSlots[Slot - 1] = HoldingArea.GetSlot(Slot);
+	}
+	ForceNetUpdate();
+	// The listen server's own player gets no OnRep, so the server fires the events itself.
+	OnTerritoryChanged.Broadcast(this);
+	OnHoldingAreaChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_TerritoryState()
+{
+	Territory = TerritoryState.ToRules();
+	OnTerritoryChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_HoldingAreaSlots()
+{
+	HoldingArea = DoE::Rules::FHoldingArea::FromSlots(HoldingAreaSlots);
+	OnHoldingAreaChanged.Broadcast(this);
 }
 
 void ADoEPlayerState::SetStateTag(const FGameplayTag& Tag, bool bPresent)
