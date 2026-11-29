@@ -15,8 +15,9 @@ class UTexture2D;
 /**
  * One tile type, as content (ADR-0002, ADR-0004). A new tile is a new asset of this class:
  * placement effects are GameplayEffect classes (C++ or Blueprint), so adding a tile needs no C++ change.
+ * The asset name is the tile's id, so tile asset names must be unique across /Game/Data/Tiles.
  */
-UCLASS(BlueprintType, Blueprintable)
+UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoETileDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
@@ -67,7 +68,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))
 	FGameplayTagContainer TraitTags;
 
-	/** GameplayEffects applied to the Building Player when this tile is Built (placement effect). */
+	/** GameplayEffects applied to the Player who Builds this tile is Built (placement effect). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS")
 	TArray<TSubclassOf<UGameplayEffect>> OnBuildEffects;
 

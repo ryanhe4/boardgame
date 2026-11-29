@@ -26,7 +26,7 @@ struct DYNASTYOFERAS_API FDoEMapHex
  * The Territory map every Player starts from, as content (ADR-0002): the Terrain of each hex.
  * The Capital is not set here; the rule core always puts it at the center.
  */
-UCLASS(BlueprintType, Blueprintable)
+UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoETerritoryMapDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()

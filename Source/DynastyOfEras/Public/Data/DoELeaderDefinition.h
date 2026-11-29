@@ -8,7 +8,7 @@ class UAnimInstance;
 class USkeletalMesh;
 
 /** A Leader's look, as content (ADR-0002). Presentation only: no rule reads it. */
-UCLASS(BlueprintType, Blueprintable)
+UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoELeaderDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()

@@ -6,8 +6,7 @@
 
 /**
  * Editor-facing mirrors of rule-core types, for content DataAssets (ADR-0002).
- * The rule core stays free of UObjects, so DataAssets use these and convert.
- * Enumerator order must match the rule-core enums.
+ * The rule core stays free of UObjects, so DataAssets use these and convert with DoE::Data::ToRules.
  */
 
 /** The land type of a Territory hex. Mirrors DoE::Rules::ETerrain. */

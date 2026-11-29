@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
-#include "Rules/DoETileSpec.h"
+#include "Rules/DoEEraSpec.h"
 #include "DoEEraDefinition.generated.h"
 
 class UDoETileDefinition;
@@ -21,7 +21,7 @@ struct DYNASTYOFERAS_API FDoEEraMarketEntry
 };
 
 /** One Era, as content (ADR-0002): its place in the Era order and the tiles it brings to the Market. */
-UCLASS(BlueprintType, Blueprintable)
+UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoEEraDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
@@ -35,7 +35,7 @@ public:
 	TOptional<DoE::Rules::FEraSpec> ToEraSpec() const;
 
 	/** Position in the fixed Era order: Ancient is 0, Industrial is 4. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era", meta = (ClampMin = 0))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era", meta = (ClampMin = 0, ClampMax = 4))
 	int32 Order = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")

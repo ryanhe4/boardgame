@@ -36,10 +36,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMapDefinitionCreatesTerritoryTest, "DynastyOfEras.Data.TerritoryMapDefinition.CreatesTerritory",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryMapDefinitionCreatesTerritoryTest, "DynastyOfEras.Data.TerritoryMapDefinition.CreatesTerritory",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEMapDefinitionCreatesTerritoryTest::RunTest(const FString& Parameters)
+bool FDoETerritoryMapDefinitionCreatesTerritoryTest::RunTest(const FString& Parameters)
 {
 	const TOptional<FTerritoryMap> Map = MakeMapAsset()->ToTerritoryMap();
 	if (!TestTrue(TEXT("A full map asset converts"), Map.IsSet()))
@@ -58,10 +58,10 @@ bool FDoEMapDefinitionCreatesTerritoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMapDefinitionRejectsDuplicateTest, "DynastyOfEras.Data.TerritoryMapDefinition.RejectsDuplicateHex",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryMapDefinitionRejectsDuplicateTest, "DynastyOfEras.Data.TerritoryMapDefinition.RejectsDuplicateHex",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEMapDefinitionRejectsDuplicateTest::RunTest(const FString& Parameters)
+bool FDoETerritoryMapDefinitionRejectsDuplicateTest::RunTest(const FString& Parameters)
 {
 	// Replace one hex with a second entry for another: still 37 entries, but (0,3) is missing and (1,0) appears twice.
 	UDoETerritoryMapDefinition* Asset = MakeMapAsset();
