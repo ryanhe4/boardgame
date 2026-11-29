@@ -17,4 +17,8 @@ namespace DoETags
 
 	/** Owned by a Player's ASC while it is that Player's turn. Action Abilities require it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Turn_Active);
+
+	/** Owned by a Player's ASC once that Action Die has paid for an action this turn. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_1_Used);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_2_Used);
 }
