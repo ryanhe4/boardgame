@@ -15,7 +15,10 @@ namespace DoE::Rules
 		Mountain,
 	};
 
-	/** The kind of tile placed on a Territory hex. */
+	/**
+	 * The kind of a tile type. Every tile in the game has one, including a Great Person, which is
+	 * one-use; whether it can be Built onto a Territory hex is a Build rule (#7), not decided here.
+	 */
 	enum class ETileCategory : uint8
 	{
 		Settlement,
