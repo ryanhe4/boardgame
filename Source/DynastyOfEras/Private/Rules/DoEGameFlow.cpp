@@ -45,9 +45,7 @@ namespace DoE::Rules
 			Flow.PlayOrder.Add(Player);
 		}
 		Shuffle(Flow.PlayOrder, Flow.Random);
-		Flow.ActionDice.SetNum(NumPlayers);
 		Flow.DealMarket();
-		Flow.RollActionDice();
 		return Flow;
 	}
 
@@ -61,49 +59,53 @@ namespace DoE::Rules
 		return PlayOrder[(EraIndex + TurnIndex) % NumPlayers()];
 	}
 
-	TOptional<int32> FGameFlow::GetDieValue(int32 Player, int32 DieIndex) const
+	TArray<FActionDiceRoll> FGameFlow::RollActionDice()
 	{
-		if (!ActionDice.IsValidIndex(Player) || !IsValidDie(DieIndex))
+		TArray<FActionDiceRoll> Roll;
+		if (bGameOver)
+		{
+			return Roll;
+		}
+		// Every Player rolls at once; Player order only fixes how the stream is consumed.
+		Roll.SetNum(NumPlayers());
+		for (FActionDiceRoll& PlayerRoll : Roll)
+		{
+			for (int32& Value : PlayerRoll)
+			{
+				Value = Random.RandRange(ActionDieMin, ActionDieMax);
+			}
+		}
+		return Roll;
+	}
+
+	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
+	{
+		// One die per turn: by the end of Lap N the Player has spent N dice.
+		if (bGameOver || Player != GetActivePlayer() || UsedDice.NumUsed() != GetLap())
 		{
 			return {};
 		}
-		return ActionDice[Player].Values[DieIndex - 1];
-	}
-
-	bool FGameFlow::IsDieUsed(int32 Player, int32 DieIndex) const
-	{
-		return ActionDice.IsValidIndex(Player) && IsValidDie(DieIndex) && ActionDice[Player].bUsed[DieIndex - 1];
-	}
-
-	bool FGameFlow::UseDie(int32 Player, int32 DieIndex)
-	{
-		// The active Player is always a valid index, or INDEX_NONE once the game is over.
-		if (Player == INDEX_NONE || Player != GetActivePlayer() || !IsValidDie(DieIndex) || IsDieUsed(Player, DieIndex))
-		{
-			return false;
-		}
-		ActionDice[Player].bUsed[DieIndex - 1] = true;
 
 		if (++TurnIndex < ActionDicePerPlayer * NumPlayers())
 		{
-			return true;
+			return ETurnEnd::NextTurn;
 		}
 		TurnIndex = 0;
-		if (++RoundIndex == RoundsPerEra)
+		if (++RoundIndex < RoundsPerEra)
 		{
-			RoundIndex = 0;
-			if (++EraIndex == NumEras)
-			{
-				EraIndex = NumEras - 1;
-				RoundIndex = RoundsPerEra - 1;
-				bGameOver = true;
-				DiscardMarket();
-				return true;
-			}
-			DealMarket();
+			return ETurnEnd::NextRound;
 		}
-		RollActionDice();
-		return true;
+		RoundIndex = 0;
+		if (++EraIndex < NumEras)
+		{
+			DealMarket();
+			return ETurnEnd::NextEra;
+		}
+		EraIndex = NumEras - 1;
+		RoundIndex = RoundsPerEra - 1;
+		bGameOver = true;
+		DiscardMarket();
+		return ETurnEnd::GameOver;
 	}
 
 	TConstArrayView<FName> FGameFlow::GetMarketSector(int32 Sector) const
@@ -115,17 +117,15 @@ namespace DoE::Rules
 		return Market[Sector - 1];
 	}
 
-	TOptional<int32> FGameFlow::GetTimeoutDie() const
+	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
 	{
-		const int32 Player = GetActivePlayer();
-		for (int32 Die = 1; Player != INDEX_NONE && Die <= ActionDicePerPlayer; ++Die)
+		for (int32 Die = 1; !bGameOver && Die <= ActionDicePerPlayer; ++Die)
 		{
-			if (!IsDieUsed(Player, Die))
+			if (!UsedDice.IsUsed(Die))
 			{
 				return Die;
 			}
 		}
-		// The active Player always holds an unused die: one is spent per lap, one lap per die.
 		return {};
 	}
 
@@ -159,19 +159,6 @@ namespace DoE::Rules
 		for (TArray<FName>& Sector : Market)
 		{
 			Sector.Reset();
-		}
-	}
-
-	void FGameFlow::RollActionDice()
-	{
-		// Every Player rolls at once; Player order only fixes how the stream is consumed.
-		for (FPlayerActionDice& PlayerDice : ActionDice)
-		{
-			for (int32 Die = 0; Die < ActionDicePerPlayer; ++Die)
-			{
-				PlayerDice.Values[Die] = Random.RandRange(ActionDieMin, ActionDieMax);
-				PlayerDice.bUsed[Die] = false;
-			}
 		}
 	}
 }

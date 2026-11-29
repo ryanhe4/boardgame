@@ -7,7 +7,7 @@ We use the Gameplay Ability System (GAS) for the core game flow, because learnin
 
 Action requests: the client calls one PlayerController Server RPC with an event tag (`Event.Action.*`) and a custom `FDoEActionTargetData`. The server builds the `FGameplayEventData` itself (it never trusts client-sent identity fields) and calls `HandleGameplayEvent` on that Player's ASC. Each action Ability triggers on its event tag. An AI player enters at the server step. We need this RPC because GAS does not forward client-side gameplay events to `ServerOnly` abilities: client `HandleGameplayEvent` fails the authority check, and remote activation sends no event data (`AbilitySystemComponent_Abilities.cpp`, UE 5.8).
 
-Turn, round and **Era** flow is a GameMode state machine, not an Ability. It opens and closes action Abilities by granting `State.Turn.Active` (their `ActivationRequiredTags`). Used dice are marked with `State.ActionDie.<n>.Used`.
+Turn, round and **Era** flow is a GameMode state machine, not an Ability. It opens and closes action Abilities by granting `State.Turn.Active` (their `ActivationRequiredTags`). Used dice are marked with `State.ActionDie.<n>.Used`. The GameMode's decisions come from the pure `FGameFlow` (`Rules/DoEGameFlow.h`, #6), which keeps no Action Die state of its own: it rolls values from its seeded stream for the GameMode to set on the `ActionDie1/2` attributes, and takes each Player's Used tags as input when a turn ends (every turn spends exactly one Action Die) or times out.
 
 ## Considered Options
 

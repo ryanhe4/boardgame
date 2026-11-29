@@ -20,6 +20,18 @@ namespace
 		}
 		return Eras;
 	}
+
+	/** The Used Action Dice a Player reports at the end of a turn in the given lap: one die spent per lap, die 1 first. */
+	FUsedActionDice UsedAfterLap(int32 Lap)
+	{
+		return FUsedActionDice(true, Lap >= 2);
+	}
+
+	/** Ends the active Player's turn as if they spent one Action Die on it. */
+	TOptional<ETurnEnd> PlayTurn(FGameFlow& Flow)
+	{
+		return Flow.EndTurn(Flow.GetActivePlayer(), UsedAfterLap(Flow.GetLap()));
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowStartTest, "DynastyOfEras.Rules.GameFlow.Start",
@@ -29,12 +41,12 @@ bool FDoEGameFlowStartTest::RunTest(const FString& Parameters)
 {
 	for (int32 NumPlayers = 2; NumPlayers <= 4; ++NumPlayers)
 	{
-		const TOptional<FGameFlow> Started = FGameFlow::Start(NumPlayers, MakeEras(), 7);
+		TOptional<FGameFlow> Started = FGameFlow::Start(NumPlayers, MakeEras(), 7);
 		if (!TestTrue(FString::Printf(TEXT("%d Players can start a game"), NumPlayers), Started.IsSet()))
 		{
 			continue;
 		}
-		const FGameFlow& Flow = Started.GetValue();
+		FGameFlow& Flow = Started.GetValue();
 
 		TestEqual(TEXT("The game starts in the Ancient Era"), Flow.GetEra(), EEra::Ancient);
 		TestEqual(TEXT("The game starts in round 1"), Flow.GetRound(), 1);
@@ -51,13 +63,13 @@ bool FDoEGameFlowStartTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("The play order holds every Player once"), SortedOrder, AllPlayers);
 		TestEqual(TEXT("The first in play order starts"), Flow.GetActivePlayer(), Flow.GetPlayOrder()[0]);
 
-		for (int32 Player = 0; Player < NumPlayers; ++Player)
+		const TArray<FActionDiceRoll> Roll = Flow.RollActionDice();
+		TestEqual(TEXT("A roll holds one pair of Action Dice per Player"), Roll.Num(), NumPlayers);
+		for (const FActionDiceRoll& PlayerRoll : Roll)
 		{
-			for (int32 Die = 1; Die <= 2; ++Die)
+			for (int32 Value : PlayerRoll)
 			{
-				const TOptional<int32> Value = Flow.GetDieValue(Player, Die);
-				TestTrue(TEXT("Every Player has rolled both Action Dice"), Value.IsSet() && *Value >= 1 && *Value <= 6);
-				TestFalse(TEXT("No Action Die is used yet"), Flow.IsDieUsed(Player, Die));
+				TestTrue(TEXT("Every Action Die lands on a face"), Value >= ActionDieMin && Value <= ActionDieMax);
 			}
 		}
 	}
@@ -89,37 +101,36 @@ bool FDoEGameFlowTurnsTest::RunTest(const FString& Parameters)
 {
 	FGameFlow Flow = FGameFlow::Start(3, MakeEras(), 7).GetValue();
 	const TArray<int32> Order = Flow.GetPlayOrder();
+	const FUsedActionDice None(false, false);
+	const FUsedActionDice Die1(true, false);
+	const FUsedActionDice Die2(false, true);
+	const FUsedActionDice Both(true, true);
 
-	TestFalse(TEXT("A Player cannot act off-turn"), Flow.UseDie(Order[1], 1));
-	TestFalse(TEXT("There is no Action Die 3"), Flow.UseDie(Order[0], 3));
-	TestEqual(TEXT("A rejected die changes nothing"), Flow.GetActivePlayer(), Order[0]);
+	TestFalse(TEXT("A Player cannot end someone else's turn"), Flow.EndTurn(Order[1], Die1).IsSet());
+	TestFalse(TEXT("A turn cannot end before an Action Die is spent"), Flow.EndTurn(Order[0], None).IsSet());
+	TestFalse(TEXT("A turn spends only one Action Die"), Flow.EndTurn(Order[0], Both).IsSet());
+	TestEqual(TEXT("A rejected turn end changes nothing"), Flow.GetActivePlayer(), Order[0]);
 
-	// Lap 1: each Player in play order uses one die.
-	TestTrue(TEXT("The first Player uses die 1"), Flow.UseDie(Order[0], 1));
-	TestTrue(TEXT("Die 1 is used"), Flow.IsDieUsed(Order[0], 1));
+	// Lap 1: each Player in play order spends one die.
+	TestEqual(TEXT("The first Player ends a turn having spent die 1"), Flow.EndTurn(Order[0], Die1), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 	TestEqual(TEXT("The turn passes to the next Player"), Flow.GetActivePlayer(), Order[1]);
-	TestTrue(TEXT("The second Player uses die 2"), Flow.UseDie(Order[1], 2));
-	TestTrue(TEXT("The third Player uses die 1"), Flow.UseDie(Order[2], 1));
+	TestEqual(TEXT("The second Player may spend die 2 first"), Flow.EndTurn(Order[1], Die2), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
+	TestEqual(TEXT("The third Player ends lap 1"), Flow.EndTurn(Order[2], Die1), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 
-	// Lap 2: the same order again, each with the remaining die.
+	// Lap 2: the same order again, each spending the remaining die.
 	TestEqual(TEXT("Lap 2 follows lap 1"), Flow.GetLap(), 2);
 	TestEqual(TEXT("Lap 2 starts with the same Player"), Flow.GetActivePlayer(), Order[0]);
-	TestFalse(TEXT("A used die cannot be used again"), Flow.UseDie(Order[0], 1));
-	TestTrue(TEXT("The first Player uses the remaining die"), Flow.UseDie(Order[0], 2));
-	TestTrue(TEXT("The second Player uses the remaining die"), Flow.UseDie(Order[1], 1));
+	TestFalse(TEXT("A lap-2 turn cannot end without spending the remaining die"), Flow.EndTurn(Order[0], Die1).IsSet());
+	TestEqual(TEXT("The first Player spends the remaining die"), Flow.EndTurn(Order[0], Both), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
+	TestEqual(TEXT("The second Player spends the remaining die"), Flow.EndTurn(Order[1], Both), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 	TestEqual(TEXT("Still round 1 before the last turn"), Flow.GetRound(), 1);
-	TestTrue(TEXT("The third Player uses the remaining die"), Flow.UseDie(Order[2], 2));
+	TestEqual(TEXT("The last turn of a round starts the next round"), Flow.EndTurn(Order[2], Both), TOptional<ETurnEnd>(ETurnEnd::NextRound));
 
-	// Every die used: the round ends and the next one begins with a fresh roll.
 	TestEqual(TEXT("Round 2 follows"), Flow.GetRound(), 2);
 	TestEqual(TEXT("Round 2 starts on lap 1"), Flow.GetLap(), 1);
 	TestEqual(TEXT("Still the Ancient Era"), Flow.GetEra(), EEra::Ancient);
 	TestEqual(TEXT("The same Player starts every round of an Era"), Flow.GetActivePlayer(), Order[0]);
-	for (int32 Player = 0; Player < 3; ++Player)
-	{
-		TestFalse(TEXT("A new round frees die 1"), Flow.IsDieUsed(Player, 1));
-		TestFalse(TEXT("A new round frees die 2"), Flow.IsDieUsed(Player, 2));
-	}
+	TestEqual(TEXT("Round 2's first turn expects freshly freed Action Dice"), Flow.EndTurn(Order[0], Die1), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 	return true;
 }
 
@@ -136,16 +147,22 @@ bool FDoEGameFlowFullGameTest::RunTest(const FString& Parameters)
 
 		for (int32 EraIndex = 0; EraIndex < FGameFlow::NumEras; ++EraIndex)
 		{
-			// The start Player moves one place along the play order each Era.
 			for (int32 Round = 1; Round <= 3; ++Round)
 			{
 				for (int32 Lap = 1; Lap <= 2; ++Lap)
 				{
 					for (int32 Turn = 0; Turn < NumPlayers; ++Turn)
 					{
+						// The start Player moves one place along the play order each Era.
 						const int32 Expected = Order[(EraIndex + Turn) % NumPlayers];
+						const bool bLastTurnOfRound = Lap == 2 && Turn == NumPlayers - 1;
+						const ETurnEnd ExpectedEnd = !bLastTurnOfRound ? ETurnEnd::NextTurn
+							: Round < 3 ? ETurnEnd::NextRound
+							: EraIndex < FGameFlow::NumEras - 1 ? ETurnEnd::NextEra
+							: ETurnEnd::GameOver;
+
 						if (Flow.GetEra() != static_cast<EEra>(EraIndex) || Flow.GetRound() != Round || Flow.GetLap() != Lap
-							|| Flow.GetActivePlayer() != Expected || !Flow.UseDie(Expected, Lap))
+							|| Flow.GetActivePlayer() != Expected || Flow.EndTurn(Expected, UsedAfterLap(Lap)) != TOptional<ETurnEnd>(ExpectedEnd))
 						{
 							++Mismatches;
 							AddError(FString::Printf(TEXT("%d Players: unexpected state at Era %d, round %d, lap %d, turn %d"),
@@ -162,20 +179,21 @@ bool FDoEGameFlowFullGameTest::RunTest(const FString& Parameters)
 
 		TestTrue(FString::Printf(TEXT("%d Players: the game ends after the third round of the fifth Era"), NumPlayers), Flow.IsGameOver());
 		TestEqual(TEXT("Nobody is active after the game"), Flow.GetActivePlayer(), INDEX_NONE);
-		TestFalse(TEXT("No die can be used after the game"), Flow.UseDie(Order[0], 1));
+		TestFalse(TEXT("No turn can end after the game"), Flow.EndTurn(Order[0], UsedAfterLap(1)).IsSet());
+		TestEqual(TEXT("Nobody rolls after the game"), Flow.RollActionDice().Num(), 0);
 	}
 	return true;
 }
 
 namespace
 {
-	/** Plays every turn of the current Era, each Player spending die 1 then die 2. */
+	/** Plays every turn of the current Era. */
 	void PlayEra(FGameFlow& Flow)
 	{
 		const EEra Era = Flow.GetEra();
 		while (!Flow.IsGameOver() && Flow.GetEra() == Era)
 		{
-			Flow.UseDie(Flow.GetActivePlayer(), Flow.GetLap());
+			PlayTurn(Flow);
 		}
 	}
 
@@ -212,6 +230,12 @@ bool FDoEGameFlowMarketTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("A new Era replaces the Market with its own tiles"), Tile, FName(TEXT("ClassicalTile")));
 		}
+
+		while (!Flow.IsGameOver())
+		{
+			PlayTurn(Flow);
+		}
+		TestEqual(TEXT("The Market is discarded when the game ends"), Flow.GetMarketSector(1).Num(), 0);
 	}
 
 	TestEqual(TEXT("There is no Market Sector 0"), FGameFlow::Start(2, MakeEras(), 3)->GetMarketSector(0).Num(), 0);
@@ -254,28 +278,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowTimeoutDieTest, "DynastyOfEras.Rule
 bool FDoEGameFlowTimeoutDieTest::RunTest(const FString& Parameters)
 {
 	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7).GetValue();
-	const TArray<int32> Order = Flow.GetPlayOrder();
 
-	TestEqual(TEXT("With both Action Dice free, a timed-out turn spends die 1"), Flow.GetTimeoutDie(), TOptional<int32>(1));
-	Flow.UseDie(Order[0], 2);
-	Flow.UseDie(Order[1], 1);
-	TestEqual(TEXT("Lap 2 is the first Player's again"), Flow.GetActivePlayer(), Order[0]);
-	TestEqual(TEXT("A timed-out turn spends the remaining die"), Flow.GetTimeoutDie(), TOptional<int32>(1));
-	Flow.UseDie(Order[0], 1);
-	TestEqual(TEXT("The second Player's remaining die is die 2"), Flow.GetTimeoutDie(), TOptional<int32>(2));
+	// A timed-out turn spends one die, like any other turn.
+	TestEqual(TEXT("With both Action Dice free, a timed-out turn spends die 1"), Flow.GetTimeoutDie(FUsedActionDice(false, false)), TOptional<int32>(1));
+	TestEqual(TEXT("With die 1 used, it spends die 2"), Flow.GetTimeoutDie(FUsedActionDice(true, false)), TOptional<int32>(2));
+	TestEqual(TEXT("With die 2 used, it spends die 1"), Flow.GetTimeoutDie(FUsedActionDice(false, true)), TOptional<int32>(1));
+	TestFalse(TEXT("With both used, there is no die to spend"), Flow.GetTimeoutDie(FUsedActionDice(true, true)).IsSet());
 
 	while (!Flow.IsGameOver())
 	{
-		Flow.UseDie(Flow.GetActivePlayer(), Flow.GetTimeoutDie().Get(1));
+		PlayTurn(Flow);
 	}
-	TestFalse(TEXT("No turn times out after the game"), Flow.GetTimeoutDie().IsSet());
-	TestEqual(TEXT("The Market is discarded when the game ends"), Flow.GetMarketSector(1).Num(), 0);
+	TestFalse(TEXT("No turn times out after the game"), Flow.GetTimeoutDie(FUsedActionDice(false, false)).IsSet());
 	return true;
 }
 
 namespace
 {
-	/** Everything random in a whole game: the play order, then before every turn each Player's Action Dice and the Market. */
+	/** Everything random in a whole game: the play order, then every Round's Action Dice and the Market at its start. */
 	TArray<FString> RecordGame(int32 NumPlayers, int32 Seed)
 	{
 		// Two tile types per Era, so the Market's shuffle shows in which Sector each lands.
@@ -291,20 +311,25 @@ namespace
 		{
 			Record.Add(FString::Printf(TEXT("order %d"), Player));
 		}
+		bool bRoundStarts = true;
 		while (!Flow.IsGameOver())
 		{
-			for (int32 Player = 0; Player < NumPlayers; ++Player)
+			if (bRoundStarts)
 			{
-				Record.Add(FString::Printf(TEXT("Action Dice %d %d"), *Flow.GetDieValue(Player, 1), *Flow.GetDieValue(Player, 2)));
-			}
-			for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
-			{
-				for (const FName& Tile : Flow.GetMarketSector(Sector))
+				for (const FActionDiceRoll& PlayerRoll : Flow.RollActionDice())
 				{
-					Record.Add(Tile.ToString());
+					Record.Add(FString::Printf(TEXT("Action Dice %d %d"), PlayerRoll[0], PlayerRoll[1]));
+				}
+				for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+				{
+					for (const FName& Tile : Flow.GetMarketSector(Sector))
+					{
+						Record.Add(Tile.ToString());
+					}
 				}
 			}
-			Flow.UseDie(Flow.GetActivePlayer(), Flow.GetLap());
+			const TOptional<ETurnEnd> End = PlayTurn(Flow);
+			bRoundStarts = End == ETurnEnd::NextRound || End == ETurnEnd::NextEra;
 		}
 		return Record;
 	}
