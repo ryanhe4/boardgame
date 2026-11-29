@@ -1,0 +1,73 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Rules/DoEHex.h"
+
+namespace DoE::Rules
+{
+	/** The land type of a Territory hex. */
+	enum class ETerrain : uint8
+	{
+		Plains,
+		Hills,
+		River,
+		Coast,
+		Mountain,
+	};
+
+	/** The kind of tile placed on a Territory hex. */
+	enum class ETileCategory : uint8
+	{
+		Settlement,
+		Development,
+		Building,
+		Wonder,
+	};
+
+	/** A tile placed on a Territory hex. */
+	struct FPlacedTile
+	{
+		/** Identifies the tile's content definition. */
+		FName TileId;
+		ETileCategory Category = ETileCategory::Settlement;
+		/** The Action Die value recorded when the tile was Built. The Capital has none. */
+		TOptional<int32> TileValue;
+		bool bCapital = false;
+	};
+
+	/** The map definition a Territory is created from: the Terrain of every hex within radius 3 of the center. */
+	struct FTerritoryMap
+	{
+		TMap<FHex, ETerrain> Terrain;
+	};
+
+	/** A Player's Territory: a radius-3 hexagon of Terrain hexes, centered on (0, 0), and the tiles placed on it. */
+	class DYNASTYOFERAS_API FTerritory
+	{
+	public:
+		static constexpr int32 Radius = 3;
+
+		static FHex Center() { return FHex(0, 0); }
+
+		/** Creates the starting Territory with the Capital at the center. Unset if the map does not cover exactly the radius-3 hexagon. */
+		static TOptional<FTerritory> CreateInitial(const FTerritoryMap& Map);
+
+		int32 NumHexes() const { return Terrain.Num(); }
+		bool Contains(const FHex& Hex) const { return Terrain.Contains(Hex); }
+		TOptional<ETerrain> GetTerrain(const FHex& Hex) const;
+		/** The tile on a hex, or null if the hex is empty or off the Territory. */
+		const FPlacedTile* GetTile(const FHex& Hex) const { return Tiles.Find(Hex); }
+
+		/** Puts a tile on an empty Territory hex. Returns false, changing nothing, if the hex is off the Territory or occupied. Does not check Build rules. */
+		bool PlaceTile(const FHex& Hex, const FPlacedTile& Tile);
+
+		/** The City Ring of the Settlement on a hex: its neighbors that lie on the Territory. Empty if the hex holds no Settlement. */
+		TArray<FHex> CityRing(const FHex& SettlementHex) const;
+
+	private:
+		FTerritory() = default;
+
+		TMap<FHex, ETerrain> Terrain;
+		TMap<FHex, FPlacedTile> Tiles;
+	};
+}

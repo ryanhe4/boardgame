@@ -1,0 +1,151 @@
+#include "Misc/AutomationTest.h"
+#include "Rules/DoETerritory.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace DoE::Rules;
+
+namespace
+{
+	/** A valid radius-3 map: every hex Plains except a few, so terrain readback is observable. */
+	FTerritoryMap MakeMap()
+	{
+		FTerritoryMap Map;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3)
+				{
+					Map.Terrain.Add(FHex(Q, R), ETerrain::Plains);
+				}
+			}
+		}
+		Map.Terrain[FHex(1, 0)] = ETerrain::River;
+		Map.Terrain[FHex(3, -3)] = ETerrain::Mountain;
+		Map.Terrain[FHex(-2, 1)] = ETerrain::Coast;
+		return Map;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryCreateTest, "DynastyOfEras.Rules.Territory.CreateInitial",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryCreateTest::RunTest(const FString& Parameters)
+{
+	const TOptional<FTerritory> Created = FTerritory::CreateInitial(MakeMap());
+	if (!TestTrue(TEXT("A full radius-3 map creates a Territory"), Created.IsSet()))
+	{
+		return false;
+	}
+	const FTerritory& Territory = Created.GetValue();
+
+	TestEqual(TEXT("A Territory has 37 hexes"), Territory.NumHexes(), 37);
+	TestTrue(TEXT("Center is on the Territory"), Territory.Contains(FHex(0, 0)));
+	TestTrue(TEXT("Edge corner is on the Territory"), Territory.Contains(FHex(-3, 3)));
+	TestFalse(TEXT("Radius 4 is off the Territory"), Territory.Contains(FHex(4, 0)));
+	TestFalse(TEXT("Q and R in range but S out of range is off the Territory"), Territory.Contains(FHex(3, 3)));
+
+	TestEqual(TEXT("River terrain is kept"), Territory.GetTerrain(FHex(1, 0)), TOptional<ETerrain>(ETerrain::River));
+	TestEqual(TEXT("Mountain terrain is kept"), Territory.GetTerrain(FHex(3, -3)), TOptional<ETerrain>(ETerrain::Mountain));
+	TestEqual(TEXT("Coast terrain is kept"), Territory.GetTerrain(FHex(-2, 1)), TOptional<ETerrain>(ETerrain::Coast));
+	TestFalse(TEXT("Off-map hex has no terrain"), Territory.GetTerrain(FHex(4, 0)).IsSet());
+
+	const FPlacedTile* Capital = Territory.GetTile(FHex(0, 0));
+	if (TestNotNull(TEXT("The Capital starts at the center"), Capital))
+	{
+		TestTrue(TEXT("The Capital is a Capital"), Capital->bCapital);
+		TestEqual(TEXT("The Capital is a Settlement"), Capital->Category, ETileCategory::Settlement);
+		TestFalse(TEXT("The Capital has no Tile Value"), Capital->TileValue.IsSet());
+	}
+	TestNull(TEXT("Other hexes start empty"), Territory.GetTile(FHex(1, 0)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryRejectsBadMapTest, "DynastyOfEras.Rules.Territory.RejectsBadMap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryRejectsBadMapTest::RunTest(const FString& Parameters)
+{
+	FTerritoryMap Missing = MakeMap();
+	Missing.Terrain.Remove(FHex(2, -1));
+	TestFalse(TEXT("A map missing a hex is rejected"), FTerritory::CreateInitial(Missing).IsSet());
+
+	FTerritoryMap Extra = MakeMap();
+	Extra.Terrain.Add(FHex(4, -1), ETerrain::Hills);
+	TestFalse(TEXT("A map with a hex outside radius 3 is rejected"), FTerritory::CreateInitial(Extra).IsSet());
+
+	TestFalse(TEXT("An empty map is rejected"), FTerritory::CreateInitial(FTerritoryMap()).IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryPlaceTileTest, "DynastyOfEras.Rules.Territory.PlaceTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryPlaceTileTest::RunTest(const FString& Parameters)
+{
+	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
+
+	FPlacedTile Farm;
+	Farm.TileId = TEXT("Farm");
+	Farm.Category = ETileCategory::Development;
+	Farm.TileValue = 4;
+
+	TestTrue(TEXT("A tile can be placed on an empty hex"), Territory.PlaceTile(FHex(1, 0), Farm));
+	const FPlacedTile* Placed = Territory.GetTile(FHex(1, 0));
+	if (TestNotNull(TEXT("The placed tile is on the hex"), Placed))
+	{
+		TestEqual(TEXT("The placed tile keeps its Tile Value"), Placed->TileValue, TOptional<int32>(4));
+	}
+
+	TestFalse(TEXT("An occupied hex rejects a tile"), Territory.PlaceTile(FHex(0, 0), Farm));
+	TestTrue(TEXT("The Capital is still there"), Territory.GetTile(FHex(0, 0))->bCapital);
+	TestFalse(TEXT("An off-map hex rejects a tile"), Territory.PlaceTile(FHex(4, 0), Farm));
+	TestNull(TEXT("Nothing appears off the map"), Territory.GetTile(FHex(4, 0)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryCityRingTest, "DynastyOfEras.Rules.Territory.CityRing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryCityRingTest::RunTest(const FString& Parameters)
+{
+	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
+
+	const TArray<FHex> CapitalRing = Territory.CityRing(FHex(0, 0));
+	TestEqual(TEXT("The Capital's City Ring has six hexes"), CapitalRing.Num(), 6);
+	for (const FHex& Hex : { FHex(1, -1), FHex(1, 0), FHex(0, 1), FHex(-1, 1), FHex(-1, 0), FHex(0, -1) })
+	{
+		TestTrue(FString::Printf(TEXT("(%d,%d) is in the Capital's City Ring"), Hex.Q, Hex.R), CapitalRing.Contains(Hex));
+	}
+
+	FPlacedTile Settlement;
+	Settlement.TileId = TEXT("Settlement");
+	Settlement.Category = ETileCategory::Settlement;
+	Settlement.TileValue = 2;
+
+	// Corner hex: only three of its six neighbors lie on the Territory.
+	Territory.PlaceTile(FHex(3, -3), Settlement);
+	const TArray<FHex> CornerRing = Territory.CityRing(FHex(3, -3));
+	TestEqual(TEXT("A corner Settlement's City Ring has three hexes"), CornerRing.Num(), 3);
+	for (const FHex& Hex : { FHex(3, -2), FHex(2, -2), FHex(2, -3) })
+	{
+		TestTrue(FString::Printf(TEXT("(%d,%d) is in the corner City Ring"), Hex.Q, Hex.R), CornerRing.Contains(Hex));
+	}
+
+	// Edge (non-corner) hex: four neighbors on the Territory.
+	Territory.PlaceTile(FHex(3, -1), Settlement);
+	TestEqual(TEXT("An edge Settlement's City Ring has four hexes"), Territory.CityRing(FHex(3, -1)).Num(), 4);
+
+	FPlacedTile Farm;
+	Farm.TileId = TEXT("Farm");
+	Farm.Category = ETileCategory::Development;
+	Farm.TileValue = 1;
+	Territory.PlaceTile(FHex(-1, 0), Farm);
+	TestEqual(TEXT("A non-Settlement tile has no City Ring"), Territory.CityRing(FHex(-1, 0)).Num(), 0);
+	TestEqual(TEXT("An empty hex has no City Ring"), Territory.CityRing(FHex(-2, 0)).Num(), 0);
+	TestEqual(TEXT("An off-map hex has no City Ring"), Territory.CityRing(FHex(5, 0)).Num(), 0);
+	return true;
+}
+
+#endif
