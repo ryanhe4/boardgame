@@ -15,7 +15,7 @@ The shared pool of tiles that every **Player** draws from. Its contents are repl
 _Avoid_: Shop, supply, display
 
 **Action Die**:
-One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve.
+One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve. Adjusting its value wraps around: 6 + 1 becomes 1, and 1 − 1 becomes 6.
 _Avoid_: Dice (unqualified), worker
 
 **Market Sector**:
@@ -78,6 +78,10 @@ _Avoid_: Monument, landmark
 A one-use tile with an immediate effect.
 _Avoid_: Hero, specialist, knowledge tile
 
+**Trait**:
+A label on a tile type that rules and effects can ask about. A tile has one category (**Settlement**, **Development**, **Building**, **Wonder** or **Great Person**) and any number of Traits.
+_Avoid_: Tag (in prose), keyword, attribute
+
 **Leader**:
 A **Player**'s character piece that stands on a hex of their **Territory**. Its position grants a small rule effect.
 _Avoid_: Avatar, pawn, little legend, mascot
@@ -125,6 +129,10 @@ _Avoid_: Money, coins, silverlings
 **Food**, **Materials**, **Luxuries**:
 The three goods produced by **Developments** and converted by **Trade**.
 _Avoid_: Goods (when meaning one specific type), commodities, wares
+
+**Culture**, **Science**:
+Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**; no rule reads them yet.
+_Avoid_: Culture points, science points
 
 ### Participants
 

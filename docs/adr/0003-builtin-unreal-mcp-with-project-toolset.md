@@ -14,7 +14,7 @@ We only add a project toolset (`UFUNCTION(meta=(AICallable))` in the editor modu
 
 ## Consequences
 
-- The plugin and its toolsets are enabled in the `.uproject`, editor-only. Server auto-start on port 8000 is committed in `Config/DefaultEditorPerProjectUserSettings.ini`, and `.mcp.json` at the repo root points Claude Code at `http://127.0.0.1:8000/mcp`. The server binds to localhost and is only reachable while the editor is running.
-- Tool search is on by default, so clients see only `list_toolsets`, `describe_toolset` and `call_tool`, and discover the rest on demand.
+- The plugin and its toolsets are enabled in the `.uproject`, editor-only. `AllToolsets` is enabled as well, so the server lists every engine toolset, including the `editor_toolset.toolsets.*` ones (DataAssetTools, ObjectTools, AssetTools, BlueprintTools, ...). Server auto-start on port 8000 is committed in `Config/DefaultEditorPerProjectUserSettings.ini`, and `.mcp.json` at the repo root points Claude Code at `http://127.0.0.1:8000/mcp`. The server binds to localhost and is only reachable while the editor is running.
+- Tool search is on by default, so clients see only `list_toolsets`, `describe_toolset` and `call_tool`, and discover the rest on demand. Toolset names are full paths such as `editor_toolset.toolsets.data_asset.DataAssetTools`.
 - The plugin is experimental, so its API may change between engine versions.
 - Blueprints still only extend and configure C++ base classes (ADR-0002). Being able to edit graphs is not a reason to move rule logic into Blueprints.
