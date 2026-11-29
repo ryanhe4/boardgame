@@ -1,5 +1,13 @@
 # boardgame
 
+Unreal Engine 5.8 project `DynastyOfEras.uproject` at the repo root (engine: `E:\Epic Games\UE_5.8`).
+
+## Build and test
+
+- Build the editor target: `& "E:\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" DynastyOfErasEditor Win64 Development "-Project=E:\project\boradgame\DynastyOfEras.uproject" -WaitMutex`
+- Run the automation tests headless: `& "E:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "E:\project\boradgame\DynastyOfEras.uproject" "-ExecCmds=Automation RunTests DynastyOfEras;Quit" -unattended -nullrhi -nosplash -nosound`
+- Editor work (Blueprints, DataAssets, UMG, levels, PIE) goes through the `unreal-mcp` server in `.mcp.json`. It is only reachable while the editor is running. See `docs/adr/0003`.
+
 ## Agent skills
 
 ### Issue tracker
