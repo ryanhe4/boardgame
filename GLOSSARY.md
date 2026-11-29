@@ -15,7 +15,7 @@ The shared pool of tiles that every **Player** draws from. Its contents are repl
 _Avoid_: Shop, supply, display
 
 **Action Die**:
-One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve.
+One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve. Adjusting its value wraps around: 6 + 1 becomes 1, and 1 − 1 becomes 6.
 _Avoid_: Dice (unqualified), worker
 
 **Market Sector**:
