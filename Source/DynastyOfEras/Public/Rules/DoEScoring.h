@@ -37,8 +37,8 @@ namespace DoE::Rules
 	/** Whether the Settlement on a hex has every hex of its City Ring (those on the Territory) holding a tile. False if the hex holds no Settlement. */
 	DYNASTYOFERAS_API bool IsCityComplete(const FTerritory& Territory, const FHex& SettlementHex);
 
-	/** How many Settlements on the Territory, the Capital included, have a complete City Ring. */
-	DYNASTYOFERAS_API int32 CountCompletedCities(const FTerritory& Territory);
+	/** The number of City Completions on the Territory: Settlements, the Capital included, with a complete City Ring. */
+	DYNASTYOFERAS_API int32 CountCityCompletions(const FTerritory& Territory);
 
 	/**
 	 * The Settlements whose City Completion a Build on BuiltHex just caused, once the tile is placed: each
@@ -79,12 +79,12 @@ namespace DoE::Rules
 	struct FFinalStanding
 	{
 		int32 VictoryPoints = 0;
-		int32 CompletedCities = 0;
+		int32 CityCompletions = 0;
 		int32 Gold = 0;
 	};
 
 	/**
-	 * The indices of the winning Players, ascending: the most Victory Points, ties broken by more completed cities,
+	 * The indices of the winning Players, ascending: the most Victory Points, ties broken by more City Completions,
 	 * then by more Gold. Players still tied all win.
 	 */
 	DYNASTYOFERAS_API TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings);

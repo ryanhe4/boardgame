@@ -66,7 +66,7 @@ namespace DoE::GAS
 		for (const ADoEPlayerState* Player : Scoring)
 		{
 			const FPlayerStock Stock = GetStock(*Player->GetAbilitySystemComponent());
-			Standings.Add(FFinalStanding{ Stock.VictoryPoints, CountCompletedCities(*Player->GetTerritory()), Stock.Resources.Gold });
+			Standings.Add(FFinalStanding{ Stock.VictoryPoints, CountCityCompletions(*Player->GetTerritory()), Stock.Resources.Gold });
 		}
 		TArray<ADoEPlayerState*> Winners;
 		for (const int32 Index : DoE::Rules::FindWinners(Standings))

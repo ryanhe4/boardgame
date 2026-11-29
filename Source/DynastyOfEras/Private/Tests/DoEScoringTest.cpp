@@ -106,10 +106,10 @@ bool FDoEScoringCityCompletionTest::RunTest(const FString& Parameters)
 	FTerritory Territory = MakeTerritory();
 	FillCapitalRingExcept(Territory, FHex(1, 0));
 	TestFalse(TEXT("A City Ring with an empty hex is not complete"), IsCityComplete(Territory, FTerritory::Center()));
-	TestEqual(TEXT("No city is complete yet"), CountCompletedCities(Territory), 0);
+	TestEqual(TEXT("No city is complete yet"), CountCityCompletions(Territory), 0);
 
 	// A Settlement at (3, -3), a corner, three hexes from the Capital: its City Ring has only three hexes on the Territory.
-	Territory.PlaceTile(FHex(3, -3), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 2));
+	Territory.PlaceTile(FHex(3, -3), FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 2));
 	Territory.PlaceTile(FHex(2, -3), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	Territory.PlaceTile(FHex(3, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 
@@ -122,7 +122,7 @@ bool FDoEScoringCityCompletionTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(2, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	TestEqual(TEXT("A ring cut short by the Territory edge completes when its on-Territory hexes fill"),
 		FindCitiesCompletedBy(Territory, FHex(2, -2)), TArray<FHex>{ FHex(3, -3) });
-	TestEqual(TEXT("Both cities count as complete"), CountCompletedCities(Territory), 2);
+	TestEqual(TEXT("Both cities count as complete"), CountCityCompletions(Territory), 2);
 	return true;
 }
 
@@ -137,7 +137,7 @@ bool FDoEScoringSettlementIntoFullRingTest::RunTest(const FString& Parameters)
 	{
 		Territory.PlaceTile(Hex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 4));
 	}
-	Territory.PlaceTile(FHex(-3, 3), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 4));
+	Territory.PlaceTile(FHex(-3, 3), FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 4));
 	TestEqual(TEXT("A Settlement Built into a full City Ring completes its own city"), FindCitiesCompletedBy(Territory, FHex(-3, 3)),
 		TArray<FHex>{ FHex(-3, 3) });
 	return true;
@@ -267,7 +267,7 @@ bool FDoEScoringWinnersTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("The most Victory Points wins"),
 		FindWinners({ FFinalStanding{ 30, 5, 9 }, FFinalStanding{ 41, 0, 0 }, FFinalStanding{ 12, 1, 1 } }), TArray<int32>{ 1 });
-	TestEqual(TEXT("Tied Victory Points go to more completed cities"),
+	TestEqual(TEXT("Tied Victory Points go to more City Completions"),
 		FindWinners({ FFinalStanding{ 40, 2, 9 }, FFinalStanding{ 40, 3, 0 }, FFinalStanding{ 12, 9, 9 } }), TArray<int32>{ 1 });
 	TestEqual(TEXT("Then to more Gold"),
 		FindWinners({ FFinalStanding{ 40, 3, 4 }, FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 40, 2, 9 } }), TArray<int32>{ 1 });

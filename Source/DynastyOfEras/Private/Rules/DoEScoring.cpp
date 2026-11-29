@@ -64,7 +64,7 @@ namespace DoE::Rules
 		return true;
 	}
 
-	int32 CountCompletedCities(const FTerritory& Territory)
+	int32 CountCityCompletions(const FTerritory& Territory)
 	{
 		int32 Count = 0;
 		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
@@ -173,7 +173,7 @@ namespace DoE::Rules
 
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
 	{
-		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CompletedCities, Standing.Gold); };
+		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CityCompletions, Standing.Gold); };
 		TArray<int32> Winners;
 		for (int32 Index = 0; Index < Standings.Num(); ++Index)
 		{

@@ -20,7 +20,7 @@ namespace DoE::GAS
 
 	/**
 	 * The winners once all scoring is applied, in the order given: decided from the VictoryPoints attribute, ties broken
-	 * by completed cities, then by Gold (DoE::Rules::FindWinners). Every Player still tied wins.
+	 * by City Completions, then by Gold (DoE::Rules::FindWinners). Every Player still tied wins.
 	 */
 	DYNASTYOFERAS_API TArray<ADoEPlayerState*> FindWinners(TConstArrayView<ADoEPlayerState*> Players);
 }
