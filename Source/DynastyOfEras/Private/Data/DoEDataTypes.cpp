@@ -1,0 +1,129 @@
+#include "Data/DoEDataTypes.h"
+
+#include "Data/DoETileDefinition.h"
+#include "GAS/DoEGameplayTags.h"
+
+namespace
+{
+	/** Finds the row of a mirror-enum value in its mapping table. Every value has a row; a missing one is a bug. */
+	template <typename RowType, int32 N, typename EnumType>
+	const RowType& FindRow(const RowType (&Rows)[N], EnumType Value)
+	{
+		for (const RowType& Row : Rows)
+		{
+			if (Row.Asset == Value)
+			{
+				return Row;
+			}
+		}
+		checkNoEntry();
+		return Rows[0];
+	}
+
+	struct FTerrainRow
+	{
+		EDoETerrain Asset;
+		DoE::Rules::ETerrain Rules;
+	};
+
+	const FTerrainRow TerrainRows[] = {
+		{ EDoETerrain::Plains, DoE::Rules::ETerrain::Plains },
+		{ EDoETerrain::Hills, DoE::Rules::ETerrain::Hills },
+		{ EDoETerrain::River, DoE::Rules::ETerrain::River },
+		{ EDoETerrain::Coast, DoE::Rules::ETerrain::Coast },
+		{ EDoETerrain::Mountain, DoE::Rules::ETerrain::Mountain },
+	};
+
+	/**
+	 * Maps a tile definition's category to the rule core and to its tag. The Capital has no
+	 * tile definition, so Tile.Category.Settlement.Capital is not mapped here.
+	 */
+	struct FCategoryRow
+	{
+		EDoETileCategory Asset;
+		DoE::Rules::ETileCategory Rules;
+		const FNativeGameplayTag& Tag;
+	};
+
+	const FCategoryRow& FindCategory(EDoETileCategory Category)
+	{
+		// Function-local so the native tags are constructed before the table refers to them.
+		static const FCategoryRow Rows[] = {
+			{ EDoETileCategory::Settlement, DoE::Rules::ETileCategory::Settlement, DoE::Tags::Tile_Category_Settlement },
+			{ EDoETileCategory::Development, DoE::Rules::ETileCategory::Development, DoE::Tags::Tile_Category_Development },
+			{ EDoETileCategory::Building, DoE::Rules::ETileCategory::Building, DoE::Tags::Tile_Category_Building },
+			{ EDoETileCategory::Wonder, DoE::Rules::ETileCategory::Wonder, DoE::Tags::Tile_Category_Wonder },
+			{ EDoETileCategory::GreatPerson, DoE::Rules::ETileCategory::GreatPerson, DoE::Tags::Tile_Category_GreatPerson },
+		};
+		return FindRow(Rows, Category);
+	}
+
+	struct FEraRow
+	{
+		EDoEEra Asset;
+		DoE::Rules::EEra Rules;
+	};
+
+	const FEraRow EraRows[] = {
+		{ EDoEEra::Ancient, DoE::Rules::EEra::Ancient },
+		{ EDoEEra::Classical, DoE::Rules::EEra::Classical },
+		{ EDoEEra::Medieval, DoE::Rules::EEra::Medieval },
+		{ EDoEEra::Renaissance, DoE::Rules::EEra::Renaissance },
+		{ EDoEEra::Industrial, DoE::Rules::EEra::Industrial },
+	};
+}
+
+DoE::Rules::FResources FDoEResourceAmounts::ToRules() const
+{
+	return { Gold, Food, Materials, Luxuries };
+}
+
+TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
+{
+	if (VictoryPointsEach < 1)
+	{
+		return {};
+	}
+	DoE::Rules::FAdjacencyBonus Bonus;
+	switch (NeighborKind)
+	{
+	case EDoEAdjacencyNeighbor::Terrain:
+		Bonus.Neighbor.Set<DoE::Rules::ETerrain>(DoE::Data::ToRules(NeighborTerrain));
+		break;
+	case EDoEAdjacencyNeighbor::TileCategory:
+		Bonus.Neighbor.Set<DoE::Rules::ETileCategory>(DoE::Data::ToRules(NeighborCategory));
+		break;
+	case EDoEAdjacencyNeighbor::TileType:
+		if (NeighborTile == nullptr)
+		{
+			return {};
+		}
+		Bonus.Neighbor.Set<DoE::Rules::FTileTypeRef>({ NeighborTile->GetTileId() });
+		break;
+	}
+	Bonus.VictoryPointsEach = VictoryPointsEach;
+	return Bonus;
+}
+
+namespace DoE::Data
+{
+	DoE::Rules::ETerrain ToRules(EDoETerrain Terrain)
+	{
+		return FindRow(TerrainRows, Terrain).Rules;
+	}
+
+	DoE::Rules::ETileCategory ToRules(EDoETileCategory Category)
+	{
+		return FindCategory(Category).Rules;
+	}
+
+	DoE::Rules::EEra ToRules(EDoEEra Era)
+	{
+		return FindRow(EraRows, Era).Rules;
+	}
+
+	FGameplayTag ToTag(EDoETileCategory Category)
+	{
+		return FindCategory(Category).Tag;
+	}
+}
