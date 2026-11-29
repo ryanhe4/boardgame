@@ -74,6 +74,12 @@ namespace DoE::Rules
 		TConstArrayView<FName> GetMarketSector(int32 Sector) const;
 
 		/**
+		 * Removes one copy of TileId from Market Sector 1 to 6, for an Acquire the action rules allowed.
+		 * Returns false, changing nothing, if the Sector does not hold that tile or the game is over.
+		 */
+		bool TakeMarketTile(int32 Sector, FName TileId);
+
+		/**
 		 * The Action Die the active Player spends when their turn times out, given which of their Action Dice are
 		 * used: the lowest unused one, which the default action (Grow) uses. A timed-out turn spends one Action Die
 		 * like any other turn. Unset unless UsedDice shows one fewer Action Die used than the current Lap, or once

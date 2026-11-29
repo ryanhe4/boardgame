@@ -397,4 +397,26 @@ bool FDoEGameFlowSeedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowTakeMarketTileTest, "DynastyOfEras.Rules.GameFlow.TakeMarketTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowTakeMarketTileTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7).GetValue();
+	const FName Ancient(TEXT("AncientTile"));
+	TestEqual(TEXT("A 2-Player Sector starts with 3 tiles"), Flow.GetMarketSector(4).Num(), 3);
+
+	TestTrue(TEXT("A tile in the Sector can be taken"), Flow.TakeMarketTile(4, Ancient));
+	TestEqual(TEXT("Taking removes one copy"), Flow.GetMarketSector(4).Num(), 2);
+	TestEqual(TEXT("Other Sectors are untouched"), Flow.GetMarketSector(3).Num(), 3);
+
+	TestFalse(TEXT("A tile type not in the Sector cannot be taken"), Flow.TakeMarketTile(4, TEXT("IndustrialTile")));
+	TestFalse(TEXT("There is no Sector 7"), Flow.TakeMarketTile(7, Ancient));
+	TestEqual(TEXT("Failed takes change nothing"), Flow.GetMarketSector(4).Num(), 2);
+
+	PlayToEnd(Flow);
+	TestFalse(TEXT("Nothing can be taken once the game is over"), Flow.TakeMarketTile(3, TEXT("IndustrialTile")));
+	return true;
+}
+
 #endif
