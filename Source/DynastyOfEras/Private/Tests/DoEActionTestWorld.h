@@ -13,11 +13,16 @@
 
 namespace DoE::Test
 {
-	/** A game world without networking, begun play, holding one PlayerState that is granted the test Abilities. */
+	/** A game world without networking, begun play, holding one PlayerState that is granted the given Abilities (by default the test Abilities). */
 	class FDoEActionTestWorld
 	{
 	public:
 		FDoEActionTestWorld()
+			: FDoEActionTestWorld({ UDoETestActionAbility::StaticClass(), UDoETestTargetDataAbility::StaticClass() })
+		{
+		}
+
+		explicit FDoEActionTestWorld(const TArray<TSubclassOf<UDoEActionAbility>>& Abilities)
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, false);
 			FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
@@ -30,8 +35,7 @@ namespace DoE::Test
 			World->GetWorldSettings()->NotifyBeginPlay();
 
 			PlayerState = World->SpawnActorDeferred<ADoEPlayerState>(ADoEPlayerState::StaticClass(), FTransform::Identity);
-			PlayerState->ActionAbilities.Add(UDoETestActionAbility::StaticClass());
-			PlayerState->ActionAbilities.Add(UDoETestTargetDataAbility::StaticClass());
+			PlayerState->ActionAbilities = Abilities;
 			PlayerState->FinishSpawning(FTransform::Identity);
 		}
 
@@ -46,6 +50,10 @@ namespace DoE::Test
 		float Attribute(const FGameplayAttribute& InAttribute) const { return Asc().GetNumericAttribute(InAttribute); }
 
 		float Gold() const { return Attribute(UDoEAttributeSet::GetGoldAttribute()); }
+
+		void SetAttribute(const FGameplayAttribute& InAttribute, float Value) const { Asc().SetNumericAttributeBase(InAttribute, Value); }
+
+		bool HasTag(const FGameplayTag& Tag) const { return Asc().HasMatchingGameplayTag(Tag); }
 
 		void StartTurn() const { PlayerState->SetTurnActive(true); }
 

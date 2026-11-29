@@ -14,6 +14,8 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Build);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Trade);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Grow);
+	/** Takes a pending Golden Age as Gold or as a bonus action. Not one of the four actions: it spends no Action Die. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
 
 	/** Owned by a Player's ASC while it is that Player's turn. Action Abilities require it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Turn_Active);
@@ -21,6 +23,20 @@ namespace DoE::Tags
 	/** Owned by a Player's ASC once that Action Die has paid for an action this turn. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_1_Used);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_2_Used);
+
+	/** Owned by a Player's ASC from a Golden Age roll until the Player claims it. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_Pending);
+	/** Owned by a Player's ASC who took a Golden Age as a bonus action and has not used it yet. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_BonusAction);
+
+	/** SetByCaller magnitudes of the action GameplayEffects (GAS/DoEActionEffects.h). */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Gold);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Food);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Materials);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Luxuries);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Population);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_VictoryPoints);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_ActionDie);
 
 	/** Tile categories, one per tile kind in GLOSSARY.md. A tile definition's category maps to one of these. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category);

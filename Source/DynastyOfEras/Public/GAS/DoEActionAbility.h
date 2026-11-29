@@ -2,8 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Rules/DoEActions.h"
 #include "DoEActionAbility.generated.h"
 
+class ADoEPlayerState;
+enum class EDoEActionRejection : uint8;
 struct FDoEActionTargetData;
 
 /**
@@ -11,6 +14,12 @@ struct FDoEActionTargetData;
  * Runs on the server only, without prediction, instanced per actor, and requires
  * State.Turn.Active, so turn gating is declared here once. A subclass, C++ or Blueprint,
  * only states its ActionEventTag; this base turns it into the Ability's gameplay event trigger.
+ *
+ * Each activation handles one confirmed request (#7): it validates the whole request first (the Action
+ * Die, its adjustment, the subclass's CheckAction and the total cost), and only then pays the cost as the
+ * Ability Cost, sets the adjusted Action Die value, marks the die used (or spends the Golden Age bonus
+ * action) and calls ApplyAction. A refused request changes nothing and reports its reason to the
+ * PlayerState's action entry point.
  */
 UCLASS(Abstract, Blueprintable)
 class DYNASTYOFERAS_API UDoEActionAbility : public UGameplayAbility
@@ -38,7 +47,36 @@ protected:
 	/** The action's arguments as sent to the server action entry point, or null when the event carries none. */
 	static const FDoEActionTargetData* GetActionTargetData(const FGameplayEventData* TriggerEventData);
 
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	/** Checks the Player holds the cost of the request being committed, on top of any CostGameplayEffectClass. */
+	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+	/** Pays the cost of the request being committed, on top of any CostGameplayEffectClass. */
+	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	/**
+	 * Judges the request without changing anything. DieValue is the adjusted Action Die value (0 if the
+	 * action spends no die). Adds what the action costs to InOutCost, which already holds the die adjustment.
+	 */
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const;
+
+	/** Carries out a request CheckAction allowed, after its cost is paid and its Action Die spent. */
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) {}
+
+	/** Whether the action is paid for by an Action Die. True for the four actions. */
+	bool bSpendsActionDie = true;
+
 private:
+	/** Judges the whole request: die, adjustment, CheckAction and affordability. Sets the die value and total cost. */
+	EDoEActionRejection CheckRequest(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32& OutDieValue,
+		DoE::Rules::FPlayerStock& OutCost) const;
+
+	/** The cost of the request being committed; zero outside ActivateAbility, so activation checks see no cost. */
+	DoE::Rules::FPlayerStock PendingCost;
+
 	/** Makes ActionEventTag the only Event.Action.* gameplay event trigger in AbilityTriggers. */
 	void ApplyActionEventTrigger();
 };

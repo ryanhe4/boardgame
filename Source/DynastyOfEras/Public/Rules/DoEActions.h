@@ -63,6 +63,16 @@ namespace DoE::Rules
 	{
 		None,
 
+		// Any action
+		/** The request names no Action Die 1 or 2. */
+		InvalidActionDie,
+		/** That Action Die already paid for an action this Round. */
+		ActionDieUsed,
+		/** A Golden Age bonus action was requested without one to use. */
+		NoGoldenAgeBonus,
+		/** The Player does not hold what the action and its die adjustment cost. */
+		CannotAfford,
+
 		// Acquire
 		/** Not one of Market Sectors 1-6. */
 		InvalidMarketSector,
@@ -73,7 +83,9 @@ namespace DoE::Rules
 		/** The discard slot is not 1-3, or one is named while the Holding Area still has room. */
 		InvalidDiscardSlot,
 
-		// Build placement
+		// Build
+		/** The Holding Area slot is not 1-3 or holds no tile. */
+		EmptyHoldingAreaSlot,
 		HexOffTerritory,
 		HexOccupied,
 		/** A Great Person is used, not placed on the Territory. */

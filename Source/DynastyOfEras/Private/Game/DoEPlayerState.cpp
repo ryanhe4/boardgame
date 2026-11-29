@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "GAS/DoEActionAbility.h"
+#include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
@@ -78,7 +79,14 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 		}
 	}
 
-	if (AbilitySystemComponent->HandleGameplayEvent(EventTag, &Payload) > 0)
+	CurrentActionRejection.Reset();
+	const int32 NumActivated = AbilitySystemComponent->HandleGameplayEvent(EventTag, &Payload);
+	if (CurrentActionRejection.IsSet())
+	{
+		Result.Rejection = CurrentActionRejection.GetValue();
+		CurrentActionRejection.Reset();
+	}
+	else if (NumActivated > 0)
 	{
 		ForceNetUpdate();
 	}
@@ -94,7 +102,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 
 void ADoEPlayerState::SetTurnActive(bool bActive)
 {
-	SetReplicatedStateTag(DoE::Tags::State_Turn_Active, bActive);
+	SetStateTag(DoE::Tags::State_Turn_Active, bActive);
 }
 
 bool ADoEPlayerState::MarkActionDieUsed(int32 DieIndex)
@@ -104,17 +112,43 @@ bool ADoEPlayerState::MarkActionDieUsed(int32 DieIndex)
 	{
 		return false;
 	}
-	SetReplicatedStateTag(Die->UsedTag, true);
+	SetStateTag(Die->UsedTag, true);
 	return true;
 }
 
 void ADoEPlayerState::ClearActionDiceUsed()
 {
-	SetReplicatedStateTag(DoE::Tags::State_ActionDie_1_Used, false);
-	SetReplicatedStateTag(DoE::Tags::State_ActionDie_2_Used, false);
+	SetStateTag(DoE::Tags::State_ActionDie_1_Used, false);
+	SetStateTag(DoE::Tags::State_ActionDie_2_Used, false);
 }
 
-void ADoEPlayerState::SetReplicatedStateTag(const FGameplayTag& Tag, bool bPresent)
+void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Roll)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	for (int32 Die = 1; Die <= DoE::Rules::ActionDicePerPlayer; ++Die)
+	{
+		DoE::GAS::SetActionDie(*AbilitySystemComponent, Die, Roll[Die - 1]);
+	}
+	ClearActionDiceUsed();
+	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll));
+	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
+}
+
+bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
+{
+	TOptional<DoE::Rules::FTerritory> Created = DoE::Rules::FTerritory::CreateInitial(Map);
+	if (!Created.IsSet())
+	{
+		return false;
+	}
+	Territory = MoveTemp(Created);
+	return true;
+}
+
+void ADoEPlayerState::SetStateTag(const FGameplayTag& Tag, bool bPresent)
 {
 	if (!HasAuthority())
 	{
@@ -123,4 +157,34 @@ void ADoEPlayerState::SetReplicatedStateTag(const FGameplayTag& Tag, bool bPrese
 	// Setting the count (not adding) keeps repeated calls idempotent; TagOnly makes it a replicated loose tag.
 	AbilitySystemComponent->SetLooseGameplayTagCount(Tag, bPresent ? 1 : 0, EGameplayTagReplicationState::TagOnly);
 	ForceNetUpdate();
+}
+
+EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
+{
+	using DoE::Rules::EActionRejection;
+	switch (Rejection)
+	{
+	case EActionRejection::None: return EDoEActionRejection::None;
+	case EActionRejection::InvalidActionDie: return EDoEActionRejection::InvalidActionDie;
+	case EActionRejection::ActionDieUsed: return EDoEActionRejection::ActionDieUsed;
+	case EActionRejection::NoGoldenAgeBonus: return EDoEActionRejection::NoGoldenAgeBonus;
+	case EActionRejection::CannotAfford: return EDoEActionRejection::CannotAfford;
+	case EActionRejection::InvalidMarketSector: return EDoEActionRejection::InvalidMarketSector;
+	case EActionRejection::SectorDoesNotMatchDie: return EDoEActionRejection::SectorDoesNotMatchDie;
+	case EActionRejection::TileNotInSector: return EDoEActionRejection::TileNotInSector;
+	case EActionRejection::HoldingAreaFull: return EDoEActionRejection::HoldingAreaFull;
+	case EActionRejection::InvalidDiscardSlot: return EDoEActionRejection::InvalidDiscardSlot;
+	case EActionRejection::EmptyHoldingAreaSlot: return EDoEActionRejection::EmptyHoldingAreaSlot;
+	case EActionRejection::HexOffTerritory: return EDoEActionRejection::HexOffTerritory;
+	case EActionRejection::HexOccupied: return EDoEActionRejection::HexOccupied;
+	case EActionRejection::TileNotPlaceable: return EDoEActionRejection::TileNotPlaceable;
+	case EActionRejection::TerrainNotAllowed: return EDoEActionRejection::TerrainNotAllowed;
+	case EActionRejection::SettlementTooClose: return EDoEActionRejection::SettlementTooClose;
+	case EActionRejection::NoConnectingNeighbor: return EDoEActionRejection::NoConnectingNeighbor;
+	case EActionRejection::NothingToTrade: return EDoEActionRejection::NothingToTrade;
+	case EActionRejection::TradeExceedsActionDie: return EDoEActionRejection::TradeExceedsActionDie;
+	case EActionRejection::InvalidDieAdjustment: return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	checkNoEntry();
+	return EDoEActionRejection::NoAbilityActivated;
 }

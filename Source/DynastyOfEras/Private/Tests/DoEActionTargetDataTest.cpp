@@ -12,14 +12,24 @@ using DoE::Test::FDoEActionTestWorld;
 
 namespace
 {
-	/** Every field set: die 2, Market Sector 6, Holding Area slot 3, a hex with negative coordinates. */
+	/** Every field set: die 2 adjusted down two (one step paid with Gold) as a Golden Age bonus action, Market Sector 6
+	 * and its tile, Holding Area slot 3, a hex with negative coordinates, a Trade for Victory Points and a Golden Age choice. */
 	FDoEActionTargetData MakeFullTargetData()
 	{
 		FDoEActionTargetData Data;
 		Data.ActionDie = 2;
+		Data.DieSteps = -2;
+		Data.GoldDieSteps = 1;
+		Data.bUseGoldenAgeBonus = true;
 		Data.MarketSector = 6;
+		Data.MarketTile = TEXT("Mine");
 		Data.HoldingAreaSlot = 3;
 		Data.SetTargetHex(FHex(-2, 5));
+		Data.TradeFood = 1;
+		Data.TradeMaterials = 2;
+		Data.TradeLuxuries = 3;
+		Data.TradeFor = EDoETradeFor::VictoryPoints;
+		Data.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
 		return Data;
 	}
 
@@ -47,6 +57,15 @@ namespace
 		{
 			Test.TestTrue(Where + TEXT(": target hex is (-2, 5)"), Hex.GetValue() == FHex(-2, 5));
 		}
+		Test.TestEqual(Where + TEXT(": die steps"), Data->DieSteps, -2);
+		Test.TestEqual(Where + TEXT(": Gold die steps"), Data->GoldDieSteps, uint8(1));
+		Test.TestTrue(Where + TEXT(": uses the Golden Age bonus"), Data->bUseGoldenAgeBonus);
+		Test.TestEqual(Where + TEXT(": Market tile"), Data->MarketTile, FName(TEXT("Mine")));
+		Test.TestEqual(Where + TEXT(": Trade Food"), Data->TradeFood, uint8(1));
+		Test.TestEqual(Where + TEXT(": Trade Materials"), Data->TradeMaterials, uint8(2));
+		Test.TestEqual(Where + TEXT(": Trade Luxuries"), Data->TradeLuxuries, uint8(3));
+		Test.TestTrue(Where + TEXT(": Trade for Victory Points"), Data->TradeFor == EDoETradeFor::VictoryPoints);
+		Test.TestTrue(Where + TEXT(": Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::BonusAction);
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -59,6 +78,13 @@ namespace
 		Test.TestFalse(Where + TEXT(": no Market Sector"), Data->HasMarketSector());
 		Test.TestFalse(Where + TEXT(": no Holding Area slot"), Data->HasHoldingAreaSlot());
 		Test.TestFalse(Where + TEXT(": no target hex"), Data->GetTargetHex().IsSet());
+		Test.TestEqual(Where + TEXT(": no die steps"), Data->DieSteps, 0);
+		Test.TestEqual(Where + TEXT(": no Gold die steps"), Data->GoldDieSteps, uint8(0));
+		Test.TestFalse(Where + TEXT(": no Golden Age bonus"), Data->bUseGoldenAgeBonus);
+		Test.TestTrue(Where + TEXT(": no Market tile"), Data->MarketTile.IsNone());
+		Test.TestEqual(Where + TEXT(": no Trade goods"), Data->TradeFood + Data->TradeMaterials + Data->TradeLuxuries, 0);
+		Test.TestTrue(Where + TEXT(": Trade for Gold by default"), Data->TradeFor == EDoETradeFor::Gold);
+		Test.TestTrue(Where + TEXT(": no Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::None);
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

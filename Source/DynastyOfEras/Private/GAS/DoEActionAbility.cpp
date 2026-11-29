@@ -1,6 +1,10 @@
 #include "GAS/DoEActionAbility.h"
 
+#include "AbilitySystemComponent.h"
+#include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
 
 UDoEActionAbility::UDoEActionAbility()
@@ -54,4 +58,137 @@ void UDoEActionAbility::ApplyActionEventTrigger()
 const FDoEActionTargetData* UDoEActionAbility::GetActionTargetData(const FGameplayEventData* TriggerEventData)
 {
 	return TriggerEventData ? FDoEActionTargetData::FromHandle(TriggerEventData->TargetData) : nullptr;
+}
+
+void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
+{
+	ADoEPlayerState* Player = Cast<ADoEPlayerState>(ActorInfo->OwnerActor.Get());
+	UAbilitySystemComponent* Asc = ActorInfo->AbilitySystemComponent.Get();
+	if (Player == nullptr || Asc == nullptr)
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		return;
+	}
+
+	auto Reject = [&](EDoEActionRejection Rejection)
+	{
+		Player->RejectCurrentAction(Rejection);
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+	};
+
+	const FDoEActionTargetData* Data = GetActionTargetData(TriggerEventData);
+	if (Data == nullptr)
+	{
+		Reject(EDoEActionRejection::MissingActionData);
+		return;
+	}
+
+	int32 DieValue = 0;
+	DoE::Rules::FPlayerStock Cost;
+	const EDoEActionRejection Rejection = CheckRequest(*Player, *Data, DieValue, Cost);
+	if (Rejection != EDoEActionRejection::None)
+	{
+		Reject(Rejection);
+		return;
+	}
+
+	PendingCost = Cost;
+	const bool bCommitted = CommitAbility(Handle, ActorInfo, ActivationInfo);
+	PendingCost = DoE::Rules::FPlayerStock();
+	if (!bCommitted)
+	{
+		Reject(EDoEActionRejection::CannotAfford);
+		return;
+	}
+
+	if (bSpendsActionDie)
+	{
+		if (Data->DieSteps != 0)
+		{
+			DoE::GAS::SetActionDie(*Asc, Data->ActionDie, DieValue);
+		}
+		if (Data->bUseGoldenAgeBonus)
+		{
+			Player->SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
+		}
+		else
+		{
+			Player->MarkActionDieUsed(Data->ActionDie);
+		}
+	}
+	ApplyAction(*Player, *Data, DieValue);
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32& OutDieValue,
+	DoE::Rules::FPlayerStock& OutCost) const
+{
+	using namespace DoE::Rules;
+	const UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
+
+	OutDieValue = 0;
+	OutCost = FPlayerStock();
+	if (bSpendsActionDie)
+	{
+		const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(Data.ActionDie);
+		if (!Die.IsSet())
+		{
+			return EDoEActionRejection::InvalidActionDie;
+		}
+		if (Data.bUseGoldenAgeBonus)
+		{
+			if (!Asc.HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_BonusAction))
+			{
+				return EDoEActionRejection::NoGoldenAgeBonus;
+			}
+		}
+		else if (Asc.HasMatchingGameplayTag(Die->UsedTag))
+		{
+			return EDoEActionRejection::ActionDieUsed;
+		}
+
+		const FDieAdjustment Adjustment{ Data.DieSteps, Data.GoldDieSteps };
+		const EActionRejection AdjustmentRejection = CheckDieAdjustment(Adjustment);
+		if (AdjustmentRejection != EActionRejection::None)
+		{
+			return ToActionRejection(AdjustmentRejection);
+		}
+		OutDieValue = ApplyDieAdjustment(FMath::RoundToInt32(Asc.GetNumericAttribute(Die->Value)), Adjustment);
+		OutCost = DieAdjustmentCost(Adjustment);
+	}
+
+	const EDoEActionRejection ActionRejection = CheckAction(Player, Data, OutDieValue, OutCost);
+	if (ActionRejection != EDoEActionRejection::None)
+	{
+		return ActionRejection;
+	}
+	return DoE::GAS::GetStock(Asc).Covers(OutCost) ? EDoEActionRejection::None : EDoEActionRejection::CannotAfford;
+}
+
+EDoEActionRejection UDoEActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	DoE::Rules::FPlayerStock& InOutCost) const
+{
+	return EDoEActionRejection::None;
+}
+
+bool UDoEActionAbility::CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	FGameplayTagContainer* OptionalRelevantTags) const
+{
+	if (!Super::CheckCost(Handle, ActorInfo, OptionalRelevantTags))
+	{
+		return false;
+	}
+	const UAbilitySystemComponent* Asc = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	return Asc != nullptr && DoE::GAS::GetStock(*Asc).Covers(PendingCost);
+}
+
+void UDoEActionAbility::ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	Super::ApplyCost(Handle, ActorInfo, ActivationInfo);
+	if (UAbilitySystemComponent* Asc = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr)
+	{
+		DoE::GAS::ApplyStockChange(*Asc, PendingCost, -1);
+	}
 }

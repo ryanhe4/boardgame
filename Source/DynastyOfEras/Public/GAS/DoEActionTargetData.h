@@ -5,9 +5,27 @@
 #include "Rules/DoEHex.h"
 #include "DoEActionTargetData.generated.h"
 
+/** What a Trade converts goods into. Mirrors DoE::Rules::ETradeFor. */
+UENUM(BlueprintType)
+enum class EDoETradeFor : uint8
+{
+	Gold,
+	VictoryPoints,
+};
+
+/** How a Player takes a pending Golden Age. */
+UENUM(BlueprintType)
+enum class EDoEGoldenAgeChoice : uint8
+{
+	None,
+	Gold,
+	BonusAction,
+};
+
 /**
- * The arguments of one action request (ADR-0004): which Action Die pays for it, and
- * optionally a Market Sector, a Holding Area slot and a target hex. It travels from the
+ * The arguments of one action request (ADR-0004): which Action Die pays for it and how it is
+ * adjusted first, and optionally a Market Sector and tile, a Holding Area slot, a target hex,
+ * the goods to Trade and a Golden Age choice. Each action reads only the fields it needs. It travels from the
  * client in the PlayerController Server RPC and reaches the action Ability in the
  * gameplay event's TargetData, so it serializes itself for the network.
  *
@@ -23,13 +41,46 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 ActionDie = 1;
 
+	/** Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most 3 either way. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	int32 DieSteps = 0;
+
+	/** How many of the die steps are paid with Gold; the rest are paid with Population. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	uint8 GoldDieSteps = 0;
+
+	/** Spend the Golden Age bonus action instead of the Action Die: the die's value is used, but the die stays unused. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	bool bUseGoldenAgeBonus = false;
+
 	/** Market Sector 1–6, or 0 when the action names none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 MarketSector = 0;
 
-	/** Holding Area slot 1–3, or 0 when the action names none. */
+	/** The tile id to Acquire from the Market Sector, or None. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	FName MarketTile;
+
+	/** Holding Area slot 1–3, or 0 when the action names none: the tile to Build, or the tile an Acquire discards. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 HoldingAreaSlot = 0;
+
+	/** Goods a Trade converts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
+	uint8 TradeFood = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
+	uint8 TradeMaterials = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
+	uint8 TradeLuxuries = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
+	EDoETradeFor TradeFor = EDoETradeFor::Gold;
+
+	/** How a Golden Age claim takes the Golden Age. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	EDoEGoldenAgeChoice GoldenAgeChoice = EDoEGoldenAgeChoice::None;
 
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }

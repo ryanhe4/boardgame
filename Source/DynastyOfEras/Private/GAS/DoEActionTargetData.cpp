@@ -1,5 +1,7 @@
 #include "GAS/DoEActionTargetData.h"
 
+#include "UObject/CoreNet.h"
+
 using DoE::Rules::FHex;
 
 TOptional<FHex> FDoEActionTargetData::GetTargetHex() const
@@ -44,24 +46,43 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 {
 	Ar << ActionDie;
 
-	// One bit per optional field, then only the fields that are present.
+	// One bit per optional group, then only the groups that are present.
+	uint8 bHasAdjustment = DieSteps != 0 || GoldDieSteps != 0;
+	uint8 bBonus = bUseGoldenAgeBonus;
 	uint8 bHasSector = HasMarketSector();
+	uint8 bHasTile = !MarketTile.IsNone();
 	uint8 bHasSlot = HasHoldingAreaSlot();
 	uint8 bHasHex = bHasTargetHex;
-	Ar.SerializeBits(&bHasSector, 1);
-	Ar.SerializeBits(&bHasSlot, 1);
-	Ar.SerializeBits(&bHasHex, 1);
+	uint8 bHasTrade = TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold;
+	uint8 bHasChoice = GoldenAgeChoice != EDoEGoldenAgeChoice::None;
+	for (uint8* Bit : { &bHasAdjustment, &bBonus, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice })
+	{
+		Ar.SerializeBits(Bit, 1);
+	}
 
 	if (Ar.IsLoading())
 	{
-		MarketSector = 0;
-		HoldingAreaSlot = 0;
-		ClearTargetHex();
+		const uint8 Die = ActionDie;
+		*this = FDoEActionTargetData();
+		ActionDie = Die;
+		bUseGoldenAgeBonus = bBonus != 0;
 		bHasTargetHex = bHasHex != 0;
+	}
+	if (bHasAdjustment)
+	{
+		// Steps beyond what fits in a byte are invalid anyway; the rules reject anything past 3.
+		int8 Steps = static_cast<int8>(FMath::Clamp(DieSteps, -128, 127));
+		Ar << Steps;
+		Ar << GoldDieSteps;
+		DieSteps = Steps;
 	}
 	if (bHasSector)
 	{
 		Ar << MarketSector;
+	}
+	if (bHasTile)
+	{
+		UPackageMap::StaticSerializeName(Ar, MarketTile);
 	}
 	if (bHasSlot)
 	{
@@ -72,6 +93,17 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 		Ar << TargetHexQ;
 		Ar << TargetHexR;
 	}
+	if (bHasTrade)
+	{
+		Ar << TradeFood;
+		Ar << TradeMaterials;
+		Ar << TradeLuxuries;
+		Ar << TradeFor;
+	}
+	if (bHasChoice)
+	{
+		Ar << GoldenAgeChoice;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -80,9 +112,21 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 FString FDoEActionTargetData::ToString() const
 {
 	FString Result = FString::Printf(TEXT("ActionDie=%d"), ActionDie);
+	if (DieSteps != 0 || GoldDieSteps != 0)
+	{
+		Result += FString::Printf(TEXT(" DieSteps=%d GoldDieSteps=%d"), DieSteps, GoldDieSteps);
+	}
+	if (bUseGoldenAgeBonus)
+	{
+		Result += TEXT(" GoldenAgeBonus");
+	}
 	if (HasMarketSector())
 	{
 		Result += FString::Printf(TEXT(" MarketSector=%d"), MarketSector);
+	}
+	if (!MarketTile.IsNone())
+	{
+		Result += FString::Printf(TEXT(" MarketTile=%s"), *MarketTile.ToString());
 	}
 	if (HasHoldingAreaSlot())
 	{
@@ -91,6 +135,15 @@ FString FDoEActionTargetData::ToString() const
 	if (bHasTargetHex)
 	{
 		Result += FString::Printf(TEXT(" TargetHex=(%d, %d)"), TargetHexQ, TargetHexR);
+	}
+	if (TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0)
+	{
+		Result += FString::Printf(TEXT(" Trade=%d/%d/%d for %s"), TradeFood, TradeMaterials, TradeLuxuries,
+			TradeFor == EDoETradeFor::Gold ? TEXT("Gold") : TEXT("VictoryPoints"));
+	}
+	if (GoldenAgeChoice != EDoEGoldenAgeChoice::None)
+	{
+		Result += GoldenAgeChoice == EDoEGoldenAgeChoice::Gold ? TEXT(" GoldenAge=Gold") : TEXT(" GoldenAge=BonusAction");
 	}
 	return Result;
 }
