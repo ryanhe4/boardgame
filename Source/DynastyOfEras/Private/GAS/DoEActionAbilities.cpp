@@ -1,0 +1,186 @@
+#include "GAS/DoEActionAbilities.h"
+
+#include "AbilitySystemComponent.h"
+#include "Data/DoETileDefinition.h"
+#include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionEffects.h"
+#include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEGameplayTags.h"
+
+using namespace DoE::Rules;
+
+namespace
+{
+	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
+	{
+		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
+	}
+
+	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
+	{
+		const ETradeFor For = Data.TradeFor == EDoETradeFor::VictoryPoints ? ETradeFor::VictoryPoints : ETradeFor::Gold;
+		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries, For };
+	}
+
+	/** The definition and rules of the tile in the Build request's Holding Area slot, or the reason there are none. */
+	struct FBuildTile
+	{
+		const UDoETileDefinition* Definition = nullptr;
+		TOptional<FTileSpec> Spec;
+		EDoEActionRejection Rejection = EDoEActionRejection::None;
+	};
+
+	FBuildTile FindBuildTile(const ADoEPlayerState& Player, const FDoEActionTargetData& Data)
+	{
+		FBuildTile Tile;
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host == nullptr || Player.GetTerritory() == nullptr)
+		{
+			Tile.Rejection = EDoEActionRejection::GameNotReady;
+			return Tile;
+		}
+		const FName TileId = Player.GetHoldingArea().GetSlot(Data.HoldingAreaSlot);
+		if (TileId.IsNone())
+		{
+			Tile.Rejection = EDoEActionRejection::EmptyHoldingAreaSlot;
+			return Tile;
+		}
+		Tile.Definition = Host->FindTileDefinition(TileId);
+		Tile.Spec = Tile.Definition ? Tile.Definition->ToTileSpec() : TOptional<FTileSpec>();
+		if (!Tile.Spec.IsSet())
+		{
+			Tile.Rejection = EDoEActionRejection::UnknownTile;
+		}
+		return Tile;
+	}
+}
+
+UDoEAcquireAbility::UDoEAcquireAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Acquire;
+}
+
+EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	const FAcquireRequest Request = ToAcquireRequest(Data);
+	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea()));
+}
+
+void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const FAcquireRequest Request = ToAcquireRequest(Data);
+	// CheckAction found the tile in the Sector, so taking it succeeds.
+	Player.GetActionHost()->TakeMarketTile(Request.Sector, Request.TileId);
+	ApplyAcquire(Request, Player.GetMutableHoldingArea());
+}
+
+UDoEBuildAbility::UDoEBuildAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Build;
+}
+
+EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const FBuildTile Tile = FindBuildTile(Player, Data);
+	if (Tile.Rejection != EDoEActionRejection::None)
+	{
+		return Tile.Rejection;
+	}
+	const TOptional<FHex> Hex = Data.GetTargetHex();
+	if (!Hex.IsSet())
+	{
+		return EDoEActionRejection::MissingActionData;
+	}
+	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue);
+	if (Placement != EActionRejection::None)
+	{
+		return ToActionRejection(Placement);
+	}
+
+	FPlayerStock TileCost;
+	TileCost.Resources = Tile.Spec->Cost;
+	InOutCost = InOutCost + TileCost;
+	return EDoEActionRejection::None;
+}
+
+void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const FBuildTile Tile = FindBuildTile(Player, Data);
+	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
+	Player.GetMutableTerritory()->PlaceTile(Data.GetTargetHex().GetValue(), FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+
+	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
+	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
+	{
+		if (Effect)
+		{
+			Asc.ApplyGameplayEffectToSelf(Effect->GetDefaultObject<UGameplayEffect>(), 1.f, Asc.MakeEffectContext());
+		}
+	}
+}
+
+UDoETradeAbility::UDoETradeAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Trade;
+}
+
+EDoEActionRejection UDoETradeAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const FTradeRequest Request = ToTradeRequest(Data);
+	const EActionRejection Rejection = CheckTrade(Request, DieValue);
+	if (Rejection == EActionRejection::None)
+	{
+		InOutCost = InOutCost + TradeCost(Request);
+	}
+	return ToActionRejection(Rejection);
+}
+
+void UDoETradeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), TradeGain(ToTradeRequest(Data)));
+}
+
+UDoEGrowAbility::UDoEGrowAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Grow;
+	bUsesDieValue = false;
+}
+
+void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain());
+}
+
+UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_ClaimGoldenAge;
+	ActivationRequiredTags.AddTag(DoE::Tags::State_GoldenAge_Pending);
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEClaimGoldenAgeAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	return Data.GoldenAgeChoice == EDoEGoldenAgeChoice::None ? EDoEActionRejection::InvalidGoldenAgeChoice : EDoEActionRejection::None;
+}
+
+void UDoEClaimGoldenAgeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	Player.SetStateTag(DoE::Tags::State_GoldenAge_Pending, false);
+	if (Data.GoldenAgeChoice == EDoEGoldenAgeChoice::Gold)
+	{
+		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GoldenAgeGoldGain());
+	}
+	else
+	{
+		Player.SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, true);
+	}
+}

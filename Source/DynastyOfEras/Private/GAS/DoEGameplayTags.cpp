@@ -7,11 +7,23 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Build, "Event.Action.Build", "Triggers the Build action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Trade, "Event.Action.Trade", "Triggers the Trade action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Grow, "Event.Action.Grow", "Triggers the Grow action Ability");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ClaimGoldenAge, "Event.Action.ClaimGoldenAge", "Takes a pending Golden Age as Gold or a bonus action");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Turn_Active, "State.Turn.Active", "It is this Player's turn; action Abilities may activate");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_ActionDie_1_Used, "State.ActionDie.1.Used", "Action Die 1 has already paid for an action this turn");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_ActionDie_2_Used, "State.ActionDie.2.Used", "Action Die 2 has already paid for an action this turn");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GoldenAge_Pending, "State.GoldenAge.Pending", "This Player rolled a Golden Age and has not claimed it");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GoldenAge_BonusAction, "State.GoldenAge.BonusAction", "This Player holds an unused Golden Age bonus action");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Gold, "SetByCaller.Gold", "Gold change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Food, "SetByCaller.Food", "Food change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Materials, "SetByCaller.Materials", "Materials change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Luxuries, "SetByCaller.Luxuries", "Luxuries change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Population, "SetByCaller.Population", "Population change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_VictoryPoints, "SetByCaller.VictoryPoints", "Victory Points change of an action GameplayEffect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_ActionDie, "SetByCaller.ActionDie", "New value of an Action Die");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category, "Tile.Category", "Parent of all tile categories");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Settlement, "Tile.Category.Settlement", "A tile that founds a city with its own City Ring");

@@ -119,6 +119,15 @@ namespace DoE::Rules
 		return Market[Sector - 1];
 	}
 
+	bool FGameFlow::TakeMarketTile(int32 Sector, FName TileId)
+	{
+		if (bGameOver || Sector < 1 || Sector > NumMarketSectors)
+		{
+			return false;
+		}
+		return Market[Sector - 1].RemoveSingle(TileId) == 1;
+	}
+
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
 	{
 		// Mid-turn in Lap N, the Player has spent the N - 1 Action Dice of their earlier turns this Round.

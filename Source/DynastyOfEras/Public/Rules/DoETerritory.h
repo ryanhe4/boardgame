@@ -75,6 +75,8 @@ namespace DoE::Rules
 		TOptional<ETerrain> GetTerrain(const FHex& Hex) const;
 		/** The tile on a hex, or null if the hex is empty or off the Territory. */
 		const FPlacedTile* GetTile(const FHex& Hex) const { return Tiles.Find(Hex); }
+		/** Every placed tile, by hex, the Capital included. */
+		const TMap<FHex, FPlacedTile>& GetTiles() const { return Tiles; }
 
 		/** Puts a tile on an empty Territory hex. Returns false, changing nothing, if the hex is off the Territory or occupied. Does not check Build rules. */
 		bool PlaceTile(const FHex& Hex, const FPlacedTile& Tile);
