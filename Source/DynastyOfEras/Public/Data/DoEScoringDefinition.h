@@ -24,7 +24,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	TArray<int32> CityCompletionVictoryPoints;
 
-	/** Victory Points for the first, second, ... Player to complete a city in an Era. */
+	/** Victory Points for the first, second, ... Player to make a City Completion in an Era. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	TArray<int32> EraPioneerVictoryPoints;
 

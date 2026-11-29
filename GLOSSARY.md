@@ -113,7 +113,7 @@ The land type of a hex in a **Territory** (Plains, Hills, River, Coast, Mountain
 _Avoid_: Biome, land type, ground
 
 **Adjacency Bonus**:
-Extra **Victory Points** earned when a tile is **Built** next to specific **Terrain** or tiles.
+Extra **Victory Points** earned when a tile is **Built** next to specific **Terrain** or tiles. A Build also earns the Adjacency Bonuses of placed neighbors that count the Built tile, since it is their new neighbor.
 _Avoid_: Combo, synergy, neighbor bonus
 
 **City Ring**:

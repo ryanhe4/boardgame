@@ -15,7 +15,7 @@ namespace DoE::Rules
 	{
 		/** Victory Points for a City Completion, by the Era it happens in (index EEra). */
 		TArray<int32> CityCompletionVictoryPoints;
-		/** Victory Points for the first, second, ... Player to complete a city in an Era. */
+		/** Victory Points for the first, second, ... Player to make a City Completion in an Era. */
 		TArray<int32> EraPioneerVictoryPoints;
 		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. */
 		TArray<int32> CultureRankVictoryPoints;
@@ -27,12 +27,18 @@ namespace DoE::Rules
 		int32 ResourcesPerVictoryPoint = 0;
 	};
 
+	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
+	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
+
 	/**
-	 * The Victory Points a Build of Tile on Hex scores at once: its base Victory Points, its Adjacency Bonuses for
-	 * the neighbors on the Territory, and the Leader bonus when Hex is next to the Leader. Call it before the
-	 * Leader moves onto Hex; whether the tile is already placed does not matter.
+	 * The Victory Points a Build of Tile on Hex scores at once: its base Victory Points; its Adjacency Bonuses for the
+	 * neighbors on the Territory; the Adjacency Bonuses of each placed neighbor (found with Lookup) that count the Built
+	 * tile's category or type, since the Build gives them a new neighbor (not those that count Terrain, which the Build
+	 * does not change); and the Leader bonus when Hex is next to the Leader. Call it before the Leader moves onto Hex;
+	 * whether the tile is already placed does not matter.
 	 */
-	DYNASTYOFERAS_API int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FScoringRules& Rules);
+	DYNASTYOFERAS_API int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup,
+		const FScoringRules& Rules);
 
 	/**
 	 * Whether the Settlement on a hex has every hex of its City Ring (those on the Territory) holding a tile. False if
@@ -52,9 +58,6 @@ namespace DoE::Rules
 
 	/** The Victory Points one City Completion in Era scores. */
 	DYNASTYOFERAS_API int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules);
-
-	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
-	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
 
 	/**
 	 * The Victory Points each value's place scores, indexed like Values: the highest value takes PointsByRank[0], the
@@ -92,15 +95,15 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings);
 
-	/** Which Players have become Era Pioneers in each Era so far, in the order they completed their first city. */
+	/** Which Players have become Era Pioneers in each Era so far, in the order of their first City Completion there. */
 	class DYNASTYOFERAS_API FEraPioneers
 	{
 	public:
 		/**
-		 * Records that Player completed a city in Era and returns their Era Pioneer bonus: the bonus for their place
-		 * if this is their first City Completion of the Era, otherwise 0.
+		 * Records a City Completion by the Player with this PlayerId in Era and returns their Era Pioneer bonus: the
+		 * bonus for their place if this is their first City Completion of the Era, otherwise 0.
 		 */
-		int32 RecordCityCompletion(EEra Era, int32 Player, const FScoringRules& Rules);
+		int32 RecordCityCompletion(EEra Era, int32 PlayerId, const FScoringRules& Rules);
 
 	private:
 		TMap<EEra, TArray<int32>> PioneersByEra;

@@ -32,6 +32,9 @@ public:
 	/** The definition of the tile type with this id, or null if there is none. */
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const = 0;
 
+	/** The rules of the tile type with this id, from its definition; unset if there is none or it is invalid. */
+	TOptional<DoE::Rules::FTileSpec> FindTileSpec(FName TileId) const;
+
 	/** The Era being played. */
 	virtual DoE::Rules::EEra GetEra() const = 0;
 

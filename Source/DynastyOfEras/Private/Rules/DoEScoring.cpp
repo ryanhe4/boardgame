@@ -4,6 +4,23 @@ namespace DoE::Rules
 {
 	namespace
 	{
+		/** The Victory Points at Index of a list indexed by Era or by place; 0 past its end. */
+		int32 PointsAt(const TArray<int32>& VictoryPoints, int32 Index)
+		{
+			return VictoryPoints.IsValidIndex(Index) ? VictoryPoints[Index] : 0;
+		}
+
+		/** Whether a bonus counts a tile of this type by its category or type; Terrain bonuses never count a tile. */
+		bool CountsTile(const FAdjacencyBonus& Bonus, const FTileSpec& Tile)
+		{
+			if (const ETileCategory* Category = Bonus.Neighbor.TryGet<ETileCategory>())
+			{
+				return *Category == Tile.Category;
+			}
+			const FTileTypeRef* Type = Bonus.Neighbor.TryGet<FTileTypeRef>();
+			return Type != nullptr && Type->TileId == Tile.TileId;
+		}
+
 		bool BonusMatches(const FAdjacencyBonus& Bonus, const FTerritory& Territory, const FHex& Neighbor)
 		{
 			if (const ETerrain* Terrain = Bonus.Neighbor.TryGet<ETerrain>())
@@ -23,7 +40,7 @@ namespace DoE::Rules
 		}
 	}
 
-	int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FScoringRules& Rules)
+	int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		int32 Points = Tile.BaseVictoryPoints;
 		for (const FHex& Neighbor : Hex.Neighbors())
@@ -37,6 +54,19 @@ namespace DoE::Rules
 				if (BonusMatches(Bonus, Territory, Neighbor))
 				{
 					Points += Bonus.VictoryPointsEach;
+				}
+			}
+			// A placed neighbor gains a new neighbor in the Built tile, so its bonuses that count that tile score too.
+			const FPlacedTile* Placed = Territory.GetTile(Neighbor);
+			const TOptional<FTileSpec> PlacedSpec = Placed ? Lookup(Placed->TileId) : TOptional<FTileSpec>();
+			if (PlacedSpec.IsSet())
+			{
+				for (const FAdjacencyBonus& Bonus : PlacedSpec->AdjacencyBonuses)
+				{
+					if (CountsTile(Bonus, Tile))
+					{
+						Points += Bonus.VictoryPointsEach;
+					}
 				}
 			}
 		}
@@ -95,8 +125,7 @@ namespace DoE::Rules
 
 	int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules)
 	{
-		const int32 Index = static_cast<int32>(Era);
-		return Rules.CityCompletionVictoryPoints.IsValidIndex(Index) ? Rules.CityCompletionVictoryPoints[Index] : 0;
+		return PointsAt(Rules.CityCompletionVictoryPoints, static_cast<int32>(Era));
 	}
 
 	TArray<int32> RankVictoryPoints(TConstArrayView<int32> Values, TConstArrayView<int32> PointsByRank)
@@ -190,14 +219,13 @@ namespace DoE::Rules
 		return Winners;
 	}
 
-	int32 FEraPioneers::RecordCityCompletion(EEra Era, int32 Player, const FScoringRules& Rules)
+	int32 FEraPioneers::RecordCityCompletion(EEra Era, int32 PlayerId, const FScoringRules& Rules)
 	{
 		TArray<int32>& Pioneers = PioneersByEra.FindOrAdd(Era);
-		if (Pioneers.Contains(Player))
+		if (Pioneers.Contains(PlayerId))
 		{
 			return 0;
 		}
-		const int32 Place = Pioneers.Add(Player);
-		return Rules.EraPioneerVictoryPoints.IsValidIndex(Place) ? Rules.EraPioneerVictoryPoints[Place] : 0;
+		return PointsAt(Rules.EraPioneerVictoryPoints, Pioneers.Add(PlayerId));
 	}
 }

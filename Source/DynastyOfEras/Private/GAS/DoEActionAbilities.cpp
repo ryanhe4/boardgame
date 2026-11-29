@@ -122,16 +122,20 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	IDoEActionHost& Host = *Player.GetActionHost();
 	const FScoringRules& Rules = Host.GetScoringRules();
-	FPlayerStock Score;
-	Score.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(), Rules);
-	for (int32 Completed = FindCitiesCompletedBy(Territory, Hex).Num(); Completed > 0; --Completed)
+	FPlayerStock BuildGain;
+	BuildGain.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
+	const int32 NumCityCompletions = FindCitiesCompletedBy(Territory, Hex).Num();
+	if (NumCityCompletions > 0)
 	{
-		Score.VictoryPoints += CityCompletionVictoryPoints(Host.GetEra(), Rules) + Host.RecordCityCompletion(Player.GetPlayerId());
+		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
+		BuildGain.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
+			+ Host.RecordCityCompletion(Player.GetPlayerId());
 	}
 	Territory.MoveLeader(Hex);
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
-	DoE::GAS::ApplyStockChange(Asc, Score);
+	DoE::GAS::ApplyStockChange(Asc, BuildGain);
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)

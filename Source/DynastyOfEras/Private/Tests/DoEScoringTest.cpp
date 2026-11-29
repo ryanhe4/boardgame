@@ -34,6 +34,35 @@ namespace
 		return Spec;
 	}
 
+	/** Tile rules by tile id, standing in for the tile definitions; usable as an FTileSpecLookup. */
+	struct FTileSpecs
+	{
+		TMap<FName, FTileSpec> Specs;
+
+		FTileSpec& Add(const FTileSpec& Spec) { return Specs.Add(Spec.TileId, Spec); }
+
+		TOptional<FTileSpec> operator()(FName TileId) const
+		{
+			const FTileSpec* Found = Specs.Find(TileId);
+			return Found ? *Found : TOptional<FTileSpec>();
+		}
+	};
+
+	FAdjacencyBonus TerrainBonus(ETerrain Terrain, int32 Each)
+	{
+		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETerrain>(), Terrain), Each };
+	}
+
+	FAdjacencyBonus CategoryBonus(ETileCategory Category, int32 Each)
+	{
+		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETileCategory>(), Category), Each };
+	}
+
+	FAdjacencyBonus TileTypeBonus(FName TileId, int32 Each)
+	{
+		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TileId }), Each };
+	}
+
 	/** Example numbers, not the shipped balance: the tests inject them the way a ScoringDefinition would. */
 	FScoringRules MakeRules()
 	{
@@ -66,6 +95,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringBuildPointsTest, "DynastyOfEras.Rule
 bool FDoEScoringBuildPointsTest::RunTest(const FString& Parameters)
 {
 	const FScoringRules Rules = MakeRules();
+	// The placed Farms have no rules of their own here, so only the Built tile's bonuses count.
+	const FTileSpecs NoSpecs;
 	FTerritory Territory = MakeTerritory();
 	// Farms at (3, -1) and (2, -2); (2, -1) is River. The Leader starts on the Capital at (0, 0), two hexes away.
 	Territory.PlaceTile(FHex(3, -1), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
@@ -75,26 +106,53 @@ bool FDoEScoringBuildPointsTest::RunTest(const FString& Parameters)
 	FTileSpec Mill = MakeTile(TEXT("Mill"));
 	Mill.BaseVictoryPoints = 2;
 	TestEqual(TEXT("A tile with no bonuses scores its base Victory Points"),
-		BuildVictoryPoints(Territory, FHex(3, -2), Mill, Rules), 2);
+		BuildVictoryPoints(Territory, FHex(3, -2), Mill, NoSpecs, Rules), 2);
 
-	Mill.AdjacencyBonuses.Add(FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETerrain>(), ETerrain::River), 2 });
-	Mill.AdjacencyBonuses.Add(FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TEXT("Farm") }), 1 });
+	Mill.AdjacencyBonuses.Add(TerrainBonus(ETerrain::River, 2));
+	Mill.AdjacencyBonuses.Add(TileTypeBonus(TEXT("Farm"), 1));
 	// (3, -2) touches the River at (2, -1) and both Farms.
 	TestEqual(TEXT("Each matching neighbor adds its Adjacency Bonus"),
-		BuildVictoryPoints(Territory, FHex(3, -2), Mill, Rules), 2 + 2 + 1 * 2);
+		BuildVictoryPoints(Territory, FHex(3, -2), Mill, NoSpecs, Rules), 2 + 2 + 1 * 2);
 
 	FTileSpec Shrine = MakeTile(TEXT("Shrine"), ETileCategory::Building);
-	Shrine.AdjacencyBonuses.Add(FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETileCategory>(), ETileCategory::Settlement), 3 });
+	Shrine.AdjacencyBonuses.Add(CategoryBonus(ETileCategory::Settlement, 3));
 	// (1, 0) touches the Capital, a Settlement, which is also where the Leader stands.
 	TestEqual(TEXT("A Build next to the Leader scores the Leader bonus too"),
-		BuildVictoryPoints(Territory, FHex(1, 0), Shrine, Rules), 3 + 1);
+		BuildVictoryPoints(Territory, FHex(1, 0), Shrine, NoSpecs, Rules), 3 + 1);
 
 	TestTrue(TEXT("The Leader moves onto a placed tile"), Territory.MoveLeader(FHex(3, -1)));
 	TestEqual(TEXT("The Leader stands on the last Built hex"), Territory.GetLeaderHex(), FHex(3, -1));
 	TestEqual(TEXT("A Build away from the moved Leader scores no Leader bonus"),
-		BuildVictoryPoints(Territory, FHex(1, 0), Shrine, Rules), 3);
+		BuildVictoryPoints(Territory, FHex(1, 0), Shrine, NoSpecs, Rules), 3);
 	TestFalse(TEXT("The Leader cannot move onto an empty hex"), Territory.MoveLeader(FHex(-2, 0)));
 	TestEqual(TEXT("A refused move leaves the Leader where it was"), Territory.GetLeaderHex(), FHex(3, -1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringPlacedNeighborBonusTest, "DynastyOfEras.Rules.Scoring.Build.PlacedNeighborsBonusesAddUp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringPlacedNeighborBonusTest::RunTest(const FString& Parameters)
+{
+	FScoringRules Rules = MakeRules();
+	Rules.LeaderAdjacencyVictoryPoints = 0;
+	FTileSpecs Lookup;
+	Lookup.Add(MakeTile(TEXT("Library"), ETileCategory::Building)).AdjacencyBonuses = { CategoryBonus(ETileCategory::Building, 2) };
+	Lookup.Add(MakeTile(TEXT("Mill"))).AdjacencyBonuses = { TerrainBonus(ETerrain::Plains, 5), TileTypeBonus(TEXT("Temple"), 3) };
+	Lookup.Add(MakeTile(TEXT("Farm")));
+	FTileSpec Temple = MakeTile(TEXT("Temple"), ETileCategory::Building);
+	Temple.BaseVictoryPoints = 1;
+
+	FTerritory Territory = MakeTerritory();
+	// Around (1, -1): a Library at (1, 0), a Mill at (0, -1) and a Farm at (1, -2).
+	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Library"), ETileCategory::Building, 3));
+	Territory.PlaceTile(FHex(0, -1), FPlacedTile(TEXT("Mill"), ETileCategory::Development, 3));
+	Territory.PlaceTile(FHex(1, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+
+	// Temple 1, the Library's Building bonus 2, the Mill's Temple bonus 3. The Mill's Plains bonus is about the land,
+	// which the Build does not change, so it does not count again; the Farm has no bonus.
+	TestEqual(TEXT("Placed neighbors' Adjacency Bonuses for the Built tile add to its Victory Points"),
+		BuildVictoryPoints(Territory, FHex(1, -1), Temple, Lookup, Rules), 1 + 2 + 3);
 	return true;
 }
 
@@ -110,7 +168,7 @@ bool FDoEScoringCityCompletionTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(3, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	TestFalse(TEXT("A City Ring with an empty hex is not complete"), IsCityComplete(Territory, FHex(3, -3)));
 	TestEqual(TEXT("A Build that fills no City Ring completes nothing"), FindCitiesCompletedBy(Territory, FHex(3, -2)), TArray<FHex>());
-	TestEqual(TEXT("No city is complete yet"), CountCityCompletions(Territory), 0);
+	TestEqual(TEXT("No City Completion yet"), CountCityCompletions(Territory), 0);
 
 	Territory.PlaceTile(FHex(2, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	TestEqual(TEXT("A ring cut short by the Territory edge completes when its on-Territory hexes fill"),
@@ -146,7 +204,7 @@ bool FDoEScoringSettlementIntoFullRingTest::RunTest(const FString& Parameters)
 		Territory.PlaceTile(Hex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 4));
 	}
 	Territory.PlaceTile(FHex(-3, 3), FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 4));
-	TestEqual(TEXT("A Settlement Built into a full City Ring completes its own city"), FindCitiesCompletedBy(Territory, FHex(-3, 3)),
+	TestEqual(TEXT("A Settlement Built into a full City Ring is a City Completion of its own"), FindCitiesCompletedBy(Territory, FHex(-3, 3)),
 		TArray<FHex>{ FHex(-3, 3) });
 	return true;
 }
@@ -161,9 +219,9 @@ bool FDoEScoringCompletionPointsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Medieval"), CityCompletionVictoryPoints(EEra::Medieval, Rules), 6);
 	TestEqual(TEXT("Industrial"), CityCompletionVictoryPoints(EEra::Industrial, Rules), 2);
 
-	FScoringRules Short;
-	Short.CityCompletionVictoryPoints = { 7 };
-	TestEqual(TEXT("An Era past the end of the data scores nothing"), CityCompletionVictoryPoints(EEra::Classical, Short), 0);
+	FScoringRules OneEraOnly;
+	OneEraOnly.CityCompletionVictoryPoints = { 7 };
+	TestEqual(TEXT("An Era past the end of the data scores nothing"), CityCompletionVictoryPoints(EEra::Classical, OneEraOnly), 0);
 	return true;
 }
 
@@ -175,9 +233,9 @@ bool FDoEScoringEraPioneerTest::RunTest(const FString& Parameters)
 	const FScoringRules Rules = MakeRules();
 	FEraPioneers Pioneers;
 
-	TestEqual(TEXT("The first Player to complete a city in the Era scores the first bonus"),
+	TestEqual(TEXT("The first Player with a City Completion in the Era scores the first bonus"),
 		Pioneers.RecordCityCompletion(EEra::Ancient, 2, Rules), 5);
-	TestEqual(TEXT("The same Player completing another city in the Era scores no further bonus"),
+	TestEqual(TEXT("The same Player's next City Completion in the Era scores no further bonus"),
 		Pioneers.RecordCityCompletion(EEra::Ancient, 2, Rules), 0);
 	TestEqual(TEXT("The second Player scores the second bonus"), Pioneers.RecordCityCompletion(EEra::Ancient, 0, Rules), 2);
 	TestEqual(TEXT("The third Player scores nothing"), Pioneers.RecordCityCompletion(EEra::Ancient, 1, Rules), 0);
@@ -205,17 +263,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEraEndTest, "DynastyOfEras.Rules.Sco
 
 bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
 {
-	TMap<FName, FTileSpec> Specs;
-	FTileSpec& Temple = Specs.Add(TEXT("Temple"), MakeTile(TEXT("Temple"), ETileCategory::Building));
+	FTileSpecs Lookup;
+	FTileSpec& Temple = Lookup.Add(MakeTile(TEXT("Temple"), ETileCategory::Building));
 	Temple.Culture = 2;
-	FTileSpec& Library = Specs.Add(TEXT("Library"), MakeTile(TEXT("Library"), ETileCategory::Building));
+	FTileSpec& Library = Lookup.Add(MakeTile(TEXT("Library"), ETileCategory::Building));
 	Library.Culture = 1;
 	Library.Science = 3;
-	const auto Lookup = [&Specs](FName TileId) -> TOptional<FTileSpec>
-	{
-		const FTileSpec* Found = Specs.Find(TileId);
-		return Found ? *Found : TOptional<FTileSpec>();
-	};
 
 	// Player 0: two Temples (Culture 4). Player 1: a Temple and a Library (Culture 3, Science 3). Player 2: nothing.
 	FTerritory First = MakeTerritory();
@@ -230,7 +283,7 @@ bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Science adds up every placed tile"), TerritoryScience(Second, Lookup), 3);
 
 	const TArray<const FTerritory*> Territories = { &First, &Second, &Third };
-	// Culture 4/3/0 scores 3/2/0; Science 0/3/0 scores 0/4/0.
+	// Culture 4/3/0 earns 3/2/0 Victory Points; Science 0/3/0 earns 0/4/0.
 	TestEqual(TEXT("Each Player scores their Culture and Science places"), EraEndVictoryPoints(Territories, Lookup, MakeRules()),
 		TArray<int32>{ 3, 6, 0 });
 	return true;
@@ -241,15 +294,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Sc
 
 bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
 {
-	TMap<FName, FTileSpec> Specs;
-	FTileSpec& Pyramid = Specs.Add(TEXT("Pyramid"), MakeTile(TEXT("Pyramid"), ETileCategory::Wonder));
+	FTileSpecs Lookup;
+	FTileSpec& Pyramid = Lookup.Add(MakeTile(TEXT("Pyramid"), ETileCategory::Wonder));
 	Pyramid.EndGameVictoryPoints = 6;
-	Specs.Add(TEXT("Farm"), MakeTile(TEXT("Farm")));
-	const auto Lookup = [&Specs](FName TileId) -> TOptional<FTileSpec>
-	{
-		const FTileSpec* Found = Specs.Find(TileId);
-		return Found ? *Found : TOptional<FTileSpec>();
-	};
+	Lookup.Add(MakeTile(TEXT("Farm")));
 
 	FTerritory Territory = MakeTerritory();
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Pyramid"), ETileCategory::Wonder, 2));
