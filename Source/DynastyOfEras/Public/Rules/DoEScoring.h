@@ -34,10 +34,13 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FScoringRules& Rules);
 
-	/** Whether the Settlement on a hex has every hex of its City Ring (those on the Territory) holding a tile. False if the hex holds no Settlement. */
+	/**
+	 * Whether the Settlement on a hex has every hex of its City Ring (those on the Territory) holding a tile. False if
+	 * the hex holds no Settlement, and always false for the Capital, which is never a City Completion.
+	 */
 	DYNASTYOFERAS_API bool IsCityComplete(const FTerritory& Territory, const FHex& SettlementHex);
 
-	/** The number of City Completions on the Territory: Settlements, the Capital included, with a complete City Ring. */
+	/** The number of City Completions on the Territory: Settlements other than the Capital with a complete City Ring. */
 	DYNASTYOFERAS_API int32 CountCityCompletions(const FTerritory& Territory);
 
 	/**

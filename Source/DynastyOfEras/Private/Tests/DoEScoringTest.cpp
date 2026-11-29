@@ -104,25 +104,33 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringCityCompletionTest, "DynastyOfEras.R
 bool FDoEScoringCityCompletionTest::RunTest(const FString& Parameters)
 {
 	FTerritory Territory = MakeTerritory();
-	FillCapitalRingExcept(Territory, FHex(1, 0));
-	TestFalse(TEXT("A City Ring with an empty hex is not complete"), IsCityComplete(Territory, FTerritory::Center()));
-	TestEqual(TEXT("No city is complete yet"), CountCityCompletions(Territory), 0);
-
 	// A Settlement at (3, -3), a corner, three hexes from the Capital: its City Ring has only three hexes on the Territory.
 	Territory.PlaceTile(FHex(3, -3), FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 2));
 	Territory.PlaceTile(FHex(2, -3), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	Territory.PlaceTile(FHex(3, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
-
-	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
-	TestEqual(TEXT("Filling the last Capital Ring hex completes the Capital"), FindCitiesCompletedBy(Territory, FHex(1, 0)),
-		TArray<FHex>{ FTerritory::Center() });
-	TestTrue(TEXT("The Capital is now complete"), IsCityComplete(Territory, FTerritory::Center()));
-
+	TestFalse(TEXT("A City Ring with an empty hex is not complete"), IsCityComplete(Territory, FHex(3, -3)));
 	TestEqual(TEXT("A Build that fills no City Ring completes nothing"), FindCitiesCompletedBy(Territory, FHex(3, -2)), TArray<FHex>());
+	TestEqual(TEXT("No city is complete yet"), CountCityCompletions(Territory), 0);
+
 	Territory.PlaceTile(FHex(2, -2), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 	TestEqual(TEXT("A ring cut short by the Territory edge completes when its on-Territory hexes fill"),
 		FindCitiesCompletedBy(Territory, FHex(2, -2)), TArray<FHex>{ FHex(3, -3) });
-	TestEqual(TEXT("Both cities count as complete"), CountCityCompletions(Territory), 2);
+	TestTrue(TEXT("The Settlement is now complete"), IsCityComplete(Territory, FHex(3, -3)));
+	TestEqual(TEXT("One City Completion counts"), CountCityCompletions(Territory), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringCapitalNeverCompletesTest, "DynastyOfEras.Rules.Scoring.CityCompletion.CapitalNeverCompletes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringCapitalNeverCompletesTest::RunTest(const FString& Parameters)
+{
+	FTerritory Territory = MakeTerritory();
+	FillCapitalRingExcept(Territory, FHex(1, 0));
+	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+	TestEqual(TEXT("Filling the Capital's City Ring completes nothing"), FindCitiesCompletedBy(Territory, FHex(1, 0)), TArray<FHex>());
+	TestFalse(TEXT("The Capital is never a City Completion"), IsCityComplete(Territory, FTerritory::Center()));
+	TestEqual(TEXT("A full Capital Ring does not count toward City Completions"), CountCityCompletions(Territory), 0);
 	return true;
 }
 

@@ -121,7 +121,7 @@ The six hexes surrounding a **Settlement**.
 _Avoid_: Region, area, district, neighborhood
 
 **City Completion**:
-The moment every hex of a **City Ring** holds a tile. It scores **Victory Points** at once, and scores more the earlier the **Era** in which it happens.
+The moment every hex of a **City Ring** holds a tile, for any **Settlement** but the **Capital**. It scores **Victory Points** at once, and scores more the earlier the **Era** in which it happens.
 _Avoid_: Region completion, area bonus, filled region
 
 **Era Pioneer**:

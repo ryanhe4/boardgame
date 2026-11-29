@@ -50,7 +50,8 @@ namespace DoE::Rules
 	bool IsCityComplete(const FTerritory& Territory, const FHex& SettlementHex)
 	{
 		const FPlacedTile* Tile = Territory.GetTile(SettlementHex);
-		if (Tile == nullptr || Tile->Category != ETileCategory::Settlement)
+		// The Capital's City Ring fills almost by itself, since any Action Die may Build next to it: it is never a City Completion.
+		if (Tile == nullptr || Tile->Category != ETileCategory::Settlement || Tile->bCapital)
 		{
 			return false;
 		}
