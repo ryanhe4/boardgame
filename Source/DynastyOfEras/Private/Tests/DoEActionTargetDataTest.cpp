@@ -8,7 +8,7 @@
 #include "DoEActionTestWorld.h"
 
 using DoE::Rules::FHex;
-using DoETest::FDoEActionTestWorld;
+using DoE::Test::FDoEActionTestWorld;
 
 namespace
 {
@@ -88,19 +88,46 @@ bool FDoEActionTargetDataReachesAbilityTest::RunTest(const FString& Parameters)
 	Test.StartTurn();
 
 	UDoETestTargetDataAbility::ResetReceived();
-	const FDoEActionResult Full = Test.PlayerState->ServerHandleAction(DoETags::Event_Action_Build, MakeFullTargetData().MakeHandle());
-	TestTrue(TEXT("The action with full target data activates the Ability"), Full.bActivated);
+	const FDoEActionResult Full = Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Build, MakeFullTargetData().MakeHandle());
+	TestTrue(TEXT("The action with full target data activates the Ability"), Full.IsActivated());
 	TestFullTargetData(*this, TEXT("Full, inside the Ability"), UDoETestTargetDataAbility::GetReceived());
 
 	UDoETestTargetDataAbility::ResetReceived();
-	const FDoEActionResult Minimal = Test.PlayerState->ServerHandleAction(DoETags::Event_Action_Build, MakeMinimalTargetData().MakeHandle());
-	TestTrue(TEXT("The action with empty optional fields activates the Ability"), Minimal.bActivated);
+	const FDoEActionResult Minimal = Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Build, MakeMinimalTargetData().MakeHandle());
+	TestTrue(TEXT("The action with empty optional fields activates the Ability"), Minimal.IsActivated());
 	TestMinimalTargetData(*this, TEXT("Minimal, inside the Ability"), UDoETestTargetDataAbility::GetReceived());
 
 	UDoETestTargetDataAbility::ResetReceived();
-	const FDoEActionResult None = Test.PlayerState->ServerHandleAction(DoETags::Event_Action_Build);
-	TestTrue(TEXT("The action without target data still activates the Ability"), None.bActivated);
+	const FDoEActionResult None = Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Build);
+	TestTrue(TEXT("The action without target data still activates the Ability"), None.IsActivated());
 	TestNull(TEXT("Without target data the Ability reads none"), UDoETestTargetDataAbility::GetReceived());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionTargetDataDropsForeignTest, "DynastyOfEras.GAS.ActionTargetData.DropsOtherTargetDataTypes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionTargetDataDropsForeignTest::RunTest(const FString& Parameters)
+{
+	FDoEActionTestWorld Test;
+	Test.StartTurn();
+
+	// A client may put any target data subtype in the RPC; only action target data may reach an Ability.
+	FGameplayAbilityTargetDataHandle Mixed(new FGameplayAbilityTargetData_SingleTargetHit());
+	Mixed.Append(MakeFullTargetData().MakeHandle());
+	Mixed.Add(new FGameplayAbilityTargetData_ActorArray());
+
+	UDoETestTargetDataAbility::ResetReceived();
+	const FDoEActionResult Result = Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Build, Mixed);
+	TestTrue(TEXT("The action still activates the Ability"), Result.IsActivated());
+	TestEqual(TEXT("Only the action target data entry reaches the Ability"), UDoETestTargetDataAbility::GetReceivedCount(), 1);
+	TestFullTargetData(*this, TEXT("Mixed, inside the Ability"), UDoETestTargetDataAbility::GetReceived());
+
+	UDoETestTargetDataAbility::ResetReceived();
+	const FDoEActionResult OnlyForeign = Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Build,
+		FGameplayAbilityTargetDataHandle(new FGameplayAbilityTargetData_SingleTargetHit()));
+	TestTrue(TEXT("An action with only foreign target data still activates the Ability"), OnlyForeign.IsActivated());
+	TestEqual(TEXT("No foreign entry reaches the Ability"), UDoETestTargetDataAbility::GetReceivedCount(), 0);
 	return true;
 }
 

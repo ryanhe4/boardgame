@@ -12,7 +12,7 @@ void ADoEPlayerController::ServerRequestAction_Implementation(FGameplayTag Event
 		return;
 	}
 
-	const FDoEActionResult Result = DoEPlayerState->ServerHandleAction(EventTag, TargetData);
+	const FDoEActionResult Result = DoEPlayerState->HandleActionOnServer(EventTag, TargetData);
 	UE_LOG(LogDynastyOfEras, Log, TEXT("%s requested %s: %s"), *DoEPlayerState->GetPlayerName(), *EventTag.ToString(),
-		Result.bActivated ? TEXT("activated") : *UEnum::GetValueAsString(Result.Rejection));
+		Result.IsActivated() ? TEXT("activated") : *UEnum::GetValueAsString(Result.Rejection));
 }

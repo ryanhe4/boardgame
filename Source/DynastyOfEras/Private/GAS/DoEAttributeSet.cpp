@@ -1,5 +1,6 @@
 #include "GAS/DoEAttributeSet.h"
 
+#include "GAS/DoEGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 #include "Rules/DoEActionDie.h"
 
@@ -8,6 +9,19 @@ UDoEAttributeSet::UDoEAttributeSet()
 	// A die is never off its faces, not even before the first roll.
 	InitActionDie1(DoE::Rules::ActionDieMin);
 	InitActionDie2(DoE::Rules::ActionDieMin);
+}
+
+TOptional<FDoEActionDie> UDoEAttributeSet::FindActionDie(int32 DieIndex)
+{
+	switch (DieIndex)
+	{
+	case 1:
+		return FDoEActionDie{ GetActionDie1Attribute(), DoE::Tags::State_ActionDie_1_Used };
+	case 2:
+		return FDoEActionDie{ GetActionDie2Attribute(), DoE::Tags::State_ActionDie_2_Used };
+	default:
+		return {};
+	}
 }
 
 void UDoEAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

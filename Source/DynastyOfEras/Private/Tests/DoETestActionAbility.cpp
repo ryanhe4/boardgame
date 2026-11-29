@@ -16,7 +16,7 @@ UDoETestGoldEffect::UDoETestGoldEffect()
 
 UDoETestActionAbility::UDoETestActionAbility()
 {
-	SetActionEventTag(DoETags::Event_Action_Acquire);
+	ActionEventTag = DoE::Tags::Event_Action_Acquire;
 }
 
 void UDoETestActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -35,17 +35,19 @@ void UDoETestActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
 namespace
 {
 	TOptional<FDoEActionTargetData> GReceivedTargetData;
+	int32 GReceivedTargetDataCount = 0;
 }
 
 UDoETestTargetDataAbility::UDoETestTargetDataAbility()
 {
-	SetActionEventTag(DoETags::Event_Action_Build);
+	ActionEventTag = DoE::Tags::Event_Action_Build;
 }
 
 void UDoETestTargetDataAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	GReceivedTargetData.Reset();
+	GReceivedTargetDataCount = TriggerEventData ? TriggerEventData->TargetData.Num() : 0;
 	if (const FDoEActionTargetData* TargetData = GetActionTargetData(TriggerEventData))
 	{
 		GReceivedTargetData = *TargetData;
@@ -58,7 +60,13 @@ const FDoEActionTargetData* UDoETestTargetDataAbility::GetReceived()
 	return GReceivedTargetData.GetPtrOrNull();
 }
 
+int32 UDoETestTargetDataAbility::GetReceivedCount()
+{
+	return GReceivedTargetDataCount;
+}
+
 void UDoETestTargetDataAbility::ResetReceived()
 {
 	GReceivedTargetData.Reset();
+	GReceivedTargetDataCount = 0;
 }

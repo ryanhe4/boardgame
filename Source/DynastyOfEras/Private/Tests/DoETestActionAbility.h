@@ -46,5 +46,7 @@ public:
 
 	/** The target data of the last activation, or null if it carried none (or nothing activated since ResetReceived). */
 	static const FDoEActionTargetData* GetReceived();
+	/** How many target data entries of any type the last activation's event carried. */
+	static int32 GetReceivedCount();
 	static void ResetReceived();
 };

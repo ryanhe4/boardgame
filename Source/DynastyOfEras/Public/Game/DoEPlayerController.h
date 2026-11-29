@@ -18,7 +18,7 @@ class DYNASTYOFERAS_API ADoEPlayerController : public APlayerController
 public:
 	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
-	 * controller's own PlayerState's ADoEPlayerState::ServerHandleAction, so a client can
+	 * controller's own PlayerState's ADoEPlayerState::HandleActionOnServer, so a client can
 	 * never act for another Player. TargetData normally holds one FDoEActionTargetData.
 	 */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Action")

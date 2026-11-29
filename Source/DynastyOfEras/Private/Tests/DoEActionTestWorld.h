@@ -11,7 +11,7 @@
 #include "Game/DoEPlayerState.h"
 #include "DoETestActionAbility.h"
 
-namespace DoETest
+namespace DoE::Test
 {
 	/** A game world without networking, begun play, holding one PlayerState that is granted the test Abilities. */
 	class FDoEActionTestWorld
@@ -47,7 +47,7 @@ namespace DoETest
 
 		float Gold() const { return Attribute(UDoEAttributeSet::GetGoldAttribute()); }
 
-		void StartTurn() const { Asc().AddLooseGameplayTag(DoETags::State_Turn_Active); }
+		void StartTurn() const { PlayerState->SetTurnActive(true); }
 
 		UWorld* World = nullptr;
 		ADoEPlayerState* PlayerState = nullptr;

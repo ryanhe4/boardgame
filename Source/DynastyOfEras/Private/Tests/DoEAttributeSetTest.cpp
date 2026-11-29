@@ -7,7 +7,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "UObject/Package.h"
 
-using DoETest::FDoEActionTestWorld;
+using DoE::Test::FDoEActionTestWorld;
 
 namespace
 {

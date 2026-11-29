@@ -5,9 +5,21 @@
 #include "AbilitySystemComponent.h"
 #include "DoEAttributeSet.generated.h"
 
+/** The keys of one Action Die: the attribute holding its value and the tag marking it used this turn. */
+struct FDoEActionDie
+{
+	FGameplayAttribute Value;
+	FGameplayTag UsedTag;
+};
+
 /**
  * Numeric player state of one Player, owned by the PlayerState's ASC (ADR-0004).
  * All attributes replicate to every client: resources are public information.
+ *
+ * Action Die values are clamped to 1-6 here only as a guard against invalid states; the clamp
+ * does not implement the adjustment rule. A die adjustment (spending Population for +-1) must
+ * compute the wrapped value with DoE::Rules::AdjustActionDie and apply it with an Override
+ * modifier. An Additive +-1 would be clamped at 6 or 1 instead of wrapping around.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEAttributeSet : public UAttributeSet
@@ -25,6 +37,9 @@ public:
 	ATTRIBUTE_ACCESSORS_BASIC(UDoEAttributeSet, VictoryPoints);
 	ATTRIBUTE_ACCESSORS_BASIC(UDoEAttributeSet, ActionDie1);
 	ATTRIBUTE_ACCESSORS_BASIC(UDoEAttributeSet, ActionDie2);
+
+	/** The attribute and Used tag of Action Die 1 or 2, so callers need not switch on the die index; unset for any other index. */
+	static TOptional<FDoEActionDie> FindActionDie(int32 DieIndex);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const override;

@@ -6,7 +6,7 @@
  * Native GameplayTags for the GAS layer (ADR-0004). Defined in C++ so typos fail
  * at compile time and tests can reference them.
  */
-namespace DoETags
+namespace DoE::Tags
 {
 	/** Parent of every action event. Only its children are accepted by the server action entry point. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action);
@@ -21,4 +21,16 @@ namespace DoETags
 	/** Owned by a Player's ASC once that Action Die has paid for an action this turn. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_1_Used);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_ActionDie_2_Used);
+
+	/**
+	 * Tile categories, one per tile kind in GLOSSARY.md. Placeholders: tile DataAssets (#5)
+	 * decide how they are used; no rule depends on them yet.
+	 */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Settlement);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Settlement_Capital);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Development);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Building);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_Wonder);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Tile_Category_GreatPerson);
 }
