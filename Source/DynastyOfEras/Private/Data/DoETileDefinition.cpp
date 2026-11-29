@@ -24,6 +24,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		Spec.AllowedTerrain.Add(RulesTerrain);
 	}
 	Spec.BaseVictoryPoints = BaseVictoryPoints;
+	Spec.EndGameVictoryPoints = EndGameVictoryPoints;
 	Spec.Cost = Cost.ToRules();
 	Spec.Production = Production.ToRules();
 	Spec.Culture = Culture;

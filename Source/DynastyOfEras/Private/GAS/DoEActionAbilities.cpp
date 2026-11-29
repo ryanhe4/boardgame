@@ -6,6 +6,7 @@
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEScoring.h"
 
 using namespace DoE::Rules;
 
@@ -113,10 +114,28 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	const FBuildTile Tile = FindBuildTile(Player, Data);
+	const FHex Hex = Data.GetTargetHex().GetValue();
+	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
-	Player.GetMutableTerritory()->PlaceTile(Data.GetTargetHex().GetValue(), FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+
+	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
+	IDoEActionHost& Host = *Player.GetActionHost();
+	const FScoringRules& Rules = Host.GetScoringRules();
+	FPlayerStock BuildGain;
+	BuildGain.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
+	const int32 NumCityCompletions = FindCitiesCompletedBy(Territory, Hex).Num();
+	if (NumCityCompletions > 0)
+	{
+		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
+		BuildGain.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
+			+ Host.RecordCityCompletion(Player.GetPlayerId());
+	}
+	Territory.MoveLeader(Hex);
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
+	DoE::GAS::ApplyStockChange(Asc, BuildGain);
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)

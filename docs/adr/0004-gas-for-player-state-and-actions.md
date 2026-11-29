@@ -18,6 +18,7 @@ Turn, **Round** and **Era** flow is a GameMode state machine, not an Ability. It
 ## Consequences
 
 - Supersedes ADR-0002's "action validation, turn flow, scoring, replication live in C++ base classes" for numeric state and action execution. ADR-0002's DataAsset and Blueprint extension rules still hold.
-- Tile DataAssets reference `OnBuildEffects` (GameplayEffect classes), an optional `GrantedAbility`, and tile tags. Board-dependent bonuses such as **Adjacency Bonus** use a `UGameplayEffectExecutionCalculation` that queries the pure Territory.
-- End-of-game scoring is computed in pure C++ and applied as one GameplayEffect, so the winner is decided from the `VictoryPoints` attribute alone.
+- Tile DataAssets reference `OnBuildEffects` (GameplayEffect classes), an optional `GrantedAbility`, and tile tags. Board-dependent bonuses such as **Adjacency Bonus** are computed by the pure Territory rules (see #8 below).
+- End-of-game scoring is computed in pure C++ and applied as one GameplayEffect, so the winner is decided from the `VictoryPoints` attribute; only a tie looks further, at **City Completions** and then Gold (#8).
+- (#8) Build scoring, Adjacency Bonus included, is likewise computed in pure C++ (`Rules/DoEScoring.h`) and added through the stock-change GameplayEffect, rather than by an Execution Calculation: the scorer needs the Territory before the Leader moves, which the Build Ability already holds. Scoring numbers come from a `ScoringDefinition` DataAsset.
 - The GAS layer is tested by Automation Tests that create a world without networking, spawn PlayerStates and fire action events. Replication is checked only in multi-client PIE and the playtest.

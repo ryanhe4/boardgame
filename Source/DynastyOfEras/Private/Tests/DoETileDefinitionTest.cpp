@@ -42,6 +42,7 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	Library->Category = EDoETileCategory::Building;
 	Library->AllowedTerrain = { EDoETerrain::Plains, EDoETerrain::River };
 	Library->BaseVictoryPoints = 3;
+	Library->EndGameVictoryPoints = 4;
 	Library->Cost.Gold = 4;
 	Library->Cost.Materials = 2;
 	Library->Production.Luxuries = 1;
@@ -73,6 +74,7 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Hills is not allowed"), Spec.AllowsTerrain(ETerrain::Hills));
 	TestFalse(TEXT("Mountain is not allowed"), Spec.AllowsTerrain(ETerrain::Mountain));
 	TestEqual(TEXT("Base Victory Points are carried"), Spec.BaseVictoryPoints, 3);
+	TestEqual(TEXT("End-game Victory Points are carried"), Spec.EndGameVictoryPoints, 4);
 	TestTrue(TEXT("Cost is carried"), Spec.Cost == FResources{ 4, 0, 2, 0 });
 	TestTrue(TEXT("Production is carried"), Spec.Production == FResources{ 0, 0, 0, 1 });
 	TestEqual(TEXT("Culture is carried"), Spec.Culture, 1);
