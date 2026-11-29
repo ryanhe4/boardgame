@@ -21,11 +21,7 @@ namespace DoE::Rules
 		FTerritory Territory;
 		Territory.Terrain = Map.Terrain;
 
-		FPlacedTile Capital;
-		Capital.TileId = TEXT("Capital");
-		Capital.Category = ETileCategory::Settlement;
-		Capital.bCapital = true;
-		Territory.Tiles.Add(Center(), Capital);
+		Territory.Tiles.Add(Center(), FPlacedTile::Capital());
 
 		return Territory;
 	}

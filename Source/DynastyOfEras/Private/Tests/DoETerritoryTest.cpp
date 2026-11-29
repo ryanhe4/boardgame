@@ -75,6 +75,11 @@ bool FDoETerritoryRejectsBadMapTest::RunTest(const FString& Parameters)
 	Extra.Terrain.Add(FHex(4, -1), ETerrain::Hills);
 	TestFalse(TEXT("A map with a hex outside radius 3 is rejected"), FTerritory::CreateInitial(Extra).IsSet());
 
+	FTerritoryMap Swapped = MakeMap();
+	Swapped.Terrain.Remove(FHex(0, 3));
+	Swapped.Terrain.Add(FHex(0, 4), ETerrain::Plains);
+	TestFalse(TEXT("A 37-hex map that strays outside radius 3 is rejected"), FTerritory::CreateInitial(Swapped).IsSet());
+
 	TestFalse(TEXT("An empty map is rejected"), FTerritory::CreateInitial(FTerritoryMap()).IsSet());
 	return true;
 }
@@ -86,10 +91,7 @@ bool FDoETerritoryPlaceTileTest::RunTest(const FString& Parameters)
 {
 	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
 
-	FPlacedTile Farm;
-	Farm.TileId = TEXT("Farm");
-	Farm.Category = ETileCategory::Development;
-	Farm.TileValue = 4;
+	const FPlacedTile Farm(TEXT("Farm"), ETileCategory::Development, 4);
 
 	TestTrue(TEXT("A tile can be placed on an empty hex"), Territory.PlaceTile(FHex(1, 0), Farm));
 	const FPlacedTile* Placed = Territory.GetTile(FHex(1, 0));
@@ -119,10 +121,7 @@ bool FDoETerritoryCityRingTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("(%d,%d) is in the Capital's City Ring"), Hex.Q, Hex.R), CapitalRing.Contains(Hex));
 	}
 
-	FPlacedTile Settlement;
-	Settlement.TileId = TEXT("Settlement");
-	Settlement.Category = ETileCategory::Settlement;
-	Settlement.TileValue = 2;
+	const FPlacedTile Settlement(TEXT("Settlement"), ETileCategory::Settlement, 2);
 
 	// Corner hex: only three of its six neighbors lie on the Territory.
 	Territory.PlaceTile(FHex(3, -3), Settlement);
@@ -137,10 +136,7 @@ bool FDoETerritoryCityRingTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(3, -1), Settlement);
 	TestEqual(TEXT("An edge Settlement's City Ring has four hexes"), Territory.CityRing(FHex(3, -1)).Num(), 4);
 
-	FPlacedTile Farm;
-	Farm.TileId = TEXT("Farm");
-	Farm.Category = ETileCategory::Development;
-	Farm.TileValue = 1;
+	const FPlacedTile Farm(TEXT("Farm"), ETileCategory::Development, 1);
 	Territory.PlaceTile(FHex(-1, 0), Farm);
 	TestEqual(TEXT("A non-Settlement tile has no City Ring"), Territory.CityRing(FHex(-1, 0)).Num(), 0);
 	TestEqual(TEXT("An empty hex has no City Ring"), Territory.CityRing(FHex(-2, 0)).Num(), 0);

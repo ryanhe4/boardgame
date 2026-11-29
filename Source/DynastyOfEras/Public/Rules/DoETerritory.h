@@ -27,12 +27,26 @@ namespace DoE::Rules
 	/** A tile placed on a Territory hex. */
 	struct FPlacedTile
 	{
+		FPlacedTile(FName InTileId, ETileCategory InCategory, int32 InTileValue)
+			: TileId(InTileId), Category(InCategory), TileValue(InTileValue) {}
+
+		/** The Capital every Player starts with: a Settlement with no Tile Value. */
+		static FPlacedTile Capital()
+		{
+			FPlacedTile Tile(TEXT("Capital"), ETileCategory::Settlement);
+			Tile.bCapital = true;
+			return Tile;
+		}
+
 		/** Identifies the tile's content definition. */
 		FName TileId;
-		ETileCategory Category = ETileCategory::Settlement;
+		ETileCategory Category;
 		/** The Action Die value recorded when the tile was Built. The Capital has none. */
 		TOptional<int32> TileValue;
 		bool bCapital = false;
+
+	private:
+		FPlacedTile(FName InTileId, ETileCategory InCategory) : TileId(InTileId), Category(InCategory) {}
 	};
 
 	/** The map definition a Territory is created from: the Terrain of every hex within radius 3 of the center. */

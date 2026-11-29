@@ -21,8 +21,8 @@ namespace DoE::Rules
 		/** The six axial direction offsets, clockwise starting from the north-east neighbor. */
 		static const TStaticArray<FHex, 6>& Directions()
 		{
-			static const TStaticArray<FHex, 6> Dirs = { FHex(1, -1), FHex(1, 0), FHex(0, 1), FHex(-1, 1), FHex(-1, 0), FHex(0, -1) };
-			return Dirs;
+			static const TStaticArray<FHex, 6> Offsets = { FHex(1, -1), FHex(1, 0), FHex(0, 1), FHex(-1, 1), FHex(-1, 0), FHex(0, -1) };
+			return Offsets;
 		}
 
 		/** The six hexes around this one, whether or not they lie on any Territory. */
