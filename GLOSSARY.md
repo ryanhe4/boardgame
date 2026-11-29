@@ -15,8 +15,16 @@ The shared pool of tiles that every **Player** draws from. Its contents are repl
 _Avoid_: Shop, supply, display
 
 **Action Die**:
-One of the two personal dice a **Player** rolls each turn. Each Action Die pays for one action, and its value limits which tiles that action can involve. Adjusting its value wraps around: 6 + 1 becomes 1, and 1 − 1 becomes 6.
+One of the two personal dice a **Player** rolls at the start of each **Round**. Each Action Die pays for one action, and its value limits which tiles that action can involve. Adjusting its value wraps around: 6 + 1 becomes 1, and 1 − 1 becomes 6.
 _Avoid_: Dice (unqualified), worker
+
+**Round**:
+One of the three rounds of an **Era**. Every **Player** rolls both **Action Dice** at its start, then the Players take turns in play order, each spending one Action Die per **Lap**, for two Laps. The Player who starts every Round of an Era moves one place along the play order each Era.
+_Avoid_: Turn (when meaning a Round), cycle
+
+**Lap**:
+One pass through the play order within a **Round**, in which each **Player** takes one turn and spends one **Action Die**.
+_Avoid_: Round (when meaning a Lap), pass
 
 **Market Sector**:
 One of the six numbered divisions (1–6) of the **Market**. An **Acquire** action may take a tile only from the Sector matching its **Action Die** value.
