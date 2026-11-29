@@ -20,11 +20,26 @@ namespace DoE::Rules
 	 */
 	struct FUsedActionDice
 	{
+		static_assert(ActionDicePerPlayer == 2, "The constructor names one flag per Action Die.");
+
 		FUsedActionDice() = default;
 		FUsedActionDice(bool bDie1Used, bool bDie2Used) : bUsed{ bDie1Used, bDie2Used } {}
 
 		/** Whether Action Die 1 or 2 is used; false for any other die. */
 		bool IsUsed(int32 DieIndex) const { return DieIndex >= 1 && DieIndex <= ActionDicePerPlayer && bUsed[DieIndex - 1]; }
+
+		/** The lowest-numbered unused Action Die; unset if both are used. */
+		TOptional<int32> FirstUnused() const
+		{
+			for (int32 Die = 1; Die <= ActionDicePerPlayer; ++Die)
+			{
+				if (!IsUsed(Die))
+				{
+					return Die;
+				}
+			}
+			return {};
+		}
 
 		int32 NumUsed() const
 		{

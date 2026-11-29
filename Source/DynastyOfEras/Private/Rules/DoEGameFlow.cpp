@@ -62,10 +62,11 @@ namespace DoE::Rules
 	TArray<FActionDiceRoll> FGameFlow::RollActionDice()
 	{
 		TArray<FActionDiceRoll> Roll;
-		if (bGameOver)
+		if (bGameOver || bRoundRolled)
 		{
 			return Roll;
 		}
+		bRoundRolled = true;
 		// Every Player rolls at once; Player order only fixes how the stream is consumed.
 		Roll.SetNum(NumPlayers());
 		for (FActionDiceRoll& PlayerRoll : Roll)
@@ -80,8 +81,8 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		// One die per turn: by the end of Lap N the Player has spent N dice.
-		if (bGameOver || Player != GetActivePlayer() || UsedDice.NumUsed() != GetLap())
+		// One Action Die per turn: by the end of Lap N the Player has spent N Action Dice.
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || UsedDice.NumUsed() != GetLap())
 		{
 			return {};
 		}
@@ -91,6 +92,7 @@ namespace DoE::Rules
 			return ETurnEnd::NextTurn;
 		}
 		TurnIndex = 0;
+		bRoundRolled = false;
 		if (++RoundIndex < RoundsPerEra)
 		{
 			return ETurnEnd::NextRound;
@@ -119,14 +121,12 @@ namespace DoE::Rules
 
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
 	{
-		for (int32 Die = 1; !bGameOver && Die <= ActionDicePerPlayer; ++Die)
+		// Mid-turn in Lap N, the Player has spent the N - 1 Action Dice of their earlier turns this Round.
+		if (bGameOver || UsedDice.NumUsed() != GetLap() - 1)
 		{
-			if (!UsedDice.IsUsed(Die))
-			{
-				return Die;
-			}
+			return {};
 		}
-		return {};
+		return UsedDice.FirstUnused();
 	}
 
 	void FGameFlow::DealMarket()

@@ -25,7 +25,7 @@ namespace DoE::Rules
 	 * Players are numbered 0..NumPlayers-1. All randomness (play order, Action Die rolls, Market shuffles)
 	 * comes from one stream seeded at Start, so a seed replays the same game.
 	 *
-	 * Action Die values and which dice are used live only in the GAS layer (ADR-0004): this flow rolls
+	 * Action Die values and which Action Dice are used live only in the GAS layer (ADR-0004): this flow rolls
 	 * values for it to store and takes the Used state as input; it keeps no copy of either.
 	 */
 	class DYNASTYOFERAS_API FGameFlow
@@ -59,9 +59,10 @@ namespace DoE::Rules
 		int32 GetActivePlayer() const;
 
 		/**
-		 * Rolls both Action Dice of every Player, indexed by Player, from the seeded stream. Call it at the start
-		 * of every Round (after Start, and whenever EndTurn returns NextRound or NextEra) and store the values in
-		 * the GAS layer. Empty once the game is over.
+		 * Rolls both Action Dice of every Player, indexed by Player, from the seeded stream, for the GAS layer to
+		 * store. Each Round is rolled exactly once, before its first turn can end: a second call in the same Round,
+		 * or a call once the game is over, returns empty and leaves the stream untouched, so a seed always replays
+		 * the same game.
 		 */
 		TArray<FActionDiceRoll> RollActionDice();
 
@@ -73,16 +74,18 @@ namespace DoE::Rules
 		TConstArrayView<FName> GetMarketSector(int32 Sector) const;
 
 		/**
-		 * The Action Die the active Player spends when their turn times out, given which of their dice are used:
-		 * the lowest unused one, which the default action (Grow) uses. A timed-out turn spends one die like any
-		 * other turn. Unset if both are used or the game is over.
+		 * The Action Die the active Player spends when their turn times out, given which of their Action Dice are
+		 * used: the lowest unused one, which the default action (Grow) uses. A timed-out turn spends one Action Die
+		 * like any other turn. Unset unless UsedDice shows one fewer Action Die used than the current Lap, or once
+		 * the game is over.
 		 */
 		TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
 
 		/**
 		 * Ends the active Player's turn and passes it on. Every turn spends exactly one Action Die, so UsedDice
-		 * (the Player's Used state from the GAS layer) must show one die used in Lap 1 and both in Lap 2. Unset,
-		 * changing nothing, for any other Player, any other Used state, or once the game is over.
+		 * (the Player's Used state from the GAS layer) must show one Action Die used in Lap 1 and both in Lap 2.
+		 * Unset, changing nothing, for any other Player, any other Used state, before the Round is rolled, or once
+		 * the game is over.
 		 */
 		TOptional<ETurnEnd> EndTurn(int32 Player, const FUsedActionDice& UsedDice);
 
@@ -102,6 +105,8 @@ namespace DoE::Rules
 		int32 RoundIndex = 0;
 		/** Turns taken this Round, 0 to ActionDicePerPlayer * NumPlayers - 1. */
 		int32 TurnIndex = 0;
+		/** Whether this Round's Action Dice have been rolled. */
+		bool bRoundRolled = false;
 		bool bGameOver = false;
 	};
 }
