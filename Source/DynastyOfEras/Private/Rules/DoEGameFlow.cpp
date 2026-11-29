@@ -38,7 +38,8 @@ namespace DoE::Rules
 		{
 			return INDEX_NONE;
 		}
-		return PlayOrder[TurnIndex % NumPlayers()];
+		// The start Player moves one place along the play order each Era.
+		return PlayOrder[(EraIndex + TurnIndex) % NumPlayers()];
 	}
 
 	TOptional<int32> FGameFlow::GetDieValue(int32 Seat, int32 DieIndex) const
@@ -54,6 +55,34 @@ namespace DoE::Rules
 	{
 		const FActionDice* Found = FindDice(Seat, DieIndex);
 		return Found != nullptr && Found->bUsed[DieIndex - 1];
+	}
+
+	bool FGameFlow::UseDie(int32 Seat, int32 DieIndex)
+	{
+		if (Seat != GetActiveSeat() || FindDice(Seat, DieIndex) == nullptr || IsDieUsed(Seat, DieIndex))
+		{
+			return false;
+		}
+		Dice[Seat].bUsed[DieIndex - 1] = true;
+
+		if (++TurnIndex < 2 * NumPlayers())
+		{
+			return true;
+		}
+		TurnIndex = 0;
+		if (++RoundIndex == RoundsPerEra)
+		{
+			RoundIndex = 0;
+			if (++EraIndex == NumEras)
+			{
+				EraIndex = NumEras - 1;
+				RoundIndex = RoundsPerEra - 1;
+				bGameOver = true;
+				return true;
+			}
+		}
+		RollDice();
+		return true;
 	}
 
 	void FGameFlow::RollDice()

@@ -15,6 +15,7 @@ namespace DoE::Rules
 	{
 	public:
 		static constexpr int32 NumEras = 5;
+		static constexpr int32 RoundsPerEra = 3;
 		static constexpr int32 MinPlayers = 2;
 		static constexpr int32 MaxPlayers = 4;
 
@@ -26,7 +27,7 @@ namespace DoE::Rules
 		const TArray<int32>& GetPlayOrder() const { return PlayOrder; }
 
 		EEra GetEra() const { return Eras[EraIndex].Era; }
-		/** 1 to 3. */
+		/** 1 to RoundsPerEra. Once the game is over, the Era and round stay at the last ones played. */
 		int32 GetRound() const { return RoundIndex + 1; }
 		/** 1 or 2: each Player uses one Action Die per lap. */
 		int32 GetLap() const { return TurnIndex / NumPlayers() + 1; }
@@ -39,6 +40,14 @@ namespace DoE::Rules
 		TOptional<int32> GetDieValue(int32 Seat, int32 DieIndex) const;
 		/** Whether Action Die 1 or 2 of a seat has paid for an action this round. */
 		bool IsDieUsed(int32 Seat, int32 DieIndex) const;
+
+		/**
+		 * Spends Action Die 1 or 2 of the active seat on its turn's action and passes the turn on. After the
+		 * last turn of a round, the next round starts and every Player rolls again; after the last round of an
+		 * Era, the next Era starts; after the last round of the last Era, the game is over. Returns false, changing
+		 * nothing, off-turn, for a die other than 1 or 2, or for a die already used this round.
+		 */
+		bool UseDie(int32 Seat, int32 DieIndex);
 
 	private:
 		struct FActionDice
