@@ -17,10 +17,16 @@ namespace DoE::Rules
 		bool operator==(const FResources& Other) const = default;
 	};
 
-	/** Extra Victory Points a tile earns, when Built, for each neighbor of the given Terrain or tile category. */
+	/** One specific tile type, named by its tile id. */
+	struct FTileTypeRef
+	{
+		FName TileId;
+	};
+
+	/** Extra Victory Points a tile earns, when Built, for each neighbor of the given Terrain, tile category or tile type. */
 	struct FAdjacencyBonus
 	{
-		TVariant<ETerrain, ETileCategory> Neighbor;
+		TVariant<ETerrain, ETileCategory, FTileTypeRef> Neighbor;
 		int32 VictoryPointsEach = 0;
 	};
 

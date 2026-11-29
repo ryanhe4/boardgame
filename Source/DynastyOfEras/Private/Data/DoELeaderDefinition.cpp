@@ -1,8 +1,6 @@
 #include "Data/DoELeaderDefinition.h"
 
-const FPrimaryAssetType UDoELeaderDefinition::PrimaryAssetType(TEXT("LeaderDefinition"));
-
-FPrimaryAssetId UDoELeaderDefinition::GetPrimaryAssetId() const
+UDoELeaderDefinition::UDoELeaderDefinition()
 {
-	return FPrimaryAssetId(PrimaryAssetType, GetFName());
+	DefinitionType = TEXT("LeaderDefinition");
 }

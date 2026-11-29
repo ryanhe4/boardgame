@@ -6,7 +6,24 @@
 #include "GAS/DoEGameplayTags.h"
 #include "UObject/Package.h"
 
-using namespace DoE::Rules;
+using DoE::Rules::ETerrain;
+using DoE::Rules::ETileCategory;
+using DoE::Rules::FAdjacencyBonus;
+using DoE::Rules::FResources;
+using DoE::Rules::FTileSpec;
+using DoE::Rules::FTileTypeRef;
+
+namespace
+{
+	FDoEAdjacencyBonus TileBonus(UDoETileDefinition* Neighbor, int32 VictoryPointsEach)
+	{
+		FDoEAdjacencyBonus Bonus;
+		Bonus.NeighborKind = EDoEAdjacencyNeighbor::Tile;
+		Bonus.NeighborTile = Neighbor;
+		Bonus.VictoryPointsEach = VictoryPointsEach;
+		return Bonus;
+	}
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionToSpecTest, "DynastyOfEras.Data.TileDefinition.ToTileSpec",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -31,9 +48,15 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	NextToWonder.NeighborKind = EDoEAdjacencyNeighbor::TileCategory;
 	NextToWonder.NeighborCategory = EDoETileCategory::Wonder;
 	NextToWonder.VictoryPointsEach = 2;
-	Library->AdjacencyBonuses = { NextToRiver, NextToWonder };
+	UDoETileDefinition* Colosseum = NewObject<UDoETileDefinition>(GetTransientPackage(), TEXT("Colosseum"));
+	Library->AdjacencyBonuses = { NextToRiver, NextToWonder, TileBonus(Colosseum, 3) };
 
-	const FTileSpec Spec = Library->ToTileSpec();
+	const TOptional<FTileSpec> Converted = Library->ToTileSpec();
+	if (!TestTrue(TEXT("A complete tile asset converts"), Converted.IsSet()))
+	{
+		return false;
+	}
+	const FTileSpec& Spec = Converted.GetValue();
 
 	TestEqual(TEXT("The tile id is the asset name"), Spec.TileId, FName(TEXT("Library")));
 	TestEqual(TEXT("Category is carried"), Spec.Category, ETileCategory::Building);
@@ -47,24 +70,41 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Culture is carried"), Spec.Culture, 1);
 	TestEqual(TEXT("Science is carried"), Spec.Science, 2);
 
-	if (TestEqual(TEXT("Both Adjacency Bonuses are carried"), Spec.AdjacencyBonuses.Num(), 2))
+	if (TestEqual(TEXT("All three Adjacency Bonuses are carried"), Spec.AdjacencyBonuses.Num(), 3))
 	{
 		const FAdjacencyBonus& River = Spec.AdjacencyBonuses[0];
-		TestTrue(TEXT("The first bonus counts Terrain"), River.Neighbor.IsType<ETerrain>());
-		if (River.Neighbor.IsType<ETerrain>())
+		if (TestTrue(TEXT("The first bonus counts Terrain"), River.Neighbor.IsType<ETerrain>()))
 		{
 			TestEqual(TEXT("The first bonus counts River"), River.Neighbor.Get<ETerrain>(), ETerrain::River);
 		}
 		TestEqual(TEXT("The first bonus is 1 each"), River.VictoryPointsEach, 1);
 
 		const FAdjacencyBonus& Wonder = Spec.AdjacencyBonuses[1];
-		TestTrue(TEXT("The second bonus counts a tile category"), Wonder.Neighbor.IsType<ETileCategory>());
-		if (Wonder.Neighbor.IsType<ETileCategory>())
+		if (TestTrue(TEXT("The second bonus counts a tile category"), Wonder.Neighbor.IsType<ETileCategory>()))
 		{
 			TestEqual(TEXT("The second bonus counts Wonders"), Wonder.Neighbor.Get<ETileCategory>(), ETileCategory::Wonder);
 		}
 		TestEqual(TEXT("The second bonus is 2 each"), Wonder.VictoryPointsEach, 2);
+
+		const FAdjacencyBonus& NextToColosseum = Spec.AdjacencyBonuses[2];
+		if (TestTrue(TEXT("The third bonus counts one tile type"), NextToColosseum.Neighbor.IsType<FTileTypeRef>()))
+		{
+			TestEqual(TEXT("The third bonus counts the Colosseum by tile id"),
+				NextToColosseum.Neighbor.Get<FTileTypeRef>().TileId, FName(TEXT("Colosseum")));
+		}
+		TestEqual(TEXT("The third bonus is 3 each"), NextToColosseum.VictoryPointsEach, 3);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsBonusWithoutTileTest, "DynastyOfEras.Data.TileDefinition.RejectsBonusWithoutTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionRejectsBonusWithoutTileTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GetTransientPackage());
+	Tile->AdjacencyBonuses = { TileBonus(nullptr, 2) };
+	TestFalse(TEXT("A tile-type Adjacency Bonus that names no tile is rejected"), Tile->ToTileSpec().IsSet());
 	return true;
 }
 
@@ -92,7 +132,7 @@ bool FDoETileDefinitionCategoryTest::RunTest(const FString& Parameters)
 	{
 		Tile->Category = Case.Asset;
 		const FString Name = UEnum::GetValueAsString(Case.Asset);
-		TestEqual(FString::Printf(TEXT("%s converts to the rule-core category"), *Name), Tile->ToTileSpec().Category, Case.Rules);
+		TestEqual(FString::Printf(TEXT("%s converts to the rule-core category"), *Name), Tile->ToTileSpec()->Category, Case.Rules);
 		TestEqual(FString::Printf(TEXT("%s has its Tile.Category tag"), *Name), Tile->GetCategoryTag(), Case.Tag);
 	}
 

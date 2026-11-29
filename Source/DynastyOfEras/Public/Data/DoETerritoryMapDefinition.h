@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Data/DoEDefinitionAsset.h"
 #include "Data/DoEDataTypes.h"
 #include "Rules/DoETerritory.h"
 #include "DoETerritoryMapDefinition.generated.h"
@@ -27,14 +27,12 @@ struct DYNASTYOFERAS_API FDoEMapHex
  * The Capital is not set here; the rule core always puts it at the center.
  */
 UCLASS(BlueprintType)
-class DYNASTYOFERAS_API UDoETerritoryMapDefinition : public UPrimaryDataAsset
+class DYNASTYOFERAS_API UDoETerritoryMapDefinition : public UDoEDefinitionAsset
 {
 	GENERATED_BODY()
 
 public:
-	static const FPrimaryAssetType PrimaryAssetType;
-
-	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+	UDoETerritoryMapDefinition();
 
 	/**
 	 * The map for the rule core (FTerritory::CreateInitial checks its shape).

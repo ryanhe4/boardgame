@@ -1,8 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "Rules/DoEEraSpec.h"
 #include "Rules/DoETileSpec.h"
 #include "DoEDataTypes.generated.h"
+
+class UDoETileDefinition;
 
 /**
  * Editor-facing mirrors of rule-core types, for content DataAssets (ADR-0002).
@@ -31,12 +35,25 @@ enum class EDoETileCategory : uint8
 	GreatPerson,
 };
 
+/** An Era. Mirrors DoE::Rules::EEra. */
+UENUM(BlueprintType)
+enum class EDoEEra : uint8
+{
+	Ancient,
+	Classical,
+	Medieval,
+	Renaissance,
+	Industrial,
+};
+
 /** What an Adjacency Bonus counts among the Built tile's neighbors. */
 UENUM(BlueprintType)
 enum class EDoEAdjacencyNeighbor : uint8
 {
 	Terrain,
 	TileCategory,
+	/** One specific tile type. */
+	Tile,
 };
 
 /** An amount of each resource. */
@@ -60,7 +77,7 @@ struct DYNASTYOFERAS_API FDoEResourceAmounts
 	DoE::Rules::FResources ToRules() const;
 };
 
-/** Extra Victory Points for each neighbor of a given Terrain or tile category when the tile is Built. */
+/** Extra Victory Points for each neighbor of a given Terrain, tile category or tile type when the tile is Built. */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 {
@@ -75,14 +92,22 @@ struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "NeighborKind == EDoEAdjacencyNeighbor::TileCategory", EditConditionHides))
 	EDoETileCategory NeighborCategory = EDoETileCategory::Development;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "NeighborKind == EDoEAdjacencyNeighbor::Tile", EditConditionHides))
+	TObjectPtr<UDoETileDefinition> NeighborTile;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 VictoryPointsEach = 0;
 
-	DoE::Rules::FAdjacencyBonus ToRules() const;
+	/** Unset if the bonus counts a tile type but names no tile. */
+	TOptional<DoE::Rules::FAdjacencyBonus> ToRules() const;
 };
 
 namespace DoE::Data
 {
 	DYNASTYOFERAS_API DoE::Rules::ETerrain ToRules(EDoETerrain Terrain);
 	DYNASTYOFERAS_API DoE::Rules::ETileCategory ToRules(EDoETileCategory Category);
+	DYNASTYOFERAS_API DoE::Rules::EEra ToRules(EDoEEra Era);
+
+	/** The Tile.Category.* tag of a tile category. */
+	DYNASTYOFERAS_API FGameplayTag ToTag(EDoETileCategory Category);
 }

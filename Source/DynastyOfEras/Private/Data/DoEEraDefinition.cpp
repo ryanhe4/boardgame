@@ -2,24 +2,27 @@
 
 #include "Data/DoETileDefinition.h"
 
-const FPrimaryAssetType UDoEEraDefinition::PrimaryAssetType(TEXT("EraDefinition"));
-
-FPrimaryAssetId UDoEEraDefinition::GetPrimaryAssetId() const
+UDoEEraDefinition::UDoEEraDefinition()
 {
-	return FPrimaryAssetId(PrimaryAssetType, GetFName());
+	DefinitionType = TEXT("EraDefinition");
 }
 
 TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 {
 	DoE::Rules::FEraSpec Spec;
-	Spec.Order = Order;
+	Spec.Era = DoE::Data::ToRules(Era);
 	for (const FDoEEraMarketEntry& Entry : MarketTiles)
 	{
 		if (Entry.Tile == nullptr || Entry.Count < 1)
 		{
 			return {};
 		}
-		Spec.MarketTiles.Add({ Entry.Tile->GetTileId(), Entry.Count });
+		const FName TileId = Entry.Tile->GetTileId();
+		if (Spec.MarketTiles.ContainsByPredicate([TileId](const DoE::Rules::FMarketEntry& Added) { return Added.TileId == TileId; }))
+		{
+			return {};
+		}
+		Spec.MarketTiles.Add({ TileId, Entry.Count });
 	}
 	return Spec;
 }

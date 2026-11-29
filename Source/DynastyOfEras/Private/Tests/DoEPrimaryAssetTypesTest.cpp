@@ -44,6 +44,8 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		const UPrimaryDataAsset* Asset = NewObject<UPrimaryDataAsset>(GetTransientPackage(), Case.Class, AssetName);
 		TestEqual(FString::Printf(TEXT("A %s asset reports its type"), Case.Type), Asset->GetPrimaryAssetId(),
 			FPrimaryAssetId(Type, AssetName));
+		TestFalse(FString::Printf(TEXT("The %s class default object is not an asset"), Case.Type),
+			Case.Class->GetDefaultObject<UPrimaryDataAsset>()->GetPrimaryAssetId().IsValid());
 	}
 	return true;
 }

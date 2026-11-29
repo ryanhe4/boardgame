@@ -19,9 +19,7 @@
 		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "GameplayAbilities",
@@ -42,37 +40,27 @@
 		{
 			"Name": "ModelContextProtocol",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "EditorToolset",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "UMGToolSet",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "AutomationTestToolset",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "AllToolsets",
 			"Enabled": true,
-			"TargetAllowList": [
-				"Editor"
-			]
+			"TargetAllowList": [ "Editor" ]
 		}
 	]
 }

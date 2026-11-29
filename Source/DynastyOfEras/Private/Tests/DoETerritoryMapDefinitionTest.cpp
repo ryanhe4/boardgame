@@ -5,7 +5,10 @@
 #include "Data/DoETerritoryMapDefinition.h"
 #include "UObject/Package.h"
 
-using namespace DoE::Rules;
+using DoE::Rules::ETerrain;
+using DoE::Rules::FHex;
+using DoE::Rules::FTerritory;
+using DoE::Rules::FTerritoryMap;
 
 namespace
 {

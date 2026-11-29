@@ -1,22 +1,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Data/DoEDefinitionAsset.h"
 #include "DoELeaderDefinition.generated.h"
 
 class UAnimInstance;
 class USkeletalMesh;
 
-/** A Leader's look, as content (ADR-0002). Presentation only: no rule reads it. */
+/** A Leader's name and look, as content (ADR-0002). This asset holds no rule data. */
 UCLASS(BlueprintType)
-class DYNASTYOFERAS_API UDoELeaderDefinition : public UPrimaryDataAsset
+class DYNASTYOFERAS_API UDoELeaderDefinition : public UDoEDefinitionAsset
 {
 	GENERATED_BODY()
 
 public:
-	static const FPrimaryAssetType PrimaryAssetType;
-
-	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+	UDoELeaderDefinition();
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader")
 	FText DisplayName;

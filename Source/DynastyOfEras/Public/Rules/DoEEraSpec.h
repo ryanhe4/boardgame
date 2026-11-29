@@ -4,6 +4,16 @@
 
 namespace DoE::Rules
 {
+	/** The Eras, in the fixed order the game moves through them. */
+	enum class EEra : uint8
+	{
+		Ancient,
+		Classical,
+		Medieval,
+		Renaissance,
+		Industrial,
+	};
+
 	/** How many copies of one tile type an Era puts into the Market. */
 	struct FMarketEntry
 	{
@@ -11,10 +21,11 @@ namespace DoE::Rules
 		int32 Count = 0;
 	};
 
-	/** The rules-relevant definition of an Era: its place in the fixed Era order and the tiles it brings to the Market. */
+	/** The rules-relevant definition of an Era: which Era it is and the tiles it brings to the Market. */
 	struct FEraSpec
 	{
-		int32 Order = 0;
+		EEra Era = EEra::Ancient;
+		/** At most one entry per tile type. */
 		TArray<FMarketEntry> MarketTiles;
 	};
 }

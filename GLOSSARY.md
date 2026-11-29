@@ -126,6 +126,10 @@ _Avoid_: Money, coins, silverlings
 The three goods produced by **Developments** and converted by **Trade**.
 _Avoid_: Goods (when meaning one specific type), commodities, wares
 
+**Culture**, **Science**:
+Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**; no rule reads them yet.
+_Avoid_: Culture points, science points
+
 ### Participants
 
 **Player**:

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Data/DoEDefinitionAsset.h"
 #include "GameplayTagContainer.h"
 #include "Data/DoEDataTypes.h"
 #include "Rules/DoETileSpec.h"
@@ -15,23 +15,20 @@ class UTexture2D;
 /**
  * One tile type, as content (ADR-0002, ADR-0004). A new tile is a new asset of this class:
  * placement effects are GameplayEffect classes (C++ or Blueprint), so adding a tile needs no C++ change.
- * The asset name is the tile's id, so tile asset names must be unique across /Game/Data/Tiles.
  */
 UCLASS(BlueprintType)
-class DYNASTYOFERAS_API UDoETileDefinition : public UPrimaryDataAsset
+class DYNASTYOFERAS_API UDoETileDefinition : public UDoEDefinitionAsset
 {
 	GENERATED_BODY()
 
 public:
-	static const FPrimaryAssetType PrimaryAssetType;
-
-	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
+	UDoETileDefinition();
 
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. */
-	DoE::Rules::FTileSpec ToTileSpec() const;
+	/** The tile's rules, for the pure C++ rule core. Unset if an Adjacency Bonus counts a tile type but names no tile. */
+	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 	/** The Tile.Category.* tag matching Category. */
 	UFUNCTION(BlueprintPure, Category = "Tile")
@@ -68,7 +65,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))
 	FGameplayTagContainer TraitTags;
 
-	/** GameplayEffects applied to the Player who Builds this tile is Built (placement effect). */
+	/** GameplayEffects applied to the Player who Builds this tile (placement effect). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS")
 	TArray<TSubclassOf<UGameplayEffect>> OnBuildEffects;
 

@@ -1,10 +1,8 @@
 #include "Data/DoETerritoryMapDefinition.h"
 
-const FPrimaryAssetType UDoETerritoryMapDefinition::PrimaryAssetType(TEXT("TerritoryMapDefinition"));
-
-FPrimaryAssetId UDoETerritoryMapDefinition::GetPrimaryAssetId() const
+UDoETerritoryMapDefinition::UDoETerritoryMapDefinition()
 {
-	return FPrimaryAssetId(PrimaryAssetType, GetFName());
+	DefinitionType = TEXT("TerritoryMapDefinition");
 }
 
 TOptional<DoE::Rules::FTerritoryMap> UDoETerritoryMapDefinition::ToTerritoryMap() const

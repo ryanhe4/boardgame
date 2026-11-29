@@ -1,8 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
-#include "Rules/DoEEraSpec.h"
+#include "Data/DoEDefinitionAsset.h"
+#include "Data/DoEDataTypes.h"
 #include "DoEEraDefinition.generated.h"
 
 class UDoETileDefinition;
@@ -20,24 +20,22 @@ struct DYNASTYOFERAS_API FDoEEraMarketEntry
 	int32 Count = 1;
 };
 
-/** One Era, as content (ADR-0002): its place in the Era order and the tiles it brings to the Market. */
+/** One Era, as content (ADR-0002): which Era it is and the tiles it brings to the Market. */
 UCLASS(BlueprintType)
-class DYNASTYOFERAS_API UDoEEraDefinition : public UPrimaryDataAsset
+class DYNASTYOFERAS_API UDoEEraDefinition : public UDoEDefinitionAsset
 {
 	GENERATED_BODY()
 
 public:
-	static const FPrimaryAssetType PrimaryAssetType;
+	UDoEEraDefinition();
 
-	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
-
-	/** The Era for the rule core. Unset if an entry has no tile or a count below 1. */
+	/** The Era for the rule core. Unset if an entry has no tile or a count below 1, or if two entries name the same tile. */
 	TOptional<DoE::Rules::FEraSpec> ToEraSpec() const;
 
-	/** Position in the fixed Era order: Ancient is 0, Industrial is 4. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era", meta = (ClampMin = 0, ClampMax = 4))
-	int32 Order = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
+	EDoEEra Era = EDoEEra::Ancient;
 
+	/** One entry per tile type. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
 	TArray<FDoEEraMarketEntry> MarketTiles;
 
