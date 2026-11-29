@@ -16,10 +16,15 @@ namespace DoE::Rules
 	public:
 		static constexpr int32 NumEras = 5;
 		static constexpr int32 RoundsPerEra = 3;
+		/** Market Sectors are numbered 1 to 6, like the Action Die faces. */
+		static constexpr int32 NumMarketSectors = 6;
 		static constexpr int32 MinPlayers = 2;
 		static constexpr int32 MaxPlayers = 4;
 
-		/** Starts a game: random play order, Ancient Era, round 1, dice rolled. Unset for a bad Player count or unless Eras lists the five Eras in order. */
+		/**
+		 * Starts a game: random play order, Ancient Era with its Market dealt, round 1, dice rolled. Unset for a bad
+		 * Player count, unless Eras lists the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 */
 		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed);
 
 		int32 NumPlayers() const { return PlayOrder.Num(); }
@@ -42,6 +47,19 @@ namespace DoE::Rules
 		bool IsDieUsed(int32 Seat, int32 DieIndex) const;
 
 		/**
+		 * The tile ids in Market Sector 1 to 6; empty for any other Sector and once the game is over. Each Era
+		 * starts by dealing one more tile than there are Players into every Sector from its shuffled tiles; the
+		 * Market is not refilled during the Era, and what is left is discarded when the Era ends.
+		 */
+		TConstArrayView<FName> GetMarketSector(int32 Sector) const;
+
+		/**
+		 * The Action Die the active seat spends when its turn times out: its lowest unused die, which the
+		 * default action (Grow) uses. Unset once the game is over.
+		 */
+		TOptional<int32> GetTimeoutDie() const;
+
+		/**
 		 * Spends Action Die 1 or 2 of the active seat on its turn's action and passes the turn on. After the
 		 * last turn of a round, the next round starts and every Player rolls again; after the last round of an
 		 * Era, the next Era starts; after the last round of the last Era, the game is over. Returns false, changing
@@ -58,6 +76,8 @@ namespace DoE::Rules
 
 		FGameFlow(const TArray<FEraSpec>& InEras, int32 Seed) : Eras(InEras), Random(Seed) {}
 
+		int32 TilesPerSector() const { return NumPlayers() + 1; }
+		void DealMarket();
 		void RollDice();
 		const FActionDice* FindDice(int32 Seat, int32 DieIndex) const;
 
@@ -65,6 +85,7 @@ namespace DoE::Rules
 		FRandomStream Random;
 		TArray<int32> PlayOrder;
 		TArray<FActionDice> Dice;
+		TStaticArray<TArray<FName>, NumMarketSectors> Market;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;
 		/** Turns taken this round, 0 to 2 * NumPlayers - 1. */

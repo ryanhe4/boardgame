@@ -167,4 +167,160 @@ bool FDoEGameFlowFullGameTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** Plays every turn of the current Era, each Player spending die 1 then die 2. */
+	void PlayEra(FGameFlow& Flow)
+	{
+		const EEra Era = Flow.GetEra();
+		while (!Flow.IsGameOver() && Flow.GetEra() == Era)
+		{
+			Flow.UseDie(Flow.GetActiveSeat(), Flow.GetLap());
+		}
+	}
+
+	/** Every tile in the six Market Sectors, and checks each Sector holds Expected tiles. */
+	TArray<FName> MarketTiles(FAutomationTestBase& Test, const FGameFlow& Flow, int32 ExpectedPerSector)
+	{
+		TArray<FName> All;
+		for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+		{
+			const TConstArrayView<FName> Tiles = Flow.GetMarketSector(Sector);
+			Test.TestEqual(FString::Printf(TEXT("Market Sector %d holds one tile more than there are Players"), Sector), Tiles.Num(), ExpectedPerSector);
+			All.Append(Tiles.GetData(), Tiles.Num());
+		}
+		return All;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowMarketTest, "DynastyOfEras.Rules.GameFlow.Market",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowMarketTest::RunTest(const FString& Parameters)
+{
+	for (int32 NumPlayers = 2; NumPlayers <= 4; ++NumPlayers)
+	{
+		FGameFlow Flow = FGameFlow::Start(NumPlayers, MakeEras(), 3).GetValue();
+
+		for (const FName& Tile : MarketTiles(*this, Flow, NumPlayers + 1))
+		{
+			TestEqual(TEXT("The Ancient Market holds only Ancient tiles"), Tile, FName(TEXT("AncientTile")));
+		}
+
+		PlayEra(Flow);
+		for (const FName& Tile : MarketTiles(*this, Flow, NumPlayers + 1))
+		{
+			TestEqual(TEXT("A new Era replaces the Market with its own tiles"), Tile, FName(TEXT("ClassicalTile")));
+		}
+	}
+
+	TestEqual(TEXT("There is no Market Sector 0"), FGameFlow::Start(2, MakeEras(), 3)->GetMarketSector(0).Num(), 0);
+	TestEqual(TEXT("There is no Market Sector 7"), FGameFlow::Start(2, MakeEras(), 3)->GetMarketSector(7).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowMarketDrawsFromPoolTest, "DynastyOfEras.Rules.GameFlow.MarketDrawsFromPool",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowMarketDrawsFromPoolTest::RunTest(const FString& Parameters)
+{
+	// 2 Players need 18 tiles: a pool of exactly 18 is dealt out whole, whatever the shuffle.
+	TArray<FEraSpec> Eras = MakeEras();
+	Eras[0].MarketTiles = { { TEXT("Farm"), 10 }, { TEXT("Mine"), 7 }, { TEXT("Wonder"), 1 } };
+	const FGameFlow Flow = FGameFlow::Start(2, Eras, 5).GetValue();
+
+	TMap<FName, int32> Counts;
+	for (const FName& Tile : MarketTiles(*this, Flow, 3))
+	{
+		++Counts.FindOrAdd(Tile);
+	}
+	TestEqual(TEXT("Every Farm is dealt"), Counts.FindRef(TEXT("Farm")), 10);
+	TestEqual(TEXT("Every Mine is dealt"), Counts.FindRef(TEXT("Mine")), 7);
+	TestEqual(TEXT("The Wonder is dealt"), Counts.FindRef(TEXT("Wonder")), 1);
+
+	Eras[0].MarketTiles = { { TEXT("Farm"), 17 } };
+	TestFalse(TEXT("An Era too small to fill the Market cannot start a game"), FGameFlow::Start(2, Eras, 5).IsSet());
+	// 4 Players need 30 tiles; only the last Era is short.
+	TArray<FEraSpec> ShortLastEra = MakeEras();
+	ShortLastEra[4].MarketTiles = { { TEXT("Factory"), 29 } };
+	TestTrue(TEXT("3 Players need only 24 tiles"), FGameFlow::Start(3, ShortLastEra, 5).IsSet());
+	TestFalse(TEXT("Every Era is checked, not only the first"), FGameFlow::Start(4, ShortLastEra, 5).IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowTimeoutDieTest, "DynastyOfEras.Rules.GameFlow.TimeoutDie",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowTimeoutDieTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7).GetValue();
+	const TArray<int32> Order = Flow.GetPlayOrder();
+
+	TestEqual(TEXT("With both dice free, a timed-out turn spends die 1"), Flow.GetTimeoutDie(), TOptional<int32>(1));
+	Flow.UseDie(Order[0], 2);
+	Flow.UseDie(Order[1], 1);
+	TestEqual(TEXT("Lap 2 is the first Player's again"), Flow.GetActiveSeat(), Order[0]);
+	TestEqual(TEXT("A timed-out turn spends the remaining die"), Flow.GetTimeoutDie(), TOptional<int32>(1));
+	Flow.UseDie(Order[0], 1);
+	TestEqual(TEXT("The second Player's remaining die is die 2"), Flow.GetTimeoutDie(), TOptional<int32>(2));
+
+	while (!Flow.IsGameOver())
+	{
+		Flow.UseDie(Flow.GetActiveSeat(), Flow.GetTimeoutDie().Get(1));
+	}
+	TestFalse(TEXT("No turn times out after the game"), Flow.GetTimeoutDie().IsSet());
+	TestEqual(TEXT("The Market is discarded when the game ends"), Flow.GetMarketSector(1).Num(), 0);
+	return true;
+}
+
+namespace
+{
+	/** Everything random in a whole game: the play order, then before every turn each Player's dice and the Market. */
+	TArray<FString> RecordGame(int32 NumPlayers, int32 Seed)
+	{
+		// Two tile types per Era, so the Market's shuffle shows in which Sector each lands.
+		TArray<FEraSpec> Eras = MakeEras(20);
+		for (FEraSpec& Era : Eras)
+		{
+			Era.MarketTiles.Add({ FName(*FString::Printf(TEXT("Other%d"), static_cast<int32>(Era.Era))), 20 });
+		}
+
+		FGameFlow Flow = FGameFlow::Start(NumPlayers, Eras, Seed).GetValue();
+		TArray<FString> Record;
+		for (int32 Seat : Flow.GetPlayOrder())
+		{
+			Record.Add(FString::Printf(TEXT("order %d"), Seat));
+		}
+		while (!Flow.IsGameOver())
+		{
+			for (int32 Seat = 0; Seat < NumPlayers; ++Seat)
+			{
+				Record.Add(FString::Printf(TEXT("dice %d %d"), *Flow.GetDieValue(Seat, 1), *Flow.GetDieValue(Seat, 2)));
+			}
+			for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+			{
+				for (const FName& Tile : Flow.GetMarketSector(Sector))
+				{
+					Record.Add(Tile.ToString());
+				}
+			}
+			Flow.UseDie(Flow.GetActiveSeat(), Flow.GetLap());
+		}
+		return Record;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowSeedTest, "DynastyOfEras.Rules.GameFlow.Seed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowSeedTest::RunTest(const FString& Parameters)
+{
+	for (int32 NumPlayers = 2; NumPlayers <= 4; ++NumPlayers)
+	{
+		TestEqual(FString::Printf(TEXT("%d Players: the same seed replays the same game"), NumPlayers), RecordGame(NumPlayers, 42), RecordGame(NumPlayers, 42));
+		TestNotEqual(FString::Printf(TEXT("%d Players: another seed plays another game"), NumPlayers), RecordGame(NumPlayers, 42), RecordGame(NumPlayers, 43));
+	}
+	return true;
+}
+
 #endif
