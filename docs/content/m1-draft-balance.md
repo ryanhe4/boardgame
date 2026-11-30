@@ -89,7 +89,9 @@
 | DA_GreatPerson_Scholar | 학자 | Building |
 | DA_GreatPerson_Polymath | 박학자 | Development, Building |
 
-City Completion으로 Great Person을 주는 일은 #38, Upgrade 효과는 #43에서 한다. Great Person 에셋은 어느 Era Market에도 없으므로, 게임에 등록하는 것도 #38에서 한다.
+City Completion으로 Great Person을 주는 일과, Market 밖에 있는 Great Person 에셋을 게임에 등록하는 일은 #84에서 한다.
+
+> **2026-11-30 변경 (ADR-0006)**: Inspire가 없어지면서 "Upgrade 가능 분류" 열도 없어진다(#81). 위인은 규칙 예외 Passive(#85)나 일회성 효과(#86) 중 하나를 갖고, 위인 수는 약 12명으로 늘린다. Upgrade는 이제 Wonder가 표시한 hex에서 생긴다(#82, #43). 이 표는 #15에서 다시 쓴다.
 
 ## Territory 지도 (DA_TerritoryMap_Standard)
 
