@@ -1,0 +1,137 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Data/DoEDataTypes.h"
+#include "GameFramework/Actor.h"
+#include "Presentation/DoEBoardLooks.h"
+#include "DoETerritoryBoard.generated.h"
+
+class ADoEPlayerState;
+class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
+class UTextRenderComponent;
+
+/** One drawn tile. */
+USTRUCT()
+struct FDoETileVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName TileId;
+
+	UPROPERTY()
+	int32 TileValue = 0;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** Null for the Capital, which has no Tile Value. */
+	UPROPERTY()
+	TObjectPtr<UTextRenderComponent> ValueText;
+
+	UPROPERTY()
+	FVector FullScale = FVector::OneVector;
+
+	UPROPERTY()
+	float AppearElapsed = 0.f;
+};
+
+/**
+ * Draws one Player's Territory from its replicated state (#11): a placeholder mesh per hex by Terrain, a mesh per
+ * placed tile and the tile's Tile Value. It only reads ADoEPlayerState::GetTerritoryState, so it works the same on
+ * the server and on clients, and the rules never wait for it: a change is drawn at once and a new tile only plays its
+ * appear animation afterwards. Blueprint children set the looks (ADR-0002).
+ */
+UCLASS(Blueprintable)
+class DYNASTYOFERAS_API ADoETerritoryBoard : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADoETerritoryBoard();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Draws Player's Territory and keeps it up to date until another Player is shown. Null clears the board. */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void ShowTerritoryOf(ADoEPlayerState* Player);
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	ADoEPlayerState* GetShownPlayer() const { return ShownPlayer; }
+
+	/** Where the center of hex (Q, R) is in the world, on top of the hex. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetHexWorldLocation(int32 Q, int32 R) const;
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetNumHexesShown() const;
+
+	/** Placed tiles drawn, the Capital included. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetNumTilesShown() const { return TileVisuals.Num(); }
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsTileShownAt(int32 Q, int32 R) const;
+
+	/** The Tile Value drawn on the tile at (Q, R); empty for the Capital or an empty hex. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FText GetTileValueTextAt(int32 Q, int32 R) const;
+
+	/** Distance from a hex's center to its corners, in world units. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
+	float HexSize = 100.f;
+
+	/** Height of the top of a hex above the board, where tiles stand: half the default flattened cylinder. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 0))
+	float HexHeight = 5.f;
+
+	/** How each Terrain's hex is drawn. A Terrain with no entry uses DefaultTerrainLook. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	TMap<EDoETerrain, FDoEMeshLook> TerrainLooks;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook DefaultTerrainLook;
+
+	/** Tile looks: a tile definition's own Mesh first, then its category's look, then TileLooks.Default. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoETileLooks TileLooks;
+
+	/** Seconds a newly drawn tile takes to grow to full size. 0 draws it at full size at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Animation", meta = (ClampMin = 0))
+	float TileAppearSeconds = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FColor TileValueColor = FColor::White;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
+	float TileValueTextSize = 60.f;
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	UFUNCTION()
+	void HandleTerritoryChanged(ADoEPlayerState* Player);
+
+	/** Brings the drawn hexes and tiles in line with the shown Player's Territory. */
+	void Refresh();
+	void RefreshHexes();
+	void RefreshTiles();
+	void ClearTiles();
+
+	/** Terrain's entry in TerrainLooks if it has a Mesh, otherwise DefaultTerrainLook. */
+	const FDoEMeshLook& GetTerrainLook(EDoETerrain Terrain) const;
+
+	UInstancedStaticMeshComponent* FindOrAddHexComponent(EDoETerrain Terrain);
+
+	UPROPERTY()
+	TObjectPtr<ADoEPlayerState> ShownPlayer;
+
+	UPROPERTY()
+	TMap<EDoETerrain, TObjectPtr<UInstancedStaticMeshComponent>> HexComponents;
+
+	/** Keyed by axial hex (X = Q, Y = R). */
+	UPROPERTY()
+	TMap<FIntPoint, FDoETileVisual> TileVisuals;
+};

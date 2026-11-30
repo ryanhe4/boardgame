@@ -116,6 +116,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Market")
 	FDoEOnGameStateChanged OnMarketChanged;
 
+	/** The play order was set: once when the game starts, or when it arrives on a client. */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnPlayOrderChanged;
+
 	/** The game ended; GetWinners holds the winners. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnGameOver;
@@ -127,13 +131,16 @@ private:
 	UFUNCTION()
 	void OnRep_Market();
 
+	UFUNCTION()
+	void OnRep_PlayOrder();
+
 	/** Fires the events for the change from OldProgress to the current Progress. */
 	void NotifyProgressChanged(const FDoEGameProgress& OldProgress);
 
 	UPROPERTY(ReplicatedUsing = OnRep_Progress)
 	FDoEGameProgress Progress;
 
-	UPROPERTY(Replicated)
+	UPROPERTY(ReplicatedUsing = OnRep_PlayOrder)
 	TArray<TObjectPtr<ADoEPlayerState>> PlayOrder;
 
 	UPROPERTY(Replicated)

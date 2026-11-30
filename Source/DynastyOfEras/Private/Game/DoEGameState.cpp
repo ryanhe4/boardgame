@@ -36,6 +36,8 @@ void ADoEGameState::SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder)
 {
 	PlayOrder = InPlayOrder;
 	ForceNetUpdate();
+	// The listen server's own player gets no OnRep, so the server fires the event itself.
+	OnPlayOrderChanged.Broadcast();
 }
 
 void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket)
@@ -71,6 +73,11 @@ void ADoEGameState::SetWinners(const TArray<ADoEPlayerState*>& InWinners)
 void ADoEGameState::OnRep_Progress(const FDoEGameProgress& OldProgress)
 {
 	NotifyProgressChanged(OldProgress);
+}
+
+void ADoEGameState::OnRep_PlayOrder()
+{
+	OnPlayOrderChanged.Broadcast();
 }
 
 void ADoEGameState::OnRep_Market()

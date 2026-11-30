@@ -7,11 +7,17 @@
 #include "Game/DoEPlayerState.h"
 #include "DoEPlayerController.generated.h"
 
+class ADoEBoardView;
+class UDoEPlayerPortraitBar;
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
 
 /**
  * PlayerController C++ base. A client sends its action requests through
  * ServerRequestAction; everything else about an action happens on the server.
+ *
+ * On the machine of the human it belongs to, it also puts up the board presentation (#11): an ADoEBoardView as the
+ * view target and the portrait bar along the top of the screen.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEPlayerController : public APlayerController
@@ -19,6 +25,24 @@ class DYNASTYOFERAS_API ADoEPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	ADoEPlayerController();
+
+	/** Moves this player's board camera to ShownPlayer's Territory, as a click on their portrait does. Local only. */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void ViewTerritoryOf(ADoEPlayerState* ShownPlayer);
+
+	/** The board presentation this local player sees; null on any other machine and before a local player is set. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	ADoEBoardView* GetBoardView() const { return BoardView; }
+
+	/** The board presentation put up for the local player. Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<ADoEBoardView> BoardViewClass;
+
+	/** The portrait bar put up for the local player. Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEPlayerPortraitBar> PortraitBarClass;
+
 	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
 	 * controller's own PlayerState's ADoEPlayerState::HandleActionOnServer, so a client can
@@ -37,10 +61,24 @@ public:
 	FDoEOnActionRejected OnActionRejected;
 
 protected:
+	/** A local player now uses this controller: put up its board presentation. */
+	virtual void ReceivedPlayer() override;
+
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	/** Tells the owning client the server refused its request for EventTag, and why. */
 	UFUNCTION(Client, Reliable)
 	void ClientActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
 
 private:
+	UPROPERTY()
+	TObjectPtr<ADoEBoardView> BoardView;
+
+	UPROPERTY()
+	TObjectPtr<UDoEPlayerPortraitBar> PortraitBar;
+
+	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
+	bool bBoardPresentationShown = false;
+
 	EDoEActionRejection LastActionRejection = EDoEActionRejection::None;
 };
