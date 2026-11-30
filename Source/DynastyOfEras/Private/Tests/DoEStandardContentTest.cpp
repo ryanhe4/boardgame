@@ -60,6 +60,11 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), GreatPerson->ToTileSpec().IsSet());
 		}
 	}
+	const UDoETileDefinition* TradingPost = LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_TradingPost.DA_Tile_TradingPost"));
+	if (TestNotNull(TEXT("The Trading Post loads"), TradingPost))
+	{
+		TestEqual(TEXT("Its Build Effect keeps the Gold saved before the field was renamed"), TradingPost->BuildEffect.Gold, 2);
+	}
 	Test.GameMode->TerritoryMap = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
 	Test.GameMode->Scoring = LoadObject<UDoEScoringDefinition>(nullptr, TEXT("/Game/Data/DA_Scoring_Standard.DA_Scoring_Standard"));
 
