@@ -185,11 +185,11 @@ public:
 	 * Gives this Player one Great Person, kept apart from the Holding Area and without limit. Returns false, changing
 	 * nothing, off the server or if the action host knows no Great Person with this tile id. Server only.
 	 */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Territory")
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Great People")
 	bool GrantGreatPerson(FName GreatPersonId);
 
 	/** The tile ids of the Great People this Player holds, one entry per Great Person, replicated to every client. */
-	UFUNCTION(BlueprintPure, Category = "Territory")
+	UFUNCTION(BlueprintPure, Category = "Great People")
 	const TArray<FName>& GetGreatPeople() const { return GreatPeople; }
 	/** For the action Abilities on the server. The change replicates once the action completes. */
 	TArray<FName>& GetMutableGreatPeople() { return GreatPeople; }

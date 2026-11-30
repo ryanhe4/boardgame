@@ -468,7 +468,7 @@ namespace
 
 		bool IsFarmUpgraded() const { return Player().GetTerritory()->GetTile(InspireFarmHex)->bUpgraded; }
 
-		static FDoEActionTargetData Inspire(int32 DieIndex, FName GreatPerson, const FHex& Hex)
+		static FDoEActionTargetData MakeInspireData(int32 DieIndex, FName GreatPerson, const FHex& Hex)
 		{
 			FDoEActionTargetData Data = Die(DieIndex);
 			Data.GreatPerson = GreatPerson;
@@ -489,7 +489,7 @@ bool FDoEInspireAbilityTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Each grant adds a Great Person"), Test.Player().GetGreatPeople().Num(), 2);
 	TestTrue(TEXT("Great People are kept apart from the Holding Area"), Test.Player().GetHoldingArea().GetSlot(1).IsNone());
 
-	const FDoEActionResult Result = Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(2, TEXT("Scientist"), InspireFarmHex));
+	const FDoEActionResult Result = Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(2, TEXT("Scientist"), InspireFarmHex));
 	TestTrue(TEXT("Inspire succeeds"), Result.IsActivated());
 	TestTrue(TEXT("The Farm is upgraded"), Test.IsFarmUpgraded());
 	TestEqual(TEXT("The Farm keeps its Tile Value"), Test.Player().GetTerritory()->GetTile(InspireFarmHex)->TileValue.Get(0), 3);
@@ -512,27 +512,27 @@ bool FDoEInspireRejectTest::RunTest(const FString& Parameters)
 	Test.Player().GrantGreatPerson(TEXT("Scientist"));
 	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 3.f);
 
-	FDoEActionTargetData Adjusted = FInspireTest::Inspire(1, TEXT("Scientist"), InspireFarmHex);
+	FDoEActionTargetData Adjusted = FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex);
 	Adjusted.DieSteps = 1;
 	TestEqual(TEXT("A die adjustment is refused, since Inspire ignores the value"), Test.Act(DoE::Tags::Event_Action_Inspire, Adjusted).Rejection,
 		EDoEActionRejection::InvalidDieAdjustment);
 	TestEqual(TEXT("A Great Person the Player does not hold is refused"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Architect"), InspireLibraryHex)).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Architect"), InspireLibraryHex)).Rejection,
 		EDoEActionRejection::NoGreatPerson);
 	TestEqual(TEXT("A tile outside the Great Person's categories is refused"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Scientist"), InspireLibraryHex)).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireLibraryHex)).Rejection,
 		EDoEActionRejection::UpgradeCategoryMismatch);
 	TestEqual(TEXT("An empty hex is refused"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
 		EDoEActionRejection::NoTileOnHex);
-	FDoEActionTargetData NoHex = FInspireTest::Inspire(1, TEXT("Scientist"), InspireFarmHex);
+	FDoEActionTargetData NoHex = FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex);
 	NoHex.ClearTargetHex();
 	TestEqual(TEXT("A request without a hex is refused"), Test.Act(DoE::Tags::Event_Action_Inspire, NoHex).Rejection,
 		EDoEActionRejection::MissingActionData);
 
 	Test.Player().SetTurnActive(false);
 	TestEqual(TEXT("Inspire is refused outside the Player's turn"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Scientist"), InspireFarmHex)).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex)).Rejection,
 		EDoEActionRejection::TurnNotActive);
 	Test.Player().SetTurnActive(true);
 
@@ -544,12 +544,12 @@ bool FDoEInspireRejectTest::RunTest(const FString& Parameters)
 	Test.Player().GetMutableTerritory()->PlaceTile(FHex(2, 0), FPlacedTile(TEXT("Mine"), ETileCategory::Development, 4));
 	Test.Player().GrantGreatPerson(TEXT("Scientist"));
 	TestTrue(TEXT("Inspire with Action Die 1 succeeds"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Scientist"), InspireFarmHex)).IsActivated());
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex)).IsActivated());
 	TestEqual(TEXT("A used Action Die is refused"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
 		EDoEActionRejection::ActionDieUsed);
 	TestEqual(TEXT("An upgraded tile is refused"),
-		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::Inspire(2, TEXT("Scientist"), InspireFarmHex)).Rejection,
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(2, TEXT("Scientist"), InspireFarmHex)).Rejection,
 		EDoEActionRejection::AlreadyUpgraded);
 	TestEqual(TEXT("Those refusals keep the remaining Scientist"), Test.Player().GetGreatPeople().Num(), 1);
 	return true;

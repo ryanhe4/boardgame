@@ -273,6 +273,12 @@ namespace DoE::Rules
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile);
 
+	/** Whether placed tiles of Category can be given an Upgrade, and so may be named in a Great Person's UpgradableCategories. */
+	constexpr bool IsUpgradable(ETileCategory Category)
+	{
+		return Category == ETileCategory::Development || Category == ETileCategory::Building;
+	}
+
 	/**
 	 * Whether a Player holding HeldGreatPeople may Inspire with GreatPerson (its tile rules) to Upgrade the tile on Hex:
 	 * they hold that Great Person, and the hex holds a not-yet-upgraded Development or Building of a category the

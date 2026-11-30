@@ -208,7 +208,7 @@ namespace DoE::Rules
 			{
 				return EActionRejection::NoTileOnHex;
 			}
-			if (Tile->bCapital || (Tile->Category != ETileCategory::Development && Tile->Category != ETileCategory::Building))
+			if (Tile->bCapital || !IsUpgradable(Tile->Category))
 			{
 				return EActionRejection::TileNotUpgradable;
 			}

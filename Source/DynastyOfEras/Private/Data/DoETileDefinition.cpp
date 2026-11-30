@@ -1,4 +1,5 @@
 #include "Data/DoETileDefinition.h"
+#include "Rules/DoEActions.h"
 
 UDoETileDefinition::UDoETileDefinition()
 {
@@ -43,8 +44,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		for (const EDoETileCategory Upgradable : UpgradableCategories)
 		{
 			const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(Upgradable);
-			const bool bUpgradable = RulesCategory == DoE::Rules::ETileCategory::Development || RulesCategory == DoE::Rules::ETileCategory::Building;
-			if (!bUpgradable || Spec.UpgradableCategories.Contains(RulesCategory))
+			if (!DoE::Rules::IsUpgradable(RulesCategory) || Spec.UpgradableCategories.Contains(RulesCategory))
 			{
 				return {};
 			}
