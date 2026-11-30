@@ -296,7 +296,7 @@ bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
 {
 	FTileSpecs Lookup;
 	FTileSpec& Pyramid = Lookup.Add(MakeScoredTile(TEXT("Pyramid"), ETileCategory::Wonder));
-	Pyramid.EndGameVictoryPoints = 6;
+	Pyramid.Passive.Emplace().Effect.Set<FEndGameScorePassive>({ {}, 6 });
 	Lookup.Add(MakeScoredTile(TEXT("Farm")));
 
 	FTerritory Territory = MakeRiverTerritory();

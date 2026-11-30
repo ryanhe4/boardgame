@@ -130,6 +130,46 @@ namespace DoE::Test
 			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Die(DieIndex).MakeHandle());
 		}
 
+		/**
+		 * Adds a tile type to the Ancient Era's Market, one copy, so the game knows its rules. Call before
+		 * StartDynastyGame.
+		 */
+		UDoETileDefinition* AddTile(const TCHAR* Name, EDoETileCategory Category) const
+		{
+			UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GameMode, Name);
+			Tile->Category = Category;
+			Tile->AllowedTerrain = { EDoETerrain::Plains };
+			GameMode->Eras[0]->MarketTiles.Add(FDoEEraMarketEntry{ Tile, 1 });
+			return Tile;
+		}
+
+		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
+		static void Place(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const DoE::Rules::FHex& Hex)
+		{
+			Player->GetMutableTerritory()->PlaceTile(Hex, DoE::Rules::FPlacedTile(Tile->GetTileId(), DoE::Data::ToRules(Tile->Category), 1));
+		}
+
+		/** Turns off every other source of Victory Points, so a game's points come only from Passives. Call before StartDynastyGame. */
+		void ScoreOnlyPassives() const
+		{
+			UDoEScoringDefinition* Rules = GameMode->Scoring;
+			Rules->CityCompletionVictoryPoints.Reset();
+			Rules->EraPioneerVictoryPoints.Reset();
+			Rules->CultureRankVictoryPoints.Reset();
+			Rules->ScienceRankVictoryPoints.Reset();
+			Rules->LeaderAdjacencyVictoryPoints = 0;
+			Rules->ResourcesPerVictoryPoint = 0;
+		}
+
+		/** Times out every remaining turn until the game is over. */
+		void PlayToGameEnd() const
+		{
+			for (int32 Turn = 0; Turn < 1000 && GameState->GetProgress().Phase != EDoEGamePhase::GameOver; ++Turn)
+			{
+				GameMode->HandleTurnTimeout();
+			}
+		}
+
 		UWorld* World = nullptr;
 		ADoEGameMode* GameMode = nullptr;
 		ADoEGameState* GameState = nullptr;

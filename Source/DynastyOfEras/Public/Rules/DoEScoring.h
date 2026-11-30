@@ -75,8 +75,8 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
 	/**
-	 * The Victory Points a Player scores at the end of the game: the end-game Victory Points of every tile on their
-	 * Territory (a Wonder's bonus), plus one per ResourcesPerVictoryPoint leftover Gold, Food, Materials and Luxuries
+	 * The Victory Points a Player scores at the end of the game: the end-game scoring Passives of the tiles on their
+	 * Territory (such as a Wonder's bonus), plus one per ResourcesPerVictoryPoint leftover Gold, Food, Materials and Luxuries
 	 * counted together, rounded down. Leftover resources are counted, not spent: Gold still breaks ties.
 	 */
 	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules);

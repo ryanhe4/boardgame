@@ -161,6 +161,34 @@ namespace DoE::Rules
 		}
 	}
 
+	namespace
+	{
+		bool MatchesCondition(const FPlacedTile& Tile, const FTileCondition& Condition, FTileSpecLookup Lookup)
+		{
+			if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
+			{
+				return Tile.Category == *Category;
+			}
+			if (const FTileTypeRef* Type = Condition.TryGet<FTileTypeRef>())
+			{
+				return Tile.TileId == Type->TileId;
+			}
+			const TOptional<FTileSpec> Spec = Lookup(Tile.TileId);
+			return Spec.IsSet() && Spec->Traits.Contains(Condition.Get<FTileTrait>().Tag);
+		}
+
+		/** The number of tiles on the Territory that Condition matches. */
+		int32 CountMatchingTiles(const FTerritory& Territory, const FTileCondition& Condition, FTileSpecLookup Lookup)
+		{
+			int32 Count = 0;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				Count += MatchesCondition(Placed.Value, Condition, Lookup) ? 1 : 0;
+			}
+			return Count;
+		}
+	}
+
 	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup)
 	{
 		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture);
@@ -192,7 +220,22 @@ namespace DoE::Rules
 
 	int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
-		int32 Points = SumOverTiles(Territory, Lookup, &FTileSpec::EndGameVictoryPoints);
+		// A Passive applies once per tile type, however many tiles of that type are placed.
+		TSet<FName> PlacedTypes;
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			PlacedTypes.Add(Placed.Value.TileId);
+		}
+		int32 Points = 0;
+		for (const FName TileId : PlacedTypes)
+		{
+			const TOptional<FTileSpec> Spec = Lookup(TileId);
+			const FEndGameScorePassive* Score = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FEndGameScorePassive>() : nullptr;
+			if (Score != nullptr)
+			{
+				Points += Score->VictoryPointsEach * (Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1);
+			}
+		}
 		if (Rules.ResourcesPerVictoryPoint > 0)
 		{
 			const int32 NumResources = Leftover.Gold + Leftover.Food + Leftover.Materials + Leftover.Luxuries;
