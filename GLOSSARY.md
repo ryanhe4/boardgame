@@ -57,8 +57,12 @@ An action that spends one **Great Person** to give one placed tile an **Upgrade*
 _Avoid_: Use Great Person, activate, recruit
 
 **Production**:
-The resources a placed tile gives its **Player** at the end of every **Era**. Separate from what a tile gives once when it is **Built**.
+The resources a placed tile gives its **Player** at the end of every **Era**. Separate from the tile's **Build Gain**.
 _Avoid_: Income, yield, harvest
+
+**Build Gain**:
+The resources a tile gives its **Player** once, when it is **Built**, such as a market's Gold.
+_Avoid_: Bonus, reward, placement income
 
 **Population**:
 Tokens a **Player** spends to adjust an **Action Die** value by ±1.

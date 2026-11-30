@@ -81,9 +81,10 @@ bool FDoEEconomyStartingStockTest::RunTest(const FString& Parameters)
 		{
 			FRandomStream Random(Seed);
 			const FPlayerStock Stock = StartingStock(Position, Random);
-			TestEqual(TEXT("Every Player starts with 1 Gold"), Stock.Resources.Gold, 1);
+			TestEqual(TEXT("Every Player starts with the starting Gold"), Stock.Resources.Gold, StartingGold);
 			TestEqual(TEXT("Later Players start with more Population: 1, 2, 3, 4"), Stock.Population, Position + 1);
-			TestEqual(TEXT("Every Player starts with 3 goods"), Stock.Resources.Food + Stock.Resources.Materials + Stock.Resources.Luxuries, 3);
+			TestEqual(TEXT("Every Player starts with the starting goods"), Stock.Resources.Food + Stock.Resources.Materials + Stock.Resources.Luxuries,
+				StartingGoods);
 			TestEqual(TEXT("Nobody starts with Victory Points"), Stock.VictoryPoints, 0);
 
 			FRandomStream Again(Seed);

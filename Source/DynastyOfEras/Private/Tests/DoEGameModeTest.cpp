@@ -4,6 +4,7 @@
 
 #include "DoEGameTestWorld.h"
 #include "DoETestGameEventRecorder.h"
+#include "Rules/DoEEconomy.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -102,12 +103,13 @@ bool FDoEGameModeStartingStockTest::RunTest(const FString& Parameters)
 	for (int32 Position = 0; Position < PlayOrder.Num(); ++Position)
 	{
 		const ADoEPlayerState* Player = PlayOrder[Position];
-		TestEqual(TEXT("Every Player starts with 1 Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()), 1.f);
+		TestEqual(TEXT("Every Player starts with the starting Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
+			static_cast<float>(DoE::Rules::StartingGold));
 		TestEqual(TEXT("Population follows play order: 1, 2, 3, 4"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
 			static_cast<float>(Position + 1));
 		const float Goods = Test.Attribute(Player, UDoEAttributeSet::GetFoodAttribute())
 			+ Test.Attribute(Player, UDoEAttributeSet::GetMaterialsAttribute()) + Test.Attribute(Player, UDoEAttributeSet::GetLuxuriesAttribute());
-		TestEqual(TEXT("Every Player starts with 3 goods"), Goods, 3.f);
+		TestEqual(TEXT("Every Player starts with the starting goods"), Goods, static_cast<float>(DoE::Rules::StartingGoods));
 	}
 	return true;
 }
