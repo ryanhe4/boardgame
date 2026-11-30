@@ -17,10 +17,11 @@ ADoEPlayerController::ADoEPlayerController()
 void ADoEPlayerController::ReceivedPlayer()
 {
 	Super::ReceivedPlayer();
-	if (!IsLocalController() || !GetLocalPlayer() || BoardView)
+	if (!IsLocalController() || !GetLocalPlayer() || bBoardPresentationShown)
 	{
 		return;
 	}
+	bBoardPresentationShown = true;
 	if (BoardViewClass)
 	{
 		FActorSpawnParameters Spawn;

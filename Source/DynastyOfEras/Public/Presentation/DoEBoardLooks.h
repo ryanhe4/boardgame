@@ -73,7 +73,19 @@ namespace DoE::Presentation
 	DYNASTYOFERAS_API UTextRenderComponent* AddLabelComponent(AActor& Owner, const FText& Text, const FVector& Location, float TextSize, FColor Color);
 
 	/** Unregisters and destroys a component added by the helpers above; null is ignored. */
-	DYNASTYOFERAS_API void DestroyComponent(USceneComponent* Component);
+	DYNASTYOFERAS_API void RemoveBoardComponent(USceneComponent* Component);
+
+	/** Half the height of a Look drawn with an engine basic shape, which is 100 units tall around its pivot. */
+	inline double HalfHeight(const FDoEMeshLook& Look) { return Look.Scale.Z * 50.0; }
+
+	/**
+	 * The placeholder tile looks (#11): an engine cube tinted by category. Call only from a constructor, since it
+	 * loads the engine shapes with ConstructorHelpers.
+	 */
+	DYNASTYOFERAS_API FDoETileLooks MakePlaceholderTileLooks();
+
+	/** The engine's basic shape material, which takes a "Color" parameter. Constructor only, as above. */
+	DYNASTYOFERAS_API UMaterialInterface* GetPlaceholderMaterial();
 
 	/** A hex's center relative to its Territory's center, pointy-top axial layout. */
 	DYNASTYOFERAS_API FVector HexToLocal(int32 Q, int32 R, float HexSize);

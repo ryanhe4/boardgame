@@ -99,7 +99,7 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 	Market.SetNum(6);
 	Market[2].Tiles = { TEXT("Farm") };
 	Test.GameState->SetMarket(Market);
-	TestEqual(TEXT("A taken tile disappears from its Sector"), Board->GetSectorTilesShown(3), TArray<FName>({ TEXT("Farm") }));
+	TestEqual(TEXT("An Acquired tile disappears from its Sector"), Board->GetSectorTilesShown(3), TArray<FName>({ TEXT("Farm") }));
 	TestEqual(TEXT("An emptied Sector shows nothing"), Board->GetSectorTilesShown(1).Num(), 0);
 	TestEqual(TEXT("There is no Sector 7"), Board->GetSectorTilesShown(7).Num(), 0);
 
@@ -126,10 +126,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLaysOutPlayersTest, "DynastyOfEras.Presentation.BoardView.ShowsEveryTerritoryAndTheMarket",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewShowsEveryTerritoryTest, "DynastyOfEras.Presentation.BoardView.ShowsEveryTerritoryAndTheMarket",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEBoardViewLaysOutPlayersTest::RunTest(const FString& Parameters)
+bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	FActorSpawnParameters Spawn;

@@ -20,19 +20,11 @@ ADoEMarketBoard::ADoEMarketBoard()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
 	// Engine basic shapes as placeholders until art exists (#11). Blueprint children replace them.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-
-	SectorLook.Mesh = Cube.Object;
-	SectorLook.Material = ShapeMaterial.Object;
+	TileLooks = DoE::Presentation::MakePlaceholderTileLooks();
+	SectorLook = TileLooks.Default;
 	// Long enough for the number at the near end and up to five tiles beyond it.
 	SectorLook.Scale = FVector(6.5, 2.5, 0.1);
 	SectorLook.Tint = FLinearColor(0.25f, 0.2f, 0.15f);
-
-	TileLooks.Default.Mesh = Cube.Object;
-	TileLooks.Default.Material = ShapeMaterial.Object;
-	TileLooks.Default.Scale = FVector(0.8, 0.8, 0.5);
-	TileLooks.Default.Tint = FLinearColor(0.9f, 0.75f, 0.2f);
 }
 
 void ADoEMarketBoard::ShowMarketOf(ADoEGameState* GameState)
@@ -94,7 +86,7 @@ FDoEMarketSectorVisual& ADoEMarketBoard::FindOrAddSector(int32 Sector)
 		const FVector Center = GetSectorLocalLocation(Sector);
 		Visual.Base = DoE::Presentation::AddMeshComponent(*this, SectorLook, FTransform(FQuat::Identity, Center, SectorLook.Scale));
 		// The number lies on the near (camera) end of the plate, just above its top (the cube is 100 units tall).
-		const FVector LabelLocation = Center + FVector(-(SectorLook.Scale.X * 50.0 - LabelTextSize * 0.6), 0.0, SectorLook.Scale.Z * 50.0 + 1.0);
+		const FVector LabelLocation = Center + FVector(-(SectorLook.Scale.X * 50.0 - LabelTextSize * 0.6), 0.0, DoE::Presentation::HalfHeight(SectorLook) + 1.0);
 		Visual.Label = DoE::Presentation::AddLabelComponent(*this, FText::AsNumber(Sector), LabelLocation, LabelTextSize, LabelColor);
 	}
 	return Visual;
@@ -112,7 +104,7 @@ void ADoEMarketBoard::Refresh()
 		}
 		for (UStaticMeshComponent* Mesh : Visual.TileMeshes)
 		{
-			DoE::Presentation::DestroyComponent(Mesh);
+			DoE::Presentation::RemoveBoardComponent(Mesh);
 		}
 		Visual.TileMeshes.Reset();
 		Visual.TileIds = Wanted;
@@ -124,7 +116,7 @@ void ADoEMarketBoard::Refresh()
 			const FDoEMeshLook Look = TileLooks.Resolve(Definition, Definition ? Definition->Category : EDoETileCategory::Development);
 			// Centered a little beyond the plate's middle, clear of the number at the near end.
 			const double Offset = LabelTextSize * 0.6 + (Index - (Wanted.Num() - 1) / 2.0) * TileSpacing;
-			const FVector Location = Center + FVector(Offset, 0.0, 5.0 + Look.Scale.Z * 50.0);
+			const FVector Location = Center + FVector(Offset, 0.0, DoE::Presentation::HalfHeight(SectorLook) + DoE::Presentation::HalfHeight(Look));
 			Visual.TileMeshes.Add(DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale)));
 		}
 	}

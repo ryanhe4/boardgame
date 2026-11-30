@@ -5,6 +5,7 @@
 #include "Components/Button.h"
 #include "DoEPlayerPortraitBar.generated.h"
 
+class ADoEBoardView;
 class ADoEGameState;
 class ADoEPlayerState;
 class UHorizontalBox;
@@ -64,6 +65,13 @@ protected:
 private:
 	UFUNCTION()
 	void Rebuild();
+
+	/** Marks the portrait of the Player whose Territory the board camera shows. */
+	UFUNCTION()
+	void HighlightPortrait(ADoEPlayerState* FocusedPlayer);
+
+	UPROPERTY()
+	TObjectPtr<ADoEBoardView> BoardView;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;

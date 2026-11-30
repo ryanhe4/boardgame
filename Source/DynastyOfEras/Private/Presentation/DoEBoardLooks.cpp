@@ -4,6 +4,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Data/DoETileDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Engine/AssetManager.h"
 #include "Engine/World.h"
 #include "Game/DoEGameMode.h"
@@ -104,12 +105,42 @@ namespace DoE::Presentation
 		return Label;
 	}
 
-	void DestroyComponent(USceneComponent* Component)
+	void RemoveBoardComponent(USceneComponent* Component)
 	{
 		if (Component)
 		{
 			Component->DestroyComponent();
 		}
+	}
+
+	UMaterialInterface* GetPlaceholderMaterial()
+	{
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		return ShapeMaterial.Object;
+	}
+
+	FDoETileLooks MakePlaceholderTileLooks()
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+		FDoETileLooks Looks;
+		Looks.Default.Mesh = Cube.Object;
+		Looks.Default.Material = GetPlaceholderMaterial();
+		Looks.Default.Scale = FVector(0.8, 0.8, 0.5);
+		Looks.Default.Tint = FLinearColor(0.9f, 0.75f, 0.2f);
+		const TPair<EDoETileCategory, FLinearColor> CategoryColors[] = {
+			{ EDoETileCategory::Settlement, FLinearColor(0.8f, 0.15f, 0.1f) },
+			{ EDoETileCategory::Development, FLinearColor(0.9f, 0.75f, 0.2f) },
+			{ EDoETileCategory::Building, FLinearColor(0.3f, 0.3f, 0.9f) },
+			{ EDoETileCategory::Wonder, FLinearColor(0.7f, 0.2f, 0.8f) },
+			{ EDoETileCategory::GreatPerson, FLinearColor(1.f, 1.f, 1.f) },
+		};
+		for (const TPair<EDoETileCategory, FLinearColor>& Category : CategoryColors)
+		{
+			FDoEMeshLook Look = Looks.Default;
+			Look.Tint = Category.Value;
+			Looks.ByCategory.Add(Category.Key, Look);
+		}
+		return Looks;
 	}
 
 	FVector HexToLocal(int32 Q, int32 R, float HexSize)

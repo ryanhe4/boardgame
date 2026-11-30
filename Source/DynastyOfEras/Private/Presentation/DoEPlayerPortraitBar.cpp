@@ -32,7 +32,7 @@ void UDoEPlayerPortraitButton::HandleClicked()
 void UDoEPlayerPortraitBar::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	if (PortraitBox || !WidgetTree)
+	if (PortraitBox || !WidgetTree || WidgetTree->RootWidget)
 	{
 		return;
 	}
@@ -56,6 +56,13 @@ void UDoEPlayerPortraitBar::NativeDestruct()
 	if (GameState)
 	{
 		GameState->OnPlayOrderChanged.RemoveDynamic(this, &UDoEPlayerPortraitBar::Rebuild);
+		// Cleared so a widget added again binds again.
+		GameState = nullptr;
+	}
+	if (BoardView)
+	{
+		BoardView->OnTerritoryFocused.RemoveDynamic(this, &UDoEPlayerPortraitBar::HighlightPortrait);
+		BoardView = nullptr;
 	}
 	Super::NativeDestruct();
 }
@@ -96,6 +103,25 @@ void UDoEPlayerPortraitBar::Rebuild()
 		PortraitSlot->SetPadding(FMargin(6.f, 0.f));
 		Portraits.Add(Portrait);
 	}
+
+	if (!BoardView)
+	{
+		const ADoEPlayerController* Controller = Cast<ADoEPlayerController>(GetOwningPlayer());
+		BoardView = Controller ? Controller->GetBoardView() : nullptr;
+		if (BoardView)
+		{
+			BoardView->OnTerritoryFocused.AddDynamic(this, &UDoEPlayerPortraitBar::HighlightPortrait);
+		}
+	}
+	HighlightPortrait(BoardView ? BoardView->GetFocusedPlayer() : nullptr);
+}
+
+void UDoEPlayerPortraitBar::HighlightPortrait(ADoEPlayerState* FocusedPlayer)
+{
+	for (UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		Portrait->SetBackgroundColor(Portrait->GetPlayer() == FocusedPlayer ? FocusedPortraitColor : PortraitColor);
+	}
 }
 
 void UDoEPlayerPortraitBar::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -107,13 +133,9 @@ void UDoEPlayerPortraitBar::NativeTick(const FGeometry& MyGeometry, float InDelt
 		Rebuild();
 		return;
 	}
-	const ADoEPlayerController* Controller = Cast<ADoEPlayerController>(GetOwningPlayer());
-	const ADoEBoardView* View = Controller ? Controller->GetBoardView() : nullptr;
-	const ADoEPlayerState* Focused = View ? View->GetFocusedPlayer() : nullptr;
 	for (UDoEPlayerPortraitButton* Portrait : Portraits)
 	{
-		Portrait->SetBackgroundColor(Portrait->GetPlayer() == Focused ? FocusedPortraitColor : PortraitColor);
-		// Player names can arrive after the play order on a client.
+		// Player names can arrive after the play order on a client, with no event to say so.
 		if (UTextBlock* Name = Cast<UTextBlock>(Portrait->GetChildAt(0)); Name && Portrait->GetPlayer())
 		{
 			const FString PlayerName = Portrait->GetPlayer()->GetPlayerName();

@@ -93,7 +93,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook DefaultTerrainLook;
 
-	/** Tile looks: a tile definition's own Mesh first, then its category's look, then DefaultTileLook. */
+	/** Tile looks: a tile definition's own Mesh first, then its category's look, then TileLooks.Default. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
 
@@ -119,6 +119,9 @@ private:
 	void RefreshHexes();
 	void RefreshTiles();
 	void ClearTiles();
+
+	/** Terrain's entry in TerrainLooks if it has a Mesh, otherwise DefaultTerrainLook. */
+	const FDoEMeshLook& GetTerrainLook(EDoETerrain Terrain) const;
 
 	UInstancedStaticMeshComponent* FindOrAddHexComponent(EDoETerrain Terrain);
 

@@ -77,5 +77,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDoEPlayerPortraitBar> PortraitBar;
 
+	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
+	bool bBoardPresentationShown = false;
+
 	EDoEActionRejection LastActionRejection = EDoEActionRejection::None;
 };

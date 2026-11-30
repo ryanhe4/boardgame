@@ -8,6 +8,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
+using DoE::Presentation::RemoveBoardComponent;
+
 ADoETerritoryBoard::ADoETerritoryBoard()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -18,11 +20,9 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 
 	// Engine basic shapes as placeholders until art exists (#11). Blueprint children replace them.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
 	DefaultTerrainLook.Mesh = Cylinder.Object;
-	DefaultTerrainLook.Material = ShapeMaterial.Object;
+	DefaultTerrainLook.Material = DoE::Presentation::GetPlaceholderMaterial();
 	// The 100-unit cylinder, flattened and widened to fill a hex of HexSize 100 (173 units across the flats).
 	DefaultTerrainLook.Scale = FVector(1.7, 1.7, 0.1);
 
@@ -40,22 +40,7 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 		TerrainLooks.Add(Terrain.Key, Look);
 	}
 
-	TileLooks.Default.Mesh = Cube.Object;
-	TileLooks.Default.Material = ShapeMaterial.Object;
-	TileLooks.Default.Scale = FVector(0.8, 0.8, 0.5);
-	const TPair<EDoETileCategory, FLinearColor> CategoryColors[] = {
-		{ EDoETileCategory::Settlement, FLinearColor(0.8f, 0.15f, 0.1f) },
-		{ EDoETileCategory::Development, FLinearColor(0.9f, 0.75f, 0.2f) },
-		{ EDoETileCategory::Building, FLinearColor(0.3f, 0.3f, 0.9f) },
-		{ EDoETileCategory::Wonder, FLinearColor(0.7f, 0.2f, 0.8f) },
-		{ EDoETileCategory::GreatPerson, FLinearColor(1.f, 1.f, 1.f) },
-	};
-	for (const TPair<EDoETileCategory, FLinearColor>& Category : CategoryColors)
-	{
-		FDoEMeshLook Look = TileLooks.Default;
-		Look.Tint = Category.Value;
-		TileLooks.ByCategory.Add(Category.Key, Look);
-	}
+	TileLooks = DoE::Presentation::MakePlaceholderTileLooks();
 }
 
 void ADoETerritoryBoard::ShowTerritoryOf(ADoEPlayerState* Player)
@@ -140,10 +125,14 @@ void ADoETerritoryBoard::RefreshHexes()
 	for (const FDoEMapHex& Hex : ShownPlayer->GetTerritoryState().Terrain)
 	{
 		UInstancedStaticMeshComponent* Hexes = FindOrAddHexComponent(Hex.Terrain);
-		const FDoEMeshLook* Look = TerrainLooks.Find(Hex.Terrain);
-		const FVector Scale = Look ? Look->Scale : DefaultTerrainLook.Scale;
-		Hexes->AddInstance(FTransform(FQuat::Identity, DoE::Presentation::HexToLocal(Hex.Q, Hex.R, HexSize), Scale));
+		Hexes->AddInstance(FTransform(FQuat::Identity, DoE::Presentation::HexToLocal(Hex.Q, Hex.R, HexSize), GetTerrainLook(Hex.Terrain).Scale));
 	}
+}
+
+const FDoEMeshLook& ADoETerritoryBoard::GetTerrainLook(EDoETerrain Terrain) const
+{
+	const FDoEMeshLook* Look = TerrainLooks.Find(Terrain);
+	return Look && Look->Mesh ? *Look : DefaultTerrainLook;
 }
 
 UInstancedStaticMeshComponent* ADoETerritoryBoard::FindOrAddHexComponent(EDoETerrain Terrain)
@@ -152,8 +141,7 @@ UInstancedStaticMeshComponent* ADoETerritoryBoard::FindOrAddHexComponent(EDoETer
 	{
 		return *Found;
 	}
-	const FDoEMeshLook* TerrainLook = TerrainLooks.Find(Terrain);
-	const FDoEMeshLook& Look = TerrainLook && TerrainLook->Mesh ? *TerrainLook : DefaultTerrainLook;
+	const FDoEMeshLook& Look = GetTerrainLook(Terrain);
 	UInstancedStaticMeshComponent* Hexes = NewObject<UInstancedStaticMeshComponent>(this);
 	Hexes->SetupAttachment(RootComponent);
 	Hexes->SetStaticMesh(Look.Mesh);
@@ -181,8 +169,8 @@ void ADoETerritoryBoard::RefreshTiles()
 		const FDoEPlacedTileState* const* Tile = Wanted.Find(It.Key());
 		if (!Tile || (*Tile)->TileId != It.Value().TileId || (*Tile)->TileValue != It.Value().TileValue)
 		{
-			DoE::Presentation::DestroyComponent(It.Value().Mesh);
-			DoE::Presentation::DestroyComponent(It.Value().ValueText);
+			RemoveBoardComponent(It.Value().Mesh);
+			RemoveBoardComponent(It.Value().ValueText);
 			It.RemoveCurrent();
 		}
 	}
@@ -197,7 +185,7 @@ void ADoETerritoryBoard::RefreshTiles()
 		const FDoEPlacedTileState& Tile = *Pair.Value;
 		const FDoEMeshLook Look = TileLooks.Resolve(DoE::Presentation::FindTileDefinition(this, Tile.TileId), Tile.Category);
 		// Basic-shape meshes are 100 units tall around their pivot: lift the tile so it stands on the hex.
-		const double HalfHeight = Look.Scale.Z * 50.0;
+		const double HalfHeight = DoE::Presentation::HalfHeight(Look);
 		const FVector Location = DoE::Presentation::HexToLocal(Tile.Q, Tile.R, HexSize) + FVector(0.0, 0.0, HexHeight + HalfHeight);
 
 		FDoETileVisual& Visual = TileVisuals.Add(Pair.Key);
@@ -213,6 +201,11 @@ void ADoETerritoryBoard::RefreshTiles()
 		if (TileAppearSeconds > 0.f)
 		{
 			Visual.Mesh->SetRelativeScale3D(FVector(KINDA_SMALL_NUMBER));
+			// The Tile Value shows once the tile has grown to the height it is drawn at.
+			if (Visual.ValueText)
+			{
+				Visual.ValueText->SetVisibility(false);
+			}
 			bAnyAppearing = true;
 		}
 		else
@@ -230,8 +223,8 @@ void ADoETerritoryBoard::ClearTiles()
 {
 	for (TPair<FIntPoint, FDoETileVisual>& Pair : TileVisuals)
 	{
-		DoE::Presentation::DestroyComponent(Pair.Value.Mesh);
-		DoE::Presentation::DestroyComponent(Pair.Value.ValueText);
+		RemoveBoardComponent(Pair.Value.Mesh);
+		RemoveBoardComponent(Pair.Value.ValueText);
 	}
 	TileVisuals.Reset();
 }
@@ -251,6 +244,10 @@ void ADoETerritoryBoard::Tick(float DeltaSeconds)
 		Visual.AppearElapsed = FMath::Min(Visual.AppearElapsed + DeltaSeconds, TileAppearSeconds);
 		const float Alpha = FMath::InterpEaseOut(0.f, 1.f, Visual.AppearElapsed / TileAppearSeconds, 2.f);
 		Visual.Mesh->SetRelativeScale3D(Visual.FullScale * FMath::Max(Alpha, KINDA_SMALL_NUMBER));
+		if (Visual.ValueText && Visual.AppearElapsed >= TileAppearSeconds)
+		{
+			Visual.ValueText->SetVisibility(true);
+		}
 		bAnyAppearing |= Visual.AppearElapsed < TileAppearSeconds;
 	}
 	if (!bAnyAppearing)

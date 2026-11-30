@@ -62,7 +62,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float SectorSpacing = 300.f;
 
-	/** Distance between tiles in a Sector, which stand in a column along the board's X axis. */
+	/** Distance between tiles in a Sector, which stand in a line along the board's X axis. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float TileSpacing = 110.f;
 
