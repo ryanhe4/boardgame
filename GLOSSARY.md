@@ -64,6 +64,14 @@ _Avoid_: Income, yield, harvest
 What a tile gives its **Player** once, at the moment it is **Built**, such as a market's Gold or a free extra action. A tile's base **Victory Points** and **Adjacency Bonus** are separate.
 _Avoid_: Build Gain, placement effect, on-build bonus
 
+**Passive**:
+A rule change or scoring condition that a placed tile applies to its **Player** from the moment it is placed on their **Territory**, such as an Action Die adjustment for one kind of action. A Passive that scores does so only at the end of the game. Several tiles of the same type apply their Passive only once.
+_Avoid_: Perk, ongoing effect, privilege, knowledge
+
+**Free Action**:
+An action a **Build Effect** grants, taken at once without spending an **Action Die**, as if with a die showing any value the **Player** picks. A tile Built this way records that value as its **Tile Value**, and triggers its own Build Effect in turn. A Free Action that cannot be taken is lost.
+_Avoid_: Bonus action, extra action, free build
+
 **Population**:
 Tokens a **Player** spends to adjust an **Action Die** value by ±1.
 _Avoid_: Workers, citizens, people
@@ -75,7 +83,7 @@ The **Action Die** value recorded on a tile when it is **Built**.
 _Avoid_: Tile number, cost, rank
 
 **Settlement**:
-A tile that founds a city, with its own **City Ring**. Settlements must be at least three hexes apart.
+A tile that founds a city, with its own **City Ring**. Settlements must be at least three hexes apart. Every Settlement but the **Capital** grants one **Free Action** as its **Build Effect**.
 _Avoid_: City, town, castle
 
 **Capital**:
@@ -83,15 +91,15 @@ The **Settlement** that every **Player** starts with at the center of their **Te
 _Avoid_: Starting castle, home city
 
 **Development**:
-A tile that produces resources, such as a farm, mine or pasture.
+A tile that produces resources, such as a farm, mine or pasture. Some types also have a **Passive** tied to development.
 _Avoid_: Improvement, field, resource tile
 
 **Building**:
-A tile that grants culture, science or commerce effects, such as a temple, library or market.
+A tile that grants culture, science or commerce effects, such as a temple, library or market. Besides those, each Building type has either a **Build Effect** or a **Passive**, not both.
 _Avoid_: Structure, district
 
 **Wonder**:
-A powerful, expensive tile of which only one copy exists in the whole game. It scores extra **Victory Points** at the end of the game.
+A powerful, expensive tile of which only one copy exists in the whole game. It has a strong **Passive**, such as extra **Victory Points** at the end of the game.
 _Avoid_: Monument, landmark
 
 **Great Person**:
@@ -99,7 +107,7 @@ A one-use tile a **Player** earns for each **City Completion**, rather than taki
 _Avoid_: Hero, specialist, knowledge tile
 
 **Upgrade**:
-The one-step improvement a **Great Person** gives a placed **Development** or **Building**, strengthening that tile's effects and scoring from then on. A tile is either upgraded or not. Each Great Person can upgrade only certain categories.
+The one-step improvement a **Great Person** gives a placed **Development** or **Building**, strengthening that tile's lasting effects and scoring from then on; it never repeats the tile's **Build Effect**. A tile is either upgraded or not. Each Great Person can upgrade only certain categories.
 _Avoid_: Level up, enhance, promote
 
 **Trait**:
@@ -145,7 +153,7 @@ The bonus a **Player** earns when both of their **Action Dice** show the same va
 _Avoid_: Doubles bonus, jackpot
 
 **Bonus Lap**:
-An extra **Lap** at the end of a **Round** in which only the **Players** who chose it as their **Golden Age** reward take a turn, in play order. Each rolls one fresh **Action Die** and takes one action with it, but may not **Acquire**.
+An extra **Lap** at the end of a **Round** in which only the **Players** who chose it as their **Golden Age** reward take a turn, in play order. Each rolls one fresh **Action Die** and takes one action with it, but may not **Acquire**, not even with a **Free Action**.
 _Avoid_: Extra round, bonus round, bonus action
 
 ### Resources
