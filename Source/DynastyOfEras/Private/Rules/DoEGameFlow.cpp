@@ -111,7 +111,7 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer())
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0)
 		{
 			return {};
 		}
@@ -136,6 +136,31 @@ namespace DoE::Rules
 			return ETurnEnd::NextTurn;
 		}
 		return BonusLap.Start(GetRoundOrder()) ? ETurnEnd::BonusLap : EndRound();
+	}
+
+	int32 FGameFlow::GetFreeActions(int32 Player) const
+	{
+		return !bGameOver && Player == GetActivePlayer() ? FreeActions : 0;
+	}
+
+	bool FGameFlow::GrantFreeActions(int32 Player, int32 Count)
+	{
+		if (bGameOver || Count < 0 || Player != GetActivePlayer())
+		{
+			return false;
+		}
+		FreeActions += Count;
+		return true;
+	}
+
+	bool FGameFlow::SpendFreeAction(int32 Player)
+	{
+		if (GetFreeActions(Player) <= 0)
+		{
+			return false;
+		}
+		--FreeActions;
+		return true;
 	}
 
 	ETurnEnd FGameFlow::EndRound()

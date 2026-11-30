@@ -299,6 +299,10 @@ EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
 	case EActionRejection::TileNotUpgradable: return EDoEActionRejection::TileNotUpgradable;
 	case EActionRejection::UpgradeCategoryMismatch: return EDoEActionRejection::UpgradeCategoryMismatch;
 	case EActionRejection::AlreadyUpgraded: return EDoEActionRejection::AlreadyUpgraded;
+	case EActionRejection::NoFreeAction: return EDoEActionRejection::NoFreeAction;
+	case EActionRejection::InvalidFreeActionValue: return EDoEActionRejection::InvalidFreeActionValue;
+	case EActionRejection::FreeActionAdjusted: return EDoEActionRejection::FreeActionAdjusted;
+	case EActionRejection::NotAFreeAction: return EDoEActionRejection::NotAFreeAction;
 	}
 	checkNoEntry();
 	return EDoEActionRejection::NoAbilityActivated;

@@ -113,10 +113,26 @@ namespace DoE::Rules
 		/**
 		 * Ends the active Player's turn and passes it on. Every turn spends exactly one Action Die, so UsedDice
 		 * (the Player's Used state from the GAS layer) must show one Action Die used in Lap 1 and both in Lap 2.
-		 * Unset, changing nothing, for any other Player, any other Used state, before the Round is rolled, or once
-		 * the game is over. A Bonus Lap turn ends with both Action Dice used, and only once its die is rolled.
+		 * Unset, changing nothing, for any other Player, any other Used state, while the Player has Free Actions left,
+		 * before the Round is rolled, or once the game is over. A Bonus Lap turn ends with both Action Dice used, and
+		 * only once its die is rolled.
 		 */
 		TOptional<ETurnEnd> EndTurn(int32 Player, const FUsedActionDice& UsedDice);
+
+		/**
+		 * The Free Actions Player has left this turn: Build Effects give them, and the turn does not end while any are
+		 * left. Always 0 for a Player who is not active, and once the game is over.
+		 */
+		int32 GetFreeActions(int32 Player) const;
+
+		/**
+		 * Gives the active Player Count more Free Actions for this turn. False, changing nothing, for any other
+		 * Player, a negative Count, or once the game is over.
+		 */
+		bool GrantFreeActions(int32 Player, int32 Count);
+
+		/** Spends (or discards) one of the active Player's Free Actions. False, changing nothing, if Player has none left. */
+		bool SpendFreeAction(int32 Player);
 
 	private:
 		/** This Round's Bonus Lap: who joined it, then whose turn it is and whether that turn's die is rolled. */
@@ -165,6 +181,8 @@ namespace DoE::Rules
 		/** Whether this Round's Action Dice have been rolled. */
 		bool bRoundRolled = false;
 		FBonusLap BonusLap;
+		/** The active Player's Free Actions left this turn; 0 whenever a turn ends. */
+		int32 FreeActions = 0;
 		bool bGameOver = false;
 	};
 }

@@ -141,6 +141,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
 	DoE::GAS::ApplyStockChange(Asc, Gained);
+	if (Tile.Spec->FreeActions > 0)
+	{
+		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
 	{
@@ -193,6 +197,7 @@ UDoEInspireAbility::UDoEInspireAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Inspire;
 	bUsesDieValue = false;
+	bAllowedAsFreeAction = false;
 }
 
 EDoEActionRejection UDoEInspireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

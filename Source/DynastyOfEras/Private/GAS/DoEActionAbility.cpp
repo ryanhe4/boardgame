@@ -102,7 +102,12 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 
-	if (bSpendsActionDie)
+	if (Data->bFreeAction)
+	{
+		// CheckRequest found a Free Action left, so spending it succeeds. The Action Dice stay as they are.
+		Player->GetActionHost()->SpendFreeAction(*Player);
+	}
+	else if (bSpendsActionDie)
 	{
 		// A bonus action leaves its die unspent, so its adjustment must not outlive the action.
 		if (Data->HasDieAdjustment() && !Data->bUseGoldenAgeBonus)
@@ -130,7 +135,26 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 
 	OutDieValue = 0;
 	OutCost = FPlayerStock();
-	if (bSpendsActionDie)
+	if (Data.bFreeAction)
+	{
+		if (!bSpendsActionDie || !bAllowedAsFreeAction)
+		{
+			return ToActionRejection(EActionRejection::NotAFreeAction);
+		}
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host == nullptr)
+		{
+			return EDoEActionRejection::GameNotReady;
+		}
+		const EActionRejection FreeActionRejection = CheckFreeAction(Host->GetFreeActions(Player), Data.FreeActionValue,
+			FDieAdjustment{ Data.DieSteps, Data.GoldDieSteps });
+		if (FreeActionRejection != EActionRejection::None)
+		{
+			return ToActionRejection(FreeActionRejection);
+		}
+		OutDieValue = Data.FreeActionValue;
+	}
+	else if (bSpendsActionDie)
 	{
 		const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(Data.ActionDie);
 		if (!Die.IsSet())

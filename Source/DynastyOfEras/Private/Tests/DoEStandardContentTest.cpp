@@ -47,6 +47,10 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			NumTiles += Entry.Count;
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Entry.Tile->GetName()), Entry.Tile->ToTileSpec().IsSet());
+			if (Entry.Tile->Category == EDoETileCategory::Settlement)
+			{
+				TestEqual(FString::Printf(TEXT("Settlement %s gives one Free Action"), *Entry.Tile->GetName()), Entry.Tile->FreeActions, 1);
+			}
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
 		Test.GameMode->Eras.Add(Era);
@@ -58,6 +62,15 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("It is a Great Person"), GreatPerson->Category, EDoETileCategory::GreatPerson);
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), GreatPerson->ToTileSpec().IsSet());
+		}
+	}
+	for (const TCHAR* Name : { TEXT("Amphitheater"), TEXT("University"), TEXT("Observatory"), TEXT("RailwayStation") })
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Data/Tiles/DA_Tile_%s.DA_Tile_%s"), Name, Name);
+		const UDoETileDefinition* Building = LoadObject<UDoETileDefinition>(nullptr, *Path);
+		if (TestNotNull(FString::Printf(TEXT("%s loads"), Name), Building))
+		{
+			TestEqual(FString::Printf(TEXT("The %s gives one Free Action"), Name), Building->FreeActions, 1);
 		}
 	}
 	const UDoETileDefinition* TradingPost = LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_TradingPost.DA_Tile_TradingPost"));

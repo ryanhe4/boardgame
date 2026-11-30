@@ -118,6 +118,16 @@ namespace DoE::Rules
 		UpgradeCategoryMismatch,
 		/** The tile already has its Upgrade. */
 		AlreadyUpgraded,
+
+		// Free Action
+		/** A Free Action was requested without one left. */
+		NoFreeAction,
+		/** The value chosen for a Free Action is not 1-6. */
+		InvalidFreeActionValue,
+		/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */
+		FreeActionAdjusted,
+		/** Only Acquire, Build, Trade and Grow can be Free Actions: not Inspire or a Golden Age claim. */
+		NotAFreeAction,
 	};
 
 	/** What a Trade converts goods into. */
@@ -163,6 +173,12 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment);
 	/** The Action Die value after the adjustment. */
 	DYNASTYOFERAS_API int32 ApplyDieAdjustment(int32 DieValue, const FDieAdjustment& Adjustment);
+
+	/**
+	 * Whether a Player with FreeActionsLeft may take a Free Action with the chosen Value and Adjustment: one is left, the
+	 * value is 1-6, and the die is not adjusted. The action itself is then judged with Value as its Action Die value.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckFreeAction(int32 FreeActionsLeft, int32 Value, const FDieAdjustment& Adjustment);
 
 	/** Whether a roll brings a Golden Age: both Action Dice show the same value. */
 	DYNASTYOFERAS_API bool IsGoldenAge(const FActionDiceRoll& Roll);

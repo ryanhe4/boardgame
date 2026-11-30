@@ -28,6 +28,11 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	Spec.Cost = Cost.ToRules();
 	Spec.Production = Production.ToRules();
 	Spec.BuildEffect = BuildEffect.ToRules();
+	if (FreeActions < 0)
+	{
+		return {};
+	}
+	Spec.FreeActions = FreeActions;
 	Spec.Culture = Culture;
 	Spec.Science = Science;
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)

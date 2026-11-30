@@ -38,9 +38,11 @@ public:
 	bool StartDynastyGame();
 
 	/**
-	 * Takes the default action for the active Player when their action time runs out: a pending Golden Age is taken
-	 * as Gold, then they Grow with their lowest unused Action Die (FGameFlow::GetTimeoutDie), which ends the turn.
-	 * The turn timer calls it; does nothing outside a game in progress.
+	 * Takes the default action for the active Player when their action time runs out. With a Free Action left, that
+	 * Free Action is discarded (no Grow) and the turn goes on to the next one, or ends if none is left and the Lap's
+	 * Action Die is spent. Otherwise a pending Golden Age is taken as Gold, then they Grow with their lowest unused
+	 * Action Die (FGameFlow::GetTimeoutDie), which ends the turn. The turn timer calls it; does nothing outside a game
+	 * in progress.
 	 */
 	void HandleTurnTimeout();
 
@@ -86,6 +88,9 @@ public:
 	virtual DoE::Rules::EEra GetEra() const override;
 	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
 	virtual int32 RecordCityCompletion(int32 PlayerId) override;
+	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
+	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
+	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
 
 private:
 	ADoEGameState* GetDoEGameState() const;
@@ -97,6 +102,9 @@ private:
 
 	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
+	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
+	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
+
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */

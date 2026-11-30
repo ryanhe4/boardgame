@@ -79,7 +79,7 @@
 | DA_Tile_ResearchLab | 연구소 | Building | 4 | P H R C | 3G 1M | 4 | - | - | 게임 끝 Trade한 자원 종류당 2 VP | 과학 4 | - |
 | DA_Tile_ExpositionHall | 박람회장 | Wonder | 1 | P R | 5G 4M | 7 | - | - | 게임 끝 10 VP | 문화 3, 과학 3 | - |
 
-에셋에는 표의 Build Effect 자원과 게임 끝 점수 Passive(Wonder 5종, 수도원, 극장, 공장, 박물관)가 있다(#60). 나머지 Passive와 Free Action은 #59, #63–#66에서 넣는다.
+에셋에는 표의 Build Effect 자원과 게임 끝 점수 Passive(Wonder 5종, 수도원, 극장, 공장, 박물관)(#60), 그리고 Free Action(#59)이 있다. 나머지 Passive는 #63–#66에서 넣는다.
 
 ## Great Person (Market 밖, City Completion 보상)
 

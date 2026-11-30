@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if a Great Person's UpgradableCategories names something other than Development or Building, or repeats one. */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if a Great Person's UpgradableCategories names something other than Development or Building, or repeats one. */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 	/** The Tile.Category.* tag matching Category. */
@@ -55,6 +55,13 @@ public:
 	/** The resources of this tile's Build Effect: what the Player gains once, when they Build it. OnBuildEffects holds the rest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEResourceAmounts BuildEffect;
+
+	/**
+	 * The Free Actions of this tile's Build Effect: how many the Player gains when they Build it. Each is an Acquire, Build,
+	 * Trade or Grow with a die value the Player chooses, without an Action Die. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 FreeActions = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;

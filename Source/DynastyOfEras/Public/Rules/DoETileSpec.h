@@ -69,6 +69,8 @@ namespace DoE::Rules
 		FResources Production;
 		/** The resources of the tile's Build Effect: what the Player gains once, when the tile is Built. */
 		FResources BuildEffect;
+		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
+		int32 FreeActions = 0;
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
