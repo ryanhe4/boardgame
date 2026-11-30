@@ -39,6 +39,7 @@ enum class EDoEActionRejection : uint8
 	InvalidMarketSector,
 	SectorDoesNotMatchDie,
 	TileNotInSector,
+	TileNotAcquirable,
 	HoldingAreaFull,
 	InvalidDiscardSlot,
 	EmptyHoldingAreaSlot,

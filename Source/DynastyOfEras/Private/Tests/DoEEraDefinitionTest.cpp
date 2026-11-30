@@ -93,6 +93,10 @@ bool FDoEEraDefinitionRejectsBadEntryTest::RunTest(const FString& Parameters)
 	UDoEEraDefinition* OneWonder = MakeClassicalEra();
 	OneWonder->MarketTiles[1].Tile->Category = EDoETileCategory::Wonder;
 	TestTrue(TEXT("One copy of a Wonder is accepted"), OneWonder->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* GreatPerson = MakeClassicalEra();
+	GreatPerson->MarketTiles[1].Tile->Category = EDoETileCategory::GreatPerson;
+	TestFalse(TEXT("A Great Person in the Market is rejected"), GreatPerson->ToEraSpec().IsSet());
 	return true;
 }
 

@@ -213,6 +213,25 @@ bool FDoEAcquireTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireGreatPersonTest, "DynastyOfEras.Rules.Actions.Acquire.RejectsGreatPerson",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEAcquireGreatPersonTest::RunTest(const FString& Parameters)
+{
+	const TArray<FName> Sector5 = { TEXT("Scientist"), TEXT("Library") };
+	const FHoldingArea Empty;
+
+	TestEqual(TEXT("A Great Person in the Sector is rejected"),
+		CheckAcquire({ 5, TEXT("Scientist") }, 5, Sector5, Empty, ETileCategory::GreatPerson), EActionRejection::TileNotAcquirable);
+	TestEqual(TEXT("A Building in the same Sector is allowed"),
+		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, ETileCategory::Building), EActionRejection::None);
+	TestEqual(TEXT("A tile with no known category is judged as before"),
+		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, {}), EActionRejection::None);
+	TestEqual(TEXT("A Sector mismatch is reported before the category"),
+		CheckAcquire({ 4, TEXT("Scientist") }, 5, Sector5, Empty, ETileCategory::GreatPerson), EActionRejection::SectorDoesNotMatchDie);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireFullTest, "DynastyOfEras.Rules.Actions.Acquire.FullHoldingAreaDiscardsFirst",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

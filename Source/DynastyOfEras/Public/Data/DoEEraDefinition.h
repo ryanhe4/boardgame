@@ -29,7 +29,7 @@ class DYNASTYOFERAS_API UDoEEraDefinition : public UDoEDefinitionAsset
 public:
 	UDoEEraDefinition();
 
-	/** The Era for the rule core. Unset if an entry has no tile or a count below 1, if two entries name the same tile, or if a Wonder has more than one copy. */
+	/** The Era for the rule core. Unset if an entry has no tile or a count below 1, if two entries name the same tile, if a Wonder has more than one copy, or if an entry is a Great Person (earned by City Completions, never in the Market). */
 	TOptional<DoE::Rules::FEraSpec> ToEraSpec() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")

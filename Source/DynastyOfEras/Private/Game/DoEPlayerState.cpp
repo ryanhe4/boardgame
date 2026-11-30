@@ -266,6 +266,7 @@ EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
 	case EActionRejection::InvalidMarketSector: return EDoEActionRejection::InvalidMarketSector;
 	case EActionRejection::SectorDoesNotMatchDie: return EDoEActionRejection::SectorDoesNotMatchDie;
 	case EActionRejection::TileNotInSector: return EDoEActionRejection::TileNotInSector;
+	case EActionRejection::TileNotAcquirable: return EDoEActionRejection::TileNotAcquirable;
 	case EActionRejection::HoldingAreaFull: return EDoEActionRejection::HoldingAreaFull;
 	case EActionRejection::InvalidDiscardSlot: return EDoEActionRejection::InvalidDiscardSlot;
 	case EActionRejection::EmptyHoldingAreaSlot: return EDoEActionRejection::EmptyHoldingAreaSlot;

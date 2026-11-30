@@ -17,6 +17,11 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 		{
 			return {};
 		}
+		// Great People are earned by City Completions, never Acquired.
+		if (Entry.Tile->Category == EDoETileCategory::GreatPerson)
+		{
+			return {};
+		}
 		// Only one copy of a Wonder exists in the whole game.
 		if (Entry.Tile->Category == EDoETileCategory::Wonder && Entry.Count > 1)
 		{
