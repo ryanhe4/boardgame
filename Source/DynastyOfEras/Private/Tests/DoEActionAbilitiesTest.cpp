@@ -202,9 +202,9 @@ bool FDoEAcquireFullAbilityTest::RunTest(const FString& Parameters)
 	Test.Host->Market[4] = { TEXT("Port") };
 	Test.Roll(5, 5);
 	FHoldingArea& Holding = Test.Player().GetMutableHoldingArea();
-	Holding.Add(TEXT("Farm"));
-	Holding.Add(TEXT("Mine"));
-	Holding.Add(TEXT("Temple"));
+	Holding.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
+	Holding.Add(TEXT("Mine"), FRuleModifiers().HoldingAreaSlots);
+	Holding.Add(TEXT("Temple"), FRuleModifiers().HoldingAreaSlots);
 
 	FDoEActionTargetData Request = Die(1);
 	Request.MarketSector = 5;
@@ -227,7 +227,7 @@ bool FDoEBuildAbilityTest::RunTest(const FString& Parameters)
 	UDoETileDefinition& Temple = Test.Host->AddTile(TEXT("Temple"), EDoETileCategory::Building);
 	Temple.Cost.Gold = 3;
 	Temple.OnBuildEffects.Add(UDoETestGoldEffect::StaticClass());
-	Test.Player().GetMutableHoldingArea().Add(TEXT("Temple"));
+	Test.Player().GetMutableHoldingArea().Add(TEXT("Temple"), FRuleModifiers().HoldingAreaSlots);
 	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 3.f);
 	Test.Roll(5, 1);
 
@@ -259,7 +259,7 @@ bool FDoEBuildEffectTest::RunTest(const FString& Parameters)
 	Market.Cost.Materials = 1;
 	Market.BuildEffect.Gold = 2;
 	Market.BuildEffect.Luxuries = 1;
-	Test.Player().GetMutableHoldingArea().Add(TEXT("Marketplace"));
+	Test.Player().GetMutableHoldingArea().Add(TEXT("Marketplace"), FRuleModifiers().HoldingAreaSlots);
 	Test.Set(UDoEAttributeSet::GetMaterialsAttribute(), 1.f);
 	Test.Roll(4, 2);
 
@@ -282,9 +282,9 @@ bool FDoEBuildRejectTest::RunTest(const FString& Parameters)
 	Test.Host->AddTile(TEXT("Farm"));
 	Test.Host->AddTile(TEXT("Palace"), EDoETileCategory::Building).Cost.Gold = 4;
 	FHoldingArea& Holding = Test.Player().GetMutableHoldingArea();
-	Holding.Add(TEXT("Farm"));
-	Holding.Add(TEXT("Palace"));
-	Holding.Add(TEXT("Unknown"));
+	Holding.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
+	Holding.Add(TEXT("Palace"), FRuleModifiers().HoldingAreaSlots);
+	Holding.Add(TEXT("Unknown"), FRuleModifiers().HoldingAreaSlots);
 	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 3.f);
 	Test.Roll(2, 2);
 

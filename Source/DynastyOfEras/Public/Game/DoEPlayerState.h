@@ -181,6 +181,12 @@ public:
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
 
 	/**
+	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes.
+	 * The normal rules for now; the Pantheon's Great Person Passives will change them (#85).
+	 */
+	DoE::Rules::FRuleModifiers GetRuleModifiers() const { return {}; }
+
+	/**
 	 * Gives this Player one Great Person, kept apart from the Holding Area and without limit. Returns false, changing
 	 * nothing, off the server or if the action host knows no Great Person with this tile id. Server only.
 	 */
@@ -195,7 +201,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
 
-	/** The replicated Holding Area: the tile id in slot 1 to 3 at index 0 to 2, None for an empty slot. */
+	/** The replicated Holding Area: the tile id in slot 1 at index 0 and so on, one entry per slot, None for an empty slot. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const TArray<FName>& GetHoldingAreaSlots() const { return HoldingAreaSlots; }
 

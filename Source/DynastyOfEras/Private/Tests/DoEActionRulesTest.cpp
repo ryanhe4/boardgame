@@ -46,13 +46,13 @@ bool FDoEBuildConnectionTest::RunTest(const FString& Parameters)
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 	const FHex NextToFarm(2, 0);
 
-	TestEqual(TEXT("The same value as the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 3), EActionRejection::None);
-	TestEqual(TEXT("One above the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 4), EActionRejection::None);
-	TestEqual(TEXT("One below the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 2), EActionRejection::None);
-	TestEqual(TEXT("Two above the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 5), EActionRejection::NoConnectingNeighbor);
-	TestEqual(TEXT("Two below the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 1), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("The same value as the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("One above the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 4, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("One below the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 2, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("Two above the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 5, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("Two below the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 1, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
 
-	TestEqual(TEXT("A hex next to no tile does not connect"), CheckBuildPlacement(Territory, FHex(3, 0), Mine, 3), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A hex next to no tile does not connect"), CheckBuildPlacement(Territory, FHex(3, 0), Mine, 3, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
 	return true;
 }
 
@@ -66,10 +66,10 @@ bool FDoEBuildWrapTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm1"), ETileCategory::Development, 1));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("A 1 connects to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 1), EActionRejection::None);
-	TestEqual(TEXT("A 6 connects to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 6), EActionRejection::None);
-	TestEqual(TEXT("A 2 does not connect to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 2), EActionRejection::NoConnectingNeighbor);
-	TestEqual(TEXT("A 5 does not connect to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 5), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A 1 connects to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 1, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A 6 connects to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 6, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A 2 does not connect to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 2, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A 5 does not connect to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 5, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
 	return true;
 }
 
@@ -83,7 +83,7 @@ bool FDoEBuildCapitalTest::RunTest(const FString& Parameters)
 	for (int32 Value = ActionDieMin; Value <= ActionDieMax; ++Value)
 	{
 		TestEqual(FString::Printf(TEXT("A %d may be Built next to the Capital"), Value),
-			CheckBuildPlacement(Territory, FHex(1, -1), Mine, Value), EActionRejection::None);
+			CheckBuildPlacement(Territory, FHex(1, -1), Mine, Value, FRuleModifiers()), EActionRejection::None);
 	}
 	return true;
 }
@@ -99,16 +99,16 @@ bool FDoEBuildHexTest::RunTest(const FString& Parameters)
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 	const FHex Mountain(0, 2);
 
-	TestEqual(TEXT("A hex off the Territory is rejected"), CheckBuildPlacement(Territory, FHex(4, 0), Mine, 3), EActionRejection::HexOffTerritory);
-	TestEqual(TEXT("An occupied hex is rejected"), CheckBuildPlacement(Territory, FHex(0, 0), Mine, 3), EActionRejection::HexOccupied);
-	TestEqual(TEXT("Terrain the tile does not allow is rejected"), CheckBuildPlacement(Territory, Mountain, Mine, 3), EActionRejection::TerrainNotAllowed);
+	TestEqual(TEXT("A hex off the Territory is rejected"), CheckBuildPlacement(Territory, FHex(4, 0), Mine, 3, FRuleModifiers()), EActionRejection::HexOffTerritory);
+	TestEqual(TEXT("An occupied hex is rejected"), CheckBuildPlacement(Territory, FHex(0, 0), Mine, 3, FRuleModifiers()), EActionRejection::HexOccupied);
+	TestEqual(TEXT("Terrain the tile does not allow is rejected"), CheckBuildPlacement(Territory, Mountain, Mine, 3, FRuleModifiers()), EActionRejection::TerrainNotAllowed);
 
 	FTileSpec Quarry = MakeTile(TEXT("Quarry"));
 	Quarry.AllowedTerrain.Add(ETerrain::Mountain);
-	TestEqual(TEXT("A tile that allows the Terrain may go on it"), CheckBuildPlacement(Territory, Mountain, Quarry, 3), EActionRejection::None);
+	TestEqual(TEXT("A tile that allows the Terrain may go on it"), CheckBuildPlacement(Territory, Mountain, Quarry, 3, FRuleModifiers()), EActionRejection::None);
 
 	const FTileSpec Sage = MakeTile(TEXT("Sage"), ETileCategory::GreatPerson);
-	TestEqual(TEXT("A Great Person is not placed on the Territory"), CheckBuildPlacement(Territory, FHex(1, -1), Sage, 3), EActionRejection::TileNotPlaceable);
+	TestEqual(TEXT("A Great Person is not placed on the Territory"), CheckBuildPlacement(Territory, FHex(1, -1), Sage, 3, FRuleModifiers()), EActionRejection::TileNotPlaceable);
 	return true;
 }
 
@@ -124,12 +124,12 @@ bool FDoEBuildSettlementTest::RunTest(const FString& Parameters)
 	const FTileSpec Town = MakeTile(TEXT("Town"), ETileCategory::Settlement);
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("A Settlement two hexes from the Capital is too close"), CheckBuildPlacement(Territory, FHex(2, -1), Town, 3), EActionRejection::SettlementTooClose);
-	TestEqual(TEXT("A Settlement three hexes from the Capital is far enough"), CheckBuildPlacement(Territory, FHex(3, 0), Town, 3), EActionRejection::None);
-	TestEqual(TEXT("Other tiles may sit close to the Capital"), CheckBuildPlacement(Territory, FHex(2, -1), Mine, 3), EActionRejection::None);
+	TestEqual(TEXT("A Settlement two hexes from the Capital is too close"), CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, FRuleModifiers()), EActionRejection::SettlementTooClose);
+	TestEqual(TEXT("A Settlement three hexes from the Capital is far enough"), CheckBuildPlacement(Territory, FHex(3, 0), Town, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("Other tiles may sit close to the Capital"), CheckBuildPlacement(Territory, FHex(2, -1), Mine, 3, FRuleModifiers()), EActionRejection::None);
 
 	Territory.PlaceTile(FHex(3, 0), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 3));
-	TestEqual(TEXT("Distance counts against every Settlement, not just the Capital"), CheckBuildPlacement(Territory, FHex(3, -1), Town, 3), EActionRejection::SettlementTooClose);
+	TestEqual(TEXT("Distance counts against every Settlement, not just the Capital"), CheckBuildPlacement(Territory, FHex(3, -1), Town, 3, FRuleModifiers()), EActionRejection::SettlementTooClose);
 	return true;
 }
 
@@ -143,13 +143,13 @@ bool FDoEBuildQueryHexesTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 5));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	const TArray<FHex> ForOne = FindBuildableHexes(Territory, Mine, 1);
+	const TArray<FHex> ForOne = FindBuildableHexes(Territory, Mine, 1, FRuleModifiers());
 	// The Capital's ring holds 6 Plains hexes, one taken by the Farm.
 	TestEqual(TEXT("A 1 can only go next to the Capital"), ForOne.Num(), 5);
 	TestFalse(TEXT("A 1 cannot go beyond the Farm"), ForOne.Contains(FHex(2, 0)));
 	TestTrue(TEXT("A 1 can go next to the Capital"), ForOne.Contains(FHex(-1, 0)));
 
-	const TArray<FHex> ForSix = FindBuildableHexes(Territory, Mine, 6);
+	const TArray<FHex> ForSix = FindBuildableHexes(Territory, Mine, 6, FRuleModifiers());
 	TestEqual(TEXT("A 6 also reaches beyond the Farm"), ForSix.Num(), 8);
 	TestTrue(TEXT("A 6 can go beyond the Farm"), ForSix.Contains(FHex(2, 0)));
 	return true;
@@ -164,10 +164,10 @@ bool FDoEBuildQueryValuesTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 6));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("Beyond a 6, a 5, 6 or 1 may be used"), FindBuildDieValues(Territory, FHex(2, 0), Mine), TArray<int32>{ 1, 5, 6 });
-	TestEqual(TEXT("Next to the Capital, every value may be used"), FindBuildDieValues(Territory, FHex(-1, 0), Mine), TArray<int32>{ 1, 2, 3, 4, 5, 6 });
-	TestTrue(TEXT("On an occupied hex, no value may be used"), FindBuildDieValues(Territory, FHex(1, 0), Mine).IsEmpty());
-	TestTrue(TEXT("Far from every tile, no value may be used"), FindBuildDieValues(Territory, FHex(-3, 0), Mine).IsEmpty());
+	TestEqual(TEXT("Beyond a 6, a 5, 6 or 1 may be used"), FindBuildDieValues(Territory, FHex(2, 0), Mine, FRuleModifiers()), TArray<int32>{ 1, 5, 6 });
+	TestEqual(TEXT("Next to the Capital, every value may be used"), FindBuildDieValues(Territory, FHex(-1, 0), Mine, FRuleModifiers()), TArray<int32>{ 1, 2, 3, 4, 5, 6 });
+	TestTrue(TEXT("On an occupied hex, no value may be used"), FindBuildDieValues(Territory, FHex(1, 0), Mine, FRuleModifiers()).IsEmpty());
+	TestTrue(TEXT("Far from every tile, no value may be used"), FindBuildDieValues(Territory, FHex(-3, 0), Mine, FRuleModifiers()).IsEmpty());
 	return true;
 }
 
@@ -177,16 +177,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHoldingAreaTest, "DynastyOfEras.Rules.Actio
 bool FDoEHoldingAreaTest::RunTest(const FString& Parameters)
 {
 	FHoldingArea Holding;
-	TestEqual(TEXT("The first tile goes into slot 1"), Holding.Add(TEXT("Farm")), TOptional<int32>(1));
-	TestEqual(TEXT("The second tile goes into slot 2"), Holding.Add(TEXT("Mine")), TOptional<int32>(2));
-	TestEqual(TEXT("The third tile goes into slot 3"), Holding.Add(TEXT("Temple")), TOptional<int32>(3));
-	TestTrue(TEXT("Three tiles fill the Holding Area"), Holding.IsFull());
-	TestFalse(TEXT("A fourth tile does not fit"), Holding.Add(TEXT("Port")).IsSet());
+	TestEqual(TEXT("The first tile goes into slot 1"), Holding.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots), TOptional<int32>(1));
+	TestEqual(TEXT("The second tile goes into slot 2"), Holding.Add(TEXT("Mine"), FRuleModifiers().HoldingAreaSlots), TOptional<int32>(2));
+	TestEqual(TEXT("The third tile goes into slot 3"), Holding.Add(TEXT("Temple"), FRuleModifiers().HoldingAreaSlots), TOptional<int32>(3));
+	TestTrue(TEXT("Three tiles fill the Holding Area"), Holding.IsFull(FRuleModifiers().HoldingAreaSlots));
+	TestFalse(TEXT("A fourth tile does not fit"), Holding.Add(TEXT("Port"), FRuleModifiers().HoldingAreaSlots).IsSet());
 
 	TestEqual(TEXT("Removing slot 2 returns its tile"), Holding.Remove(2), FName(TEXT("Mine")));
 	TestEqual(TEXT("Slot 2 is empty afterwards"), Holding.GetSlot(2), FName());
 	TestEqual(TEXT("Slot 3 keeps its tile"), Holding.GetSlot(3), FName(TEXT("Temple")));
-	TestEqual(TEXT("A new tile fills the freed slot"), Holding.Add(TEXT("Port")), TOptional<int32>(2));
+	TestEqual(TEXT("A new tile fills the freed slot"), Holding.Add(TEXT("Port"), FRuleModifiers().HoldingAreaSlots), TOptional<int32>(2));
 	TestEqual(TEXT("There is no slot 4"), Holding.GetSlot(4), FName());
 	TestEqual(TEXT("Removing slot 0 removes nothing"), Holding.Remove(0), FName());
 	return true;
@@ -201,15 +201,15 @@ bool FDoEAcquireTest::RunTest(const FString& Parameters)
 	const FHoldingArea Empty;
 
 	TestEqual(TEXT("A tile from the Sector matching the die is allowed"),
-		CheckAcquire({ 4, TEXT("Mine") }, 4, Sector4, Empty), EActionRejection::None);
+		CheckAcquire({ 4, TEXT("Mine") }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::None);
 	TestEqual(TEXT("A Sector other than the die value is rejected"),
-		CheckAcquire({ 3, TEXT("Mine") }, 4, Sector4, Empty), EActionRejection::SectorDoesNotMatchDie);
-	TestEqual(TEXT("Sector 0 does not exist"), CheckAcquire({ 0, TEXT("Mine") }, 4, Sector4, Empty), EActionRejection::InvalidMarketSector);
-	TestEqual(TEXT("Sector 7 does not exist"), CheckAcquire({ 7, TEXT("Mine") }, 4, Sector4, Empty), EActionRejection::InvalidMarketSector);
+		CheckAcquire({ 3, TEXT("Mine") }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::SectorDoesNotMatchDie);
+	TestEqual(TEXT("Sector 0 does not exist"), CheckAcquire({ 0, TEXT("Mine") }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::InvalidMarketSector);
+	TestEqual(TEXT("Sector 7 does not exist"), CheckAcquire({ 7, TEXT("Mine") }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::InvalidMarketSector);
 	TestEqual(TEXT("A tile not in the Sector is rejected"),
-		CheckAcquire({ 4, TEXT("Temple") }, 4, Sector4, Empty), EActionRejection::TileNotInSector);
+		CheckAcquire({ 4, TEXT("Temple") }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::TileNotInSector);
 	TestEqual(TEXT("Naming a discard while there is room is rejected"),
-		CheckAcquire({ 4, TEXT("Mine"), 1 }, 4, Sector4, Empty), EActionRejection::InvalidDiscardSlot);
+		CheckAcquire({ 4, TEXT("Mine"), 1 }, 4, Sector4, Empty, FRuleModifiers()), EActionRejection::InvalidDiscardSlot);
 	return true;
 }
 
@@ -222,13 +222,13 @@ bool FDoEAcquireGreatPersonTest::RunTest(const FString& Parameters)
 	const FHoldingArea Empty;
 
 	TestEqual(TEXT("A Great Person in the Sector is rejected"),
-		CheckAcquire({ 5, TEXT("Scientist") }, 5, Sector5, Empty, ETileCategory::GreatPerson), EActionRejection::TileNotAcquirable);
+		CheckAcquire({ 5, TEXT("Scientist") }, 5, Sector5, Empty, FRuleModifiers(), ETileCategory::GreatPerson), EActionRejection::TileNotAcquirable);
 	TestEqual(TEXT("A Building in the same Sector is allowed"),
-		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, ETileCategory::Building), EActionRejection::None);
+		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, FRuleModifiers(), ETileCategory::Building), EActionRejection::None);
 	TestEqual(TEXT("A tile with no known category is judged as before"),
-		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, {}), EActionRejection::None);
+		CheckAcquire({ 5, TEXT("Library") }, 5, Sector5, Empty, FRuleModifiers(), {}), EActionRejection::None);
 	TestEqual(TEXT("A Sector mismatch is reported before the category"),
-		CheckAcquire({ 4, TEXT("Scientist") }, 5, Sector5, Empty, ETileCategory::GreatPerson), EActionRejection::SectorDoesNotMatchDie);
+		CheckAcquire({ 4, TEXT("Scientist") }, 5, Sector5, Empty, FRuleModifiers(), ETileCategory::GreatPerson), EActionRejection::SectorDoesNotMatchDie);
 	return true;
 }
 
@@ -239,19 +239,19 @@ bool FDoEAcquireFullTest::RunTest(const FString& Parameters)
 {
 	const TArray<FName> Sector2 = { TEXT("Port") };
 	FHoldingArea Full;
-	Full.Add(TEXT("Farm"));
-	Full.Add(TEXT("Mine"));
-	Full.Add(TEXT("Temple"));
+	Full.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
+	Full.Add(TEXT("Mine"), FRuleModifiers().HoldingAreaSlots);
+	Full.Add(TEXT("Temple"), FRuleModifiers().HoldingAreaSlots);
 
 	TestEqual(TEXT("A full Holding Area without a discard is rejected"),
-		CheckAcquire({ 2, TEXT("Port") }, 2, Sector2, Full), EActionRejection::HoldingAreaFull);
+		CheckAcquire({ 2, TEXT("Port") }, 2, Sector2, Full, FRuleModifiers()), EActionRejection::HoldingAreaFull);
 	TestEqual(TEXT("A discard outside slots 1-3 is rejected"),
-		CheckAcquire({ 2, TEXT("Port"), 4 }, 2, Sector2, Full), EActionRejection::InvalidDiscardSlot);
+		CheckAcquire({ 2, TEXT("Port"), 4 }, 2, Sector2, Full, FRuleModifiers()), EActionRejection::InvalidDiscardSlot);
 	TestEqual(TEXT("A full Holding Area with a discard is allowed"),
-		CheckAcquire({ 2, TEXT("Port"), 2 }, 2, Sector2, Full), EActionRejection::None);
+		CheckAcquire({ 2, TEXT("Port"), 2 }, 2, Sector2, Full, FRuleModifiers()), EActionRejection::None);
 
 	FHoldingArea Holding = Full;
-	TestEqual(TEXT("Acquiring puts the tile in the discarded slot"), ApplyAcquire({ 2, TEXT("Port"), 2 }, Holding), 2);
+	TestEqual(TEXT("Acquiring puts the tile in the discarded slot"), ApplyAcquire({ 2, TEXT("Port"), 2 }, Holding, FRuleModifiers()), 2);
 	TestEqual(TEXT("The discarded tile is gone"), Holding.GetSlot(2), FName(TEXT("Port")));
 	TestEqual(TEXT("Other slots are kept"), Holding.GetSlot(1), FName(TEXT("Farm")));
 	return true;
@@ -352,8 +352,8 @@ bool FDoEGoldenAgeTest::RunTest(const FString& Parameters)
 	Mixed[0] = 4;
 	Mixed[1] = 5;
 
-	TestTrue(TEXT("Two dice showing 4 are a Golden Age"), IsGoldenAge(GoldenAgeRoll));
-	TestFalse(TEXT("A 4 and a 5 are not a Golden Age"), IsGoldenAge(Mixed));
+	TestTrue(TEXT("Two dice showing 4 are a Golden Age"), IsGoldenAge(GoldenAgeRoll, FRuleModifiers()));
+	TestFalse(TEXT("A 4 and a 5 are not a Golden Age"), IsGoldenAge(Mixed, FRuleModifiers()));
 	TestEqual(TEXT("A Golden Age may be taken as 2 Gold"), GoldenAgeGoldGain().Resources.Gold, 2);
 	return true;
 }
