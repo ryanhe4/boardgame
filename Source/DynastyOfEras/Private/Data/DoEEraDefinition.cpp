@@ -1,6 +1,7 @@
 #include "Data/DoEEraDefinition.h"
 
 #include "Data/DoETileDefinition.h"
+#include "Rules/DoEActions.h"
 
 UDoEEraDefinition::UDoEEraDefinition()
 {
@@ -17,8 +18,8 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 		{
 			return {};
 		}
-		// Great People are earned by City Completions, never Acquired.
-		if (Entry.Tile->Category == EDoETileCategory::GreatPerson)
+		// The Market only offers tiles that can be Acquired.
+		if (!DoE::Rules::IsAcquirable(DoE::Data::ToRules(Entry.Tile->Category)))
 		{
 			return {};
 		}

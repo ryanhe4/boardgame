@@ -22,7 +22,7 @@ namespace DoE::Rules
 		{
 			return EActionRejection::TileNotInSector;
 		}
-		if (TileCategory == ETileCategory::GreatPerson)
+		if (TileCategory.IsSet() && !IsAcquirable(*TileCategory))
 		{
 			return EActionRejection::TileNotAcquirable;
 		}
