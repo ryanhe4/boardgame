@@ -126,7 +126,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	IDoEActionHost& Host = *Player.GetActionHost();
 	const FScoringRules& Rules = Host.GetScoringRules();
 	FPlayerStock BuildGain;
-	BuildGain.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+	BuildGain.Resources = Tile.Spec->BuildGain;
+	BuildGain.VictoryPoints =BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
 		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
 	const TArray<FHex> CompletedCities = FindCitiesCompletedBy(Territory, Hex);
 	const int32 NumCityCompletions = CompletedCities.Num();

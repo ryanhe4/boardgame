@@ -1,0 +1,37 @@
+#include "Rules/DoEEconomy.h"
+
+namespace DoE::Rules
+{
+	FPlayerStock StartingStock(int32 PlayOrderPosition, FRandomStream& Random)
+	{
+		FPlayerStock Stock;
+		Stock.Resources.Gold = StartingGold;
+		Stock.Population = PlayOrderPosition + 1;
+		for (int32 Good = 0; Good < StartingGoods; ++Good)
+		{
+			switch (Random.RandRange(0, 2))
+			{
+			case 0: ++Stock.Resources.Food; break;
+			case 1: ++Stock.Resources.Materials; break;
+			default: ++Stock.Resources.Luxuries; break;
+			}
+		}
+		return Stock;
+	}
+
+	FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup)
+	{
+		FResources Total;
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			if (const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId))
+			{
+				Total.Gold += Spec->Production.Gold;
+				Total.Food += Spec->Production.Food;
+				Total.Materials += Spec->Production.Materials;
+				Total.Luxuries += Spec->Production.Luxuries;
+			}
+		}
+		return Total;
+	}
+}

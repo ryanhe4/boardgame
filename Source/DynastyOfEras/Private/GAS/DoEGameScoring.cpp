@@ -4,6 +4,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionHost.h"
+#include "Rules/DoEEconomy.h"
 #include "Rules/DoEScoring.h"
 
 using namespace DoE::Rules;
@@ -39,6 +40,16 @@ namespace DoE::GAS
 		for (int32 Index = 0; Index < Scoring.Num(); ++Index)
 		{
 			AddVictoryPoints(*Scoring[Index], VictoryPoints[Index]);
+		}
+	}
+
+	void ApplyEraEndProduction(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host)
+	{
+		for (ADoEPlayerState* Player : ScoringPlayers(Players))
+		{
+			FPlayerStock Production;
+			Production.Resources = TerritoryProduction(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
+			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Production);
 		}
 	}
 

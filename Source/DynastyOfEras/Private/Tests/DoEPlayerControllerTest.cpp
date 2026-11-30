@@ -16,12 +16,14 @@ bool FDoEPlayerControllerOffTurnTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Active = Test.Active();
 	ADoEPlayerState* Waiting = Test.Waiting();
 	ADoEPlayerController* WaitingController = Test.ControllerOf(Waiting);
+	const float PopulationBefore = Test.Attribute(Waiting, UDoEAttributeSet::GetPopulationAttribute());
 
 	WaitingController->ServerRequestAction(DoE::Tags::Event_Action_Grow, Test.Die(1).MakeHandle());
 
 	TestEqual(TEXT("The client is told its off-turn request was rejected"), WaitingController->GetLastActionRejection(),
 		EDoEActionRejection::TurnNotActive);
-	TestEqual(TEXT("The waiting Player gains nothing"), Test.Attribute(Waiting, UDoEAttributeSet::GetPopulationAttribute()), 0.f);
+	TestEqual(TEXT("The waiting Player gains nothing"), Test.Attribute(Waiting, UDoEAttributeSet::GetPopulationAttribute()),
+		PopulationBefore);
 	TestFalse(TEXT("The waiting Player spends no Action Die"), Test.HasTag(Waiting, DoE::Tags::State_ActionDie_1_Used));
 	TestTrue(TEXT("The turn stays with the active Player"), Test.Active() == Active);
 	return true;
