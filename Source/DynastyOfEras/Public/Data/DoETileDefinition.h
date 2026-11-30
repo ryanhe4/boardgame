@@ -52,9 +52,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEResourceAmounts Cost;
 
-	/** Resources this tile produces. */
+	/** For a Development: resources it produces for its Player at the end of every Era while it is on their Territory. Ignored for other tiles. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEResourceAmounts Production;
+
+	/** Resources the Player gains once, when they Build this tile. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	FDoEResourceAmounts BuildGain;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;

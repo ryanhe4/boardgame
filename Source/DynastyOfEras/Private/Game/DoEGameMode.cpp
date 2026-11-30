@@ -9,10 +9,12 @@
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameScoring.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEEconomy.h"
 
 using namespace DoE::Rules;
 
@@ -106,8 +108,11 @@ bool ADoEGameMode::StartDynastyGame()
 	}
 
 	TArray<ADoEPlayerState*> PlayOrder;
+	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
+	FRandomStream GoodsStream(GameSeed);
 	for (const int32 Index : Flow->GetPlayOrder())
 	{
+		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GoodsStream));
 		PlayOrder.Add(Players[Index]);
 	}
 	DoEGameState->SetPlayOrder(PlayOrder);
@@ -207,6 +212,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	case ETurnEnd::NextEra:
 		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories.
 		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
+		DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 		// The new Era and its Market are published together, so no listener sees one without the other.
 		StartRound(true);
 		break;
@@ -227,6 +233,8 @@ void ADoEGameMode::EndGame()
 	}
 	// The last Era ends with the game, so it scores like every other Era before the end-game scoring.
 	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
+	// What the last Era produces counts as leftover resources in the end-game scoring.
+	DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));
 	PublishProgress(true);

@@ -1,0 +1,109 @@
+# M1 초안 밸런스 (#15)
+
+에이전트가 만든 **초안**이다. 사람이 플레이테스트(#16)로 조정한다. 에셋은 `Content/Data/` 아래에 있고, 이 표와 에셋이 다르면 에셋이 맞다.
+
+## 경제 규칙 (버건디의 성 방식, `Source/DynastyOfEras/Public/Rules/DoEEconomy.h`)
+
+- **시작 자원**: Gold 1, 상품 3개(Food·Materials·Luxuries 중 무작위), Population은 플레이 순서대로 1/2/3/4.
+- **Production**: 놓인 Development만 매 Era 끝에 생산한다. 마지막 Era 생산은 게임 종료 점수(남은 자원 3개당 1 VP)에 들어간다.
+- **Build Gain**: 타일을 Build할 때 한 번 받는 자원(교역소·시장·은행 등).
+
+## 시대별 타일
+
+시대마다 30장으로, 4인 Market(6 Sector × 5장)을 정확히 채운다. 지형 약자는 P 평원, H 언덕, R 강, C 해안, M 산이다. 비용과 생산 표기: G Gold, F Food, M Materials, L Luxuries.
+
+### 고대 (Ancient)
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DA_Tile_Village | 마을 | Settlement | 4 | P H R C | - | 1 | - | - | - | - | - |
+| DA_Tile_Farm | 농장 | Development | 6 | P R | - | 1 | 1F | - | - | 강 +1 | - |
+| DA_Tile_Pasture | 목초지 | Development | 5 | P H | - | 1 | 1F | - | - | 언덕 +1 | - |
+| DA_Tile_Quarry | 채석장 | Development | 5 | H M | - | 1 | 1M | - | - | - | - |
+| DA_Tile_Shrine | 사당 | Building | 4 | P H R C | 1M | 1 | - | - | 문화 1 | - | - |
+| DA_Tile_TradingPost | 교역소 | Building | 5 | P R C | - | 1 | - | 2G | - | - | - |
+| DA_Tile_MegalithTemple | 거석 신전 | Wonder | 1 | P H | 3M | 3 | - | - | 문화 2 | - | 6 |
+
+### 고전 (Classical)
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DA_Tile_Town | 도시 | Settlement | 4 | P H R C | 1F | 2 | - | - | - | - | - |
+| DA_Tile_IrrigatedFarm | 관개 농지 | Development | 5 | P R | 1M | 2 | 2F | - | - | 강 +1 | - |
+| DA_Tile_Mine | 광산 | Development | 5 | H M | 1F | 2 | 1G 1M | - | - | - | - |
+| DA_Tile_Vineyard | 포도원 | Development | 5 | P H | 1F | 2 | 1L | - | - | - | - |
+| DA_Tile_Amphitheater | 원형극장 | Building | 4 | P H R C | 2M | 2 | - | - | 문화 2 | Settlement +1 | - |
+| DA_Tile_Library | 도서관 | Building | 6 | P H R C | 1G 1M | 2 | - | - | 과학 2 | - | - |
+| DA_Tile_GreatLighthouse | 대등대 | Wonder | 1 | C | 2G 3M | 4 | - | 3G | - | - | 7 |
+
+### 중세 (Medieval)
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DA_Tile_CastleTown | 성채 도시 | Settlement | 4 | P H R C | 1F 1M | 2 | - | - | - | - | - |
+| DA_Tile_Manor | 장원 | Development | 5 | P R | 1M | 2 | 1G 2F | - | - | - | - |
+| DA_Tile_Workshop | 공방 | Development | 5 | H R | 1F | 2 | 2M | - | - | - | - |
+| DA_Tile_Marketplace | 시장 | Building | 5 | P R C | 1M | 2 | - | 3G | - | Development +1 | - |
+| DA_Tile_Monastery | 수도원 | Building | 5 | H M | 2M | 3 | - | - | 문화 2, 과학 1 | - | - |
+| DA_Tile_University | 대학 | Building | 5 | P R | 2G 1M | 3 | - | - | 과학 3 | - | - |
+| DA_Tile_GrandCathedral | 대성당 | Wonder | 1 | P H | 4M 2L | 5 | - | - | 문화 4 | - | 8 |
+
+### 르네상스 (Renaissance)
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DA_Tile_PortCity | 항구 도시 | Settlement | 4 | P R C | 2G | 3 | - | - | - | - | - |
+| DA_Tile_Plantation | 플랜테이션 | Development | 6 | P R | 1F 1M | 3 | 2L | - | - | - | - |
+| DA_Tile_Shipyard | 조선소 | Development | 4 | C | 2M | 3 | 2G | - | - | - | - |
+| DA_Tile_Bank | 은행 | Building | 5 | P R | 2G 1M | 3 | - | 5G | - | - | - |
+| DA_Tile_Theater | 극장 | Building | 6 | P H R C | 1M 1L | 3 | - | - | 문화 3 | Building +1 | - |
+| DA_Tile_Observatory | 천문대 | Building | 4 | H M | 2G 2M | 3 | - | - | 과학 4 | - | - |
+| DA_Tile_RoyalAcademy | 왕립 학술원 | Wonder | 1 | P R | 4G 3M | 6 | - | - | 문화 2, 과학 4 | - | 9 |
+
+### 산업 (Industrial)
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| DA_Tile_IndustrialCity | 공업 도시 | Settlement | 4 | P H R C | 2G 1M | 3 | - | - | - | - | - |
+| DA_Tile_Factory | 공장 | Development | 6 | P H R | 2M | 4 | 2G 1M | - | - | - | - |
+| DA_Tile_CoalMine | 탄광 | Development | 5 | H M | 1G 1F | 4 | 1G 2M | - | - | - | - |
+| DA_Tile_RailwayStation | 철도역 | Building | 5 | P R | 1G 2M | 4 | - | - | - | Development +1 | - |
+| DA_Tile_Museum | 박물관 | Building | 5 | P H R C | 2G 1L | 4 | - | - | 문화 4 | - | - |
+| DA_Tile_ResearchLab | 연구소 | Building | 4 | P H R C | 3G 1M | 4 | - | - | 과학 4 | - | - |
+| DA_Tile_ExpositionHall | 박람회장 | Wonder | 1 | P R | 5G 4M | 7 | - | - | 문화 3, 과학 3 | - | 10 |
+
+## Great Person (Market 밖, City Completion 보상)
+
+| 에셋 | 이름 | Upgrade 가능 분류 |
+|---|---|---|
+| DA_GreatPerson_MasterBuilder | 명장 | Development |
+| DA_GreatPerson_Scholar | 학자 | Building |
+| DA_GreatPerson_Polymath | 박학자 | Development, Building |
+
+City Completion으로 Great Person을 주는 일은 #38, Upgrade 효과는 #43에서 한다. Great Person 에셋은 어느 Era Market에도 없으므로, 게임에 등록하는 것도 #38에서 한다.
+
+## Territory 지도 (DA_TerritoryMap_Standard)
+
+37칸(반지름 3)으로, 평원 13(Capital 포함), 언덕 8, 강 6, 해안 6, 산 4칸이다. 북쪽은 산과 언덕, 남쪽은 강과 해안이다. 축 좌표에서 위가 r = -3이고, `*`가 Capital (0, 0)이다.
+
+```
+   M M M M
+  H H P H H
+ H P P H P P
+H P P * P P H
+ R R R R R R
+  C P P P C
+   C C C C
+```
+
+Capital의 이웃은 평원 3, 언덕 1, 강 2칸이다.
+
+## 그 밖의 에셋
+
+- **DA_Leader_Placeholder**: 이름은 "왕조의 지도자"이고, 메시와 애니메이션은 비워 둔다(#12).
+- **DA_Scoring_Standard**: ScoringDefinition 기본값을 그대로 쓴다(City Completion 10/8/6/4/2, Era Pioneer 5/2, 문화·과학 순위 3/2/1, Leader 인접 1, 남은 자원 3개당 1 VP).
+- **DA_Era_Ancient … DA_Era_Industrial**: 위 표의 장수대로 만든다. `BP_DoEGameMode`의 Eras, TerritoryMap, Scoring에 연결한다.
+
+## 40분 목표 계산
+
+한 게임은 5 Era × 3 Round × 2 Lap이라 Player 한 명이 30번 행동한다. 4인이면 120차례이다. 차례당 평균 20초면 40분이 된다. 행동 시간 제한은 30초이다.

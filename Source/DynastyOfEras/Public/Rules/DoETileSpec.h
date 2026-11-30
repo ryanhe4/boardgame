@@ -42,7 +42,10 @@ namespace DoE::Rules
 		/** Victory Points the tile scores at the end of the game while on a Territory, such as a Wonder's bonus. */
 		int32 EndGameVictoryPoints = 0;
 		FResources Cost;
+		/** For a Development: resources it produces for its Player at the end of every Era while it is placed. Ignored for other tiles. */
 		FResources Production;
+		/** Resources the Player gains once, when the tile is Built. */
+		FResources BuildGain;
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;

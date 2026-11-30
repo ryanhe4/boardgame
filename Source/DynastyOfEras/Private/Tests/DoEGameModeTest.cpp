@@ -4,6 +4,7 @@
 
 #include "DoEGameTestWorld.h"
 #include "DoETestGameEventRecorder.h"
+#include "Rules/DoEEconomy.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -64,6 +65,7 @@ bool FDoEGameModeTurnPassesTest::RunTest(const FString& Parameters)
 	Test.GameMode->StartDynastyGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerState* Second = Test.Waiting();
+	const float SecondPopulation = Test.Attribute(Second, UDoEAttributeSet::GetPopulationAttribute());
 
 	TestTrue(TEXT("The first Player Grows"), Test.GrowActive().IsActivated());
 	TestTrue(TEXT("The turn passes to the second Player"), Test.Active() == Second);
@@ -83,7 +85,70 @@ bool FDoEGameModeTurnPassesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The first Player starts every Round of the Era"), Test.Active() == First);
 	TestFalse(TEXT("The new Round frees Action Die 1"), Test.HasTag(First, DoE::Tags::State_ActionDie_1_Used));
 	TestFalse(TEXT("The new Round frees Action Die 2"), Test.HasTag(First, DoE::Tags::State_ActionDie_2_Used));
-	TestEqual(TEXT("Each Player Grew twice"), Test.Attribute(Second, UDoEAttributeSet::GetPopulationAttribute()), 4.f);
+	TestEqual(TEXT("Each Player Grew twice"), Test.Attribute(Second, UDoEAttributeSet::GetPopulationAttribute()), SecondPopulation + 4.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartingStockTest, "DynastyOfEras.Game.GameMode.PlayersStartWithStartingStock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeStartingStockTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	if (!TestTrue(TEXT("Four Players can start a game"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	const TArray<ADoEPlayerState*>& PlayOrder = Test.GameState->GetPlayOrder();
+	for (int32 Position = 0; Position < PlayOrder.Num(); ++Position)
+	{
+		const ADoEPlayerState* Player = PlayOrder[Position];
+		TestEqual(TEXT("Every Player starts with the starting Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
+			static_cast<float>(DoE::Rules::StartingGold));
+		TestEqual(TEXT("Population follows play order: 1, 2, 3, 4"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
+			static_cast<float>(Position + 1));
+		const float Goods = Test.Attribute(Player, UDoEAttributeSet::GetFoodAttribute())
+			+ Test.Attribute(Player, UDoEAttributeSet::GetMaterialsAttribute()) + Test.Attribute(Player, UDoEAttributeSet::GetLuxuriesAttribute());
+		TestEqual(TEXT("Every Player starts with the starting goods"), Goods, static_cast<float>(DoE::Rules::StartingGoods));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraProductionTest, "DynastyOfEras.Game.GameMode.EraEndPaysProduction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeEraProductionTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	Farm->Production.Food = 2;
+	Farm->Production.Gold = 1;
+	Test.GameMode->StartDynastyGame();
+
+	ADoEPlayerState* Producer = Test.GameState->GetPlayOrder()[0];
+	ADoEPlayerState* Idle = Test.GameState->GetPlayOrder()[1];
+	Producer->GetMutableTerritory()->PlaceTile(DoE::Rules::FHex(1, 0),
+		DoE::Rules::FPlacedTile(Farm->GetTileId(), DoE::Rules::ETileCategory::Development, 3));
+	const float ProducerFood = Test.Attribute(Producer, UDoEAttributeSet::GetFoodAttribute());
+	const float ProducerGold = Test.Attribute(Producer, UDoEAttributeSet::GetGoldAttribute());
+	const float IdleFood = Test.Attribute(Idle, UDoEAttributeSet::GetFoodAttribute());
+
+	// Two Rounds of four turns: the Ancient Era is not over yet.
+	for (int32 Turn = 0; Turn < 8; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	TestEqual(TEXT("Nothing is produced during the Era"), Test.Attribute(Producer, UDoEAttributeSet::GetFoodAttribute()), ProducerFood);
+
+	// The third Round ends the Era.
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	TestEqual(TEXT("The Classical Era has started"), Test.GameState->GetProgress().Era, EDoEEra::Classical);
+	TestEqual(TEXT("The Farm's Food is paid at the Era end"), Test.Attribute(Producer, UDoEAttributeSet::GetFoodAttribute()), ProducerFood + 2.f);
+	TestEqual(TEXT("The Farm's Gold is paid at the Era end"), Test.Attribute(Producer, UDoEAttributeSet::GetGoldAttribute()), ProducerGold + 1.f);
+	TestEqual(TEXT("A Player without producing tiles gains nothing"), Test.Attribute(Idle, UDoEAttributeSet::GetFoodAttribute()), IdleFood);
 	return true;
 }
 
@@ -188,6 +253,7 @@ bool FDoEGameModeTimerTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
 	ADoEPlayerState* Player = Test.Active();
+	const float PopulationBefore = Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
 
 	// A timer set this frame starts counting on the timer manager's next tick.
 	Test.AdvanceTimers(0.f);
@@ -196,7 +262,8 @@ bool FDoEGameModeTimerTest::RunTest(const FString& Parameters)
 
 	Test.AdvanceTimers(2.f);
 	TestFalse(TEXT("At the time limit the turn passes"), Test.Active() == Player);
-	TestEqual(TEXT("The timed-out Player Grew by default"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()), 2.f);
+	TestEqual(TEXT("The timed-out Player Grew by default"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
+		PopulationBefore + 2.f);
 	TestTrue(TEXT("The timed-out turn spent the lowest unused Action Die"), Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
 	return true;
 }
@@ -214,13 +281,15 @@ bool FDoEGameModeTimeoutGoldenAgeTest::RunTest(const FString& Parameters)
 	Doubles[1] = 4;
 	Player->ApplyActionDiceRoll(Doubles);
 	const float GoldBefore = Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
+	const float PopulationBefore = Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
 
 	Test.GameMode->HandleTurnTimeout();
 
 	TestFalse(TEXT("The Golden Age is no longer pending"), Test.HasTag(Player, DoE::Tags::State_GoldenAge_Pending));
 	TestEqual(TEXT("A Player who does not choose in time gets the Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
 		GoldBefore + 2.f);
-	TestEqual(TEXT("The default action still runs"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()), 2.f);
+	TestEqual(TEXT("The default action still runs"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
+		PopulationBefore + 2.f);
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	return true;
 }
@@ -232,6 +301,11 @@ bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
+	TMap<const APlayerState*, float> StartingPopulation;
+	for (const APlayerState* Player : Test.GameState->PlayerArray)
+	{
+		StartingPopulation.Add(Player, Test.Attribute(Cast<ADoEPlayerState>(Player), UDoEAttributeSet::GetPopulationAttribute()));
+	}
 
 	// 5 Eras x 3 Rounds x 2 Laps x 2 Players.
 	for (int32 Turn = 0; Turn < 60; ++Turn)
@@ -248,7 +322,8 @@ bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
 	{
 		const ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
 		TestFalse(TEXT("No turn is open"), Test.HasTag(DoEPlayer, DoE::Tags::State_Turn_Active));
-		TestEqual(TEXT("Every Player Grew in each of their 30 turns"), Test.Attribute(DoEPlayer, UDoEAttributeSet::GetPopulationAttribute()), 60.f);
+		TestEqual(TEXT("Every Player Grew in each of their 30 turns"), Test.Attribute(DoEPlayer, UDoEAttributeSet::GetPopulationAttribute()),
+			StartingPopulation[Player] + 60.f);
 	}
 
 	Test.GameMode->HandleTurnTimeout();

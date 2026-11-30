@@ -250,6 +250,30 @@ bool FDoEBuildAbilityTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBuildGainTest, "DynastyOfEras.GAS.Actions.Build.PaysBuildGainAtOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBuildGainTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	UDoETileDefinition& Market = Test.Host->AddTile(TEXT("Marketplace"), EDoETileCategory::Building);
+	Market.Cost.Materials = 1;
+	Market.BuildGain.Gold = 2;
+	Market.BuildGain.Luxuries = 1;
+	Test.Player().GetMutableHoldingArea().Add(TEXT("Marketplace"));
+	Test.Set(UDoEAttributeSet::GetMaterialsAttribute(), 1.f);
+	Test.Roll(4, 2);
+
+	FDoEActionTargetData Request = Die(1);
+	Request.HoldingAreaSlot = 1;
+	Request.SetTargetHex(FHex(1, 0));
+	TestTrue(TEXT("The Build succeeds"), Test.Act(DoE::Tags::Event_Action_Build, Request).IsActivated());
+	TestEqual(TEXT("The cost is paid"), Test.Get(UDoEAttributeSet::GetMaterialsAttribute()), 0.f);
+	TestEqual(TEXT("The Build Gain's Gold is paid at once"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 2.f);
+	TestEqual(TEXT("The Build Gain's goods are paid at once"), Test.Get(UDoEAttributeSet::GetLuxuriesAttribute()), 1.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBuildRejectTest, "DynastyOfEras.GAS.Actions.Build.RejectionsChangeNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

@@ -24,6 +24,7 @@ bool FDoEReconnectRestoresPlayerTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
 	ADoEPlayerState* Leaver = Test.Waiting();
+	const float StartingPopulation = Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute());
 	Leaver->SetUniqueId(MakeNetId(TEXT("leaver")));
 	Test.ControllerOf(Leaver)->Destroy();
 
@@ -49,14 +50,14 @@ bool FDoEReconnectRestoresPlayerTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("It is active again"), Leaver->IsInactive());
 	TestTrue(TEXT("The returning controller owns it"), Leaver->GetOwner() == Returning);
 	TestFalse(TEXT("The fresh PlayerState is discarded"), IsValid(FreshState));
-	TestEqual(TEXT("The kept state is intact"), Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute()), 2.f);
+	TestEqual(TEXT("The kept state is intact"), Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute()), StartingPopulation + 2.f);
 
 	Test.GrowActive();
 	if (TestTrue(TEXT("The restored Player's turn comes"), Test.Active() == Leaver))
 	{
 		Returning->ServerRequestAction(DoE::Tags::Event_Action_Grow, Test.Die(2).MakeHandle());
 		TestEqual(TEXT("The restored Player acts through the new controller"),
-			Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute()), 4.f);
+			Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute()), StartingPopulation + 4.f);
 	}
 	return true;
 }
