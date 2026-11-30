@@ -6,7 +6,14 @@
 
 - **시작 자원**: Gold 1, 상품 3개(Food·Materials·Luxuries 중 무작위), Population은 플레이 순서대로 1/2/3/4.
 - **Production**: 놓인 Development만 매 Era 끝에 생산한다. 마지막 Era 생산은 게임 종료 점수(남은 자원 3개당 1 VP)에 들어간다.
-- **Build Effect**: 타일을 Build할 때 한 번 받는 것. 지금 콘텐츠에서는 자원(교역소·시장·은행 등)뿐이다.
+- **Build Effect**: 타일을 Build할 때 한 번 받는 것. 자원이거나 **Free Action**이다. Free Action은 Action Die 없이 고른 값(1–6)으로 하는 Acquire·Build·Trade·Grow 하나이다(#55).
+- **Passive**: 놓인 순간부터 계속 적용되는 것(#56, ADR-0005). 같은 타일 종류는 몇 장이든 한 번만 적용되고, 점수는 게임 끝에만 준다. 표기는 다음과 같다.
+  - 보정: "X 시 ±1"은 그 행동에서 Action Die를 공짜로 ±1 한다(선택, 6↔1 순환, Population 보정과 함께 쓸 수 있음).
+  - 보너스: "X 시 +…"는 그 행동을 할 때 더 받는다.
+  - Era 끝: "Era 끝 …당 +…"는 Production 때 더 받는다.
+  - 게임 끝: "게임 끝 …당 N VP" 또는 "게임 끝 N VP"(조건 없음, Wonder).
+- **배정 기준**: Capital을 뺀 Settlement는 모두 Free Action 1을 준다. Building 한 종류는 Build Effect와 Passive 중 하나만 가진다. Passive가 있는 Development는 Era마다 1종이다. 고대·고전은 Building이 2종뿐이라 즉시형과 패시브형을 1종씩 둔다.
+- **Mining Trait**: `Tile.Trait.Mining`. 채석장, 광산, 탄광에 붙인다.
 
 ## 시대별 타일
 
@@ -14,63 +21,65 @@
 
 ### 고대 (Ancient)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Effect | Passive | 문화/과학 | 인접 보너스 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DA_Tile_Village | 마을 | Settlement | 4 | P H R C | - | 1 | - | - | - | - | - |
-| DA_Tile_Farm | 농장 | Development | 6 | P R | - | 1 | 1F | - | - | 강 +1 | - |
-| DA_Tile_Pasture | 목초지 | Development | 5 | P H | - | 1 | 1F | - | - | 언덕 +1 | - |
-| DA_Tile_Quarry | 채석장 | Development | 5 | H M | - | 1 | 1M | - | - | - | - |
-| DA_Tile_Shrine | 사당 | Building | 4 | P H R C | 1M | 1 | - | - | 문화 1 | - | - |
+| DA_Tile_Village | 마을 | Settlement | 4 | P H R C | - | 1 | - | Free Action 1 | - | - | - |
+| DA_Tile_Farm | 농장 | Development | 6 | P R | - | 1 | 1F | - | - | - | 강 +1 |
+| DA_Tile_Pasture | 목초지 | Development | 5 | P H | - | 1 | 1F | - | - | - | 언덕 +1 |
+| DA_Tile_Quarry | 채석장 | Development | 5 | H M | - | 1 | 1M | - | Development Build 시 ±1 | - | - |
+| DA_Tile_Shrine | 사당 | Building | 4 | P H R C | 1M | 1 | - | - | Grow 시 Population +1 | 문화 1 | - |
 | DA_Tile_TradingPost | 교역소 | Building | 5 | P R C | - | 1 | - | 2G | - | - | - |
-| DA_Tile_MegalithTemple | 거석 신전 | Wonder | 1 | P H | 3M | 3 | - | - | 문화 2 | - | 6 |
+| DA_Tile_MegalithTemple | 거석 신전 | Wonder | 1 | P H | 3M | 3 | - | - | 게임 끝 6 VP | 문화 2 | - |
 
 ### 고전 (Classical)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | Passive | 문화/과학 | 인접 보너스 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DA_Tile_Town | 도시 | Settlement | 4 | P H R C | 1F | 2 | - | - | - | - | - |
-| DA_Tile_IrrigatedFarm | 관개 농지 | Development | 5 | P R | 1M | 2 | 2F | - | - | 강 +1 | - |
-| DA_Tile_Mine | 광산 | Development | 5 | H M | 1F | 2 | 1G 1M | - | - | - | - |
+| DA_Tile_Town | 도시 | Settlement | 4 | P H R C | 1F | 2 | - | Free Action 1 | - | - | - |
+| DA_Tile_IrrigatedFarm | 관개 농지 | Development | 5 | P R | 1M | 2 | 2F | - | - | - | 강 +1 |
+| DA_Tile_Mine | 광산 | Development | 5 | H M | 1F | 2 | 1G 1M | - | Era 끝 Mining 타일당 Population +1 | - | - |
 | DA_Tile_Vineyard | 포도원 | Development | 5 | P H | 1F | 2 | 1L | - | - | - | - |
-| DA_Tile_Amphitheater | 원형극장 | Building | 4 | P H R C | 2M | 2 | - | - | 문화 2 | Settlement +1 | - |
-| DA_Tile_Library | 도서관 | Building | 6 | P H R C | 1G 1M | 2 | - | - | 과학 2 | - | - |
-| DA_Tile_GreatLighthouse | 대등대 | Wonder | 1 | C | 2G 3M | 4 | - | 3G | - | - | 7 |
+| DA_Tile_Amphitheater | 원형극장 | Building | 4 | P H R C | 2M | 2 | - | Free Action 1 | - | 문화 2 | Settlement +1 |
+| DA_Tile_Library | 도서관 | Building | 6 | P H R C | 1G 1M | 2 | - | - | Acquire 시 ±1 | 과학 2 | - |
+| DA_Tile_GreatLighthouse | 대등대 | Wonder | 1 | C | 2G 3M | 4 | - | 3G | 게임 끝 7 VP | - | - |
 
 ### 중세 (Medieval)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | Passive | 문화/과학 | 인접 보너스 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DA_Tile_CastleTown | 성채 도시 | Settlement | 4 | P H R C | 1F 1M | 2 | - | - | - | - | - |
+| DA_Tile_CastleTown | 성채 도시 | Settlement | 4 | P H R C | 1F 1M | 2 | - | Free Action 1 | - | - | - |
 | DA_Tile_Manor | 장원 | Development | 5 | P R | 1M | 2 | 1G 2F | - | - | - | - |
-| DA_Tile_Workshop | 공방 | Development | 5 | H R | 1F | 2 | 2M | - | - | - | - |
-| DA_Tile_Marketplace | 시장 | Building | 5 | P R C | 1M | 2 | - | 3G | - | Development +1 | - |
-| DA_Tile_Monastery | 수도원 | Building | 5 | H M | 2M | 3 | - | - | 문화 2, 과학 1 | - | - |
-| DA_Tile_University | 대학 | Building | 5 | P R | 2G 1M | 3 | - | - | 과학 3 | - | - |
-| DA_Tile_GrandCathedral | 대성당 | Wonder | 1 | P H | 4M 2L | 5 | - | - | 문화 4 | - | 8 |
+| DA_Tile_Workshop | 공방 | Development | 5 | H R | 1F | 2 | 2M | - | Building Build 시 ±1 | - | - |
+| DA_Tile_Marketplace | 시장 | Building | 5 | P R C | 1M | 2 | - | 3G | - | - | Development +1 |
+| DA_Tile_Monastery | 수도원 | Building | 5 | H M | 2M | 3 | - | - | 게임 끝 Building당 1 VP | 문화 2, 과학 1 | - |
+| DA_Tile_University | 대학 | Building | 5 | P R | 2G 1M | 3 | - | Free Action 1 | - | 과학 3 | - |
+| DA_Tile_GrandCathedral | 대성당 | Wonder | 1 | P H | 4M 2L | 5 | - | - | 게임 끝 8 VP | 문화 4 | - |
 
 ### 르네상스 (Renaissance)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | Passive | 문화/과학 | 인접 보너스 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DA_Tile_PortCity | 항구 도시 | Settlement | 4 | P R C | 2G | 3 | - | - | - | - | - |
+| DA_Tile_PortCity | 항구 도시 | Settlement | 4 | P R C | 2G | 3 | - | Free Action 1 | - | - | - |
 | DA_Tile_Plantation | 플랜테이션 | Development | 6 | P R | 1F 1M | 3 | 2L | - | - | - | - |
-| DA_Tile_Shipyard | 조선소 | Development | 4 | C | 2M | 3 | 2G | - | - | - | - |
+| DA_Tile_Shipyard | 조선소 | Development | 4 | C | 2M | 3 | 2G | - | Trade 시 +1G | - | - |
 | DA_Tile_Bank | 은행 | Building | 5 | P R | 2G 1M | 3 | - | 5G | - | - | - |
-| DA_Tile_Theater | 극장 | Building | 6 | P H R C | 1M 1L | 3 | - | - | 문화 3 | Building +1 | - |
-| DA_Tile_Observatory | 천문대 | Building | 4 | H M | 2G 2M | 3 | - | - | 과학 4 | - | - |
-| DA_Tile_RoyalAcademy | 왕립 학술원 | Wonder | 1 | P R | 4G 3M | 6 | - | - | 문화 2, 과학 4 | - | 9 |
+| DA_Tile_Theater | 극장 | Building | 6 | P H R C | 1M 1L | 3 | - | - | 게임 끝 Settlement당 2 VP | 문화 3 | Building +1 |
+| DA_Tile_Observatory | 천문대 | Building | 4 | H M | 2G 2M | 3 | - | Free Action 1 | - | 과학 4 | - |
+| DA_Tile_RoyalAcademy | 왕립 학술원 | Wonder | 1 | P R | 4G 3M | 6 | - | - | 게임 끝 9 VP | 문화 2, 과학 4 | - |
 
 ### 산업 (Industrial)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | Passive | 문화/과학 | 인접 보너스 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| DA_Tile_IndustrialCity | 공업 도시 | Settlement | 4 | P H R C | 2G 1M | 3 | - | - | - | - | - |
-| DA_Tile_Factory | 공장 | Development | 6 | P H R | 2M | 4 | 2G 1M | - | - | - | - |
+| DA_Tile_IndustrialCity | 공업 도시 | Settlement | 4 | P H R C | 2G 1M | 3 | - | Free Action 1 | - | - | - |
+| DA_Tile_Factory | 공장 | Development | 6 | P H R | 2M | 4 | 2G 1M | - | 게임 끝 Development당 1 VP | - | - |
 | DA_Tile_CoalMine | 탄광 | Development | 5 | H M | 1G 1F | 4 | 1G 2M | - | - | - | - |
-| DA_Tile_RailwayStation | 철도역 | Building | 5 | P R | 1G 2M | 4 | - | - | - | Development +1 | - |
-| DA_Tile_Museum | 박물관 | Building | 5 | P H R C | 2G 1L | 4 | - | - | 문화 4 | - | - |
-| DA_Tile_ResearchLab | 연구소 | Building | 4 | P H R C | 3G 1M | 4 | - | - | 과학 4 | - | - |
-| DA_Tile_ExpositionHall | 박람회장 | Wonder | 1 | P R | 5G 4M | 7 | - | - | 문화 3, 과학 3 | - | 10 |
+| DA_Tile_RailwayStation | 철도역 | Building | 5 | P R | 1G 2M | 4 | - | Free Action 1 | - | - | Development +1 |
+| DA_Tile_Museum | 박물관 | Building | 5 | P H R C | 2G 1L | 4 | - | - | 게임 끝 Wonder당 3 VP | 문화 4 | - |
+| DA_Tile_ResearchLab | 연구소 | Building | 4 | P H R C | 3G 1M | 4 | - | - | 게임 끝 Trade한 자원 종류당 2 VP | 과학 4 | - |
+| DA_Tile_ExpositionHall | 박람회장 | Wonder | 1 | P R | 5G 4M | 7 | - | - | 게임 끝 10 VP | 문화 3, 과학 3 | - |
+
+Passive와 Free Action은 #55·#56에서 필드가 생긴 뒤 에셋에 넣는다. 그 전까지 에셋에는 표의 Build Effect 자원과 Wonder 종료 VP(`EndGameVictoryPoints`)만 있다.
 
 ## Great Person (Market 밖, City Completion 보상)
 
