@@ -75,7 +75,7 @@ namespace
 		ADoEPlayerState* Player = Test.Active();
 		FDoEGameTestWorld::Place(Player, FarmOf(Test), FarmHex);
 		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 1);
-		Player->GetMutableHoldingArea().Add(Tile->GetTileId());
+		Player->GetMutableHoldingArea().Add(Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FDoEGameTestWorld::Die(1), SettlementHex).MakeHandle());
 	}
 }
@@ -165,7 +165,7 @@ bool FDoEFreeActionBuildTest::RunTest(const FString& Parameters)
 	Test.GameMode->StartDynastyGame();
 	ADoEPlayerState* Player = Test.Active();
 	BuildWithDie(Test, Village);
-	Player->GetMutableHoldingArea().Add(Farm->GetTileId());
+	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 	const float FoodBefore = FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetFoodAttribute());
 
 	// (2, -1) touches only the Farm at (2, 0), Tile Value 1: values 6, 1 and 2 connect, 4 does not.
@@ -228,7 +228,7 @@ bool FDoEFreeActionChainTest::RunTest(const FString& Parameters)
 	// Opposite the first Settlement, three hexes from it and from the Capital, next to another Farm.
 	const FHex SecondSettlement(-3, 0);
 	FDoEGameTestWorld::Place(Player, FarmOf(Test), FHex(-2, 0));
-	Player->GetMutableHoldingArea().Add(Village->GetTileId());
+	Player->GetMutableHoldingArea().Add(Village->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 	TestTrue(TEXT("The Free Action Builds a second Settlement"),
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FreeAction(1), SecondSettlement).MakeHandle()).IsActivated());
 	TestEqual(TEXT("Its Build Effect gives a new Free Action"), FreeActionsLeft(Test), 1);
