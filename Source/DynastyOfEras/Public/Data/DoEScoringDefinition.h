@@ -6,8 +6,9 @@
 #include "DoEScoringDefinition.generated.h"
 
 /**
- * The scoring numbers of a game, as content (ADR-0002, #8), so balance changes need no recompile. The defaults
- * are a starting balance, not rules. A list indexed by Era or by place scores 0 past its end.
+ * The scoring numbers of a game, and the other rules numbers set by playtesting (the Play Order Track's length), as
+ * content (ADR-0002, #8), so balance changes need no recompile. The defaults are a starting balance, not rules. A list
+ * indexed by Era or by place scores 0 past its end.
  */
 UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoEScoringDefinition : public UDoEDefinitionAsset
@@ -43,4 +44,8 @@ public:
 	/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	int32 ResourcesPerVictoryPoint = 3;
+
+	/** Places on the Play Order Track (ADR-0007). Every Player starts on the first; a game needs at least one. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Play Order", meta = (ClampMin = 1))
+	int32 PlayOrderTrackPlaces = 5;
 };

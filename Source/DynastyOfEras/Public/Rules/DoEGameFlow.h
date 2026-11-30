@@ -4,6 +4,7 @@
 #include "Math/RandomStream.h"
 #include "Rules/DoEActionDie.h"
 #include "Rules/DoEEraSpec.h"
+#include "Rules/DoEPlayOrderTrack.h"
 
 namespace DoE::Rules
 {
@@ -24,8 +25,11 @@ namespace DoE::Rules
 
 	/**
 	 * The Era, Round and turn flow of one game (#6): who acts next and the Market they draw from.
-	 * Players are numbered 0..NumPlayers-1. All randomness (play order, Action Die rolls, Market shuffles)
-	 * comes from one stream seeded at Start, so a seed replays the same game.
+	 * Players are numbered 0..NumPlayers-1. All randomness (the starting stack on the Play Order Track, Action Die
+	 * rolls, Market shuffles) comes from one stream seeded at Start, so a seed replays the same game.
+	 *
+	 * The Play Order Track (ADR-0007) sets each Round's play order when the Round starts; advancing on it during a
+	 * Round changes the order from the next Round on, so both Laps and the Bonus Lap of a Round share one order.
 	 *
 	 * Action Die values and which Action Dice are used live only in the GAS layer (ADR-0004): this flow rolls
 	 * values for it to store and takes the Used state as input; it keeps no copy of either.
@@ -44,14 +48,27 @@ namespace DoE::Rules
 		static constexpr int32 MaxPlayers = 4;
 
 		/**
-		 * Starts a game: random play order, Ancient Era with its Market dealt, Round 1. Unset for a bad Player
-		 * count, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * Starts a game: every Player stacked in random order on the first place of a Play Order Track of
+		 * PlayOrderTrackPlaces places, Ancient Era with its Market dealt, Round 1. Unset for a bad Player count, a track
+		 * without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
 		 */
-		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed);
+		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces);
 
-		int32 NumPlayers() const { return PlayOrder.Num(); }
-		/** Player indices in play order, fixed for the whole game. */
-		const TArray<int32>& GetPlayOrder() const { return PlayOrder; }
+		int32 NumPlayers() const { return RoundOrder.Num(); }
+		/**
+		 * Player indices in this Round's play order, read from the Play Order Track when the Round started. Both Laps
+		 * and the Bonus Lap follow it; once the game is over it stays the last Round's.
+		 */
+		const TArray<int32>& GetRoundOrder() const { return RoundOrder; }
+
+		/** Where every Player stands on the Play Order Track now; the next Round's play order reads from it. */
+		const FPlayOrderTrack& GetPlayOrderTrack() const { return Track; }
+
+		/**
+		 * Advances Player 0..NumPlayers-1 one place on the Play Order Track (FPlayOrderTrack::Advance), from the next
+		 * Round's play order on. False, changing nothing, for a Player out of range or once the game is over.
+		 */
+		bool AdvanceOnPlayOrderTrack(int32 Player);
 
 		EEra GetEra() const { return Eras[EraIndex].Era; }
 		/** 1 to RoundsPerEra. Once the game is over, the Era and Round stay at the last ones played. */
@@ -157,14 +174,13 @@ namespace DoE::Rules
 			TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
 		};
 
-		FGameFlow(const TArray<FEraSpec>& InEras, int32 Seed) : Eras(InEras), Random(Seed) {}
+		FGameFlow(const TArray<FEraSpec>& InEras, const FRandomStream& InRandom, FPlayOrderTrack InTrack)
+			: Eras(InEras), Random(InRandom), Track(MoveTemp(InTrack)) {}
 
 		static int32 TilesPerSector(int32 NumPlayers) { return NumPlayers + 1; }
 
 		/** The Player taking turn Turn of a regular Lap this Round, counting from 0 within each Lap or across both. */
 		int32 PlayerAtTurn(int32 Turn) const;
-		/** Every Player once, in this Round's turn order, which starts with the Era's start Player. */
-		TArray<int32> GetRoundOrder() const;
 		/** Ends the Round, the Era or the game once the Round's last turn (regular or Bonus Lap) is over. */
 		ETurnEnd EndRound();
 		void DealMarket();
@@ -172,7 +188,9 @@ namespace DoE::Rules
 
 		TArray<FEraSpec> Eras;
 		FRandomStream Random;
-		TArray<int32> PlayOrder;
+		FPlayOrderTrack Track;
+		/** This Round's play order, read from Track when the Round starts. */
+		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;

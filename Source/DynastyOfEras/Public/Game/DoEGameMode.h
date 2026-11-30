@@ -30,7 +30,8 @@ public:
 	ADoEGameMode();
 
 	/**
-	 * Starts a game with the Players present (2 to 4, not spectating): random play order, the Ancient Era's Market,
+	 * Starts a game with the Players present (2 to 4, not spectating): stacked in random order on the first place of the
+	 * Play Order Track (its length from Scoring), the Ancient Era's Market,
 	 * a Territory for every Player and the first Round's roll. Returns false, changing nothing, if a game was
 	 * already started, the Player count is wrong or the content below is missing or invalid.
 	 */

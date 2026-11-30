@@ -15,9 +15,9 @@ namespace DoE::Rules
 		}
 	}
 
-	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed)
+	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces)
 	{
-		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras)
+		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras || PlayOrderTrackPlaces < 1)
 		{
 			return {};
 		}
@@ -39,14 +39,27 @@ namespace DoE::Rules
 			}
 		}
 
-		FGameFlow Flow(Eras, Seed);
+		FRandomStream Random(Seed);
+		TArray<int32> StartStack;
 		for (int32 Player = 0; Player < NumPlayers; ++Player)
 		{
-			Flow.PlayOrder.Add(Player);
+			StartStack.Add(Player);
 		}
-		Shuffle(Flow.PlayOrder, Flow.Random);
+		Shuffle(StartStack, Random);
+
+		FGameFlow Flow(Eras, Random, FPlayOrderTrack::Start(PlayOrderTrackPlaces, StartStack).GetValue());
+		Flow.RoundOrder = Flow.Track.GetOrder();
 		Flow.DealMarket();
 		return Flow;
+	}
+
+	bool FGameFlow::AdvanceOnPlayOrderTrack(int32 Player)
+	{
+		if (bGameOver || Player < 0 || Player >= NumPlayers())
+		{
+			return false;
+		}
+		return Track.Advance(Player);
 	}
 
 	int32 FGameFlow::GetActivePlayer() const
@@ -60,18 +73,7 @@ namespace DoE::Rules
 
 	int32 FGameFlow::PlayerAtTurn(int32 Turn) const
 	{
-		// The start Player moves one place along the play order each Era.
-		return PlayOrder[(EraIndex + Turn) % NumPlayers()];
-	}
-
-	TArray<int32> FGameFlow::GetRoundOrder() const
-	{
-		TArray<int32> Order;
-		for (int32 Turn = 0; Turn < NumPlayers(); ++Turn)
-		{
-			Order.Add(PlayerAtTurn(Turn));
-		}
-		return Order;
+		return RoundOrder[Turn % NumPlayers()];
 	}
 
 	bool FGameFlow::JoinBonusLap(int32 Player)
@@ -170,11 +172,13 @@ namespace DoE::Rules
 		bRoundRolled = false;
 		if (++RoundIndex < RoundsPerEra)
 		{
+			RoundOrder = Track.GetOrder();
 			return ETurnEnd::NextRound;
 		}
 		RoundIndex = 0;
 		if (++EraIndex < NumEras)
 		{
+			RoundOrder = Track.GetOrder();
 			DealMarket();
 			return ETurnEnd::NextEra;
 		}
