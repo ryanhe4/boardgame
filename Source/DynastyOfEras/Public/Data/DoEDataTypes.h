@@ -56,6 +56,30 @@ enum class EDoEAdjacencyNeighbor : uint8
 	TileType,
 };
 
+/** The kind of a tile's Passive (ADR-0005). */
+UENUM(BlueprintType)
+enum class EDoEPassiveKind : uint8
+{
+	/** The tile has no Passive. */
+	None,
+	/** Victory Points at the end of the game, per matching tile or fixed. */
+	EndGameScore,
+};
+
+/** Which placed tiles of its Player a Passive counts. */
+UENUM(BlueprintType)
+enum class EDoEPassiveCondition : uint8
+{
+	/** No condition: the Passive applies once, such as a Wonder's fixed Victory Points. */
+	None,
+	/** Tiles of one category. */
+	TileCategory,
+	/** One specific tile type. */
+	TileType,
+	/** Tiles with one Trait, a Tile.Trait.* tag. */
+	Trait,
+};
+
 /** An amount of each resource. */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEResourceAmounts
@@ -100,6 +124,41 @@ struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 
 	/** Unset if the bonus counts a tile type but names no tile, or is worth less than 1 Victory Point. */
 	TOptional<DoE::Rules::FAdjacencyBonus> ToRules() const;
+};
+
+/**
+ * A rule change or scoring condition a placed tile applies to its Player from the moment it is placed (ADR-0005): a
+ * kind, a condition and an amount. Several tiles of one type apply it only once.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEPassive
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	EDoEPassiveKind Kind = EDoEPassiveKind::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind != EDoEPassiveKind::None", EditConditionHides))
+	EDoEPassiveCondition Condition = EDoEPassiveCondition::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind != EDoEPassiveKind::None && Condition == EDoEPassiveCondition::TileCategory", EditConditionHides))
+	EDoETileCategory ConditionCategory = EDoETileCategory::Development;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind != EDoEPassiveKind::None && Condition == EDoEPassiveCondition::TileType", EditConditionHides))
+	TObjectPtr<UDoETileDefinition> ConditionTile;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (Categories = "Tile.Trait", EditCondition = "Kind != EDoEPassiveKind::None && Condition == EDoEPassiveCondition::Trait", EditConditionHides))
+	FGameplayTag ConditionTrait;
+
+	/** For an end-game scoring Passive: Victory Points for each tile the condition counts, or once with no condition. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 1, EditCondition = "Kind == EDoEPassiveKind::EndGameScore", EditConditionHides))
+	int32 VictoryPoints = 1;
+
+	/**
+	 * Whether the Passive is valid; if it is, Out is set to its rules, or unset for Kind None. Invalid: an amount below
+	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag.
+	 */
+	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };
 
 namespace DoE::Data

@@ -25,7 +25,6 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		Spec.AllowedTerrain.Add(RulesTerrain);
 	}
 	Spec.BaseVictoryPoints = BaseVictoryPoints;
-	Spec.EndGameVictoryPoints = EndGameVictoryPoints;
 	Spec.Cost = Cost.ToRules();
 	Spec.Production = Production.ToRules();
 	Spec.BuildEffect = BuildEffect.ToRules();
@@ -39,6 +38,14 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 			return {};
 		}
 		Spec.AdjacencyBonuses.Add(Converted.GetValue());
+	}
+	if (!Passive.ToRules(Spec.Passive))
+	{
+		return {};
+	}
+	for (const FGameplayTag& Trait : TraitTags)
+	{
+		Spec.Traits.Add(Trait.GetTagName());
 	}
 	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
 	{

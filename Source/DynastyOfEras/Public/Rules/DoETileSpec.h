@@ -30,6 +30,31 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
+	/** One Trait of a tile type, named by its Tile.Trait.* tag. */
+	struct FTileTrait
+	{
+		FName Tag;
+	};
+
+	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
+	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
+
+	/**
+	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each tile on the Player's
+	 * Territory that Counts matches, or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
+	 */
+	struct FEndGameScorePassive
+	{
+		TOptional<FTileCondition> Counts;
+		int32 VictoryPointsEach = 0;
+	};
+
+	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
+	struct FPassive
+	{
+		TVariant<FEndGameScorePassive> Effect;
+	};
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -39,8 +64,6 @@ namespace DoE::Rules
 		/** The Terrain the tile may be Built on. */
 		TArray<ETerrain> AllowedTerrain;
 		int32 BaseVictoryPoints = 0;
-		/** Victory Points the tile scores at the end of the game while on a Territory, such as a Wonder's bonus. */
-		int32 EndGameVictoryPoints = 0;
 		FResources Cost;
 		/** For a Development: resources it produces for its Player at the end of every Era while it is placed. Ignored for other tiles. */
 		FResources Production;
@@ -51,6 +74,10 @@ namespace DoE::Rules
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
 		/** For a Great Person: the categories (Development, Building) of the placed tiles its Inspire may Upgrade. Empty for other tiles. */
 		TArray<ETileCategory> UpgradableCategories;
+		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
+		TArray<FName> Traits;
+		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
+		TOptional<FPassive> Passive;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
 	};

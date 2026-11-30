@@ -128,6 +128,51 @@ TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 	return Bonus;
 }
 
+bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
+{
+	Out.Reset();
+	if (Kind == EDoEPassiveKind::None)
+	{
+		return true;
+	}
+	TOptional<DoE::Rules::FTileCondition> Counts;
+	switch (Condition)
+	{
+	case EDoEPassiveCondition::None:
+		break;
+	case EDoEPassiveCondition::TileCategory:
+		Counts.Emplace(TInPlaceType<DoE::Rules::ETileCategory>(), DoE::Data::ToRules(ConditionCategory));
+		break;
+	case EDoEPassiveCondition::TileType:
+		if (ConditionTile == nullptr)
+		{
+			return false;
+		}
+		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() });
+		break;
+	case EDoEPassiveCondition::Trait:
+		// A Trait is a child of Tile.Trait, not Tile.Trait itself.
+		if (!ConditionTrait.MatchesTag(DoE::Tags::Tile_Trait) || ConditionTrait == DoE::Tags::Tile_Trait)
+		{
+			return false;
+		}
+		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() });
+		break;
+	}
+	switch (Kind)
+	{
+	case EDoEPassiveKind::EndGameScore:
+		if (VictoryPoints < 1)
+		{
+			return false;
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ Counts, VictoryPoints });
+		return true;
+	default:
+		return false;
+	}
+}
+
 namespace DoE::Data
 {
 	DoE::Rules::ETerrain ToRules(EDoETerrain Terrain)

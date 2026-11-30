@@ -14,7 +14,7 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 	Spec.Era = DoE::Data::ToRules(Era);
 	for (const FDoEEraMarketEntry& Entry : MarketTiles)
 	{
-		if (Entry.Tile == nullptr || Entry.Count < 1)
+		if (Entry.Tile == nullptr || Entry.Count < 1 || !Entry.Tile->ToTileSpec().IsSet())
 		{
 			return {};
 		}

@@ -11,13 +11,21 @@ using DoE::Rules::FEraSpec;
 
 namespace
 {
+	/** A valid tile type: a Development on Plains. */
+	UDoETileDefinition* MakeTile(const TCHAR* Name)
+	{
+		UDoETileDefinition* Tile = NewObject<UDoETileDefinition>(GetTransientPackage(), Name);
+		Tile->AllowedTerrain = { EDoETerrain::Plains };
+		return Tile;
+	}
+
 	UDoEEraDefinition* MakeClassicalEra()
 	{
 		UDoEEraDefinition* Era = NewObject<UDoEEraDefinition>(GetTransientPackage());
 		Era->Era = EDoEEra::Classical;
 		Era->MarketTiles = {
-			{ NewObject<UDoETileDefinition>(GetTransientPackage(), TEXT("Aqueduct")), 3 },
-			{ NewObject<UDoETileDefinition>(GetTransientPackage(), TEXT("Colosseum")), 1 },
+			{ MakeTile(TEXT("Aqueduct")), 3 },
+			{ MakeTile(TEXT("Colosseum")), 1 },
 		};
 		return Era;
 	}
