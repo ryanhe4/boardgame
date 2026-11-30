@@ -69,7 +69,7 @@ A rule change or scoring condition that a placed tile applies to its **Player** 
 _Avoid_: Perk, ongoing effect, privilege, knowledge
 
 **Free Action**:
-An action a **Build Effect** grants, taken at once without spending an **Action Die**, as if with a die showing any value the **Player** picks. A tile Built this way records that value as its **Tile Value**, and triggers its own Build Effect in turn. A Free Action that cannot be taken is lost.
+An action a **Build Effect** grants, taken at once without spending an **Action Die**, as if with a die showing any value the **Player** picks. A tile Built this way records that value as its **Tile Value**, and triggers its own Build Effect in turn. The **Player** may decline a Free Action, and one that cannot be taken or runs out of time is lost. The turn goes on while any Free Action is left.
 _Avoid_: Bonus action, extra action, free build
 
 **Population**:

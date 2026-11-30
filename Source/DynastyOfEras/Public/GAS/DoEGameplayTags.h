@@ -17,6 +17,8 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Inspire);
 	/** Takes a pending Golden Age as Gold or as a bonus action. Not one of the four actions: it spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
+	/** Discards one of the active Player's Free Actions without using it. Spends no Action Die. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineFreeAction);
 
 	/** Owned by a Player's ASC while it is that Player's turn. Action Abilities require it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Turn_Active);

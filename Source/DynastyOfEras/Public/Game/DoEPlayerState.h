@@ -235,7 +235,7 @@ public:
 	/** Called by an action Ability that refuses the action it was triggered for, so the entry point can report why. */
 	void RejectCurrentAction(EDoEActionRejection Rejection) { CurrentActionRejection = Rejection; }
 
-	/** Action Abilities granted to this Player when it begins play on the server. By default the six C++ actions. */
+	/** Action Abilities granted to this Player when it begins play on the server. By default every C++ action Ability. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Action")
 	TArray<TSubclassOf<UDoEActionAbility>> ActionAbilities;
 

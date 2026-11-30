@@ -23,7 +23,8 @@ ADoEPlayerState::ADoEPlayerState()
 	AttributeSet = CreateDefaultSubobject<UDoEAttributeSet>(TEXT("AttributeSet"));
 
 	ActionAbilities = { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass() };
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass(),
+		UDoEDeclineFreeActionAbility::StaticClass() };
 
 	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
 
