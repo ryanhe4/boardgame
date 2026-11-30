@@ -14,11 +14,11 @@ namespace
 	const FHex SettlementHex(3, 0);
 	const FHex FarmHex(2, 0);
 
-	/** A Settlement type whose Build Effect is one Free Action. Call before StartDynastyGame. */
-	UDoETileDefinition* AddVillage(const FDoEGameTestWorld& Test)
+	/** A Settlement type whose Build Effect is FreeActions Free Actions. Call before StartDynastyGame. */
+	UDoETileDefinition* AddVillage(const FDoEGameTestWorld& Test, int32 FreeActions = 1)
 	{
 		UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
-		Village->FreeActions = 1;
+		Village->FreeActions = FreeActions;
 		return Village;
 	}
 
@@ -44,6 +44,12 @@ namespace
 		return Data;
 	}
 
+	/** The Player declines one Free Action. Returns the request's result. */
+	FDoEActionResult Decline(ADoEPlayerState* Player)
+	{
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData().MakeHandle());
+	}
+
 	int32 FreeActionsLeft(const FDoEGameTestWorld& Test)
 	{
 		return Test.GameState->GetProgress().FreeActions;
@@ -52,6 +58,12 @@ namespace
 	float PopulationOf(const ADoEPlayerState* Player)
 	{
 		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
+	}
+
+	/** The Player's resources, Population and Victory Points. */
+	DoE::Rules::FPlayerStock StockOf(const ADoEPlayerState* Player)
+	{
+		return DoE::GAS::GetStock(*Player->GetAbilitySystemComponent());
 	}
 
 	/**
@@ -297,6 +309,85 @@ bool FDoEFreeActionTimeoutTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("When the Free Action's time runs out the turn passes"), Test.Active() == Player);
 	TestEqual(TEXT("The lost Free Action is not turned into a Grow"), PopulationOf(Player), PopulationBefore);
 	TestFalse(TEXT("Action Die 2 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionTwoTimeoutsTest, "DynastyOfEras.Game.GameMode.FreeAction.TwoTimeoutsDiscardBothFreeActions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionTwoTimeoutsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test, 2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	const DoE::Rules::FPlayerStock StockBefore = StockOf(Player);
+
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds + 1.f);
+	TestTrue(TEXT("After the first timeout the turn goes on"), Test.Active() == Player);
+	TestEqual(TEXT("One Free Action is left"), FreeActionsLeft(Test), 1);
+
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds + 1.f);
+	TestFalse(TEXT("After the second timeout the turn passes"), Test.Active() == Player);
+	TestEqual(TEXT("No Free Action is left"), FreeActionsLeft(Test), 0);
+	TestTrue(TEXT("Neither timeout Grows or changes resources"), StockOf(Player) == StockBefore);
+	TestFalse(TEXT("Action Die 2 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionDeclineTest, "DynastyOfEras.Game.GameMode.FreeAction.DeclineDiscardsOneFreeAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionDeclineTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test, 2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	const DoE::Rules::FPlayerStock StockBefore = StockOf(Player);
+
+	FDoEActionTargetData Adjusted;
+	Adjusted.DieSteps = 1;
+	TestEqual(TEXT("A decline with a die adjustment is rejected"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Adjusted.MakeHandle()).Rejection,
+		EDoEActionRejection::InvalidDieAdjustment);
+	TestEqual(TEXT("and keeps both Free Actions"), FreeActionsLeft(Test), 2);
+
+	TestTrue(TEXT("The Player declines a Free Action"), Decline(Player).IsActivated());
+	TestEqual(TEXT("One Free Action is left"), FreeActionsLeft(Test), 1);
+	TestTrue(TEXT("The turn goes on while one is left"), Test.Active() == Player);
+
+	TestTrue(TEXT("The Player declines the last Free Action"), Decline(Player).IsActivated());
+	TestFalse(TEXT("Declining the last Free Action passes the turn"), Test.Active() == Player);
+	TestEqual(TEXT("No Free Action is left"), FreeActionsLeft(Test), 0);
+	TestTrue(TEXT("Declining changes no Population or resources"), StockOf(Player) == StockBefore);
+	TestFalse(TEXT("Action Die 2 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionDeclineWithoutFreeActionTest, "DynastyOfEras.Game.GameMode.FreeAction.DeclineWithoutFreeActionIsRejected",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionDeclineWithoutFreeActionTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	const DoE::Rules::FPlayerStock StockBefore = StockOf(Player);
+
+	TestEqual(TEXT("Without a Free Action a decline is rejected"), Decline(Player).Rejection, EDoEActionRejection::NoFreeAction);
+	TestTrue(TEXT("The turn stays"), Test.Active() == Player);
+	TestFalse(TEXT("Action Die 1 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	TestTrue(TEXT("Population and resources are unchanged"), StockOf(Player) == StockBefore);
 	return true;
 }
 

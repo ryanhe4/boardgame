@@ -105,3 +105,21 @@ protected:
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
+
+/**
+ * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
+ * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEDeclineFreeActionAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};

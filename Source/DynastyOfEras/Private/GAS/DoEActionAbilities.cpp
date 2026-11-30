@@ -256,3 +256,31 @@ void UDoEClaimGoldenAgeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEA
 		Player.SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, true);
 	}
 }
+
+UDoEDeclineFreeActionAbility::UDoEDeclineFreeActionAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_DeclineFreeAction;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for an action not taken is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	return Host->GetFreeActions(Player) > 0 ? EDoEActionRejection::None : ToActionRejection(EActionRejection::NoFreeAction);
+}
+
+void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found a Free Action left, so spending it succeeds.
+	Player.GetActionHost()->SpendFreeAction(Player);
+}
