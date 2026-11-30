@@ -177,6 +177,12 @@ namespace DoE::Rules
 			return Spec.IsSet() && Spec->Traits.Contains(Condition.Get<FTileTrait>().Tag);
 		}
 
+		/** The tile's end-game scoring Passive, if it has one. */
+		const FEndGameScorePassive* FindEndGameScore(const FTileSpec& Tile)
+		{
+			return Tile.Passive.IsSet() ? Tile.Passive->Effect.TryGet<FEndGameScorePassive>() : nullptr;
+		}
+
 		/** The number of tiles on the Territory that Condition matches. */
 		int32 CountMatchingTiles(const FTerritory& Territory, const FTileCondition& Condition, FTileSpecLookup Lookup)
 		{
@@ -230,10 +236,10 @@ namespace DoE::Rules
 		for (const FName TileId : PlacedTypes)
 		{
 			const TOptional<FTileSpec> Spec = Lookup(TileId);
-			const FEndGameScorePassive* Score = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FEndGameScorePassive>() : nullptr;
-			if (Score != nullptr)
+			if (const FEndGameScorePassive* Score = Spec.IsSet() ? FindEndGameScore(Spec.GetValue()) : nullptr)
 			{
-				Points += Score->VictoryPointsEach * (Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1);
+				const int32 Count = Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1;
+				Points += Score->VictoryPointsEach * Count;
 			}
 		}
 		if (Rules.ResourcesPerVictoryPoint > 0)

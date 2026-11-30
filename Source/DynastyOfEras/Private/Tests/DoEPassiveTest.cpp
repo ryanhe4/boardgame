@@ -188,8 +188,13 @@ bool FDoEPassiveInvalidRefusesStartTest::RunTest(const FString& Parameters)
 	RefusesStart(TEXT("A Passive worth 0 Victory Points refuses the start"), [](FDoEPassive& Passive) { Passive.VictoryPoints = 0; });
 	RefusesStart(TEXT("A tile type condition naming no tile refuses the start"),
 		[](FDoEPassive& Passive) { Passive.Condition = EDoEPassiveCondition::TileType; });
-	RefusesStart(TEXT("A trait condition with no tag refuses the start"),
+	RefusesStart(TEXT("A Trait condition naming no Trait refuses the start"),
 		[](FDoEPassive& Passive) { Passive.Condition = EDoEPassiveCondition::Trait; });
+	RefusesStart(TEXT("A Trait condition naming a tag outside Tile.Trait refuses the start"), [](FDoEPassive& Passive)
+	{
+		Passive.Condition = EDoEPassiveCondition::Trait;
+		Passive.ConditionTrait = DoE::Tags::Tile_Category_Building;
+	});
 	return true;
 }
 

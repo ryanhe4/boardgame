@@ -151,7 +151,8 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() });
 		break;
 	case EDoEPassiveCondition::Trait:
-		if (!ConditionTrait.IsValid())
+		// A Trait is a child of Tile.Trait, not Tile.Trait itself.
+		if (!ConditionTrait.MatchesTag(DoE::Tags::Tile_Trait) || ConditionTrait == DoE::Tags::Tile_Trait)
 		{
 			return false;
 		}

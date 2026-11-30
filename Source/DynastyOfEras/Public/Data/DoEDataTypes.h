@@ -72,10 +72,11 @@ enum class EDoEPassiveCondition : uint8
 {
 	/** No condition: the Passive applies once, such as a Wonder's fixed Victory Points. */
 	None,
+	/** Tiles of one category. */
 	TileCategory,
 	/** One specific tile type. */
 	TileType,
-	/** Tiles with one Tile.Trait.* tag. */
+	/** Tiles with one Trait, a Tile.Trait.* tag. */
 	Trait,
 };
 
@@ -155,7 +156,7 @@ struct DYNASTYOFERAS_API FDoEPassive
 
 	/**
 	 * Whether the Passive is valid; if it is, Out is set to its rules, or unset for Kind None. Invalid: an amount below
-	 * 1, a tile type condition naming no tile, or a trait condition with no tag.
+	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag.
 	 */
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };

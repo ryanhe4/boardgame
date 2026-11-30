@@ -30,13 +30,13 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
-	/** One trait of a tile type, named by its Tile.Trait.* tag. */
+	/** One Trait of a tile type, named by its Tile.Trait.* tag. */
 	struct FTileTrait
 	{
 		FName Tag;
 	};
 
-	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a trait. */
+	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
 	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
 
 	/**
@@ -74,7 +74,7 @@ namespace DoE::Rules
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
 		/** For a Great Person: the categories (Development, Building) of the placed tiles its Inspire may Upgrade. Empty for other tiles. */
 		TArray<ETileCategory> UpgradableCategories;
-		/** The tile's traits (Tile.Trait.* tag names), which Passives can count. */
+		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
 		TArray<FName> Traits;
 		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
 		TOptional<FPassive> Passive;
