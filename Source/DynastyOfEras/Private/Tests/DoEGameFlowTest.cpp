@@ -607,6 +607,7 @@ bool FDoEGameFlowBonusLapTurnEndTest::RunTest(const FString& Parameters)
 	const int32 Other = Flow.GetPlayOrder()[1];
 
 	TestFalse(TEXT("A Bonus Lap turn cannot end before its die is rolled"), Flow.EndTurn(Participant, BothUsed).IsSet());
+	TestFalse(TEXT("A Bonus Lap turn has no timeout die before its die is rolled"), Flow.GetTimeoutDie(Die2Used).IsSet());
 	Flow.RollBonusLapDie();
 
 	// Action Die 2 is marked used when a Bonus Lap turn starts, so the new die sits in Action Die 1.
@@ -619,6 +620,8 @@ bool FDoEGameFlowBonusLapTurnEndTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("A Bonus Lap turn cannot end before its die is spent"), Flow.EndTurn(Participant, Die2Used).IsSet());
 	TestFalse(TEXT("Nor with only Action Die 1 used"), Flow.EndTurn(Participant, Die1Used).IsSet());
 	TestTrue(TEXT("Rejected turn ends change nothing"), Flow.IsBonusLapTurn() && Flow.GetActivePlayer() == Participant && Flow.GetRound() == 1);
+	TestFalse(TEXT("Rejected turn ends keep the die rolled"), Flow.RollBonusLapDie().IsSet());
+	TestEqual(TEXT("Rejected turn ends keep the timeout die"), Flow.GetTimeoutDie(Die2Used), TOptional<int32>(1));
 
 	TestEqual(TEXT("With both used the Bonus Lap turn ends"), Flow.EndTurn(Participant, BothUsed), TOptional<ETurnEnd>(ETurnEnd::NextRound));
 	return true;

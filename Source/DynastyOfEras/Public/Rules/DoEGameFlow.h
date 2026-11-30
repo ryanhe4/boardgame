@@ -106,7 +106,7 @@ namespace DoE::Rules
 		 * The Action Die the active Player spends when their turn times out, given which of their Action Dice are
 		 * used: the lowest unused one, which the default action (Grow) uses. A timed-out turn spends one Action Die
 		 * like any other turn. Unset unless UsedDice shows one fewer Action Die used than the current Lap, or once
-		 * the game is over. On a Bonus Lap turn that is Action Die 1, the new die: UsedDice must show only Action Die 2 used.
+		 * the game is over. On a Bonus Lap turn that is Action Die 1, the new die: unset until RollBonusLapDie has rolled it, and UsedDice must show only Action Die 2 used.
 		 */
 		TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
 

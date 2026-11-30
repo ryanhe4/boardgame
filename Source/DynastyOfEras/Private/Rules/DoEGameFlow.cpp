@@ -207,8 +207,8 @@ namespace DoE::Rules
 		}
 		if (IsBonusLapTurn())
 		{
-			// Only Action Die 1, the new die, is left to spend.
-			return UsedDice.IsUsed(1) || !UsedDice.IsUsed(2) ? TOptional<int32>() : TOptional<int32>(1);
+			// Only Action Die 1, the new die, is left to spend, and only once it has been rolled.
+			return !bBonusDieRolled || UsedDice.IsUsed(1) || !UsedDice.IsUsed(2) ? TOptional<int32>() : TOptional<int32>(1);
 		}
 		// Mid-turn in Lap N, the Player has spent the N - 1 Action Dice of their earlier turns this Round.
 		if (UsedDice.NumUsed() != GetLap() - 1)
