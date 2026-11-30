@@ -38,12 +38,20 @@ void ADoEGameState::SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder)
 	ForceNetUpdate();
 }
 
-void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress)
+void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket)
 {
 	const FDoEGameProgress OldProgress = Progress;
 	Progress = InProgress;
+	if (NewMarket)
+	{
+		Market = *NewMarket;
+	}
 	ForceNetUpdate();
-	// The listen server's own player gets no OnRep, so the server fires the events itself.
+	// The listen server's own player gets no OnRep, so the server fires the events itself, once both are set.
+	if (NewMarket)
+	{
+		OnMarketChanged.Broadcast();
+	}
 	NotifyProgressChanged(OldProgress);
 }
 

@@ -100,7 +100,8 @@ public:
 
 	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
 	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
-	void SetProgress(const FDoEGameProgress& InProgress);
+	/** With NewMarket, the Market changes in the same step, before any event fires (as when a new Era starts). */
+	void SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket = nullptr);
 	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
 	void SetWinners(const TArray<ADoEPlayerState*>& InWinners);
 

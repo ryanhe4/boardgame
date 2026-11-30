@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
+#include "DoETestGameEventRecorder.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -106,6 +107,56 @@ bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("At Round 1"), Progress.Round, 1);
 	TestFalse(TEXT("The start Player moves one place along the play order"), Test.Active() == AncientStarter);
 	TestEqual(TEXT("The new Era's Market is dealt and published"), Test.GameState->GetMarketSector(1).Num(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraStartShowsNewMarketTest, "DynastyOfEras.Game.GameMode.EraStartedSeesNewMarket",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeEraStartShowsNewMarketTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	UDoETestGameEventRecorder* Recorder = NewObject<UDoETestGameEventRecorder>();
+	Recorder->AddToRoot();
+	Recorder->Listen(Test.GameState);
+	// Empty the published Market, so a listener still seeing the old one would see nothing.
+	Test.GameState->SetMarket({});
+
+	for (int32 Turn = 0; Turn < 12; ++Turn)
+	{
+		Test.GrowActive();
+	}
+
+	if (TestEqual(TEXT("The server fires OnEraStarted once for the Classical Era"), Recorder->StartedEras.Num(), 1))
+	{
+		TestEqual(TEXT("It names the Classical Era"), Recorder->StartedEras[0], EDoEEra::Classical);
+		TestEqual(TEXT("A listener already sees the new Era's Market"), Recorder->MarketAtEraStart[0].Num(), 3);
+	}
+	Recorder->RemoveFromRoot();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutRepairsUsedDiceTest, "DynastyOfEras.Game.GameMode.TimeoutEndsTurnWithUnexpectedUsedDice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeTimeoutRepairsUsedDiceTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	// Both Action Dice used in Lap 1: no turn can leave this state through an action.
+	Player->MarkActionDieUsed(1);
+	Player->MarkActionDieUsed(2);
+
+	Test.GameMode->HandleTurnTimeout();
+
+	TestFalse(TEXT("The timeout still ends the turn"), Test.Active() == Player);
+	TestEqual(TEXT("The game goes on in Lap 1"), Test.GameState->GetProgress().Lap, 1);
+	Test.GrowActive();
+	TestTrue(TEXT("Lap 2 comes back to the Player"), Test.Active() == Player);
+	TestTrue(TEXT("Their Action Die 2 is free for Lap 2"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow,
+		Test.Die(2).MakeHandle()).IsActivated());
 	return true;
 }
 

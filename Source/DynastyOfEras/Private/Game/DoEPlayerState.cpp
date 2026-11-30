@@ -8,6 +8,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 ADoEPlayerState::ADoEPlayerState()
 {
@@ -213,6 +214,20 @@ void ADoEPlayerState::PublishTerritoryAndHoldingArea()
 	// The listen server's own player gets no OnRep, so the server fires the events itself.
 	OnTerritoryChanged.Broadcast(this);
 	OnHoldingAreaChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGameplayCueParameters& Parameters)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	// The forced net update sends the Territory at the end of this frame; the cue's multicast follows a frame later.
+	PublishTerritoryAndHoldingArea();
+	GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, CueTag, Parameters]()
+	{
+		AbilitySystemComponent->ExecuteGameplayCue(CueTag, Parameters);
+	}));
 }
 
 void ADoEPlayerState::OnRep_TerritoryState()

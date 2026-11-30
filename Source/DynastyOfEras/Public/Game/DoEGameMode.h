@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/DoEGameState.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameplayTagContainer.h"
 #include "GAS/DoEActionHost.h"
@@ -8,7 +9,6 @@
 #include "Rules/DoEScoring.h"
 #include "DoEGameMode.generated.h"
 
-class ADoEGameState;
 class ADoEPlayerState;
 class UDoEEraDefinition;
 class UDoEScoringDefinition;
@@ -90,10 +90,10 @@ public:
 private:
 	ADoEGameState* GetDoEGameState() const;
 
-	/** Rolls every Player's Action Dice for a new Round and starts its first turn. */
-	void StartRound();
-	/** Gives State.Turn.Active to the active Player only and publishes the turn. */
-	void StartTurn();
+	/** Rolls every Player's Action Dice for a new Round and starts its first turn. bNewMarket: the Round opens an Era. */
+	void StartRound(bool bNewMarket = false);
+	/** Gives State.Turn.Active to the active Player only and publishes the turn (with the Market when bNewMarket). */
+	void StartTurn(bool bNewMarket = false);
 
 	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
@@ -110,8 +110,10 @@ private:
 	bool bHandlingTimeout = false;
 
 	/** Publishes the turn and restarts the action timer for it (or clears the timer once the game is over). */
-	void PublishProgress();
+	void PublishProgress(bool bWithMarket = false);
+	/** Publishes the Market alone, after an Acquire. */
 	void PublishMarket();
+	TArray<FDoEMarketSector> MakeMarket() const;
 
 	FTimerHandle TurnTimer;
 

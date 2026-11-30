@@ -12,6 +12,7 @@
 class UAbilitySystemComponent;
 class UDoEActionAbility;
 class UDoEAttributeSet;
+struct FGameplayCueParameters;
 
 /**
  * Why the server action entry point did not carry out an action. After the entry point's own reasons come
@@ -187,6 +188,13 @@ public:
 	 * instead of destroying it, so the Player can reconnect into it. Server only.
 	 */
 	void SetKeptOnDisconnect(bool bKeep) { bKeptOnDisconnect = bKeep; }
+
+	/**
+	 * Executes a presentation GameplayCue about a change to this Player's Territory (such as a Build) once the
+	 * change has gone out to clients: publishes the Territory and Holding Area now and executes the cue on the next
+	 * server frame, so a client's cue Notify already finds the new state in GetTerritory. Server only.
+	 */
+	void ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGameplayCueParameters& Parameters);
 
 	/** Republishes the Territory and Holding Area for replication after a server-side change. Server only. */
 	void PublishTerritoryAndHoldingArea();

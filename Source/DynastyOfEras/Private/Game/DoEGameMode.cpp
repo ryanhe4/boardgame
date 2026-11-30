@@ -10,6 +10,7 @@
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameScoring.h"
 #include "GAS/DoEGameplayTags.h"
 
@@ -110,8 +111,7 @@ bool ADoEGameMode::StartDynastyGame()
 		PlayOrder.Add(Players[Index]);
 	}
 	DoEGameState->SetPlayOrder(PlayOrder);
-	PublishMarket();
-	StartRound();
+	StartRound(true);
 	return true;
 }
 
@@ -152,24 +152,24 @@ bool ADoEGameMode::RestoreDisconnectedPlayer(APlayerController* Controller)
 	return true;
 }
 
-void ADoEGameMode::StartRound()
+void ADoEGameMode::StartRound(bool bNewMarket)
 {
 	const TArray<FActionDiceRoll> Rolls = Flow->RollActionDice();
 	for (int32 Index = 0; Index < Rolls.Num(); ++Index)
 	{
 		Players[Index]->ApplyActionDiceRoll(Rolls[Index]);
 	}
-	StartTurn();
+	StartTurn(bNewMarket);
 }
 
-void ADoEGameMode::StartTurn()
+void ADoEGameMode::StartTurn(bool bNewMarket)
 {
 	const int32 Active = Flow->GetActivePlayer();
 	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
 		Players[Index]->SetTurnActive(Index == Active);
 	}
-	PublishProgress();
+	PublishProgress(bNewMarket);
 }
 
 void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
@@ -203,10 +203,10 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		StartRound();
 		break;
 	case ETurnEnd::NextEra:
+		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories.
 		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
-		// Publish the new Era before its Market, so clients never see a Market under the wrong Era.
-		StartRound();
-		PublishMarket();
+		// The new Era and its Market are published together, so no listener sees one without the other.
+		StartRound(true);
 		break;
 	case ETurnEnd::GameOver:
 		EndGame();
@@ -227,8 +227,7 @@ void ADoEGameMode::EndGame()
 	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));
-	PublishMarket();
-	PublishProgress();
+	PublishProgress(true);
 }
 
 void ADoEGameMode::HandleTurnTimeout()
@@ -250,9 +249,15 @@ void ADoEGameMode::HandleTurnTimeout()
 	const TOptional<int32> TimeoutDie = Flow->GetTimeoutDie(Player->GetUsedActionDice());
 	if (!TimeoutDie.IsSet())
 	{
-		// Only an inconsistent Used state gets here; give the turn its full time again rather than stall the game.
-		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out with no Action Die to spend for this Lap"), *Player->GetPlayerName());
-		PublishProgress();
+		// Only Used Action Dice that no sequence of actions leaves behind get here. Set them to what the end of this
+		// Lap's turn spends (Lap N: dice 1 to N), so the turn still ends and the game goes on.
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out with unexpected Used Action Dice in Lap %d; ending the turn anyway"),
+			*Player->GetPlayerName(), Flow->GetLap());
+		for (int32 Die = 1; Die <= ActionDicePerPlayer; ++Die)
+		{
+			Player->SetStateTag(UDoEAttributeSet::FindActionDie(Die)->UsedTag, Die <= Flow->GetLap());
+		}
+		TryEndTurn(*Player);
 		return;
 	}
 	FDoEActionTargetData Grow;
@@ -267,7 +272,7 @@ void ADoEGameMode::HandleTurnTimeout()
 	}
 }
 
-void ADoEGameMode::PublishProgress()
+void ADoEGameMode::PublishProgress(bool bWithMarket)
 {
 	ADoEGameState* DoEGameState = GetDoEGameState();
 	FDoEGameProgress Progress;
@@ -288,17 +293,30 @@ void ADoEGameMode::PublishProgress()
 	{
 		Timers.ClearTimer(TurnTimer);
 	}
-	DoEGameState->SetProgress(Progress);
+	if (bWithMarket)
+	{
+		const TArray<FDoEMarketSector> Market = MakeMarket();
+		DoEGameState->SetProgress(Progress, &Market);
+	}
+	else
+	{
+		DoEGameState->SetProgress(Progress);
+	}
 }
 
 void ADoEGameMode::PublishMarket()
+{
+	GetDoEGameState()->SetMarket(MakeMarket());
+}
+
+TArray<FDoEMarketSector> ADoEGameMode::MakeMarket() const
 {
 	TArray<FDoEMarketSector> Market;
 	for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
 	{
 		Market.Add(FDoEMarketSector{ TArray<FName>(Flow->GetMarketSector(Sector)) });
 	}
-	GetDoEGameState()->SetMarket(Market);
+	return Market;
 }
 
 TConstArrayView<FName> ADoEGameMode::GetMarketSector(int32 Sector) const
