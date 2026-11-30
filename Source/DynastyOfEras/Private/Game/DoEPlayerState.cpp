@@ -125,7 +125,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	}
 	else if (NumActivated > 0)
 	{
-		PublishBoard();
+		PublishTerritoryAndHoldingArea();
 		OnActionActivated.Broadcast(*this, EventTag);
 	}
 	else
@@ -152,6 +152,17 @@ bool ADoEPlayerState::MarkActionDieUsed(int32 DieIndex)
 	}
 	SetStateTag(Die->UsedTag, true);
 	return true;
+}
+
+DoE::Rules::FUsedActionDice ADoEPlayerState::GetUsedActionDice() const
+{
+	return DoE::Rules::FUsedActionDice(AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_ActionDie_1_Used),
+		AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_ActionDie_2_Used));
+}
+
+bool ADoEPlayerState::IsGoldenAgePending() const
+{
+	return AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending);
 }
 
 void ADoEPlayerState::ClearActionDiceUsed()
@@ -183,11 +194,11 @@ bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
 		return false;
 	}
 	Territory = MoveTemp(Created);
-	PublishBoard();
+	PublishTerritoryAndHoldingArea();
 	return true;
 }
 
-void ADoEPlayerState::PublishBoard()
+void ADoEPlayerState::PublishTerritoryAndHoldingArea()
 {
 	if (!HasAuthority())
 	{

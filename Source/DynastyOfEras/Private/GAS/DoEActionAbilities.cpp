@@ -139,10 +139,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
 	DoE::GAS::ApplyStockChange(Asc, BuildGain);
 	Asc.ExecuteGameplayCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
-	for (const FHex& City : CompletedCities)
+	for (const FHex& Settlement : CompletedCities)
 	{
 		Asc.ExecuteGameplayCue(DoE::Tags::GameplayCue_City_Completed,
-			DoE::GAS::MakeHexCueParameters(City, Host.FindTileDefinition(Territory.GetTile(City)->TileId)));
+			DoE::GAS::MakeHexCueParameters(Settlement, Host.FindTileDefinition(Territory.GetTile(Settlement)->TileId)));
 	}
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{

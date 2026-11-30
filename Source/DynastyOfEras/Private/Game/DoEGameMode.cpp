@@ -27,6 +27,28 @@ ADoEGameState* ADoEGameMode::GetDoEGameState() const
 	return GetGameState<ADoEGameState>();
 }
 
+TArray<ADoEPlayerState*> ADoEGameMode::FindJoinedPlayers() const
+{
+	TArray<ADoEPlayerState*> Joined;
+	if (const ADoEGameState* DoEGameState = GetDoEGameState())
+	{
+		for (APlayerState* Player : DoEGameState->PlayerArray)
+		{
+			ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
+			if (DoEPlayer && !DoEPlayer->IsSpectator() && !DoEPlayer->IsInactive())
+			{
+				Joined.Add(DoEPlayer);
+			}
+		}
+	}
+	return Joined;
+}
+
+bool ADoEGameMode::IsGameInProgress() const
+{
+	return Flow.IsSet() && !Flow->IsGameOver();
+}
+
 bool ADoEGameMode::StartDynastyGame()
 {
 	ADoEGameState* DoEGameState = GetDoEGameState();
@@ -35,15 +57,7 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
-	TArray<ADoEPlayerState*> Joined;
-	for (APlayerState* Player : DoEGameState->PlayerArray)
-	{
-		ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
-		if (DoEPlayer && !DoEPlayer->IsSpectator() && !DoEPlayer->IsInactive())
-		{
-			Joined.Add(DoEPlayer);
-		}
-	}
+	const TArray<ADoEPlayerState*> Joined = FindJoinedPlayers();
 
 	TArray<FEraSpec> EraSpecs;
 	TMap<FName, TObjectPtr<UDoETileDefinition>> Tiles;
@@ -107,8 +121,7 @@ void ADoEGameMode::PostLogin(APlayerController* NewPlayer)
 	RestoreDisconnectedPlayer(NewPlayer);
 	Super::PostLogin(NewPlayer);
 
-	ADoEGameState* DoEGameState = GetDoEGameState();
-	if (!Flow.IsSet() && AutoStartPlayerCount > 0 && DoEGameState && DoEGameState->PlayerArray.Num() >= AutoStartPlayerCount)
+	if (!Flow.IsSet() && AutoStartPlayerCount > 0 && FindJoinedPlayers().Num() >= AutoStartPlayerCount)
 	{
 		StartDynastyGame();
 	}
@@ -117,7 +130,7 @@ void ADoEGameMode::PostLogin(APlayerController* NewPlayer)
 bool ADoEGameMode::RestoreDisconnectedPlayer(APlayerController* Controller)
 {
 	APlayerState* FreshState = Controller ? Controller->PlayerState.Get() : nullptr;
-	if (!Flow.IsSet() || Flow->IsGameOver() || FreshState == nullptr || !FreshState->GetUniqueId().IsValid())
+	if (!IsGameInProgress() || FreshState == nullptr || !FreshState->GetUniqueId().IsValid())
 	{
 		return false;
 	}
@@ -161,10 +174,9 @@ void ADoEGameMode::StartTurn()
 
 void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
 {
-	if (!TryEndTurn(Player) && Flow.IsSet() && !Flow->IsGameOver() && Players.IsValidIndex(Flow->GetActivePlayer())
-		&& Players[Flow->GetActivePlayer()] == &Player)
+	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
-		// An action that spends no Action Die (a Golden Age claim or bonus action) keeps the turn and restarts its timer.
+		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer.
 		PublishProgress();
 	}
 }
@@ -176,7 +188,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	{
 		return false;
 	}
-	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, GetUsedDice(Player));
+	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
 	if (!TurnEnd.IsSet())
 	{
 		return false;
@@ -192,8 +204,9 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		break;
 	case ETurnEnd::NextEra:
 		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
-		PublishMarket();
+		// Publish the new Era before its Market, so clients never see a Market under the wrong Era.
 		StartRound();
+		PublishMarket();
 		break;
 	case ETurnEnd::GameOver:
 		EndGame();
@@ -220,21 +233,26 @@ void ADoEGameMode::EndGame()
 
 void ADoEGameMode::HandleTurnTimeout()
 {
-	if (!Flow.IsSet() || Flow->IsGameOver())
+	if (!IsGameInProgress())
 	{
 		return;
 	}
 	ADoEPlayerState* Player = Players[Flow->GetActivePlayer()];
-	if (Player->GetAbilitySystemComponent()->HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending))
+	if (Player->IsGoldenAgePending())
 	{
 		FDoEActionTargetData Claim;
 		Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+		// The claim keeps the turn, but the default action below ends it: no new turn timer in between.
+		TGuardValue<bool> InTimeout(bHandlingTimeout, true);
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_ClaimGoldenAge, Claim.MakeHandle());
 	}
 
-	const TOptional<int32> TimeoutDie = Flow->GetTimeoutDie(GetUsedDice(*Player));
+	const TOptional<int32> TimeoutDie = Flow->GetTimeoutDie(Player->GetUsedActionDice());
 	if (!TimeoutDie.IsSet())
 	{
+		// Only an inconsistent Used state gets here; give the turn its full time again rather than stall the game.
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out with no Action Die to spend for this Lap"), *Player->GetPlayerName());
+		PublishProgress();
 		return;
 	}
 	FDoEActionTargetData Grow;
@@ -247,12 +265,6 @@ void ADoEGameMode::HandleTurnTimeout()
 		Player->MarkActionDieUsed(TimeoutDie.GetValue());
 		TryEndTurn(*Player);
 	}
-}
-
-FUsedActionDice ADoEGameMode::GetUsedDice(const ADoEPlayerState& Player)
-{
-	const UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
-	return FUsedActionDice(Asc.HasMatchingGameplayTag(DoE::Tags::State_ActionDie_1_Used), Asc.HasMatchingGameplayTag(DoE::Tags::State_ActionDie_2_Used));
 }
 
 void ADoEGameMode::PublishProgress()

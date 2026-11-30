@@ -8,7 +8,7 @@
 using namespace DoE::Rules;
 using DoE::Test::FDoEGameTestWorld;
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryStateRoundTripTest, "DynastyOfEras.Game.ReplicatedBoard.TerritoryStateRoundTrips",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryStateRoundTripTest, "DynastyOfEras.Game.ReplicatedTerritory.TerritoryStateRoundTrips",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
@@ -61,10 +61,10 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReplicatedBoardSyncTest, "DynastyOfEras.Game.ReplicatedBoard.ActionsUpdateReplicatedBoard",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReplicatedTerritorySyncTest, "DynastyOfEras.Game.ReplicatedTerritory.ActionsUpdateReplicatedTerritory",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEReplicatedBoardSyncTest::RunTest(const FString& Parameters)
+bool FDoEReplicatedTerritorySyncTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();

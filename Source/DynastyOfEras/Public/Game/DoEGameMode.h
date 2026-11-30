@@ -102,7 +102,12 @@ private:
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
 
-	static DoE::Rules::FUsedActionDice GetUsedDice(const ADoEPlayerState& Player);
+	/** The Players present to start a game with: active and not spectating. */
+	TArray<ADoEPlayerState*> FindJoinedPlayers() const;
+	bool IsGameInProgress() const;
+
+	/** Set while HandleTurnTimeout takes the default action, so its Golden Age claim does not restart the turn. */
+	bool bHandlingTimeout = false;
 
 	/** Publishes the turn and restarts the action timer for it (or clears the timer once the game is over). */
 	void PublishProgress();

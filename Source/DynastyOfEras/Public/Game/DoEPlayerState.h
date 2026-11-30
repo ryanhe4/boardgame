@@ -79,7 +79,7 @@ struct FDoEActionResult
 	bool IsActivated() const { return Rejection == EDoEActionRejection::None; }
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerBoardChanged, ADoEPlayerState*, Player);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
 
 /** Fired on the server after an action Ability carried out an action: the acting Player and the action's event tag. */
 DECLARE_MULTICAST_DELEGATE_TwoParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/);
@@ -135,6 +135,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Turn")
 	bool MarkActionDieUsed(int32 DieIndex);
 
+	/** Which Action Dice have paid for an action this Round, from the State.ActionDie.N.Used tags. */
+	DoE::Rules::FUsedActionDice GetUsedActionDice() const;
+
+	/** Whether this Player rolled a Golden Age and has not claimed it yet (State.GoldenAge.Pending). */
+	bool IsGoldenAgePending() const;
+
 	/** Frees both Action Dice for a new turn. Server only; the change replicates to every client. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Turn")
 	void ClearActionDiceUsed();
@@ -183,15 +189,15 @@ public:
 	void SetKeptOnDisconnect(bool bKeep) { bKeptOnDisconnect = bKeep; }
 
 	/** Republishes the Territory and Holding Area for replication after a server-side change. Server only. */
-	void PublishBoard();
+	void PublishTerritoryAndHoldingArea();
 
 	/** The Territory changed: fires on the server when published and on clients when it arrives. */
 	UPROPERTY(BlueprintAssignable, Category = "Territory")
-	FDoEOnPlayerBoardChanged OnTerritoryChanged;
+	FDoEOnPlayerHoldingsChanged OnTerritoryChanged;
 
 	/** The Holding Area changed: fires on the server when published and on clients when it arrives. */
 	UPROPERTY(BlueprintAssignable, Category = "Territory")
-	FDoEOnPlayerBoardChanged OnHoldingAreaChanged;
+	FDoEOnPlayerHoldingsChanged OnHoldingAreaChanged;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
