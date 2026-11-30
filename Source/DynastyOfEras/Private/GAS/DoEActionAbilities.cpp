@@ -120,10 +120,16 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const FHex Hex = Data.GetTargetHex().GetValue();
 	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
+	// A tile Built on an Upgrade mark is placed upgraded (FTerritory::PlaceTile).
 	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
 
-	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	IDoEActionHost& Host = *Player.GetActionHost();
+	if (Tile.Spec->UpgradeMarks > 0)
+	{
+		PlaceUpgradeMarks(Territory, Hex, Tile.Spec->UpgradeMarks, Host.GetTileSpecs(), Host.GetGameRandom());
+	}
+
+	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	const FScoringRules& Rules = Host.GetScoringRules();
 	FPlayerStock Gained;
 	Gained.Resources = Tile.Spec->BuildEffect;

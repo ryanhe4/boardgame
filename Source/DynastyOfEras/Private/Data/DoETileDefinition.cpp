@@ -33,6 +33,14 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
+	{
+		if (UpgradeMarks < 1 || UpgradeMarks > 2)
+		{
+			return {};
+		}
+		Spec.UpgradeMarks = UpgradeMarks;
+	}
 	Spec.Culture = Culture;
 	Spec.Science = Science;
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)

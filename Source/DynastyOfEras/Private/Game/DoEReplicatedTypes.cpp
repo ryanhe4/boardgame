@@ -27,6 +27,10 @@ FDoETerritoryState FDoETerritoryState::FromRules(const FTerritory& Territory)
 		Tile.bCapital = Placed.Value.bCapital;
 		Tile.bUpgraded = Placed.Value.bUpgraded;
 	}
+	for (const FHex& Mark : Territory.GetUpgradeMarks())
+	{
+		State.UpgradeMarks.Add(FIntPoint(Mark.Q, Mark.R));
+	}
 	State.LeaderQ = Territory.GetLeaderHex().Q;
 	State.LeaderR = Territory.GetLeaderHex().R;
 	return State;
@@ -52,6 +56,14 @@ TOptional<FTerritory> FDoETerritoryState::ToRules() const
 			return {};
 		}
 		if (Tile.bUpgraded && !Territory->UpgradeTile(FHex(Tile.Q, Tile.R)))
+		{
+			return {};
+		}
+	}
+	// After the tiles: a tile's own bUpgraded already says whether it was Built on a mark.
+	for (const FIntPoint& Mark : UpgradeMarks)
+	{
+		if (!Territory->MarkUpgrade(FHex(Mark.X, Mark.Y)))
 		{
 			return {};
 		}

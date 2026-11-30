@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 #include "Rules/DoEActionDie.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
@@ -262,4 +263,18 @@ namespace DoE::Rules
 
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile);
+
+	/**
+	 * The hexes a Wonder Built on WonderHex may give an Upgrade mark (ADR-0006): its neighbors that lie on the Territory,
+	 * are empty, and have a Terrain that some tile in Tiles (the game's tile types) allows. A Great Person, never Built,
+	 * does not count. Neither the Market nor the Settlement distance is checked.
+	 */
+	DYNASTYOFERAS_API TArray<FHex> FindUpgradeMarkCandidates(const FTerritory& Territory, const FHex& WonderHex, TConstArrayView<FTileSpec> Tiles);
+
+	/**
+	 * Marks NumMarks of the FindUpgradeMarkCandidates hexes, drawn with Random (from the game's seed), or every
+	 * candidate if there are fewer. Returns the hexes marked.
+	 */
+	DYNASTYOFERAS_API TArray<FHex> PlaceUpgradeMarks(FTerritory& Territory, const FHex& WonderHex, int32 NumMarks,
+		TConstArrayView<FTileSpec> Tiles, FRandomStream& Random);
 }
