@@ -107,6 +107,30 @@ bool FDoETerritoryPlaceTileTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryUpgradeTileTest, "DynastyOfEras.Rules.Territory.UpgradeTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryUpgradeTileTest::RunTest(const FString& Parameters)
+{
+	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
+	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Library"), ETileCategory::Building, 2));
+
+	TestFalse(TEXT("A newly placed tile is not upgraded"), Territory.GetTile(FHex(1, 0))->bUpgraded);
+	TestTrue(TEXT("A placed tile can be upgraded"), Territory.UpgradeTile(FHex(1, 0)));
+
+	const FPlacedTile& Farm = *Territory.GetTile(FHex(1, 0));
+	TestTrue(TEXT("The tile is upgraded"), Farm.bUpgraded);
+	TestEqual(TEXT("Its Tile Value stays"), Farm.TileValue.Get(0), 3);
+	TestEqual(TEXT("Its category stays"), Farm.Category, ETileCategory::Development);
+	TestFalse(TEXT("The other tile is untouched"), Territory.GetTile(FHex(-1, 0))->bUpgraded);
+
+	TestFalse(TEXT("Upgrading an upgraded tile changes nothing"), Territory.UpgradeTile(FHex(1, 0)));
+	TestFalse(TEXT("An empty hex cannot be upgraded"), Territory.UpgradeTile(FHex(2, 0)));
+	TestFalse(TEXT("An off-map hex cannot be upgraded"), Territory.UpgradeTile(FHex(4, 0)));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryCityRingTest, "DynastyOfEras.Rules.Territory.CityRing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

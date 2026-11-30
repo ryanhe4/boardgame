@@ -25,7 +25,7 @@ enum class EDoEGoldenAgeChoice : uint8
 /**
  * The arguments of one action request (ADR-0004): which Action Die pays for it and how it is
  * adjusted first (or that a Free Action with a chosen value pays instead), and optionally a Market Sector and tile, a Holding Area slot, a target hex,
- * the goods to Trade, a Golden Age choice and a Great Person. Each action reads only the fields it needs. It travels from the
+ * the goods to Trade and a Golden Age choice. Each action reads only the fields it needs. It travels from the
  * client in the PlayerController Server RPC and reaches the action Ability in the
  * gameplay event's TargetData, so it serializes itself for the network.
  *
@@ -92,10 +92,6 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	/** How a Golden Age claim takes the Golden Age. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	EDoEGoldenAgeChoice GoldenAgeChoice = EDoEGoldenAgeChoice::None;
-
-	/** The tile id of the Great Person an Inspire spends, or None. Inspire's target tile is the target hex. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
-	FName GreatPerson;
 
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }

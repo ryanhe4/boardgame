@@ -71,24 +71,6 @@ protected:
 };
 
 /**
- * Inspire: spends one of the Player's GreatPerson to Upgrade the Development or Building on the target hex
- * (DoE::Rules::CheckInspire). Spends an Action Die but ignores its value, so a die adjustment is rejected.
- */
-UCLASS()
-class DYNASTYOFERAS_API UDoEInspireAbility : public UDoEActionAbility
-{
-	GENERATED_BODY()
-
-public:
-	UDoEInspireAbility();
-
-protected:
-	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
-		DoE::Rules::FPlayerStock& InOutCost) const override;
-	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
-};
-
-/**
  * Takes a pending Golden Age (State.GoldenAge.Pending) as Gold or as a bonus action (State.GoldenAge.BonusAction),
  * per GoldenAgeChoice. Spends no Action Die; activates only while a Golden Age is pending.
  */

@@ -137,7 +137,7 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 	OutCost = FPlayerStock();
 	if (Data.bFreeAction)
 	{
-		if (!bSpendsActionDie || !bAllowedAsFreeAction)
+		if (!bSpendsActionDie)
 		{
 			return ToActionRejection(EActionRejection::NotAFreeAction);
 		}

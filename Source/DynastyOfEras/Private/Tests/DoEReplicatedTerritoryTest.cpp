@@ -28,6 +28,7 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 	FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 	Territory.PlaceTile(FHex(0, 3), FPlacedTile(TEXT("Village"), ETileCategory::Settlement, 6));
+	Territory.UpgradeTile(FHex(1, 0));
 	Territory.MoveLeader(FHex(1, 0));
 
 	const FDoETerritoryState State = FDoETerritoryState::FromRules(Territory);
@@ -50,10 +51,12 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Farm category"), Farm->Category == ETileCategory::Development);
 		TestTrue(TEXT("Farm Tile Value"), Farm->TileValue == TOptional<int32>(3));
 		TestFalse(TEXT("The Farm is not a Capital"), Farm->bCapital);
+		TestTrue(TEXT("The Farm keeps its Upgrade"), Farm->bUpgraded);
 	}
 	const FPlacedTile* Village = Rebuilt->GetTile(FHex(0, 3));
 	TestTrue(TEXT("The Village is a Settlement with its Tile Value"),
 		Village && Village->Category == ETileCategory::Settlement && Village->TileValue == TOptional<int32>(6));
+	TestTrue(TEXT("The Village is not upgraded"), Village && !Village->bUpgraded);
 	TestTrue(TEXT("The Leader stands on the Farm"), Rebuilt->GetLeaderHex() == FHex(1, 0));
 	TestEqual(TEXT("No other tile appears"), Rebuilt->GetTiles().Num(), 3);
 

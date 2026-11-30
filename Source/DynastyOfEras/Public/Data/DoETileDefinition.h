@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if a Great Person's UpgradableCategories names something other than Development or Building, or repeats one. */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 	/** The Tile.Category.* tag matching Category. */
@@ -75,13 +75,6 @@ public:
 	/** What the tile applies to its Player while placed, if anything, such as a Wonder's end-game Victory Points (ADR-0005). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEPassive Passive;
-
-	/**
-	 * For a Great Person: the categories of placed tiles its Inspire may Upgrade, Development and/or Building, each
-	 * listed once. Ignored for other tiles.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
-	TArray<EDoETileCategory> UpgradableCategories;
 
 	/** Trait tags (Tile.Trait.*) that rules and effects can query. Category has its own tag; see GetCategoryTag. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))

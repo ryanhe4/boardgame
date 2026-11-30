@@ -13,7 +13,7 @@ using DoE::Test::FDoEActionTestWorld;
 namespace
 {
 	/** Every field set: die 2 adjusted down two (one step paid with Gold) as a Golden Age bonus action, Market Sector 6
-	 * and its tile, Holding Area slot 3, a hex with negative coordinates, a Trade for Victory Points, a Golden Age choice, a Great Person and a Free Action valued 5. */
+	 * and its tile, Holding Area slot 3, a hex with negative coordinates, a Trade for Victory Points, a Golden Age choice and a Free Action valued 5. */
 	FDoEActionTargetData MakeFullTargetData()
 	{
 		FDoEActionTargetData Data;
@@ -30,7 +30,6 @@ namespace
 		Data.TradeLuxuries = 3;
 		Data.TradeFor = EDoETradeFor::VictoryPoints;
 		Data.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
-		Data.GreatPerson = TEXT("Scientist");
 		Data.bFreeAction = true;
 		Data.FreeActionValue = 5;
 		return Data;
@@ -69,7 +68,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": Trade Luxuries"), Data->TradeLuxuries, uint8(3));
 		Test.TestTrue(Where + TEXT(": Trade for Victory Points"), Data->TradeFor == EDoETradeFor::VictoryPoints);
 		Test.TestTrue(Where + TEXT(": Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::BonusAction);
-		Test.TestEqual(Where + TEXT(": Great Person"), Data->GreatPerson, FName(TEXT("Scientist")));
 		Test.TestTrue(Where + TEXT(": is a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
 	}
@@ -91,7 +89,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": no Trade goods"), Data->TradeFood + Data->TradeMaterials + Data->TradeLuxuries, 0);
 		Test.TestTrue(Where + TEXT(": Trade for Gold by default"), Data->TradeFor == EDoETradeFor::Gold);
 		Test.TestTrue(Where + TEXT(": no Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::None);
-		Test.TestTrue(Where + TEXT(": no Great Person"), Data->GreatPerson.IsNone());
 		Test.TestFalse(Where + TEXT(": not a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
 	}

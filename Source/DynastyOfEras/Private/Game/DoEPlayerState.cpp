@@ -23,7 +23,7 @@ ADoEPlayerState::ADoEPlayerState()
 	AttributeSet = CreateDefaultSubobject<UDoEAttributeSet>(TEXT("AttributeSet"));
 
 	ActionAbilities = { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass(),
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(),
 		UDoEDeclineFreeActionAbility::StaticClass() };
 
 	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
@@ -295,11 +295,6 @@ EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
 	case EActionRejection::NothingToTrade: return EDoEActionRejection::NothingToTrade;
 	case EActionRejection::TradeExceedsActionDie: return EDoEActionRejection::TradeExceedsActionDie;
 	case EActionRejection::InvalidDieAdjustment: return EDoEActionRejection::InvalidDieAdjustment;
-	case EActionRejection::NoGreatPerson: return EDoEActionRejection::NoGreatPerson;
-	case EActionRejection::NoTileOnHex: return EDoEActionRejection::NoTileOnHex;
-	case EActionRejection::TileNotUpgradable: return EDoEActionRejection::TileNotUpgradable;
-	case EActionRejection::UpgradeCategoryMismatch: return EDoEActionRejection::UpgradeCategoryMismatch;
-	case EActionRejection::AlreadyUpgraded: return EDoEActionRejection::AlreadyUpgraded;
 	case EActionRejection::NoFreeAction: return EDoEActionRejection::NoFreeAction;
 	case EActionRejection::InvalidFreeActionValue: return EDoEActionRejection::InvalidFreeActionValue;
 	case EActionRejection::FreeActionAdjusted: return EDoEActionRejection::FreeActionAdjusted;

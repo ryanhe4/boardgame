@@ -67,17 +67,11 @@ protected:
 	/** Carries out a request CheckAction allowed, after its cost is paid and its Action Die spent. */
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) {}
 
-	/** Whether the action is paid for by an Action Die. True for the four actions. */
+	/** Whether the action is paid for by an Action Die. True for the four actions, which a Free Action can pay for instead. */
 	bool bSpendsActionDie = true;
 
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;
-
-	/**
-	 * Whether a Free Action can pay for the action instead of an Action Die. True for Acquire, Build, Trade and Grow;
-	 * an action that spends no Action Die never can.
-	 */
-	bool bAllowedAsFreeAction = true;
 
 private:
 	/** Judges the whole request: die, adjustment, CheckAction and affordability. Sets the die value and total cost. */
