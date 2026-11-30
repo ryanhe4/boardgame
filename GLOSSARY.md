@@ -19,8 +19,12 @@ One of the two personal dice a **Player** rolls at the start of each **Round**. 
 _Avoid_: Dice (unqualified), worker
 
 **Round**:
-One of the three rounds of an **Era**. Every **Player** rolls both **Action Dice** at its start, then the Players take turns in play order, each spending one Action Die per **Lap**, for two Laps. The Player who starts every Round of an Era moves one place along the play order each Era.
+One of the three rounds of an **Era**. Every **Player** rolls both **Action Dice** at its start, then the Players take turns in the play order the **Play Order Track** sets, each spending one Action Die per **Lap**, for two Laps.
 _Avoid_: Turn (when meaning a Round), cycle
+
+**Play Order Track**:
+The track of a fixed number of places that sets the play order of each **Round**: Players on a place further ahead go first, and of Players on the same place, the one on top goes first. Players start stacked on the first place in a random order. A Player who advances moves one place ahead, on top of any Player already there, or to the top of the last place if already on it. A **Great Person** can instead keep a Player on top of their place until they leave it. Changes take effect from the next Round.
+_Avoid_: Turn order track, initiative track
 
 **Lap**:
 One pass through the play order within a **Round**, in which each **Player** takes one turn and spends one **Action Die**.
@@ -52,10 +56,6 @@ _Avoid_: Sell, ship, market (as a verb)
 An action that gains a fixed amount of **Population**, whatever the **Action Die** value.
 _Avoid_: Recruit, take workers
 
-**Inspire**:
-An action that spends one **Great Person** to give one placed tile an **Upgrade**, whatever the **Action Die** value.
-_Avoid_: Use Great Person, activate, recruit
-
 **Production**:
 The resources a placed **Development** gives its **Player** at the end of every **Era**. Other tiles produce nothing. Separate from the tile's **Build Effect**.
 _Avoid_: Income, yield, harvest
@@ -65,7 +65,7 @@ What a tile gives its **Player** once, at the moment it is **Built**, such as a 
 _Avoid_: Build Gain, placement effect, on-build bonus
 
 **Passive**:
-A rule change or scoring condition that a placed tile applies to its **Player** from the moment it is placed on their **Territory**, such as an Action Die adjustment for one kind of action. A Passive that scores does so only at the end of the game. Several tiles of the same type apply their Passive only once.
+A rule change or scoring condition that a placed tile applies to its **Player** from the moment it is placed on their **Territory**, or that a **Great Person** applies while the Player keeps it, such as an Action Die adjustment for one kind of action. A Great Person's Passive is always an exception to a rule, such as **Acquiring** from a **Market Sector** next to the Action Die value; a tile's never is. A Passive that scores does so only at the end of the game. Several tiles of the same type apply their Passive only once.
 _Avoid_: Perk, ongoing effect, privilege, knowledge
 
 **Free Action**:
@@ -99,15 +99,19 @@ A tile that grants culture, science or commerce effects, such as a temple, libra
 _Avoid_: Structure, district
 
 **Wonder**:
-A powerful, expensive tile of which only one copy exists in the whole game. It has a strong **Passive**, such as extra **Victory Points** at the end of the game.
+A powerful, expensive tile of which only one copy exists in the whole game. It has a strong **Passive**, such as extra **Victory Points** at the end of the game, and, when **Built**, marks one or two empty hexes next to it on which a tile could be placed, picked at random, for an **Upgrade**.
 _Avoid_: Monument, landmark
 
 **Great Person**:
-A one-use tile a **Player** earns for each **City Completion**, rather than taking it from the **Market**. It is kept apart from the **Holding Area**, and is used by **Inspire**.
-_Avoid_: Hero, specialist, knowledge tile
+A tile a **Player** earns for each **City Completion**, drawn at random from those not yet earned, rather than taken from the **Market**; only one copy of each Great Person exists in the whole game, and once all are earned, City Completions give none. Each Great Person has either a **Passive** or a one-time effect, and either one is an exception to a rule. On earning it, the Player decides once and for all to spend it for a fixed amount of **Gold**, spend it for a fixed amount of **Population**, or else keep it in their **Pantheon** for its Passive if the Pantheon has room, or use its one-time effect at once. A Player who does not decide in time spends it for Gold.
+_Avoid_: Hero, specialist, knowledge tile, item, equipment
+
+**Pantheon**:
+The place beside a **Player**'s **Leader** for the **Great Persons** they keep, holding at most two. A Great Person never leaves it. It is separate from the **Holding Area**.
+_Avoid_: Item slot, inventory, equipment, court
 
 **Upgrade**:
-The one-step improvement a **Great Person** gives a placed **Development** or **Building**, strengthening that tile's lasting effects and scoring from then on; it never repeats the tile's **Build Effect**. A tile is either upgraded or not. Each Great Person can upgrade only certain categories.
+The one-step improvement a tile gets when it is **Built** on a hex a **Wonder** has marked, strengthening that tile's lasting effects and scoring from then on; it never repeats the tile's **Build Effect**. A tile is either upgraded or not. The marks are visible to every **Player**.
 _Avoid_: Level up, enhance, promote
 
 **Trait**:
