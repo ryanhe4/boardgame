@@ -18,13 +18,14 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	// Engine basic shapes as placeholders until art exists (#11). Blueprint children replace them.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	// Placeholders until art exists (#11). Blueprint children replace them. SM_HexTile is a hexagonal prism sized like
+	// the engine basic shapes (corners 50 from the pivot on +-X, 100 tall), generated from SourceArt/Board (#78).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HexTile(TEXT("/Game/Board/SM_HexTile.SM_HexTile"));
 
-	DefaultTerrainLook.Mesh = Cylinder.Object;
+	DefaultTerrainLook.Mesh = HexTile.Object;
 	DefaultTerrainLook.Material = DoE::Presentation::GetPlaceholderMaterial();
-	// The 100-unit cylinder, flattened and widened to fill a hex of HexSize 100 (173 units across the flats).
-	DefaultTerrainLook.Scale = FVector(1.7, 1.7, 0.1);
+	// Flattened, and widened to just under a hex of HexSize 100 (corners 100 from the center) so neighbors show a seam.
+	DefaultTerrainLook.Scale = FVector(1.92, 1.92, 0.1);
 
 	const TPair<EDoETerrain, FLinearColor> TerrainColors[] = {
 		{ EDoETerrain::Plains, FLinearColor(0.35f, 0.6f, 0.2f) },

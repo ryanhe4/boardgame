@@ -23,6 +23,8 @@ ADoEGameMode::ADoEGameMode()
 	PlayerControllerClass = ADoEPlayerController::StaticClass();
 	PlayerStateClass = ADoEPlayerState::StaticClass();
 	GameStateClass = ADoEGameState::StaticClass();
+	// Players need no pawn: each PlayerController views the board through its ADoEBoardView (#78).
+	DefaultPawnClass = nullptr;
 }
 
 ADoEGameState* ADoEGameMode::GetDoEGameState() const
