@@ -16,9 +16,12 @@ If the server does not connect, follow "When `unreal-mcp` does not connect" in `
 
 `ObjectTools`, in this order:
 
-1. `list_properties(instance)` to get the exact names. Required for UMG widgets and slots, whose names cannot be guessed.
-2. `set_properties(instance, values)`: `values` is a **JSON string**, not an object. Passing an object silently returns `false`.
-3. `get_properties(instance, [names])` to read the values back. The result is also a JSON string.
+1. `list_properties(instance)` to get the exact names.
+2. `get_properties(instance, [names])` to read the current values and their format. The result is a JSON string.
+3. `set_properties(instance, values)`: `values` is a **JSON string**, not an object. Passing an object silently returns `false`.
+4. `get_properties` again to confirm the write.
+
+For UMG widgets and slots, steps 1–3 are mandatory in that order (`UMGToolSet` says so): their property names differ per class and cannot be guessed.
 
 Value formats:
 
@@ -43,7 +46,7 @@ Make a Blueprint child of a C++ base class (ADR-0002):
 5. `BlueprintTools.compile_blueprint(blueprint)`. It returns `null` on success. On failure the tool call errors with `Compile Errors: [...]`. Pass `warnings_as_errors: true` to fail on warnings too.
 6. Read back from the CDO: `BlueprintTools.get_default_object(blueprint)` returns `.../BP_X.Default__BP_X_C`. Pass that to `ObjectTools.get_properties` and to `ActorTools.get_components`.
 
-Graph edits: `get_graph(blueprint, "EventGraph")`, `find_node_types(graph, filter, context_pins=[])`, `create_node`, `get_node_infos` (gives pin IDs), `connect_pins`. A node with no exec connection is skipped by the compiler, so it raises no errors. Rule logic stays in C++ (ADR-0002).
+Graph edits: `get_graph(blueprint, "EventGraph")`, `find_node_types(graph, filter, context_pins=[])`, `create_node`, `get_node_infos` (gives pin IDs), `connect_pins`. Wire a node's exec pin before compiling: the compiler skips nodes with no exec connection and reports nothing for them. To check that errors are reported, connect `ReceiveBeginPlay` (from `add_event`) to a `SetStaticMesh` node and leave its Target unconnected. `compile_blueprint` then fails with the compiler message. Rule logic stays in C++ (ADR-0002).
 
 ## DataAsset
 
@@ -73,8 +76,6 @@ Saved values survive an editor restart.
 3. `RunTestsByFilter(filterExpression="StartsWith:DynastyOfEras")`, or `RunTests(testNames=[...])`. Both block until done and return every test's state, errors and warnings. The full suite returns about 50k characters.
 4. `GetTestStatus({})` for pass and fail counts, `GetTestResults({})` for details of the last run.
 
-Use this instead of the headless `UnrealEditor-Cmd` command while the editor is open.
-
 ## Logs
 
 `EditorToolset.LogsToolset`:
@@ -88,8 +89,19 @@ Use this instead of the headless `UnrealEditor-Cmd` command while the editor is 
 
 ## Probe scenario
 
-The editor module has probe classes for re-checking the toolsets: `ADoEMcpProbeActor` and `UDoEMcpProbeAsset` (`/Script/DynastyOfErasEditor.*`). The asset has one int, enum, array, struct and soft reference property. They never ship. Make assets from them under `/Game/McpProbe`, run the steps above, and delete the folder afterwards.
+The editor module has probe classes for re-checking the toolsets: `ADoEMcpProbeActor` and `UDoEMcpProbeAsset` (`/Script/DynastyOfErasEditor.*`). The asset has one int, enum, array, struct and soft reference property. They never ship. Work under `/Game/McpProbe`. The check passes when all of these hold:
+
+1. **Blueprint:** `get_parent` returns `/Script/DynastyOfErasEditor.DoEMcpProbeActor`. After compiling, the CDO reads back the `ProbeValue` and `ProbeKind` you set, and `get_components` lists the component you added.
+2. **DataAsset:** after `save_assets` and an editor restart, every row of the value table above reads back as listed.
+3. **Strings:** a Korean `set_entry` reads back unchanged from `get_entry`.
+4. **Tests:** `RunTestsByFilter("StartsWith:DynastyOfEras")` reports `"failed": 0`.
+5. **Logs:** `GetLogEntries(category="LogDynastyOfEras")` returns entries.
+6. **Cleanup:** `AssetTools.delete("/Game/McpProbe")` returns `true`, and `Content/McpProbe` is gone from disk.
+
+## Not yet verified
+
+`UMGToolSet`, `SceneTools` (placing actors in a level) and `ProgrammaticToolset` were not part of #19's scenarios. Check them with `describe_toolset` before first use, and add a section here once a call order works.
 
 ## Project toolset
 
-None yet. Every step in #19's scenarios worked with the built-in toolsets (#23). Add a project toolset (`UFUNCTION(meta=(AICallable))` in `DynastyOfErasEditor`) only for a step the built-in tools, including `ProgrammaticToolset`, cannot do. Record that step in ADR-0003.
+Whether a project toolset exists, and why, is recorded in ADR-0003.
