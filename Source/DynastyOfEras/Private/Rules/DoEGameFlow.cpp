@@ -59,8 +59,13 @@ namespace DoE::Rules
 		{
 			return BonusLapOrder[BonusTurnIndex];
 		}
+		return PlayerAtTurn(TurnIndex);
+	}
+
+	int32 FGameFlow::PlayerAtTurn(int32 Turn) const
+	{
 		// The start Player moves one place along the play order each Era.
-		return PlayOrder[(EraIndex + TurnIndex) % NumPlayers()];
+		return PlayOrder[(EraIndex + Turn) % NumPlayers()];
 	}
 
 	bool FGameFlow::JoinBonusLap(int32 Player)
@@ -140,7 +145,7 @@ namespace DoE::Rules
 			// The Bonus Lap follows the Round's turn order, which starts with the Era's start Player.
 			for (int32 Turn = 0; Turn < NumPlayers(); ++Turn)
 			{
-				const int32 Next = PlayOrder[(EraIndex + Turn) % NumPlayers()];
+				const int32 Next = PlayerAtTurn(Turn);
 				if (BonusLapPlayers.Contains(Next))
 				{
 					BonusLapOrder.Add(Next);
@@ -196,13 +201,17 @@ namespace DoE::Rules
 
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
 	{
+		if (bGameOver)
+		{
+			return {};
+		}
 		if (IsBonusLapTurn())
 		{
 			// Only Action Die 1, the new die, is left to spend.
 			return UsedDice.IsUsed(1) || !UsedDice.IsUsed(2) ? TOptional<int32>() : TOptional<int32>(1);
 		}
 		// Mid-turn in Lap N, the Player has spent the N - 1 Action Dice of their earlier turns this Round.
-		if (bGameOver || UsedDice.NumUsed() != GetLap() - 1)
+		if (UsedDice.NumUsed() != GetLap() - 1)
 		{
 			return {};
 		}

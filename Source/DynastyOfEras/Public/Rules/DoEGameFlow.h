@@ -123,6 +123,8 @@ namespace DoE::Rules
 
 		static int32 TilesPerSector(int32 NumPlayers) { return NumPlayers + 1; }
 
+		/** The Player taking turn Turn of a regular Lap this Round, counting from 0 within each Lap or across both. */
+		int32 PlayerAtTurn(int32 Turn) const;
 		/** Ends the Round, the Era or the game once the Round's last turn (regular or Bonus Lap) is over. */
 		ETurnEnd EndRound();
 		void DealMarket();
