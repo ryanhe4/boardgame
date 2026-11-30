@@ -97,6 +97,10 @@ The project's `L_Board` holds only lighting and floor. The board itself is spawn
 
 A machine's own `Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini` overrides the committed PIE settings (for example `PlayNumberOfClients=4` left over from #11). Read `/Script/UnrealEd.Default__LevelEditorPlaySettings` before `StartPIE`.
 
+## Meshes
+
+`StaticMeshTools.import_file(folder_path, asset_name, source_file)` imports an OBJ as a StaticMesh. It keeps the file's axes as they are, so write the OBJ in Unreal axes (Z up). Check the result with `get_bounds(mesh)`. `SM_HexTile` was made this way from the generated `SourceArt/Board/SM_HexTile.obj` (#78).
+
 ## Assets and cleanup
 
 `AssetTools`: `find_assets`, `exists`, `load_asset`, `move`, `duplicate`, `delete(path)`. `delete` also removes a whole folder such as `/Game/McpProbe`.

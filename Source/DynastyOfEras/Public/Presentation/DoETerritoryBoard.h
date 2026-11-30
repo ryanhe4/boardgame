@@ -82,7 +82,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float HexSize = 100.f;
 
-	/** Height of the top of a hex above the board, where tiles stand: half the default flattened cylinder. */
+	/** Height of the top of a hex above the board, where tiles stand: half the default flattened hex. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 0))
 	float HexHeight = 5.f;
 

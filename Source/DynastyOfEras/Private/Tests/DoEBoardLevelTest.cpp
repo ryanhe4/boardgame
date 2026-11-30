@@ -52,6 +52,7 @@ bool FDoEBoardLevelTest::RunTest(const FString& Parameters)
 	const ADoEGameMode* GameMode = GetDefault<ADoEGameMode>(const_cast<UClass*>(GameModeClass));
 	TestEqual(TEXT("A game starts once two Players have joined"), GameMode->AutoStartPlayerCount, 2);
 	TestEqual(TEXT("Players get the Blueprint PlayerController"), PathOf(GameMode->PlayerControllerClass), FString(PlayerControllerBlueprint));
+	TestNull(TEXT("No pawn is spawned, since the board view is the camera"), GameMode->DefaultPawnClass.Get());
 
 	const UClass* ControllerClass = LoadClass<ADoEPlayerController>(nullptr, PlayerControllerBlueprint);
 	if (!TestNotNull(TEXT("The PlayerController Blueprint loads"), ControllerClass))
@@ -69,6 +70,17 @@ bool FDoEBoardLevelTest::RunTest(const FString& Parameters)
 	const ADoEBoardView* BoardView = GetDefault<ADoEBoardView>(const_cast<UClass*>(BoardViewClass));
 	TestEqual(TEXT("It draws Territories with the Blueprint board"), PathOf(BoardView->TerritoryBoardClass), FString(TerritoryBoardBlueprint));
 	TestEqual(TEXT("It draws the Market with the Blueprint board"), PathOf(BoardView->MarketBoardClass), FString(MarketBoardBlueprint));
+
+	if (const UClass* TerritoryBoardClass = BoardView->TerritoryBoardClass.Get())
+	{
+		const ADoETerritoryBoard* TerritoryBoard = GetDefault<ADoETerritoryBoard>(const_cast<UClass*>(TerritoryBoardClass));
+		const FString HexMesh = TEXT("/Game/Board/SM_HexTile.SM_HexTile");
+		TestEqual(TEXT("Hexes are drawn as hexagons"), GetPathNameSafe(TerritoryBoard->DefaultTerrainLook.Mesh), HexMesh);
+		for (const TPair<EDoETerrain, FDoEMeshLook>& Terrain : TerritoryBoard->TerrainLooks)
+		{
+			TestEqual(TEXT("Every Terrain's hex is a hexagon"), GetPathNameSafe(Terrain.Value.Mesh), HexMesh);
+		}
+	}
 	return true;
 }
 
