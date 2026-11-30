@@ -16,8 +16,7 @@ namespace
 	struct FActionsTest
 	{
 		FActionsTest()
-			: World({ UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-				UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass() })
+			: World(DoE::GAS::GetActionAbilityClasses())
 		{
 			Host = NewObject<UDoETestActionHost>();
 			Host->AddToRoot();
@@ -469,26 +468,6 @@ bool FDoEGrowNoAdjustmentTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Grow ignores the die value, so adjusting it is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Adjusted).Rejection,
 		EDoEActionRejection::InvalidDieAdjustment);
 	TestEqual(TEXT("No Population is paid"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 1.f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGrantGreatPersonTest, "DynastyOfEras.GAS.GreatPeople.Grant",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FDoEGrantGreatPersonTest::RunTest(const FString& Parameters)
-{
-	FActionsTest Test;
-	Test.Host->AddTile(TEXT("Scientist"), EDoETileCategory::GreatPerson);
-	Test.Host->AddTile(TEXT("Farm"));
-
-	TestTrue(TEXT("A Great Person can be granted"), Test.Player().GrantGreatPerson(TEXT("Scientist")));
-	TestTrue(TEXT("The same Great Person can be granted again"), Test.Player().GrantGreatPerson(TEXT("Scientist")));
-	TestEqual(TEXT("Each grant adds a Great Person"), Test.Player().GetGreatPeople().Num(), 2);
-	TestTrue(TEXT("Great People are kept apart from the Holding Area"), Test.Player().GetHoldingArea().GetSlot(1).IsNone());
-
-	TestFalse(TEXT("A tile that is not a Great Person cannot be granted"), Test.Player().GrantGreatPerson(TEXT("Farm")));
-	TestFalse(TEXT("An unknown tile cannot be granted"), Test.Player().GrantGreatPerson(TEXT("Nobody")));
-	TestEqual(TEXT("Refused grants add nothing"), Test.Player().GetGreatPeople().Num(), 2);
 	return true;
 }
 

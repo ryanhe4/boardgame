@@ -31,7 +31,7 @@ enum class EDoEActionRejection : uint8
 	/** No granted Ability accepted the event (none triggers on it, or its own activation checks failed). */
 	NoAbilityActivated,
 
-	// Action rules (DoE::Rules::EActionRejection)
+	// Action rules: the same names, in the same order, as DOE_ACTION_RULE_REJECTIONS (Rules/DoEActions.h)
 	InvalidActionDie,
 	ActionDieUsed,
 	NoGoldenAgeBonus,

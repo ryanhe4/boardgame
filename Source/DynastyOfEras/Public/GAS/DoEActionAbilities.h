@@ -105,3 +105,9 @@ protected:
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
+
+namespace DoE::GAS
+{
+	/** Every action Ability a Player is granted: the four actions, a Golden Age claim and declining a Free Action. */
+	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
+}

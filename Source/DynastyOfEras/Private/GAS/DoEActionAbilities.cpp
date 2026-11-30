@@ -246,3 +246,9 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	// CheckAction found a Free Action left, so spending it succeeds.
 	Player.GetActionHost()->SpendFreeAction(Player);
 }
+
+TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
+{
+	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass() };
+}
