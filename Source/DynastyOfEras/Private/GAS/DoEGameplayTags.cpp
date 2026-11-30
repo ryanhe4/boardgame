@@ -7,7 +7,6 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Build, "Event.Action.Build", "Triggers the Build action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Trade, "Event.Action.Trade", "Triggers the Trade action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Grow, "Event.Action.Grow", "Triggers the Grow action Ability");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Inspire, "Event.Action.Inspire", "Triggers the Inspire action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ClaimGoldenAge, "Event.Action.ClaimGoldenAge", "Takes a pending Golden Age as Gold or a bonus action");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_DeclineFreeAction, "Event.Action.DeclineFreeAction", "Discards one Free Action without using it");
 

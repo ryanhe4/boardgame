@@ -5,6 +5,43 @@
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
 
+/**
+ * Every reason the action rules refuse a request, as X(Name) entries in DoE::Rules::EActionRejection order.
+ * EDoEActionRejection mirrors each name for Blueprints (UHT cannot expand a macro), and ToActionRejection maps
+ * them from this list, so a name missing from EDoEActionRejection fails to compile.
+ */
+#define DOE_ACTION_RULE_REJECTIONS(X) \
+	/* Any action */ \
+	/** The request names no Action Die 1 or 2. */ X(InvalidActionDie) \
+	/** That Action Die already paid for an action this Round. */ X(ActionDieUsed) \
+	/** A Golden Age bonus action was requested without one to use. */ X(NoGoldenAgeBonus) \
+	/** The Player does not hold what the action and its die adjustment cost. */ X(CannotAfford) \
+	/* Acquire */ \
+	/** Not one of Market Sectors 1-6. */ X(InvalidMarketSector) \
+	X(SectorDoesNotMatchDie) \
+	X(TileNotInSector) \
+	/** The tile's category cannot be Acquired (see IsAcquirable). */ X(TileNotAcquirable) \
+	/** The Holding Area is full and the request names no slot to discard. */ X(HoldingAreaFull) \
+	/** The discard slot is not 1-3, or one is named while the Holding Area still has room. */ X(InvalidDiscardSlot) \
+	/* Build */ \
+	/** The Holding Area slot is not 1-3 or holds no tile. */ X(EmptyHoldingAreaSlot) \
+	X(HexOffTerritory) \
+	X(HexOccupied) \
+	/** A Great Person is used, not placed on the Territory. */ X(TileNotPlaceable) \
+	X(TerrainNotAllowed) \
+	X(SettlementTooClose) \
+	/** No neighboring tile is the Capital or has a Tile Value within 1 of the Action Die value. */ X(NoConnectingNeighbor) \
+	/* Trade */ \
+	/** No goods, or a negative amount of some good. */ X(NothingToTrade) \
+	/** More goods than the Action Die value. */ X(TradeExceedsActionDie) \
+	/* Action Die adjustment */ \
+	/** More than MaxDieSteps steps, or a Gold step count outside 0 to the number of steps. */ X(InvalidDieAdjustment) \
+	/* Free Action */ \
+	/** A Free Action was requested without one left. */ X(NoFreeAction) \
+	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
+	/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */ X(FreeActionAdjusted) \
+	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction)
+
 namespace DoE::Rules
 {
 	/** Settlements, the Capital included, must be at least this many hexes apart. */
@@ -62,72 +99,9 @@ namespace DoE::Rules
 	enum class EActionRejection : uint8
 	{
 		None,
-
-		// Any action
-		/** The request names no Action Die 1 or 2. */
-		InvalidActionDie,
-		/** That Action Die already paid for an action this Round. */
-		ActionDieUsed,
-		/** A Golden Age bonus action was requested without one to use. */
-		NoGoldenAgeBonus,
-		/** The Player does not hold what the action and its die adjustment cost. */
-		CannotAfford,
-
-		// Acquire
-		/** Not one of Market Sectors 1-6. */
-		InvalidMarketSector,
-		SectorDoesNotMatchDie,
-		TileNotInSector,
-		/** The tile's category cannot be Acquired (see IsAcquirable). */
-		TileNotAcquirable,
-		/** The Holding Area is full and the request names no slot to discard. */
-		HoldingAreaFull,
-		/** The discard slot is not 1-3, or one is named while the Holding Area still has room. */
-		InvalidDiscardSlot,
-
-		// Build
-		/** The Holding Area slot is not 1-3 or holds no tile. */
-		EmptyHoldingAreaSlot,
-		HexOffTerritory,
-		HexOccupied,
-		/** A Great Person is used, not placed on the Territory. */
-		TileNotPlaceable,
-		TerrainNotAllowed,
-		SettlementTooClose,
-		/** No neighboring tile is the Capital or has a Tile Value within 1 of the Action Die value. */
-		NoConnectingNeighbor,
-
-		// Trade
-		/** No goods, or a negative amount of some good. */
-		NothingToTrade,
-		/** More goods than the Action Die value. */
-		TradeExceedsActionDie,
-
-		// Action Die adjustment
-		/** More than MaxDieSteps steps, or a Gold step count outside 0 to the number of steps. */
-		InvalidDieAdjustment,
-
-		// Inspire (a hex off the Territory is HexOffTerritory)
-		/** The Player holds no Great Person of that type. */
-		NoGreatPerson,
-		/** The target hex holds no tile. */
-		NoTileOnHex,
-		/** Only a Development or a Building can be upgraded: not a Settlement (the Capital included), a Wonder or a Great Person. */
-		TileNotUpgradable,
-		/** The tile's category is not one the Great Person can upgrade. */
-		UpgradeCategoryMismatch,
-		/** The tile already has its Upgrade. */
-		AlreadyUpgraded,
-
-		// Free Action
-		/** A Free Action was requested without one left. */
-		NoFreeAction,
-		/** The value chosen for a Free Action is not 1-6. */
-		InvalidFreeActionValue,
-		/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */
-		FreeActionAdjusted,
-		/** Only Acquire, Build, Trade and Grow can be Free Actions: not Inspire or a Golden Age claim. */
-		NotAFreeAction,
+#define DOE_DECLARE_ACTION_REJECTION(Name) Name,
+		DOE_ACTION_RULE_REJECTIONS(DOE_DECLARE_ACTION_REJECTION)
+#undef DOE_DECLARE_ACTION_REJECTION
 	};
 
 	/** What a Trade converts goods into. */
@@ -288,24 +262,4 @@ namespace DoE::Rules
 
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile);
-
-	/** Whether placed tiles of Category can be given an Upgrade, and so may be named in a Great Person's UpgradableCategories. */
-	constexpr bool IsUpgradable(ETileCategory Category)
-	{
-		return Category == ETileCategory::Development || Category == ETileCategory::Building;
-	}
-
-	/**
-	 * Whether a Player holding HeldGreatPeople may Inspire with GreatPerson (its tile rules) to Upgrade the tile on Hex:
-	 * they hold that Great Person, and the hex holds a not-yet-upgraded Development or Building of a category the
-	 * Great Person can upgrade. Inspire ignores the Action Die value.
-	 */
-	DYNASTYOFERAS_API EActionRejection CheckInspire(const FTerritory& Territory, const FHex& Hex, const FTileSpec& GreatPerson,
-		TConstArrayView<FName> HeldGreatPeople);
-
-	/** Applies an Inspire that CheckInspire allowed: upgrades the tile on Hex and spends one GreatPersonId from HeldGreatPeople. */
-	DYNASTYOFERAS_API void ApplyInspire(FTerritory& Territory, const FHex& Hex, FName GreatPersonId, TArray<FName>& HeldGreatPeople);
-
-	/** Every hex whose tile GreatPerson could Upgrade, judged as CheckInspire does for a Player holding it, for highlighting in the UI. */
-	DYNASTYOFERAS_API TArray<FHex> FindUpgradableHexes(const FTerritory& Territory, const FTileSpec& GreatPerson);
 }

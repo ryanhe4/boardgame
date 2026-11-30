@@ -266,7 +266,8 @@ bool FDoEFreeActionRejectionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A value of 0 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(0)), EDoEActionRejection::InvalidFreeActionValue);
 	TestEqual(TEXT("A value of 7 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(7)), EDoEActionRejection::InvalidFreeActionValue);
 	TestEqual(TEXT("A die adjustment is rejected"), Request(DoE::Tags::Event_Action_Grow, Adjusted), EDoEActionRejection::FreeActionAdjusted);
-	TestEqual(TEXT("Inspire cannot be a Free Action"), Request(DoE::Tags::Event_Action_Inspire, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
+	TestEqual(TEXT("An action that spends no Action Die cannot be a Free Action"),
+		Request(DoE::Tags::Event_Action_DeclineFreeAction, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
 
 	TestEqual(TEXT("Rejected requests keep the Free Action"), FreeActionsLeft(Test), 1);
 	TestTrue(TEXT("and the turn"), Test.Active() == Player);

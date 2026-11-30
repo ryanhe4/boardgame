@@ -31,7 +31,7 @@ enum class EDoEActionRejection : uint8
 	/** No granted Ability accepted the event (none triggers on it, or its own activation checks failed). */
 	NoAbilityActivated,
 
-	// Action rules (DoE::Rules::EActionRejection)
+	// Action rules: the same names, in the same order, as DOE_ACTION_RULE_REJECTIONS (Rules/DoEActions.h)
 	InvalidActionDie,
 	ActionDieUsed,
 	NoGoldenAgeBonus,
@@ -52,11 +52,6 @@ enum class EDoEActionRejection : uint8
 	NothingToTrade,
 	TradeExceedsActionDie,
 	InvalidDieAdjustment,
-	NoGreatPerson,
-	NoTileOnHex,
-	TileNotUpgradable,
-	UpgradeCategoryMismatch,
-	AlreadyUpgraded,
 	NoFreeAction,
 	InvalidFreeActionValue,
 	FreeActionAdjusted,
@@ -195,8 +190,6 @@ public:
 	/** The tile ids of the Great People this Player holds, one entry per Great Person, replicated to every client. */
 	UFUNCTION(BlueprintPure, Category = "Great People")
 	const TArray<FName>& GetGreatPeople() const { return GreatPeople; }
-	/** For the action Abilities on the server. The change replicates once the action completes. */
-	TArray<FName>& GetMutableGreatPeople() { return GreatPeople; }
 
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
@@ -269,7 +262,7 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;
 
-	/** The Great People this Player holds. Plain tile ids, so the rule core (DoE::Rules::CheckInspire) reads them directly. */
+	/** The Great People this Player holds, as plain tile ids. */
 	UPROPERTY(Replicated)
 	TArray<FName> GreatPeople;
 

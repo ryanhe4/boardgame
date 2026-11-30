@@ -193,44 +193,6 @@ void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain());
 }
 
-UDoEInspireAbility::UDoEInspireAbility()
-{
-	ActionEventTag = DoE::Tags::Event_Action_Inspire;
-	bUsesDieValue = false;
-	bAllowedAsFreeAction = false;
-}
-
-EDoEActionRejection UDoEInspireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
-	FPlayerStock& InOutCost) const
-{
-	const IDoEActionHost* Host = Player.GetActionHost();
-	if (Host == nullptr || Player.GetTerritory() == nullptr)
-	{
-		return EDoEActionRejection::GameNotReady;
-	}
-	const TOptional<FHex> Hex = Data.GetTargetHex();
-	if (!Hex.IsSet())
-	{
-		return EDoEActionRejection::MissingActionData;
-	}
-	// A Great Person the Player does not hold is refused as such, whether or not it has a definition.
-	if (!Player.GetGreatPeople().Contains(Data.GreatPerson))
-	{
-		return EDoEActionRejection::NoGreatPerson;
-	}
-	const TOptional<FTileSpec> GreatPerson = Host->FindTileSpec(Data.GreatPerson);
-	if (!GreatPerson.IsSet())
-	{
-		return EDoEActionRejection::UnknownTile;
-	}
-	return ToActionRejection(CheckInspire(*Player.GetTerritory(), Hex.GetValue(), GreatPerson.GetValue(), Player.GetGreatPeople()));
-}
-
-void UDoEInspireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
-{
-	ApplyInspire(*Player.GetMutableTerritory(), Data.GetTargetHex().GetValue(), Data.GreatPerson, Player.GetMutableGreatPeople());
-}
-
 UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_ClaimGoldenAge;
@@ -283,4 +245,10 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 {
 	// CheckAction found a Free Action left, so spending it succeeds.
 	Player.GetActionHost()->SpendFreeAction(Player);
+}
+
+TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
+{
+	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass() };
 }

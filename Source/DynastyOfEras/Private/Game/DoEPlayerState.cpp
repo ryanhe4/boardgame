@@ -22,9 +22,7 @@ ADoEPlayerState::ADoEPlayerState()
 
 	AttributeSet = CreateDefaultSubobject<UDoEAttributeSet>(TEXT("AttributeSet"));
 
-	ActionAbilities = { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass(),
-		UDoEDeclineFreeActionAbility::StaticClass() };
+	ActionAbilities = DoE::GAS::GetActionAbilityClasses();
 
 	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
 
@@ -275,35 +273,9 @@ EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
 	switch (Rejection)
 	{
 	case EActionRejection::None: return EDoEActionRejection::None;
-	case EActionRejection::InvalidActionDie: return EDoEActionRejection::InvalidActionDie;
-	case EActionRejection::ActionDieUsed: return EDoEActionRejection::ActionDieUsed;
-	case EActionRejection::NoGoldenAgeBonus: return EDoEActionRejection::NoGoldenAgeBonus;
-	case EActionRejection::CannotAfford: return EDoEActionRejection::CannotAfford;
-	case EActionRejection::InvalidMarketSector: return EDoEActionRejection::InvalidMarketSector;
-	case EActionRejection::SectorDoesNotMatchDie: return EDoEActionRejection::SectorDoesNotMatchDie;
-	case EActionRejection::TileNotInSector: return EDoEActionRejection::TileNotInSector;
-	case EActionRejection::TileNotAcquirable: return EDoEActionRejection::TileNotAcquirable;
-	case EActionRejection::HoldingAreaFull: return EDoEActionRejection::HoldingAreaFull;
-	case EActionRejection::InvalidDiscardSlot: return EDoEActionRejection::InvalidDiscardSlot;
-	case EActionRejection::EmptyHoldingAreaSlot: return EDoEActionRejection::EmptyHoldingAreaSlot;
-	case EActionRejection::HexOffTerritory: return EDoEActionRejection::HexOffTerritory;
-	case EActionRejection::HexOccupied: return EDoEActionRejection::HexOccupied;
-	case EActionRejection::TileNotPlaceable: return EDoEActionRejection::TileNotPlaceable;
-	case EActionRejection::TerrainNotAllowed: return EDoEActionRejection::TerrainNotAllowed;
-	case EActionRejection::SettlementTooClose: return EDoEActionRejection::SettlementTooClose;
-	case EActionRejection::NoConnectingNeighbor: return EDoEActionRejection::NoConnectingNeighbor;
-	case EActionRejection::NothingToTrade: return EDoEActionRejection::NothingToTrade;
-	case EActionRejection::TradeExceedsActionDie: return EDoEActionRejection::TradeExceedsActionDie;
-	case EActionRejection::InvalidDieAdjustment: return EDoEActionRejection::InvalidDieAdjustment;
-	case EActionRejection::NoGreatPerson: return EDoEActionRejection::NoGreatPerson;
-	case EActionRejection::NoTileOnHex: return EDoEActionRejection::NoTileOnHex;
-	case EActionRejection::TileNotUpgradable: return EDoEActionRejection::TileNotUpgradable;
-	case EActionRejection::UpgradeCategoryMismatch: return EDoEActionRejection::UpgradeCategoryMismatch;
-	case EActionRejection::AlreadyUpgraded: return EDoEActionRejection::AlreadyUpgraded;
-	case EActionRejection::NoFreeAction: return EDoEActionRejection::NoFreeAction;
-	case EActionRejection::InvalidFreeActionValue: return EDoEActionRejection::InvalidFreeActionValue;
-	case EActionRejection::FreeActionAdjusted: return EDoEActionRejection::FreeActionAdjusted;
-	case EActionRejection::NotAFreeAction: return EDoEActionRejection::NotAFreeAction;
+#define DOE_MAP_ACTION_REJECTION(Name) case EActionRejection::Name: return EDoEActionRejection::Name;
+	DOE_ACTION_RULE_REJECTIONS(DOE_MAP_ACTION_REJECTION)
+#undef DOE_MAP_ACTION_REJECTION
 	}
 	checkNoEntry();
 	return EDoEActionRejection::NoAbilityActivated;
