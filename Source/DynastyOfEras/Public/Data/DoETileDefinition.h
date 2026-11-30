@@ -56,9 +56,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEResourceAmounts Production;
 
-	/** Resources the Player gains once, when they Build this tile. */
+	/** The resources of this tile's Build Effect: what the Player gains once, when they Build it. OnBuildEffects holds the rest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
-	FDoEResourceAmounts BuildGain;
+	FDoEResourceAmounts BuildEffect;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;

@@ -44,8 +44,8 @@ namespace DoE::Rules
 		FResources Cost;
 		/** For a Development: resources it produces for its Player at the end of every Era while it is placed. Ignored for other tiles. */
 		FResources Production;
-		/** Resources the Player gains once, when the tile is Built. */
-		FResources BuildGain;
+		/** The resources of the tile's Build Effect: what the Player gains once, when the tile is Built. */
+		FResources BuildEffect;
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;

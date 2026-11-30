@@ -6,7 +6,7 @@
 
 - **시작 자원**: Gold 1, 상품 3개(Food·Materials·Luxuries 중 무작위), Population은 플레이 순서대로 1/2/3/4.
 - **Production**: 놓인 Development만 매 Era 끝에 생산한다. 마지막 Era 생산은 게임 종료 점수(남은 자원 3개당 1 VP)에 들어간다.
-- **Build Gain**: 타일을 Build할 때 한 번 받는 자원(교역소·시장·은행 등).
+- **Build Effect**: 타일을 Build할 때 한 번 받는 것. 지금 콘텐츠에서는 자원(교역소·시장·은행 등)뿐이다.
 
 ## 시대별 타일
 
@@ -14,7 +14,7 @@
 
 ### 고대 (Ancient)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DA_Tile_Village | 마을 | Settlement | 4 | P H R C | - | 1 | - | - | - | - | - |
 | DA_Tile_Farm | 농장 | Development | 6 | P R | - | 1 | 1F | - | - | 강 +1 | - |
@@ -26,7 +26,7 @@
 
 ### 고전 (Classical)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DA_Tile_Town | 도시 | Settlement | 4 | P H R C | 1F | 2 | - | - | - | - | - |
 | DA_Tile_IrrigatedFarm | 관개 농지 | Development | 5 | P R | 1M | 2 | 2F | - | - | 강 +1 | - |
@@ -38,7 +38,7 @@
 
 ### 중세 (Medieval)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DA_Tile_CastleTown | 성채 도시 | Settlement | 4 | P H R C | 1F 1M | 2 | - | - | - | - | - |
 | DA_Tile_Manor | 장원 | Development | 5 | P R | 1M | 2 | 1G 2F | - | - | - | - |
@@ -50,7 +50,7 @@
 
 ### 르네상스 (Renaissance)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DA_Tile_PortCity | 항구 도시 | Settlement | 4 | P R C | 2G | 3 | - | - | - | - | - |
 | DA_Tile_Plantation | 플랜테이션 | Development | 6 | P R | 1F 1M | 3 | 2L | - | - | - | - |
@@ -62,7 +62,7 @@
 
 ### 산업 (Industrial)
 
-| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Gain | 문화/과학 | 인접 보너스 | 종료 VP |
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산 | Build Effect | 문화/과학 | 인접 보너스 | 종료 VP |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | DA_Tile_IndustrialCity | 공업 도시 | Settlement | 4 | P H R C | 2G 1M | 3 | - | - | - | - | - |
 | DA_Tile_Factory | 공장 | Development | 6 | P H R | 2M | 4 | 2G 1M | - | - | - | - |

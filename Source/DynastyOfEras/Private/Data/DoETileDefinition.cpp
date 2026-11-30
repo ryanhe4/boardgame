@@ -28,7 +28,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	Spec.EndGameVictoryPoints = EndGameVictoryPoints;
 	Spec.Cost = Cost.ToRules();
 	Spec.Production = Production.ToRules();
-	Spec.BuildGain = BuildGain.ToRules();
+	Spec.BuildEffect = BuildEffect.ToRules();
 	Spec.Culture = Culture;
 	Spec.Science = Science;
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)
