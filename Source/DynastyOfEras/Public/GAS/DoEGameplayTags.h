@@ -18,6 +18,8 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
 	/** Discards one of the active Player's Free Actions without using it. Spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineFreeAction);
+	/** Decides what to do with the Great Person the active Player has to choose for. Spends no Action Die. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ChooseGreatPerson);
 
 	/** Owned by a Player's ASC while it is that Player's turn. Action Abilities require it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Turn_Active);

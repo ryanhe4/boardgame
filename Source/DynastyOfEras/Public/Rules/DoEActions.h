@@ -40,7 +40,10 @@
 	/** A Free Action was requested without one left. */ X(NoFreeAction) \
 	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
 	/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */ X(FreeActionAdjusted) \
-	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction)
+	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction) \
+	/* Great Person choice */ \
+	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
+	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed)
 
 namespace DoE::Rules
 {

@@ -143,6 +143,16 @@ namespace DoE::Test
 			return Tile;
 		}
 
+		/** Registers a Great Person type with the game, outside every Market. Call before StartDynastyGame. */
+		UDoETileDefinition* AddGreatPerson(const TCHAR* Name) const
+		{
+			UDoETileDefinition* GreatPerson = NewObject<UDoETileDefinition>(GameMode, Name);
+			GreatPerson->Category = EDoETileCategory::GreatPerson;
+			GreatPerson->AllowedTerrain = { EDoETerrain::Plains };
+			GameMode->GreatPeople.Add(GreatPerson);
+			return GreatPerson;
+		}
+
 		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
 		static void Place(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const DoE::Rules::FHex& Hex)
 		{

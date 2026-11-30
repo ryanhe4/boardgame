@@ -15,7 +15,7 @@ namespace DoE::Rules
 		}
 	}
 
-	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed)
+	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, const TArray<FName>& GreatPeople)
 	{
 		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras)
 		{
@@ -46,6 +46,10 @@ namespace DoE::Rules
 		}
 		Shuffle(Flow.PlayOrder, Flow.Random);
 		Flow.DealMarket();
+		for (const FName GreatPerson : GreatPeople)
+		{
+			Flow.GreatPersonPool.AddUnique(GreatPerson);
+		}
 		return Flow;
 	}
 
@@ -111,7 +115,7 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0)
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty())
 		{
 			return {};
 		}
@@ -161,6 +165,40 @@ namespace DoE::Rules
 		}
 		--FreeActions;
 		return true;
+	}
+
+	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count)
+	{
+		TArray<FName> Earned;
+		if (bGameOver || Player != GetActivePlayer())
+		{
+			return Earned;
+		}
+		for (int32 Draw = 0; Draw < Count && !GreatPersonPool.IsEmpty(); ++Draw)
+		{
+			// RemoveAt keeps the pool's order, so the stream alone decides who is drawn.
+			const int32 Index = Random.RandRange(0, GreatPersonPool.Num() - 1);
+			Earned.Add(GreatPersonPool[Index]);
+			GreatPersonPool.RemoveAt(Index);
+		}
+		GreatPersonChoices.Append(Earned);
+		return Earned;
+	}
+
+	TConstArrayView<FName> FGameFlow::GetGreatPersonChoices(int32 Player) const
+	{
+		return !bGameOver && Player == GetActivePlayer() ? TConstArrayView<FName>(GreatPersonChoices) : TConstArrayView<FName>();
+	}
+
+	TOptional<FName> FGameFlow::ResolveGreatPersonChoice(int32 Player)
+	{
+		if (GetGreatPersonChoices(Player).IsEmpty())
+		{
+			return {};
+		}
+		const FName GreatPerson = GreatPersonChoices[0];
+		GreatPersonChoices.RemoveAt(0);
+		return GreatPerson;
 	}
 
 	ETurnEnd FGameFlow::EndRound()
