@@ -6,7 +6,7 @@ Unreal Engine 5.8 project `DynastyOfEras.uproject` at the repo root (engine: `E:
 
 - Build the editor target: `& "E:\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" DynastyOfErasEditor Win64 Development "-Project=E:\project\boradgame\DynastyOfEras.uproject" -WaitMutex`
 - Run the automation tests headless: `& "E:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "E:\project\boradgame\DynastyOfEras.uproject" "-ExecCmds=Automation RunTests DynastyOfEras;Quit" -unattended -nullrhi -nosplash -nosound`. Use this only while the editor is closed. While it is open, run tests through the MCP `AutomationTestToolset` instead, because both write the same `Saved/Logs/DynastyOfEras.log`.
-- Editor work (Blueprints, DataAssets, UMG, levels, PIE) goes through the `unreal-mcp` server in `.mcp.json`. It is only reachable while the editor is running. See `docs/adr/0003`.
+- Editor work (Blueprints, DataAssets, UMG, levels, PIE) goes through the `unreal-mcp` server in `.mcp.json`. It is only reachable while the editor is running. See `docs/adr/0003`, and `docs/agents/unreal-mcp.md` for which tool to call for each task.
 
 ### When `unreal-mcp` does not connect
 

@@ -18,3 +18,4 @@ We only add a project toolset (`UFUNCTION(meta=(AICallable))` in the editor modu
 - Tool search is on by default, so clients see only `list_toolsets`, `describe_toolset` and `call_tool`, and discover the rest on demand. Toolset names are full paths such as `editor_toolset.toolsets.data_asset.DataAssetTools`.
 - The plugin is experimental, so its API may change between engine versions.
 - Blueprints still only extend and configure C++ base classes (ADR-0002). Being able to edit graphs is not a reason to move rule logic into Blueprints.
+- Checked end to end on UE 5.8.2 (#19–#23): Blueprint child of a C++ base, components, class defaults, compile errors, DataAssets with int/enum/array/struct/soft reference saved across a restart, Korean String Tables, Automation Tests and logs all work with the built-in toolsets. No step needed a project toolset, so none exists yet. Usage is in `docs/agents/unreal-mcp.md`.
