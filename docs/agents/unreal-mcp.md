@@ -85,6 +85,18 @@ These run the test code the editor loaded at startup. A hot reload does not repl
 - `GetLogEntries(category, pattern, maxEntries)`. `category` **defaults to `"LogsToolset"`**, so pass `""` for all categories or a name such as `"LogDynastyOfEras"`. `pattern` is a regex (`""` for all). `maxEntries` counts from the end of the log.
 - `GetLogCategories(filter)`, `SetVerbosity(category, verbosity)`.
 
+## Levels
+
+`SceneTools` has no "new level" tool. Make a level by copying an engine template (done for #78):
+
+1. `AssetTools.duplicate(path="/Engine/Maps/Templates/Template_Default", new_path="/Game/Maps/L_X")`. `Template_Default` is the Basic template (light, sky, fog, floor) and does not use World Partition.
+2. `AssetTools.save_assets(asset_paths=["/Game/Maps/L_X"])` writes `Content/Maps/L_X.umap`.
+3. `SceneTools.load_level` refuses while the open level has unsaved changes, including the untitled level the editor opens when the startup map is missing. Point `EditorStartupMap` at the new level and restart the editor instead.
+
+The project's `L_Board` holds only lighting and floor. The board itself is spawned at runtime per viewer (#11), so do not place board Blueprints in it.
+
+A machine's own `Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini` overrides the committed PIE settings (for example `PlayNumberOfClients=4` left over from #11). Read `/Script/UnrealEd.Default__LevelEditorPlaySettings` before `StartPIE`.
+
 ## Assets and cleanup
 
 `AssetTools`: `find_assets`, `exists`, `load_asset`, `move`, `duplicate`, `delete(path)`. `delete` also removes a whole folder such as `/Game/McpProbe`.
