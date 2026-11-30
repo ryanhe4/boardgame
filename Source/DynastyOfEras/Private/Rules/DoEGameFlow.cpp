@@ -55,8 +55,38 @@ namespace DoE::Rules
 		{
 			return INDEX_NONE;
 		}
+		return BonusLap.IsActive() ? BonusLap.ActivePlayer() : PlayerAtTurn(TurnIndex);
+	}
+
+	int32 FGameFlow::PlayerAtTurn(int32 Turn) const
+	{
 		// The start Player moves one place along the play order each Era.
-		return PlayOrder[(EraIndex + TurnIndex) % NumPlayers()];
+		return PlayOrder[(EraIndex + Turn) % NumPlayers()];
+	}
+
+	TArray<int32> FGameFlow::GetRoundOrder() const
+	{
+		TArray<int32> Order;
+		for (int32 Turn = 0; Turn < NumPlayers(); ++Turn)
+		{
+			Order.Add(PlayerAtTurn(Turn));
+		}
+		return Order;
+	}
+
+	bool FGameFlow::JoinBonusLap(int32 Player)
+	{
+		if (bGameOver || BonusLap.IsActive() || Player < 0 || Player >= NumPlayers() || BonusLap.Players.Contains(Player))
+		{
+			return false;
+		}
+		BonusLap.Players.Add(Player);
+		return true;
+	}
+
+	TOptional<int32> FGameFlow::RollBonusLapDie()
+	{
+		return BonusLap.RollDie(Random);
 	}
 
 	TArray<FActionDiceRoll> FGameFlow::RollActionDice()
@@ -81,17 +111,37 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		// One Action Die per turn: by the end of Lap N the Player has spent N Action Dice.
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || UsedDice.NumUsed() != GetLap())
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer())
 		{
 			return {};
 		}
 
-		if (++TurnIndex < ActionDicePerPlayer * NumPlayers())
+		if (BonusLap.IsActive())
 		{
+			if (!BonusLap.CanEndTurn(UsedDice))
+			{
+				return {};
+			}
+			return BonusLap.NextTurn() ? ETurnEnd::NextTurn : EndRound();
+		}
+
+		// One Action Die per turn: by the end of Lap N the Player has spent N Action Dice.
+		if (UsedDice.NumUsed() != GetLap())
+		{
+			return {};
+		}
+		if (TurnIndex + 1 < ActionDicePerPlayer * NumPlayers())
+		{
+			++TurnIndex;
 			return ETurnEnd::NextTurn;
 		}
+		return BonusLap.Start(GetRoundOrder()) ? ETurnEnd::BonusLap : EndRound();
+	}
+
+	ETurnEnd FGameFlow::EndRound()
+	{
 		TurnIndex = 0;
+		BonusLap = {};
 		bRoundRolled = false;
 		if (++RoundIndex < RoundsPerEra)
 		{
@@ -130,12 +180,69 @@ namespace DoE::Rules
 
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
 	{
+		if (bGameOver)
+		{
+			return {};
+		}
+		if (BonusLap.IsActive())
+		{
+			return BonusLap.GetTimeoutDie(UsedDice);
+		}
 		// Mid-turn in Lap N, the Player has spent the N - 1 Action Dice of their earlier turns this Round.
-		if (bGameOver || UsedDice.NumUsed() != GetLap() - 1)
+		if (UsedDice.NumUsed() != GetLap() - 1)
 		{
 			return {};
 		}
 		return UsedDice.FirstUnused();
+	}
+
+	bool FGameFlow::FBonusLap::Start(TConstArrayView<int32> RoundOrder)
+	{
+		if (Players.IsEmpty())
+		{
+			return false;
+		}
+		TArray<int32> Ordered;
+		for (const int32 Player : RoundOrder)
+		{
+			if (Players.Contains(Player))
+			{
+				Ordered.Add(Player);
+			}
+		}
+		Players = MoveTemp(Ordered);
+		TurnIndex = 0;
+		return true;
+	}
+
+	TOptional<int32> FGameFlow::FBonusLap::RollDie(FRandomStream& Random)
+	{
+		if (!IsActive() || bDieRolled)
+		{
+			return {};
+		}
+		bDieRolled = true;
+		return Random.RandRange(ActionDieMin, ActionDieMax);
+	}
+
+	bool FGameFlow::FBonusLap::CanEndTurn(const FUsedActionDice& UsedDice) const
+	{
+		return bDieRolled && UsedDice.NumUsed() == ActionDicePerPlayer;
+	}
+
+	bool FGameFlow::FBonusLap::NextTurn()
+	{
+		bDieRolled = false;
+		return ++TurnIndex < Players.Num();
+	}
+
+	TOptional<int32> FGameFlow::FBonusLap::GetTimeoutDie(const FUsedActionDice& UsedDice) const
+	{
+		if (!bDieRolled || UsedDice.IsUsed(1) || !UsedDice.IsUsed(2))
+		{
+			return {};
+		}
+		return 1;
 	}
 
 	void FGameFlow::DealMarket()

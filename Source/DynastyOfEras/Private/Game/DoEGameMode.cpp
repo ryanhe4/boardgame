@@ -197,6 +197,8 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	switch (TurnEnd.GetValue())
 	{
 	case ETurnEnd::NextTurn:
+	// Nobody joins a Bonus Lap yet (#44); its turns' new Action Die comes with #42.
+	case ETurnEnd::BonusLap:
 		StartTurn();
 		break;
 	case ETurnEnd::NextRound:

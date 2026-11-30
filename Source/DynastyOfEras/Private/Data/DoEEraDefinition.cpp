@@ -1,6 +1,7 @@
 #include "Data/DoEEraDefinition.h"
 
 #include "Data/DoETileDefinition.h"
+#include "Rules/DoEActions.h"
 
 UDoEEraDefinition::UDoEEraDefinition()
 {
@@ -14,6 +15,11 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 	for (const FDoEEraMarketEntry& Entry : MarketTiles)
 	{
 		if (Entry.Tile == nullptr || Entry.Count < 1)
+		{
+			return {};
+		}
+		// The Market only offers tiles that can be Acquired.
+		if (!DoE::Rules::IsAcquirable(DoE::Data::ToRules(Entry.Tile->Category)))
 		{
 			return {};
 		}

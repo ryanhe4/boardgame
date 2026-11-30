@@ -71,7 +71,9 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 		return EDoEActionRejection::GameNotReady;
 	}
 	const FAcquireRequest Request = ToAcquireRequest(Data);
-	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea()));
+	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
+	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
+	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Category));
 }
 
 void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)

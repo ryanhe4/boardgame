@@ -32,10 +32,18 @@ namespace
 		return Lap >= 2 ? BothUsed : Die1Used;
 	}
 
-	/** Plays the active Player's turn as the GAS layer would: roll if the Round has not been rolled yet, then spend one Action Die. */
+	/**
+	 * Plays the active Player's turn as the GAS layer would: roll if the Round (or this Bonus Lap turn) has not been
+	 * rolled yet, then spend one Action Die. A Bonus Lap turn starts with Action Die 2 used and ends with both used.
+	 */
 	TOptional<ETurnEnd> PlayTurn(FGameFlow& Flow)
 	{
 		Flow.RollActionDice();
+		if (Flow.IsBonusLapTurn())
+		{
+			Flow.RollBonusLapDie();
+			return Flow.EndTurn(Flow.GetActivePlayer(), BothUsed);
+		}
 		return Flow.EndTurn(Flow.GetActivePlayer(), UsedAfterLap(Flow.GetLap()));
 	}
 
@@ -416,6 +424,230 @@ bool FDoEGameFlowTakeMarketTileTest::RunTest(const FString& Parameters)
 
 	PlayToEnd(Flow);
 	TestFalse(TEXT("Nothing can be taken once the game is over"), Flow.TakeMarketTile(3, TEXT("IndustrialTile")));
+	return true;
+}
+
+namespace
+{
+	/** Plays the Round's two regular Laps and returns how the last of their turns ended. */
+	TOptional<ETurnEnd> PlayRegularLaps(FGameFlow& Flow)
+	{
+		TOptional<ETurnEnd> End;
+		for (int32 Turn = 0; Turn < ActionDicePerPlayer * Flow.NumPlayers(); ++Turn)
+		{
+			End = PlayTurn(Flow);
+		}
+		return End;
+	}
+
+	/** Plays turns until the given Round of the given Era is about to start its first turn. */
+	void PlayUntil(FGameFlow& Flow, EEra Era, int32 Round)
+	{
+		while (!Flow.IsGameOver() && (Flow.GetEra() != Era || Flow.GetRound() != Round))
+		{
+			PlayTurn(Flow);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowNoBonusLapTest, "DynastyOfEras.Rules.GameFlow.BonusLap.NobodyJoinedEndsRound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowNoBonusLapTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(3, MakeEras(), 7).GetValue();
+	TestFalse(TEXT("A regular turn is not a Bonus Lap turn"), Flow.IsBonusLapTurn());
+	TestEqual(TEXT("With nobody joined the last Lap 2 turn ends the Round"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+	TestEqual(TEXT("Round 2 follows"), Flow.GetRound(), 2);
+	TestFalse(TEXT("No Bonus Lap turn follows"), Flow.IsBonusLapTurn());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBonusLapOrderTest, "DynastyOfEras.Rules.GameFlow.BonusLap.JoinedPlayersInPlayOrder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBonusLapOrderTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(4, MakeEras(), 7).GetValue();
+	const TArray<int32> Order = Flow.GetPlayOrder();
+	Flow.RollActionDice();
+
+	// Joined out of play order, and one of them during Lap 1.
+	TestTrue(TEXT("The fourth Player in play order joins the Bonus Lap"), Flow.JoinBonusLap(Order[3]));
+	PlayTurn(Flow);
+	TestTrue(TEXT("The second Player in play order joins on their turn"), Flow.JoinBonusLap(Order[1]));
+
+	TOptional<ETurnEnd> End;
+	for (int32 Turn = 1; Turn < ActionDicePerPlayer * Flow.NumPlayers(); ++Turn)
+	{
+		End = PlayTurn(Flow);
+	}
+	TestEqual(TEXT("The last Lap 2 turn enters the Bonus Lap"), End, TOptional<ETurnEnd>(ETurnEnd::BonusLap));
+	TestEqual(TEXT("The Bonus Lap stays in Round 1"), Flow.GetRound(), 1);
+	TestTrue(TEXT("The turn is a Bonus Lap turn"), Flow.IsBonusLapTurn());
+	TestEqual(TEXT("The earlier joined Player in play order goes first"), Flow.GetActivePlayer(), Order[1]);
+
+	Flow.RollBonusLapDie();
+	TestEqual(TEXT("The first joined Player's turn passes to the next one"), Flow.EndTurn(Order[1], BothUsed),
+		TOptional<ETurnEnd>(ETurnEnd::NextTurn));
+	TestEqual(TEXT("Players who did not join are skipped"), Flow.GetActivePlayer(), Order[3]);
+	TestTrue(TEXT("Still a Bonus Lap turn"), Flow.IsBonusLapTurn());
+
+	Flow.RollBonusLapDie();
+	TestEqual(TEXT("The last joined Player ends the Round"), Flow.EndTurn(Order[3], BothUsed), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+	TestEqual(TEXT("Round 2 follows"), Flow.GetRound(), 2);
+	TestEqual(TEXT("Round 2 starts with the Era's start Player"), Flow.GetActivePlayer(), Order[0]);
+	TestFalse(TEXT("Round 2 starts with a regular turn"), Flow.IsBonusLapTurn());
+	TestEqual(TEXT("A choice lasts one Round: Round 2 has no Bonus Lap"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBonusLapEraEndTest, "DynastyOfEras.Rules.GameFlow.BonusLap.EraAndGameEndAfterIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBonusLapEraEndTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7).GetValue();
+	PlayUntil(Flow, EEra::Ancient, FGameFlow::RoundsPerEra);
+	Flow.RollActionDice();
+	const int32 Joined = Flow.GetPlayOrder()[0];
+	Flow.JoinBonusLap(Joined);
+	Flow.TakeMarketTile(1, TEXT("AncientTile"));
+
+	TestEqual(TEXT("The Era's last Round enters its Bonus Lap"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::BonusLap));
+	TestEqual(TEXT("The Era has not ended yet"), Flow.GetEra(), EEra::Ancient);
+	TestEqual(TEXT("The Era's Market is kept through the Bonus Lap"), Flow.GetMarketSector(1).Num(), 2);
+	TestEqual(TEXT("It still holds the Era's tiles"), Flow.GetMarketSector(2)[0], FName(TEXT("AncientTile")));
+
+	Flow.RollBonusLapDie();
+	TestEqual(TEXT("The Bonus Lap's last turn ends the Era"), Flow.EndTurn(Joined, BothUsed), TOptional<ETurnEnd>(ETurnEnd::NextEra));
+	TestEqual(TEXT("The next Era's Market is dealt then"), Flow.GetMarketSector(1)[0], FName(TEXT("ClassicalTile")));
+	TestEqual(TEXT("The new Market fills the Sector"), Flow.GetMarketSector(1).Num(), 3);
+
+	PlayUntil(Flow, EEra::Industrial, FGameFlow::RoundsPerEra);
+	Flow.RollActionDice();
+	const int32 LastJoined = Flow.GetPlayOrder()[1];
+	Flow.JoinBonusLap(LastJoined);
+	TestEqual(TEXT("The game's last Round enters its Bonus Lap"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::BonusLap));
+	TestFalse(TEXT("The game is not over during the Bonus Lap"), Flow.IsGameOver());
+	TestEqual(TEXT("The joined Player is active"), Flow.GetActivePlayer(), LastJoined);
+	TestEqual(TEXT("The last Market is kept through the Bonus Lap"), Flow.GetMarketSector(1).Num(), 3);
+
+	Flow.RollBonusLapDie();
+	TestEqual(TEXT("The Bonus Lap's last turn ends the game"), Flow.EndTurn(LastJoined, BothUsed), TOptional<ETurnEnd>(ETurnEnd::GameOver));
+	TestTrue(TEXT("The game is over"), Flow.IsGameOver());
+	TestFalse(TEXT("No Bonus Lap turn once the game is over"), Flow.IsBonusLapTurn());
+	TestEqual(TEXT("The Market is discarded"), Flow.GetMarketSector(1).Num(), 0);
+	return true;
+}
+
+namespace
+{
+	/** A 2-Player game in its first Bonus Lap, with the first Player in play order as the only Player who joined. */
+	FGameFlow StartInBonusLap(int32 Seed)
+	{
+		FGameFlow Flow = FGameFlow::Start(2, MakeEras(), Seed).GetValue();
+		Flow.RollActionDice();
+		Flow.JoinBonusLap(Flow.GetPlayOrder()[0]);
+		PlayRegularLaps(Flow);
+		return Flow;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBonusLapDieTest, "DynastyOfEras.Rules.GameFlow.BonusLap.DieRolledOncePerTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBonusLapDieTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Regular = FGameFlow::Start(2, MakeEras(), 7).GetValue();
+	Regular.RollActionDice();
+	TestFalse(TEXT("No Bonus Lap die outside the Bonus Lap"), Regular.RollBonusLapDie().IsSet());
+
+	TArray<int32> Dice;
+	for (int32 Seed = 0; Seed < 20; ++Seed)
+	{
+		FGameFlow Flow = StartInBonusLap(Seed);
+		const TOptional<int32> Die = Flow.RollBonusLapDie();
+		if (!TestTrue(TEXT("A Bonus Lap turn rolls a die"), Die.IsSet()))
+		{
+			return false;
+		}
+		TestTrue(TEXT("The die shows a face from 1 to 6"), Die.GetValue() >= ActionDieMin && Die.GetValue() <= ActionDieMax);
+		TestTrue(TEXT("The same seed rolls the same die"), StartInBonusLap(Seed).RollBonusLapDie() == Die);
+		Dice.Add(Die.GetValue());
+	}
+	TestTrue(TEXT("Different seeds roll different dice"), Dice.ContainsByPredicate([&Dice](int32 Value) { return Value != Dice[0]; }));
+
+	// A second roll in the same turn is empty and leaves the stream as it was: the next Round rolls the same.
+	FGameFlow Once = StartInBonusLap(7);
+	FGameFlow Twice = StartInBonusLap(7);
+	Once.RollBonusLapDie();
+	Twice.RollBonusLapDie();
+	TestFalse(TEXT("A second roll in the same turn is empty"), Twice.RollBonusLapDie().IsSet());
+	Once.EndTurn(Once.GetActivePlayer(), BothUsed);
+	Twice.EndTurn(Twice.GetActivePlayer(), BothUsed);
+	const TArray<FActionDiceRoll> OnceRoll = Once.RollActionDice();
+	const TArray<FActionDiceRoll> TwiceRoll = Twice.RollActionDice();
+	bool bSame = OnceRoll.Num() == 2 && TwiceRoll.Num() == 2;
+	for (int32 Index = 0; bSame && Index < OnceRoll.Num(); ++Index)
+	{
+		bSame = OnceRoll[Index][0] == TwiceRoll[Index][0] && OnceRoll[Index][1] == TwiceRoll[Index][1];
+	}
+	TestTrue(TEXT("The empty second roll does not touch the stream"), bSame);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBonusLapTurnEndTest, "DynastyOfEras.Rules.GameFlow.BonusLap.TurnEndAndTimeout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBonusLapTurnEndTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = StartInBonusLap(7);
+	const int32 Joined = Flow.GetPlayOrder()[0];
+	const int32 Other = Flow.GetPlayOrder()[1];
+
+	TestFalse(TEXT("A Bonus Lap turn cannot end before its die is rolled"), Flow.EndTurn(Joined, BothUsed).IsSet());
+	TestFalse(TEXT("A Bonus Lap turn has no timeout die before its die is rolled"), Flow.GetTimeoutDie(Die2Used).IsSet());
+	Flow.RollBonusLapDie();
+
+	// Action Die 2 is marked used when a Bonus Lap turn starts, so the new die sits in Action Die 1.
+	TestEqual(TEXT("A timed-out Bonus Lap turn spends Action Die 1"), Flow.GetTimeoutDie(Die2Used), TOptional<int32>(1));
+	TestFalse(TEXT("With both used, there is no Action Die to spend"), Flow.GetTimeoutDie(BothUsed).IsSet());
+	TestFalse(TEXT("Action Die 2 free is not a legal Bonus Lap state"), Flow.GetTimeoutDie(Die1Used).IsSet());
+	TestFalse(TEXT("No Action Die used is not a legal Bonus Lap state"), Flow.GetTimeoutDie(NoneUsed).IsSet());
+
+	TestFalse(TEXT("Someone else cannot end the Bonus Lap turn"), Flow.EndTurn(Other, BothUsed).IsSet());
+	TestFalse(TEXT("A Bonus Lap turn cannot end before its die is spent"), Flow.EndTurn(Joined, Die2Used).IsSet());
+	TestFalse(TEXT("Nor with only Action Die 1 used"), Flow.EndTurn(Joined, Die1Used).IsSet());
+	TestTrue(TEXT("Rejected turn ends change nothing"), Flow.IsBonusLapTurn() && Flow.GetActivePlayer() == Joined && Flow.GetRound() == 1);
+	TestFalse(TEXT("Rejected turn ends keep the die rolled"), Flow.RollBonusLapDie().IsSet());
+	TestEqual(TEXT("Rejected turn ends keep the timeout die"), Flow.GetTimeoutDie(Die2Used), TOptional<int32>(1));
+
+	TestEqual(TEXT("With both used the Bonus Lap turn ends"), Flow.EndTurn(Joined, BothUsed), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowJoinBonusLapTest, "DynastyOfEras.Rules.GameFlow.BonusLap.JoinRejectsBadChoices",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowJoinBonusLapTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7).GetValue();
+	Flow.RollActionDice();
+	TestFalse(TEXT("Player -1 cannot join"), Flow.JoinBonusLap(-1));
+	TestFalse(TEXT("A Player past the count cannot join"), Flow.JoinBonusLap(2));
+	TestEqual(TEXT("Bad choices join nobody"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+
+	Flow.RollActionDice();
+	TestTrue(TEXT("A Player can join once a Round"), Flow.JoinBonusLap(0));
+	TestFalse(TEXT("Joining twice in the same Round is rejected"), Flow.JoinBonusLap(0));
+	TestEqual(TEXT("The Bonus Lap starts"), PlayRegularLaps(Flow), TOptional<ETurnEnd>(ETurnEnd::BonusLap));
+	TestFalse(TEXT("Nobody joins during the Bonus Lap itself"), Flow.JoinBonusLap(1));
+	Flow.RollBonusLapDie();
+	TestEqual(TEXT("The late choice added no turn"), Flow.EndTurn(0, BothUsed), TOptional<ETurnEnd>(ETurnEnd::NextRound));
+
+	PlayToEnd(Flow);
+	TestFalse(TEXT("Nobody joins once the game is over"), Flow.JoinBonusLap(0));
 	return true;
 }
 

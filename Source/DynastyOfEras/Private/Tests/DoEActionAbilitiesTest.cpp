@@ -138,6 +138,27 @@ bool FDoEAcquireAbilityTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireGreatPersonAbilityTest, "DynastyOfEras.GAS.Actions.Acquire.RejectsGreatPerson",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEAcquireGreatPersonAbilityTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Host->AddTile(TEXT("Scientist"), EDoETileCategory::GreatPerson);
+	Test.Host->Market[2] = { TEXT("Scientist") };
+	Test.Roll(3, 5);
+
+	FDoEActionTargetData Request = Die(1);
+	Request.MarketSector = 3;
+	Request.MarketTile = TEXT("Scientist");
+	TestEqual(TEXT("Acquiring a Great Person is rejected"), Test.Act(DoE::Tags::Event_Action_Acquire, Request).Rejection,
+		EDoEActionRejection::TileNotAcquirable);
+	TestEqual(TEXT("The Great Person stays in the Market"), Test.Host->Market[2].Num(), 1);
+	TestEqual(TEXT("The Holding Area stays empty"), Test.Player().GetHoldingArea().GetSlot(1), FName());
+	TestFalse(TEXT("No Action Die is spent"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireAdjustedTest, "DynastyOfEras.GAS.Actions.Acquire.AdjustedDiePaysPopulationOrGold",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

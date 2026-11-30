@@ -78,6 +78,8 @@ namespace DoE::Rules
 		InvalidMarketSector,
 		SectorDoesNotMatchDie,
 		TileNotInSector,
+		/** The tile's category cannot be Acquired (see IsAcquirable). */
+		TileNotAcquirable,
 		/** The Holding Area is full and the request names no slot to discard. */
 		HoldingAreaFull,
 		/** The discard slot is not 1-3, or one is named while the Holding Area still has room. */
@@ -228,11 +230,19 @@ namespace DoE::Rules
 	};
 
 	/**
+	 * Whether tiles of Category can be Acquired, and so may appear in the Market at all. A Great Person cannot:
+	 * it is earned by City Completions.
+	 */
+	constexpr bool IsAcquirable(ETileCategory Category) { return Category != ETileCategory::GreatPerson; }
+
+	/**
 	 * Whether an Acquire with the given Action Die value is allowed: the Sector exists and matches DieValue,
 	 * SectorTiles (that Sector's current tiles) holds the tile, and a slot to discard is named exactly when the
-	 * Holding Area is full.
+	 * Holding Area is full. TileCategory is the tile's category, unset when it has no known definition; a category
+	 * that is not IsAcquirable is refused even if the tile is in the Sector.
 	 */
-	DYNASTYOFERAS_API EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles, const FHoldingArea& HoldingArea);
+	DYNASTYOFERAS_API EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
+		const FHoldingArea& HoldingArea, TOptional<ETileCategory> TileCategory = {});
 
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
 	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea);

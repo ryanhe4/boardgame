@@ -7,7 +7,8 @@ namespace DoE::Rules
 		return A == B || AdjustActionDie(A, 1) == B || AdjustActionDie(A, -1) == B;
 	}
 
-	EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles, const FHoldingArea& HoldingArea)
+	EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
+		const FHoldingArea& HoldingArea, TOptional<ETileCategory> TileCategory)
 	{
 		if (Request.Sector < ActionDieMin || Request.Sector > ActionDieMax)
 		{
@@ -20,6 +21,10 @@ namespace DoE::Rules
 		if (Request.TileId.IsNone() || !SectorTiles.Contains(Request.TileId))
 		{
 			return EActionRejection::TileNotInSector;
+		}
+		if (TileCategory.IsSet() && !IsAcquirable(*TileCategory))
+		{
+			return EActionRejection::TileNotAcquirable;
 		}
 		if (!HoldingArea.IsFull())
 		{

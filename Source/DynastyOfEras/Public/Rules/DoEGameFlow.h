@@ -7,11 +7,13 @@
 
 namespace DoE::Rules
 {
-	/** What ending a turn led to. Each later value also implies the earlier ones: a new Era starts a new Round. */
+	/** What ending a turn led to. Each value from NextRound on also implies the earlier ones: a new Era starts a new Round. */
 	enum class ETurnEnd : uint8
 	{
-		/** The next Player in play order takes a turn in the same Round. */
+		/** The next Player in play order takes a turn in the same Round; during a Bonus Lap, the next Player who joined it. */
 		NextTurn,
+		/** The Round's two Laps are over and its Bonus Lap starts with the first Player in play order who joined it. */
+		BonusLap,
 		/** A new Round of the same Era starts: roll the Action Dice and free them. */
 		NextRound,
 		/** A new Era starts with a freshly dealt Market, then its first Round. */
@@ -27,6 +29,9 @@ namespace DoE::Rules
 	 *
 	 * Action Die values and which Action Dice are used live only in the GAS layer (ADR-0004): this flow rolls
 	 * values for it to store and takes the Used state as input; it keeps no copy of either.
+	 *
+	 * A Round whose Players chose a Bonus Lap (JoinBonusLap) ends with it: after Lap 2, each Player who joined, in play
+	 * order, takes one more turn with a single new Action Die, and only then does the Round end.
 	 */
 	class DYNASTYOFERAS_API FGameFlow
 	{
@@ -51,7 +56,7 @@ namespace DoE::Rules
 		EEra GetEra() const { return Eras[EraIndex].Era; }
 		/** 1 to RoundsPerEra. Once the game is over, the Era and Round stay at the last ones played. */
 		int32 GetRound() const { return RoundIndex + 1; }
-		/** 1 or 2: each Player spends one Action Die per Lap. */
+		/** 1 or 2: each Player spends one Action Die per Lap. The Bonus Lap counts as Lap 2: it comes after it, in the same Round. */
 		int32 GetLap() const { return TurnIndex / NumPlayers() + 1; }
 		bool IsGameOver() const { return bGameOver; }
 
@@ -65,6 +70,24 @@ namespace DoE::Rules
 		 * the same game.
 		 */
 		TArray<FActionDiceRoll> RollActionDice();
+
+		/**
+		 * Records that Player 0..NumPlayers-1 takes part in this Round's Bonus Lap, as the GameMode reports their
+		 * Golden Age choice. Returns false, changing nothing, for a Player out of range, a Player who already joined
+		 * this Round, during the Bonus Lap itself, or once the game is over. Choices last until the Round ends.
+		 */
+		bool JoinBonusLap(int32 Player);
+
+		/** Whether the active Player's turn is a Bonus Lap turn. */
+		bool IsBonusLapTurn() const { return BonusLap.IsActive(); }
+
+		/**
+		 * Rolls the single new Action Die of the current Bonus Lap turn from the seeded stream, for the GAS layer to
+		 * store as Action Die 1 (Action Die 2 counts as used for the turn). Each Bonus Lap turn is rolled exactly once,
+		 * before it can end: unset, leaving the stream untouched, for a second call in the same turn or outside a
+		 * Bonus Lap turn.
+		 */
+		TOptional<int32> RollBonusLapDie();
 
 		/**
 		 * The tile ids in Market Sector 1 to 6; empty for any other Sector and once the game is over. Each Era
@@ -83,7 +106,7 @@ namespace DoE::Rules
 		 * The Action Die the active Player spends when their turn times out, given which of their Action Dice are
 		 * used: the lowest unused one, which the default action (Grow) uses. A timed-out turn spends one Action Die
 		 * like any other turn. Unset unless UsedDice shows one fewer Action Die used than the current Lap, or once
-		 * the game is over.
+		 * the game is over. On a Bonus Lap turn that is Action Die 1, the new die: unset until RollBonusLapDie has rolled it, and UsedDice must show only Action Die 2 used.
 		 */
 		TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
 
@@ -91,15 +114,43 @@ namespace DoE::Rules
 		 * Ends the active Player's turn and passes it on. Every turn spends exactly one Action Die, so UsedDice
 		 * (the Player's Used state from the GAS layer) must show one Action Die used in Lap 1 and both in Lap 2.
 		 * Unset, changing nothing, for any other Player, any other Used state, before the Round is rolled, or once
-		 * the game is over.
+		 * the game is over. A Bonus Lap turn ends with both Action Dice used, and only once its die is rolled.
 		 */
 		TOptional<ETurnEnd> EndTurn(int32 Player, const FUsedActionDice& UsedDice);
 
 	private:
+		/** This Round's Bonus Lap: who joined it, then whose turn it is and whether that turn's die is rolled. */
+		struct FBonusLap
+		{
+			/** Players who joined, in the order they joined; in the Round's turn order once the Bonus Lap starts. */
+			TArray<int32> Players;
+			/** The current turn's place in Players; INDEX_NONE until the Bonus Lap starts. */
+			int32 TurnIndex = INDEX_NONE;
+			bool bDieRolled = false;
+
+			bool IsActive() const { return TurnIndex != INDEX_NONE; }
+			int32 ActivePlayer() const { return Players[TurnIndex]; }
+			/** Sorts the Players who joined into RoundOrder and gives the first one the turn. False, changing nothing, if nobody joined. */
+			bool Start(TConstArrayView<int32> RoundOrder);
+			TOptional<int32> RollDie(FRandomStream& Random);
+			/** The turn can end once its die is rolled and both Action Dice are used (Action Die 2 is used from the start). */
+			bool CanEndTurn(const FUsedActionDice& UsedDice) const;
+			/** Passes the turn on; false once the last Player's turn is over. */
+			bool NextTurn();
+			/** Action Die 1, the new die, once it is rolled and while it is the only unused Action Die. */
+			TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
+		};
+
 		FGameFlow(const TArray<FEraSpec>& InEras, int32 Seed) : Eras(InEras), Random(Seed) {}
 
 		static int32 TilesPerSector(int32 NumPlayers) { return NumPlayers + 1; }
 
+		/** The Player taking turn Turn of a regular Lap this Round, counting from 0 within each Lap or across both. */
+		int32 PlayerAtTurn(int32 Turn) const;
+		/** Every Player once, in this Round's turn order, which starts with the Era's start Player. */
+		TArray<int32> GetRoundOrder() const;
+		/** Ends the Round, the Era or the game once the Round's last turn (regular or Bonus Lap) is over. */
+		ETurnEnd EndRound();
 		void DealMarket();
 		void DiscardMarket();
 
@@ -113,6 +164,7 @@ namespace DoE::Rules
 		int32 TurnIndex = 0;
 		/** Whether this Round's Action Dice have been rolled. */
 		bool bRoundRolled = false;
+		FBonusLap BonusLap;
 		bool bGameOver = false;
 	};
 }
