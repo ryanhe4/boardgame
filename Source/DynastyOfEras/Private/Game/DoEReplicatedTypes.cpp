@@ -25,6 +25,7 @@ FDoETerritoryState FDoETerritoryState::FromRules(const FTerritory& Territory)
 		Tile.Category = DoE::Data::FromRules(Placed.Value.Category);
 		Tile.TileValue = Placed.Value.TileValue.Get(0);
 		Tile.bCapital = Placed.Value.bCapital;
+		Tile.bUpgraded = Placed.Value.bUpgraded;
 	}
 	State.LeaderQ = Territory.GetLeaderHex().Q;
 	State.LeaderR = Territory.GetLeaderHex().R;
@@ -47,6 +48,10 @@ TOptional<FTerritory> FDoETerritoryState::ToRules() const
 	{
 		// CreateInitial already placed the Capital at the center.
 		if (!Tile.bCapital && !Territory->PlaceTile(FHex(Tile.Q, Tile.R), FPlacedTile(Tile.TileId, DoE::Data::ToRules(Tile.Category), Tile.TileValue)))
+		{
+			return {};
+		}
+		if (Tile.bUpgraded && !Territory->UpgradeTile(FHex(Tile.Q, Tile.R)))
 		{
 			return {};
 		}

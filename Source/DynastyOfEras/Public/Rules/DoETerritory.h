@@ -48,6 +48,8 @@ namespace DoE::Rules
 		/** The Action Die value recorded when the tile was Built. The Capital has none. */
 		TOptional<int32> TileValue;
 		bool bCapital = false;
+		/** Whether an Inspire gave the tile its Upgrade. A tile is upgraded at most once; its Tile Value, hex and category stay. */
+		bool bUpgraded = false;
 
 	private:
 		FPlacedTile(FName InTileId, ETileCategory InCategory) : TileId(InTileId), Category(InCategory) {}
@@ -86,6 +88,9 @@ namespace DoE::Rules
 
 		/** The hex the Leader stands on: the Capital at first, then the hex of the last Build. */
 		FHex GetLeaderHex() const { return LeaderHex; }
+
+		/** Marks the tile on a hex as upgraded. Returns false, changing nothing, for an empty or off-Territory hex or an upgraded tile. Does not check Inspire rules. */
+		bool UpgradeTile(const FHex& Hex);
 
 		/** Moves the Leader onto a hex holding a tile. Returns false, changing nothing, for an empty or off-Territory hex. */
 		bool MoveLeader(const FHex& Hex);

@@ -17,7 +17,7 @@ namespace
 	{
 		FActionsTest()
 			: World({ UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-				UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass() })
+				UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass() })
 		{
 			Host = NewObject<UDoETestActionHost>();
 			Host->AddToRoot();
@@ -445,6 +445,113 @@ bool FDoEGrowNoAdjustmentTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Grow ignores the die value, so adjusting it is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Adjusted).Rejection,
 		EDoEActionRejection::InvalidDieAdjustment);
 	TestEqual(TEXT("No Population is paid"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 1.f);
+	return true;
+}
+
+namespace
+{
+	const FHex InspireFarmHex(1, 0);
+	const FHex InspireLibraryHex(-1, 0);
+
+	/** An action test whose Territory holds a Farm (Development) and a Library (Building), with a Scientist that upgrades Developments. */
+	struct FInspireTest : FActionsTest
+	{
+		FInspireTest()
+		{
+			Host->AddTile(TEXT("Scientist"), EDoETileCategory::GreatPerson).UpgradableCategories = { EDoETileCategory::Development };
+			Host->AddTile(TEXT("Architect"), EDoETileCategory::GreatPerson).UpgradableCategories = { EDoETileCategory::Building };
+			Host->AddTile(TEXT("Farm"));
+			Player().GetMutableTerritory()->PlaceTile(InspireFarmHex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+			Player().GetMutableTerritory()->PlaceTile(InspireLibraryHex, FPlacedTile(TEXT("Library"), ETileCategory::Building, 2));
+			Roll(3, 5);
+		}
+
+		bool IsFarmUpgraded() const { return Player().GetTerritory()->GetTile(InspireFarmHex)->bUpgraded; }
+
+		static FDoEActionTargetData MakeInspireData(int32 DieIndex, FName GreatPerson, const FHex& Hex)
+		{
+			FDoEActionTargetData Data = Die(DieIndex);
+			Data.GreatPerson = GreatPerson;
+			Data.SetTargetHex(Hex);
+			return Data;
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEInspireAbilityTest, "DynastyOfEras.GAS.Actions.Inspire.UpgradesTileAndSpendsGreatPerson",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEInspireAbilityTest::RunTest(const FString& Parameters)
+{
+	FInspireTest Test;
+	TestTrue(TEXT("A Great Person can be granted"), Test.Player().GrantGreatPerson(TEXT("Scientist")));
+	TestTrue(TEXT("The same Great Person can be granted again"), Test.Player().GrantGreatPerson(TEXT("Scientist")));
+	TestEqual(TEXT("Each grant adds a Great Person"), Test.Player().GetGreatPeople().Num(), 2);
+	TestTrue(TEXT("Great People are kept apart from the Holding Area"), Test.Player().GetHoldingArea().GetSlot(1).IsNone());
+
+	const FDoEActionResult Result = Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(2, TEXT("Scientist"), InspireFarmHex));
+	TestTrue(TEXT("Inspire succeeds"), Result.IsActivated());
+	TestTrue(TEXT("The Farm is upgraded"), Test.IsFarmUpgraded());
+	TestEqual(TEXT("The Farm keeps its Tile Value"), Test.Player().GetTerritory()->GetTile(InspireFarmHex)->TileValue.Get(0), 3);
+	TestEqual(TEXT("One Scientist is spent"), Test.Player().GetGreatPeople(), TArray<FName>{ TEXT("Scientist") });
+	TestTrue(TEXT("Inspire spends Action Die 2"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
+	TestFalse(TEXT("Action Die 1 stays free"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	TestTrue(TEXT("The upgrade is published for replication"), Test.Player().GetTerritoryState().Tiles.ContainsByPredicate(
+		[](const FDoEPlacedTileState& Tile) { return Tile.Q == 1 && Tile.R == 0 && Tile.bUpgraded; }));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEInspireRejectTest, "DynastyOfEras.GAS.Actions.Inspire.RejectionsChangeNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEInspireRejectTest::RunTest(const FString& Parameters)
+{
+	FInspireTest Test;
+	TestFalse(TEXT("A tile that is not a Great Person cannot be granted"), Test.Player().GrantGreatPerson(TEXT("Farm")));
+	TestFalse(TEXT("An unknown tile cannot be granted"), Test.Player().GrantGreatPerson(TEXT("Nobody")));
+	Test.Player().GrantGreatPerson(TEXT("Scientist"));
+	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 3.f);
+
+	FDoEActionTargetData Adjusted = FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex);
+	Adjusted.DieSteps = 1;
+	TestEqual(TEXT("A die adjustment is refused, since Inspire ignores the value"), Test.Act(DoE::Tags::Event_Action_Inspire, Adjusted).Rejection,
+		EDoEActionRejection::InvalidDieAdjustment);
+	TestEqual(TEXT("A Great Person the Player does not hold is refused"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Architect"), InspireLibraryHex)).Rejection,
+		EDoEActionRejection::NoGreatPerson);
+	TestEqual(TEXT("A tile outside the Great Person's categories is refused"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireLibraryHex)).Rejection,
+		EDoEActionRejection::UpgradeCategoryMismatch);
+	TestEqual(TEXT("An empty hex is refused"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
+		EDoEActionRejection::NoTileOnHex);
+	FDoEActionTargetData NoHex = FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex);
+	NoHex.ClearTargetHex();
+	TestEqual(TEXT("A request without a hex is refused"), Test.Act(DoE::Tags::Event_Action_Inspire, NoHex).Rejection,
+		EDoEActionRejection::MissingActionData);
+
+	Test.Player().SetTurnActive(false);
+	TestEqual(TEXT("Inspire is refused outside the Player's turn"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex)).Rejection,
+		EDoEActionRejection::TurnNotActive);
+	Test.Player().SetTurnActive(true);
+
+	TestFalse(TEXT("Refusals upgrade nothing"), Test.IsFarmUpgraded());
+	TestEqual(TEXT("Refusals spend no Great Person"), Test.Player().GetGreatPeople().Num(), 1);
+	TestFalse(TEXT("Refusals spend no Action Die"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	TestEqual(TEXT("Refusals pay no Population"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 3.f);
+
+	Test.Player().GetMutableTerritory()->PlaceTile(FHex(2, 0), FPlacedTile(TEXT("Mine"), ETileCategory::Development, 4));
+	Test.Player().GrantGreatPerson(TEXT("Scientist"));
+	TestTrue(TEXT("Inspire with Action Die 1 succeeds"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), InspireFarmHex)).IsActivated());
+	TestEqual(TEXT("A used Action Die is refused"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(1, TEXT("Scientist"), FHex(2, 0))).Rejection,
+		EDoEActionRejection::ActionDieUsed);
+	TestEqual(TEXT("An upgraded tile is refused"),
+		Test.Act(DoE::Tags::Event_Action_Inspire, FInspireTest::MakeInspireData(2, TEXT("Scientist"), InspireFarmHex)).Rejection,
+		EDoEActionRejection::AlreadyUpgraded);
+	TestEqual(TEXT("Those refusals keep the remaining Scientist"), Test.Player().GetGreatPeople().Num(), 1);
 	return true;
 }
 

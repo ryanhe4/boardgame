@@ -46,6 +46,8 @@ namespace DoE::Rules
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
+		/** For a Great Person: the categories (Development, Building) of the placed tiles its Inspire may Upgrade. Empty for other tiles. */
+		TArray<ETileCategory> UpgradableCategories;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
 	};

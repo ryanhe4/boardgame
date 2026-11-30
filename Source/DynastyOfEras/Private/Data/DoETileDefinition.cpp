@@ -1,4 +1,5 @@
 #include "Data/DoETileDefinition.h"
+#include "Rules/DoEActions.h"
 
 UDoETileDefinition::UDoETileDefinition()
 {
@@ -37,6 +38,18 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 			return {};
 		}
 		Spec.AdjacencyBonuses.Add(Converted.GetValue());
+	}
+	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
+	{
+		for (const EDoETileCategory Upgradable : UpgradableCategories)
+		{
+			const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(Upgradable);
+			if (!DoE::Rules::IsUpgradable(RulesCategory) || Spec.UpgradableCategories.Contains(RulesCategory))
+			{
+				return {};
+			}
+			Spec.UpgradableCategories.Add(RulesCategory);
+		}
 	}
 	return Spec;
 }

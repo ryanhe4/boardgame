@@ -45,6 +45,17 @@ namespace DoE::Rules
 		return true;
 	}
 
+	bool FTerritory::UpgradeTile(const FHex& Hex)
+	{
+		FPlacedTile* Tile = Tiles.Find(Hex);
+		if (Tile == nullptr || Tile->bUpgraded)
+		{
+			return false;
+		}
+		Tile->bUpgraded = true;
+		return true;
+	}
+
 	bool FTerritory::MoveLeader(const FHex& Hex)
 	{
 		if (!Tiles.Contains(Hex))

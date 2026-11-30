@@ -1,6 +1,7 @@
 #include "Game/DoEPlayerState.h"
 
 #include "AbilitySystemComponent.h"
+#include "Data/DoETileDefinition.h"
 #include "GAS/DoEActionAbilities.h"
 #include "GAS/DoEActionAbility.h"
 #include "GAS/DoEActionEffects.h"
@@ -22,7 +23,7 @@ ADoEPlayerState::ADoEPlayerState()
 	AttributeSet = CreateDefaultSubobject<UDoEAttributeSet>(TEXT("AttributeSet"));
 
 	ActionAbilities = { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass() };
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEInspireAbility::StaticClass() };
 
 	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
 
@@ -37,6 +38,7 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
+	DOREPLIFETIME(ADoEPlayerState, GreatPeople);
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const
@@ -187,6 +189,19 @@ void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Rol
 	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
 }
 
+bool ADoEPlayerState::GrantGreatPerson(FName GreatPersonId)
+{
+	const IDoEActionHost* Host = GetActionHost();
+	const UDoETileDefinition* Definition = Host ? Host->FindTileDefinition(GreatPersonId) : nullptr;
+	if (!HasAuthority() || Definition == nullptr || Definition->Category != EDoETileCategory::GreatPerson)
+	{
+		return false;
+	}
+	GreatPeople.Add(GreatPersonId);
+	ForceNetUpdate();
+	return true;
+}
+
 bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
 {
 	TOptional<DoE::Rules::FTerritory> Created = DoE::Rules::FTerritory::CreateInitial(Map);
@@ -279,6 +294,11 @@ EDoEActionRejection ToActionRejection(DoE::Rules::EActionRejection Rejection)
 	case EActionRejection::NothingToTrade: return EDoEActionRejection::NothingToTrade;
 	case EActionRejection::TradeExceedsActionDie: return EDoEActionRejection::TradeExceedsActionDie;
 	case EActionRejection::InvalidDieAdjustment: return EDoEActionRejection::InvalidDieAdjustment;
+	case EActionRejection::NoGreatPerson: return EDoEActionRejection::NoGreatPerson;
+	case EActionRejection::NoTileOnHex: return EDoEActionRejection::NoTileOnHex;
+	case EActionRejection::TileNotUpgradable: return EDoEActionRejection::TileNotUpgradable;
+	case EActionRejection::UpgradeCategoryMismatch: return EDoEActionRejection::UpgradeCategoryMismatch;
+	case EActionRejection::AlreadyUpgraded: return EDoEActionRejection::AlreadyUpgraded;
 	}
 	checkNoEntry();
 	return EDoEActionRejection::NoAbilityActivated;
