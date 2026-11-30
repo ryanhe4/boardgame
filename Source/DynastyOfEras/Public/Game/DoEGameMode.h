@@ -102,6 +102,9 @@ private:
 
 	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
+	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
+	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
+
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */

@@ -188,8 +188,8 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 {
-	const int32 PlayerIndex = Players.IndexOfByKey(&Player);
-	if (!Flow.IsSet() || PlayerIndex == INDEX_NONE)
+	const int32 PlayerIndex = FindFlowPlayer(Player);
+	if (PlayerIndex == INDEX_NONE)
 	{
 		return false;
 	}
@@ -371,16 +371,21 @@ int32 ADoEGameMode::RecordCityCompletion(int32 PlayerId)
 	return EraPioneers.RecordCityCompletion(GetEra(), PlayerId, ScoringRules);
 }
 
+int32 ADoEGameMode::FindFlowPlayer(const ADoEPlayerState& Player) const
+{
+	return Flow.IsSet() ? Players.IndexOfByKey(&Player) : INDEX_NONE;
+}
+
 int32 ADoEGameMode::GetFreeActions(const ADoEPlayerState& Player) const
 {
-	const int32 Index = Players.IndexOfByKey(&Player);
-	return Flow.IsSet() && Index != INDEX_NONE ? Flow->GetFreeActions(Index) : 0;
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->GetFreeActions(Index) : 0;
 }
 
 void ADoEGameMode::GrantFreeActions(const ADoEPlayerState& Player, int32 Count)
 {
-	const int32 Index = Players.IndexOfByKey(&Player);
-	if (Flow.IsSet() && Index != INDEX_NONE)
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
 	{
 		Flow->GrantFreeActions(Index, Count);
 	}
@@ -388,6 +393,6 @@ void ADoEGameMode::GrantFreeActions(const ADoEPlayerState& Player, int32 Count)
 
 bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 {
-	const int32 Index = Players.IndexOfByKey(&Player);
-	return Flow.IsSet() && Index != INDEX_NONE && Flow->SpendFreeAction(Index);
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }

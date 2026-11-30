@@ -125,7 +125,10 @@ namespace DoE::Rules
 		 */
 		int32 GetFreeActions(int32 Player) const;
 
-		/** Gives the active Player Count more Free Actions for this turn. False, changing nothing, for any other Player, a negative Count, or once the game is over. */
+		/**
+		 * Gives the active Player Count more Free Actions for this turn. False, changing nothing, for any other
+		 * Player, a negative Count, or once the game is over.
+		 */
 		bool GrantFreeActions(int32 Player, int32 Count);
 
 		/** Spends (or discards) one of the active Player's Free Actions. False, changing nothing, if Player has none left. */

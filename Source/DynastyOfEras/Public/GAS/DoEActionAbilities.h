@@ -25,9 +25,8 @@ protected:
 /**
  * Build: places the tile in HoldingAreaSlot on the target hex, pays its cost, records the Action Die value as
  * its Tile Value, adds the Victory Points the Build scores (tile, Adjacency Bonus, Leader, City Completion and
- * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions of its Build Effect,
- * applies its OnBuildEffects and executes
- * GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions of its Build
+ * Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEBuildAbility : public UDoEActionAbility
