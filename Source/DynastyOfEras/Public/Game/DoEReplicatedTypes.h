@@ -35,6 +35,10 @@ struct DYNASTYOFERAS_API FDoEPlacedTileState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Territory")
 	bool bCapital = false;
+
+	/** Whether an Inspire gave the tile its Upgrade. */
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	bool bUpgraded = false;
 };
 
 /** A Player's Territory: its Terrain, its tiles and where the Leader stands. Mirrors DoE::Rules::FTerritory. */

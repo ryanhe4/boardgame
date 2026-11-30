@@ -38,6 +38,19 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		}
 		Spec.AdjacencyBonuses.Add(Converted.GetValue());
 	}
+	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
+	{
+		for (const EDoETileCategory Upgradable : UpgradableCategories)
+		{
+			const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(Upgradable);
+			const bool bUpgradable = RulesCategory == DoE::Rules::ETileCategory::Development || RulesCategory == DoE::Rules::ETileCategory::Building;
+			if (!bUpgradable || Spec.UpgradableCategories.Contains(RulesCategory))
+			{
+				return {};
+			}
+			Spec.UpgradableCategories.Add(RulesCategory);
+		}
+	}
 	return Spec;
 }
 

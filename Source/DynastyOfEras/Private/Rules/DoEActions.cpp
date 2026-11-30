@@ -193,4 +193,63 @@ namespace DoE::Rules
 		}
 		return Values;
 	}
+
+	namespace
+	{
+		/** CheckInspire for a Player who holds the Great Person: judges the target tile only. */
+		EActionRejection CheckUpgradeTarget(const FTerritory& Territory, const FHex& Hex, const FTileSpec& GreatPerson)
+		{
+			if (!Territory.Contains(Hex))
+			{
+				return EActionRejection::HexOffTerritory;
+			}
+			const FPlacedTile* Tile = Territory.GetTile(Hex);
+			if (Tile == nullptr)
+			{
+				return EActionRejection::NoTileOnHex;
+			}
+			if (Tile->bCapital || (Tile->Category != ETileCategory::Development && Tile->Category != ETileCategory::Building))
+			{
+				return EActionRejection::TileNotUpgradable;
+			}
+			if (!GreatPerson.UpgradableCategories.Contains(Tile->Category))
+			{
+				return EActionRejection::UpgradeCategoryMismatch;
+			}
+			return Tile->bUpgraded ? EActionRejection::AlreadyUpgraded : EActionRejection::None;
+		}
+	}
+
+	EActionRejection CheckInspire(const FTerritory& Territory, const FHex& Hex, const FTileSpec& GreatPerson,
+		TConstArrayView<FName> HeldGreatPeople)
+	{
+		if (GreatPerson.Category != ETileCategory::GreatPerson || !HeldGreatPeople.Contains(GreatPerson.TileId))
+		{
+			return EActionRejection::NoGreatPerson;
+		}
+		return CheckUpgradeTarget(Territory, Hex, GreatPerson);
+	}
+
+	void ApplyInspire(FTerritory& Territory, const FHex& Hex, FName GreatPersonId, TArray<FName>& HeldGreatPeople)
+	{
+		Territory.UpgradeTile(Hex);
+		HeldGreatPeople.RemoveSingle(GreatPersonId);
+	}
+
+	TArray<FHex> FindUpgradableHexes(const FTerritory& Territory, const FTileSpec& GreatPerson)
+	{
+		TArray<FHex> Upgradable;
+		if (GreatPerson.Category != ETileCategory::GreatPerson)
+		{
+			return Upgradable;
+		}
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			if (CheckUpgradeTarget(Territory, Placed.Key, GreatPerson) == EActionRejection::None)
+			{
+				Upgradable.Add(Placed.Key);
+			}
+		}
+		return Upgradable;
+	}
 }

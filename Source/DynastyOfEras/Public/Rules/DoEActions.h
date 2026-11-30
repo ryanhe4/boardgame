@@ -106,6 +106,18 @@ namespace DoE::Rules
 		// Action Die adjustment
 		/** More than MaxDieSteps steps, or a Gold step count outside 0 to the number of steps. */
 		InvalidDieAdjustment,
+
+		// Inspire (a hex off the Territory is HexOffTerritory)
+		/** The Player holds no Great Person of that type. */
+		NoGreatPerson,
+		/** The target hex holds no tile. */
+		NoTileOnHex,
+		/** Only a Development or a Building can be upgraded: not a Settlement (the Capital included), a Wonder or a Great Person. */
+		TileNotUpgradable,
+		/** The tile's category is not one the Great Person can upgrade. */
+		UpgradeCategoryMismatch,
+		/** The tile already has its Upgrade. */
+		AlreadyUpgraded,
 	};
 
 	/** What a Trade converts goods into. */
@@ -260,4 +272,18 @@ namespace DoE::Rules
 
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile);
+
+	/**
+	 * Whether a Player holding HeldGreatPeople may Inspire with GreatPerson (its tile rules) to Upgrade the tile on Hex:
+	 * they hold that Great Person, and the hex holds a not-yet-upgraded Development or Building of a category the
+	 * Great Person can upgrade. Inspire ignores the Action Die value.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckInspire(const FTerritory& Territory, const FHex& Hex, const FTileSpec& GreatPerson,
+		TConstArrayView<FName> HeldGreatPeople);
+
+	/** Applies an Inspire that CheckInspire allowed: upgrades the tile on Hex and spends one GreatPersonId from HeldGreatPeople. */
+	DYNASTYOFERAS_API void ApplyInspire(FTerritory& Territory, const FHex& Hex, FName GreatPersonId, TArray<FName>& HeldGreatPeople);
+
+	/** Every hex whose tile GreatPerson could Upgrade, judged as CheckInspire does for a Player holding it, for highlighting in the UI. */
+	DYNASTYOFERAS_API TArray<FHex> FindUpgradableHexes(const FTerritory& Territory, const FTileSpec& GreatPerson);
 }

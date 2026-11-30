@@ -52,6 +52,11 @@ enum class EDoEActionRejection : uint8
 	NothingToTrade,
 	TradeExceedsActionDie,
 	InvalidDieAdjustment,
+	NoGreatPerson,
+	NoTileOnHex,
+	TileNotUpgradable,
+	UpgradeCategoryMismatch,
+	AlreadyUpgraded,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -176,6 +181,19 @@ public:
 	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
 
+	/**
+	 * Gives this Player one Great Person, kept apart from the Holding Area and without limit. Returns false, changing
+	 * nothing, off the server or if the action host knows no Great Person with this tile id. Server only.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Territory")
+	bool GrantGreatPerson(FName GreatPersonId);
+
+	/** The tile ids of the Great People this Player holds, one entry per Great Person, replicated to every client. */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	const TArray<FName>& GetGreatPeople() const { return GreatPeople; }
+	/** For the action Abilities on the server. The change replicates once the action completes. */
+	TArray<FName>& GetMutableGreatPeople() { return GreatPeople; }
+
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
@@ -213,7 +231,7 @@ public:
 	/** Called by an action Ability that refuses the action it was triggered for, so the entry point can report why. */
 	void RejectCurrentAction(EDoEActionRejection Rejection) { CurrentActionRejection = Rejection; }
 
-	/** Action Abilities granted to this Player when it begins play on the server. By default the five C++ actions. */
+	/** Action Abilities granted to this Player when it begins play on the server. By default the six C++ actions. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Action")
 	TArray<TSubclassOf<UDoEActionAbility>> ActionAbilities;
 
@@ -246,6 +264,10 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;
+
+	/** The Great People this Player holds. Plain tile ids, so the rule core (DoE::Rules::CheckInspire) reads them directly. */
+	UPROPERTY(Replicated)
+	TArray<FName> GreatPeople;
 
 	bool bKeptOnDisconnect = false;
 

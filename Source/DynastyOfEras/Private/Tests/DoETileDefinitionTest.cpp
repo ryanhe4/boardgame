@@ -205,4 +205,29 @@ bool FDoETileDefinitionTerrainTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionUpgradableTest, "DynastyOfEras.Data.TileDefinition.GreatPersonUpgradableCategories",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionUpgradableTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Polymath = MakePlainsTile();
+	Polymath->Category = EDoETileCategory::GreatPerson;
+	Polymath->UpgradableCategories = { EDoETileCategory::Building, EDoETileCategory::Development };
+	const TOptional<FTileSpec> Converted = Polymath->ToTileSpec();
+	TestTrue(TEXT("A Great Person upgrading Developments and Buildings converts"), Converted.IsSet()
+		&& Converted->UpgradableCategories == TArray<ETileCategory>{ ETileCategory::Building, ETileCategory::Development });
+
+	Polymath->UpgradableCategories = { EDoETileCategory::Wonder };
+	TestFalse(TEXT("A Great Person cannot upgrade Wonders"), Polymath->ToTileSpec().IsSet());
+	Polymath->UpgradableCategories = { EDoETileCategory::Settlement };
+	TestFalse(TEXT("A Great Person cannot upgrade Settlements"), Polymath->ToTileSpec().IsSet());
+	Polymath->UpgradableCategories = { EDoETileCategory::Building, EDoETileCategory::Building };
+	TestFalse(TEXT("A Great Person listing a category twice is rejected"), Polymath->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Farm = MakePlainsTile();
+	Farm->UpgradableCategories = { EDoETileCategory::Building };
+	TestTrue(TEXT("A tile that is not a Great Person upgrades nothing"), Farm->ToTileSpec()->UpgradableCategories.IsEmpty());
+	return true;
+}
+
 #endif
