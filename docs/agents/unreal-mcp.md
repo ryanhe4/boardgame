@@ -69,6 +69,8 @@ Saved values survive an editor restart.
 
 ## Tests
 
+These run the test code the editor loaded at startup. A hot reload does not replace it, even after `DiscoverTests` (checked for #11 with a deliberately broken assertion). After a C++ change, run the headless command in `CLAUDE.md` instead.
+
 `AutomationTestToolset.AutomationTestToolset`:
 
 1. `DiscoverTests({})` once per editor session.
