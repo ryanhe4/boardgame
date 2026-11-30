@@ -149,6 +149,19 @@ namespace DoE::Rules
 		return AdjustActionDie(DieValue, Adjustment.Steps);
 	}
 
+	EActionRejection CheckFreeAction(int32 FreeActionsLeft, int32 Value, const FDieAdjustment& Adjustment)
+	{
+		if (FreeActionsLeft <= 0)
+		{
+			return EActionRejection::NoFreeAction;
+		}
+		if (Value < ActionDieMin || Value > ActionDieMax)
+		{
+			return EActionRejection::InvalidFreeActionValue;
+		}
+		return Adjustment.Steps != 0 || Adjustment.GoldSteps != 0 ? EActionRejection::FreeActionAdjusted : EActionRejection::None;
+	}
+
 	bool IsGoldenAge(const FActionDiceRoll& Roll)
 	{
 		return Roll[0] == Roll[1];

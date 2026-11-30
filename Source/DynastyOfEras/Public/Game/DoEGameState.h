@@ -42,6 +42,10 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TObjectPtr<ADoEPlayerState> ActivePlayer;
 
+	/** The Free Actions the active Player has left this turn; the turn does not pass while any are left. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	int32 FreeActions = 0;
+
 	/** The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is running. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	double TurnDeadline = 0.0;

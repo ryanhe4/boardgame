@@ -34,6 +34,19 @@ public:
 
 	virtual int32 RecordCityCompletion(int32 PlayerId) override { return EraPioneers.RecordCityCompletion(Era, PlayerId, ScoringRules); }
 
+	/** One count for whoever acts: the action tests have a single Player. */
+	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override { return FreeActions; }
+	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override { FreeActions += Count; }
+	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override
+	{
+		if (FreeActions <= 0)
+		{
+			return false;
+		}
+		--FreeActions;
+		return true;
+	}
+
 	/** Creates a tile definition allowed on Plains, owned by this host. */
 	UDoETileDefinition& AddTile(FName TileId, EDoETileCategory Category = EDoETileCategory::Development)
 	{
@@ -49,6 +62,7 @@ public:
 	/** No scoring numbers by default, so a Build scores only its tile's own Victory Points. */
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
+	int32 FreeActions = 0;
 
 private:
 	UPROPERTY()

@@ -57,6 +57,10 @@ enum class EDoEActionRejection : uint8
 	TileNotUpgradable,
 	UpgradeCategoryMismatch,
 	AlreadyUpgraded,
+	NoFreeAction,
+	InvalidFreeActionValue,
+	FreeActionAdjusted,
+	NotAFreeAction,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */

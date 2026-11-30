@@ -246,7 +246,17 @@ void ADoEGameMode::HandleTurnTimeout()
 	{
 		return;
 	}
-	ADoEPlayerState* Player = Players[Flow->GetActivePlayer()];
+	const int32 Active = Flow->GetActivePlayer();
+	ADoEPlayerState* Player = Players[Active];
+	if (Flow->SpendFreeAction(Active))
+	{
+		// A Free Action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
+		if (!TryEndTurn(*Player))
+		{
+			PublishProgress();
+		}
+		return;
+	}
 	if (Player->IsGoldenAgePending())
 	{
 		FDoEActionTargetData Claim;
@@ -292,6 +302,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.Lap = Flow->GetLap();
 	const int32 Active = Flow->GetActivePlayer();
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
+	Progress.FreeActions = Flow->GetFreeActions(Active);
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
 
 	FTimerManager& Timers = GetWorldTimerManager();
@@ -358,4 +369,25 @@ EEra ADoEGameMode::GetEra() const
 int32 ADoEGameMode::RecordCityCompletion(int32 PlayerId)
 {
 	return EraPioneers.RecordCityCompletion(GetEra(), PlayerId, ScoringRules);
+}
+
+int32 ADoEGameMode::GetFreeActions(const ADoEPlayerState& Player) const
+{
+	const int32 Index = Players.IndexOfByKey(&Player);
+	return Flow.IsSet() && Index != INDEX_NONE ? Flow->GetFreeActions(Index) : 0;
+}
+
+void ADoEGameMode::GrantFreeActions(const ADoEPlayerState& Player, int32 Count)
+{
+	const int32 Index = Players.IndexOfByKey(&Player);
+	if (Flow.IsSet() && Index != INDEX_NONE)
+	{
+		Flow->GrantFreeActions(Index, Count);
+	}
+}
+
+bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
+{
+	const int32 Index = Players.IndexOfByKey(&Player);
+	return Flow.IsSet() && Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }

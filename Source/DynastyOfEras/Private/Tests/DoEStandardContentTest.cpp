@@ -47,6 +47,10 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			NumTiles += Entry.Count;
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Entry.Tile->GetName()), Entry.Tile->ToTileSpec().IsSet());
+			if (Entry.Tile->Category == EDoETileCategory::Settlement)
+			{
+				TestEqual(FString::Printf(TEXT("Settlement %s gives one Free Action"), *Entry.Tile->GetName()), Entry.Tile->FreeActions, 1);
+			}
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
 		Test.GameMode->Eras.Add(Era);

@@ -1,0 +1,315 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "DoEGameTestWorld.h"
+#include "GAS/DoEActionEffects.h"
+
+using DoE::Rules::FHex;
+using DoE::Test::FDoEGameTestWorld;
+
+namespace
+{
+	/** Where the first Settlement goes: three hexes from the Capital, next to a Farm placed at FarmHex with Tile Value 1. */
+	const FHex SettlementHex(3, 0);
+	const FHex FarmHex(2, 0);
+
+	/** A Settlement type whose Build Effect is one Free Action. Call before StartDynastyGame. */
+	UDoETileDefinition* AddVillage(const FDoEGameTestWorld& Test)
+	{
+		UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+		Village->FreeActions = 1;
+		return Village;
+	}
+
+	UDoETileDefinition* FarmOf(const FDoEGameTestWorld& Test)
+	{
+		return Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	}
+
+	/** A Free Action request with the chosen value. */
+	FDoEActionTargetData FreeAction(int32 Value)
+	{
+		FDoEActionTargetData Data;
+		Data.bFreeAction = true;
+		Data.FreeActionValue = Value;
+		return Data;
+	}
+
+	/** A Build request for the tile in Holding Area slot 1 on Hex. */
+	FDoEActionTargetData WithBuild(FDoEActionTargetData Data, const FHex& Hex)
+	{
+		Data.HoldingAreaSlot = 1;
+		Data.SetTargetHex(Hex);
+		return Data;
+	}
+
+	int32 FreeActionsLeft(const FDoEGameTestWorld& Test)
+	{
+		return Test.GameState->GetProgress().FreeActions;
+	}
+
+	float PopulationOf(const ADoEPlayerState* Player)
+	{
+		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
+	}
+
+	/**
+	 * The active Player Builds Tile with Action Die 1, set to 1, on SettlementHex next to a Farm with Tile Value 1.
+	 * Returns the Build's result.
+	 */
+	FDoEActionResult BuildWithDie(const FDoEGameTestWorld& Test, const UDoETileDefinition* Tile)
+	{
+		ADoEPlayerState* Player = Test.Active();
+		FDoEGameTestWorld::Place(Player, FarmOf(Test), FarmHex);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 1);
+		Player->GetMutableHoldingArea().Add(Tile->GetTileId());
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FDoEGameTestWorld::Die(1), SettlementHex).MakeHandle());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionKeepsTurnTest, "DynastyOfEras.Game.GameMode.FreeAction.SettlementKeepsTurnUntilFreeActionIsUsed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionKeepsTurnTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with Action Die 1"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The Settlement's Free Action keeps the turn although the Lap's Action Die is spent"), Test.Active() == Player);
+	TestEqual(TEXT("The progress shows one Free Action left"), FreeActionsLeft(Test), 1);
+
+	const float PopulationBefore = PopulationOf(Player);
+	TestTrue(TEXT("The Player Grows with the Free Action"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeAction(4).MakeHandle()).IsActivated());
+	TestEqual(TEXT("The Free Action Grow gains Population"), PopulationOf(Player), PopulationBefore + 2.f);
+	TestTrue(TEXT("Action Die 1 stays used"), Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	TestFalse(TEXT("The Free Action does not use Action Die 2"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	TestFalse(TEXT("Using the last Free Action passes the turn"), Test.Active() == Player);
+	TestEqual(TEXT("The next turn starts without Free Actions"), FreeActionsLeft(Test), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionNoneFromFarmTest, "DynastyOfEras.Game.GameMode.FreeAction.TileWithoutFreeActionPassesTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionNoneFromFarmTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	TestTrue(TEXT("The active Player Builds a Farm"), BuildWithDie(Test, FarmOf(Test)).IsActivated());
+	TestFalse(TEXT("A tile without Free Actions passes the turn at once"), Test.Active() == Player);
+	TestEqual(TEXT("No Free Action is left"), FreeActionsLeft(Test), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionAcquireTest, "DynastyOfEras.Game.GameMode.FreeAction.AcquireUsesChosenSector",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionAcquireTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	int32 Sector = 1;
+	while (!Test.GameState->GetMarketSector(Sector).Contains(FName(TEXT("Farm"))))
+	{
+		++Sector;
+	}
+	BuildWithDie(Test, Village);
+
+	FDoEActionTargetData Acquire = FreeAction(DoE::Rules::AdjustActionDie(Sector, 1));
+	Acquire.MarketSector = Sector;
+	Acquire.MarketTile = TEXT("Farm");
+	TestEqual(TEXT("A Free Action cannot Acquire from a Sector other than its chosen value"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).Rejection, EDoEActionRejection::SectorDoesNotMatchDie);
+
+	Acquire.FreeActionValue = Sector;
+	TestTrue(TEXT("A Free Action Acquires from the Sector of its chosen value"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).IsActivated());
+	TestEqual(TEXT("The Farm is in the Holding Area"), Player->GetHoldingArea().GetSlot(1), FName(TEXT("Farm")));
+	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionBuildTest, "DynastyOfEras.Game.GameMode.FreeAction.BuildUsesChosenValueAsTileValue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionBuildTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	UDoETileDefinition* Farm = FarmOf(Test);
+	Farm->BuildEffect.Food = 2;
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	BuildWithDie(Test, Village);
+	Player->GetMutableHoldingArea().Add(Farm->GetTileId());
+	const float FoodBefore = FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetFoodAttribute());
+
+	// (2, -1) touches only the Farm at (2, 0), Tile Value 1: values 6, 1 and 2 connect, 4 does not.
+	const FHex Target(2, -1);
+	TestEqual(TEXT("A Free Action Build follows the connection rule for its chosen value"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FreeAction(4), Target).MakeHandle()).Rejection,
+		EDoEActionRejection::NoConnectingNeighbor);
+	TestTrue(TEXT("A Free Action Builds next to a tile its chosen value connects to"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FreeAction(2), Target).MakeHandle()).IsActivated());
+
+	const DoE::Rules::FPlacedTile* Built = Player->GetTerritory()->GetTile(Target);
+	if (TestNotNull(TEXT("The Farm is on the Territory"), Built))
+	{
+		TestEqual(TEXT("Its Tile Value is the chosen value"), Built->TileValue.Get(0), 2);
+	}
+	TestEqual(TEXT("Its Build Effect resources are gained"), FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetFoodAttribute()),
+		FoodBefore + 2.f);
+	TestTrue(TEXT("The Leader moves onto it"), Player->GetTerritory()->GetLeaderHex() == Target);
+	TestFalse(TEXT("Action Die 2 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionTradeTest, "DynastyOfEras.Game.GameMode.FreeAction.TradeIsCappedByChosenValue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionTradeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	DoE::Rules::FPlayerStock Food;
+	Food.Resources.Food = 5;
+	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Food);
+	BuildWithDie(Test, Village);
+	const float GoldBefore = FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
+
+	FDoEActionTargetData Trade = FreeAction(2);
+	Trade.TradeFood = 3;
+	TestEqual(TEXT("A Free Action Trades at most its chosen value in goods"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).Rejection, EDoEActionRejection::TradeExceedsActionDie);
+	Trade.FreeActionValue = 3;
+	TestTrue(TEXT("Three goods trade with a chosen 3"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).IsActivated());
+	TestEqual(TEXT("They become Gold"), FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetGoldAttribute()), GoldBefore + 3.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionChainTest, "DynastyOfEras.Game.GameMode.FreeAction.SettlementBuiltByFreeActionChains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionChainTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	BuildWithDie(Test, Village);
+
+	// Opposite the first Settlement, three hexes from it and from the Capital, next to another Farm.
+	const FHex SecondSettlement(-3, 0);
+	FDoEGameTestWorld::Place(Player, FarmOf(Test), FHex(-2, 0));
+	Player->GetMutableHoldingArea().Add(Village->GetTileId());
+	TestTrue(TEXT("The Free Action Builds a second Settlement"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, WithBuild(FreeAction(1), SecondSettlement).MakeHandle()).IsActivated());
+	TestEqual(TEXT("Its Build Effect gives a new Free Action"), FreeActionsLeft(Test), 1);
+	TestTrue(TEXT("The turn goes on"), Test.Active() == Player);
+	TestTrue(TEXT("The Leader stands on the last tile Built"), Player->GetTerritory()->GetLeaderHex() == SecondSettlement);
+
+	TestTrue(TEXT("The chained Free Action Grows"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeAction(6).MakeHandle()).IsActivated());
+	TestFalse(TEXT("Then the turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionRejectionsTest, "DynastyOfEras.Game.GameMode.FreeAction.InvalidRequestsAreRejected",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionRejectionsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	const auto Request = [Player](const FGameplayTag& Event, const FDoEActionTargetData& Data)
+	{
+		return Player->HandleActionOnServer(Event, Data.MakeHandle()).Rejection;
+	};
+
+	TestEqual(TEXT("Without a Free Action a Free Action request is rejected"),
+		Request(DoE::Tags::Event_Action_Grow, FreeAction(3)), EDoEActionRejection::NoFreeAction);
+	TestFalse(TEXT("It uses no Action Die"), Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+
+	BuildWithDie(Test, Village);
+	const float PopulationBefore = PopulationOf(Player);
+	FDoEActionTargetData Adjusted = FreeAction(3);
+	Adjusted.DieSteps = 1;
+	TestEqual(TEXT("A value of 0 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(0)), EDoEActionRejection::InvalidFreeActionValue);
+	TestEqual(TEXT("A value of 7 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(7)), EDoEActionRejection::InvalidFreeActionValue);
+	TestEqual(TEXT("A die adjustment is rejected"), Request(DoE::Tags::Event_Action_Grow, Adjusted), EDoEActionRejection::FreeActionAdjusted);
+	TestEqual(TEXT("Inspire cannot be a Free Action"), Request(DoE::Tags::Event_Action_Inspire, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
+
+	TestEqual(TEXT("Rejected requests keep the Free Action"), FreeActionsLeft(Test), 1);
+	TestTrue(TEXT("and the turn"), Test.Active() == Player);
+	TestEqual(TEXT("and change no Population"), PopulationOf(Player), PopulationBefore);
+	TestFalse(TEXT("and leave Action Die 2 unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionWaitingPlayerTest, "DynastyOfEras.Game.GameMode.FreeAction.WaitingPlayerCannotUseOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionWaitingPlayerTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Waiting = Test.Waiting();
+	BuildWithDie(Test, Village);
+
+	TestEqual(TEXT("The Free Action belongs to the active Player: a waiting Player's request is rejected"),
+		Waiting->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeAction(3).MakeHandle()).Rejection, EDoEActionRejection::TurnNotActive);
+	TestEqual(TEXT("The active Player keeps it"), FreeActionsLeft(Test), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionTimeoutTest, "DynastyOfEras.Game.GameMode.FreeAction.TimeoutDiscardsFreeActionWithoutGrow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionTimeoutTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	BuildWithDie(Test, Village);
+	const float PopulationBefore = PopulationOf(Player);
+
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds + 1.f);
+	TestFalse(TEXT("When the Free Action's time runs out the turn passes"), Test.Active() == Player);
+	TestEqual(TEXT("The lost Free Action is not turned into a Grow"), PopulationOf(Player), PopulationBefore);
+	TestFalse(TEXT("Action Die 2 stays unused"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionNegativeRefusesStartTest, "DynastyOfEras.Game.GameMode.FreeAction.NegativeFreeActionsRefuseStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionNegativeRefusesStartTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	AddVillage(Test)->FreeActions = -1;
+	TestFalse(TEXT("A tile with negative Free Actions refuses the start"), Test.GameMode->StartDynastyGame());
+	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+	return true;
+}
+
+#endif

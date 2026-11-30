@@ -5,6 +5,7 @@
 #include "Rules/DoEScoring.h"
 #include "DoEActionHost.generated.h"
 
+class ADoEPlayerState;
 class UDoETileDefinition;
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
@@ -15,7 +16,7 @@ class UDoEActionHost : public UInterface
 
 /**
  * What the action Abilities need from the running game beyond the acting Player's own state: the Market, the
- * tile definitions, the current Era and the scoring numbers. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
+ * tile definitions, the current Era, the scoring numbers and the active Player's Free Actions. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
  * PlayerState is given its host with ADoEPlayerState::SetActionHost.
  */
 class DYNASTYOFERAS_API IDoEActionHost
@@ -46,4 +47,13 @@ public:
 	 * bonus (DoE::Rules::FEraPioneers): non-zero only for their first completion of the Era, among the first few Players.
 	 */
 	virtual int32 RecordCityCompletion(int32 PlayerId) = 0;
+
+	/** The Free Actions Player has left this turn; 0 unless it is their turn. */
+	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const = 0;
+
+	/** Gives Player, whose turn it is, Count more Free Actions (a Build Effect). */
+	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) = 0;
+
+	/** Spends one of Player's Free Actions. Returns false, changing nothing, if they have none left. */
+	virtual bool SpendFreeAction(const ADoEPlayerState& Player) = 0;
 };

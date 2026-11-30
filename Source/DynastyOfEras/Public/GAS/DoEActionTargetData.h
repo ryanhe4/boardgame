@@ -24,7 +24,7 @@ enum class EDoEGoldenAgeChoice : uint8
 
 /**
  * The arguments of one action request (ADR-0004): which Action Die pays for it and how it is
- * adjusted first, and optionally a Market Sector and tile, a Holding Area slot, a target hex,
+ * adjusted first (or that a Free Action with a chosen value pays instead), and optionally a Market Sector and tile, a Holding Area slot, a target hex,
  * the goods to Trade, a Golden Age choice and a Great Person. Each action reads only the fields it needs. It travels from the
  * client in the PlayerController Server RPC and reaches the action Ability in the
  * gameplay event's TargetData, so it serializes itself for the network.
@@ -52,6 +52,17 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	/** Spend the Golden Age bonus action instead of the Action Die: the die's value is used, but the die stays unused. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	bool bUseGoldenAgeBonus = false;
+
+	/**
+	 * Spend one of the Player's Free Actions instead of an Action Die: the action is judged with FreeActionValue as its
+	 * die value. ActionDie and bUseGoldenAgeBonus are then ignored, and a die adjustment is refused.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
+	bool bFreeAction = false;
+
+	/** The die value 1–6 the Player chose for a Free Action. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
+	uint8 FreeActionValue = 0;
 
 	/** Market Sector 1–6, or 0 when the action names none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
