@@ -1,0 +1,84 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "DoEGameTestWorld.h"
+
+using DoE::Test::FDoEGameTestWorld;
+
+namespace
+{
+	const TCHAR* const StandardEras[] = {
+		TEXT("/Game/Data/Eras/DA_Era_Ancient.DA_Era_Ancient"),
+		TEXT("/Game/Data/Eras/DA_Era_Classical.DA_Era_Classical"),
+		TEXT("/Game/Data/Eras/DA_Era_Medieval.DA_Era_Medieval"),
+		TEXT("/Game/Data/Eras/DA_Era_Renaissance.DA_Era_Renaissance"),
+		TEXT("/Game/Data/Eras/DA_Era_Industrial.DA_Era_Industrial"),
+	};
+
+	const TCHAR* const StandardGreatPeople[] = {
+		TEXT("/Game/Data/GreatPeople/DA_GreatPerson_MasterBuilder.DA_GreatPerson_MasterBuilder"),
+		TEXT("/Game/Data/GreatPeople/DA_GreatPerson_Scholar.DA_GreatPerson_Scholar"),
+		TEXT("/Game/Data/GreatPeople/DA_GreatPerson_Polymath.DA_GreatPerson_Polymath"),
+	};
+}
+
+/**
+ * The shipped content (#15, docs/content/m1-draft-balance.md) stays valid while people tune it: every tile and Era
+ * converts for the rule core, and four Players can play a whole game with it.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardContentTest, "DynastyOfEras.Content.Standard.FourPlayersPlayAWholeGame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardContentTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->Eras.Reset();
+	for (const TCHAR* Path : StandardEras)
+	{
+		UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), Era->ToEraSpec().IsSet());
+		int32 NumTiles = 0;
+		for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+		{
+			NumTiles += Entry.Count;
+			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Entry.Tile->GetName()), Entry.Tile->ToTileSpec().IsSet());
+		}
+		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
+		Test.GameMode->Eras.Add(Era);
+	}
+	for (const TCHAR* Path : StandardGreatPeople)
+	{
+		const UDoETileDefinition* GreatPerson = LoadObject<UDoETileDefinition>(nullptr, Path);
+		if (TestNotNull(FString::Printf(TEXT("%s loads"), Path), GreatPerson))
+		{
+			TestEqual(TEXT("It is a Great Person"), GreatPerson->Category, EDoETileCategory::GreatPerson);
+			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), GreatPerson->ToTileSpec().IsSet());
+		}
+	}
+	Test.GameMode->TerritoryMap = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
+	Test.GameMode->Scoring = LoadObject<UDoEScoringDefinition>(nullptr, TEXT("/Game/Data/DA_Scoring_Standard.DA_Scoring_Standard"));
+
+	if (!TestTrue(TEXT("Four Players start a game with the standard content"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	for (int32 Sector = 1; Sector <= 6; ++Sector)
+	{
+		TestEqual(TEXT("Every Market Sector holds five tiles"), Test.GameState->GetMarketSector(Sector).Num(), 5);
+	}
+
+	// 5 Eras x 3 Rounds x 2 Laps x 4 Players.
+	for (int32 Turn = 0; Turn < 120; ++Turn)
+	{
+		Test.GameMode->HandleTurnTimeout();
+	}
+	TestEqual(TEXT("The game reaches its end"), Test.GameState->GetProgress().Phase, EDoEGamePhase::GameOver);
+	return true;
+}
+
+#endif

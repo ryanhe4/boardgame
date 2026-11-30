@@ -8,7 +8,7 @@ using namespace DoE::Rules;
 namespace
 {
 	/** A radius-3 Territory of Plains with only the Capital on it. */
-	FTerritory MakePlainsTerritory()
+	FTerritory MakeEconomyTerritory()
 	{
 		FTerritoryMap Map;
 		for (int32 Q = -3; Q <= 3; ++Q)
@@ -34,7 +34,7 @@ namespace
 	}
 
 	/** Tile rules by tile id, standing in for the tile definitions; usable as an FTileSpecLookup. */
-	struct FTileSpecs
+	struct FProducerSpecs
 	{
 		TMap<FName, FTileSpec> Specs;
 
@@ -53,11 +53,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEEconomyProductionTest, "DynastyOfEras.Rules
 
 bool FDoEEconomyProductionTest::RunTest(const FString& Parameters)
 {
-	FTileSpecs Lookup;
+	FProducerSpecs Lookup;
 	Lookup.Add(MakeProducer(TEXT("Farm"), FResources{ 0, 2, 0, 0 }));
 	Lookup.Add(MakeProducer(TEXT("Mine"), FResources{ 1, 0, 1, 0 }));
 
-	FTerritory Territory = MakePlainsTerritory();
+	FTerritory Territory = MakeEconomyTerritory();
 	TestTrue(TEXT("A Territory with only the Capital produces nothing"), TerritoryProduction(Territory, Lookup) == FResources());
 
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
