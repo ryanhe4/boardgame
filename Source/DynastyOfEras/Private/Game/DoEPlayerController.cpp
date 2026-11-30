@@ -2,6 +2,62 @@
 
 #include "DynastyOfEras.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoEBoardView.h"
+#include "Presentation/DoEPlayerPortraitBar.h"
+
+ADoEPlayerController::ADoEPlayerController()
+{
+	// The board camera is the view target, whatever pawn the controller has.
+	bAutoManageActiveCameraTarget = false;
+	bShowMouseCursor = true;
+	BoardViewClass = ADoEBoardView::StaticClass();
+	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
+}
+
+void ADoEPlayerController::ReceivedPlayer()
+{
+	Super::ReceivedPlayer();
+	if (!IsLocalController() || !GetLocalPlayer() || BoardView)
+	{
+		return;
+	}
+	if (BoardViewClass)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = this;
+		BoardView = GetWorld()->SpawnActor<ADoEBoardView>(BoardViewClass, Spawn);
+		SetViewTarget(BoardView);
+	}
+	if (PortraitBarClass)
+	{
+		PortraitBar = CreateWidget<UDoEPlayerPortraitBar>(this, PortraitBarClass);
+		PortraitBar->AddToViewport();
+		FInputModeGameAndUI InputMode;
+		InputMode.SetHideCursorDuringCapture(false);
+		SetInputMode(InputMode);
+	}
+}
+
+void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (PortraitBar)
+	{
+		PortraitBar->RemoveFromParent();
+	}
+	if (BoardView)
+	{
+		BoardView->Destroy();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ADoEPlayerController::ViewTerritoryOf(ADoEPlayerState* ShownPlayer)
+{
+	if (BoardView)
+	{
+		BoardView->FocusTerritory(ShownPlayer);
+	}
+}
 
 void ADoEPlayerController::ServerRequestAction_Implementation(FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)
 {

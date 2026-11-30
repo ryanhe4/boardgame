@@ -98,9 +98,21 @@ The editor module has probe classes for re-checking the toolsets: `ADoEMcpProbeA
 5. **Logs:** `GetLogEntries(category="LogDynastyOfEras")` returns entries.
 6. **Cleanup:** `AssetTools.delete("/Game/McpProbe")` returns `true`, and `Content/McpProbe` is gone from disk.
 
+## Multiplayer PIE
+
+Verified for #11 with a 4-player listen server:
+
+1. Set the play settings **in memory** with `ObjectTools.set_properties` on `/Script/UnrealEd.Default__LevelEditorPlaySettings` (`PlayNumberOfClients`, `PlayNetMode: "PIE_ListenServer"`, `NewWindowWidth`, `NewWindowHeight`). `ConfigSettingsToolset.SetSectionProperties` writes the default ini files instead.
+2. To try another GameMode, set `GlobalDefaultGameMode` the same way on `/Script/EngineSettings.Default__GameMapsSettings`. A GameMode Blueprint child with content and `AutoStartPlayerCount` starts the game on its own.
+3. `EditorAppToolset.StartPIE(options={bSimulate: false, playMode: "PlayMode_InEditorFloating", warmupSeconds: 8})`, and `StopPIE({})` at the end. Restore the settings from step 1 afterwards.
+4. PIE objects are readable with `ObjectTools` under `/Temp/UEDPIE_<N>_<Level>.<Level>:PersistentLevel.<Actor>.<Component>`. N is 0 for the server and 1 to 3 for the clients.
+5. To look at the result, use `EditorAppToolset.CaptureEditorImage({})` or `SlateInspectorToolset.Screenshot(ref)`. The result is too large for the conversation, so decode the base64 `data` field from the saved file into a PNG.
+6. To click UMG buttons, use `SlateInspectorToolset`: `Observe("")`, `Snapshot("")` to get button refs per PIE window, `Click(ref)`, then `Unobserve`.
+7. `CaptureViewport` needs `annotations` (pass zeros and any class). It captures the editor level, not PIE, so it suits quick render checks with actors placed by `SceneTools.add_to_scene_from_class` and removed with `remove_from_scene`.
+
 ## Not yet verified
 
-`UMGToolSet`, `SceneTools` (placing actors in a level) and `ProgrammaticToolset` were not part of #19's scenarios. Check them with `describe_toolset` before first use, and add a section here once a call order works.
+`UMGToolSet` and `ProgrammaticToolset` were not part of #19's scenarios. Check them with `describe_toolset` before first use, and add a section here once a call order works.
 
 ## Project toolset
 
