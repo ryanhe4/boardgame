@@ -5,6 +5,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEGameplayCues.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Rules/DoEScoring.h"
 
@@ -125,7 +126,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	FPlayerStock BuildGain;
 	BuildGain.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
 		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
-	const int32 NumCityCompletions = FindCitiesCompletedBy(Territory, Hex).Num();
+	const TArray<FHex> CompletedCities = FindCitiesCompletedBy(Territory, Hex);
+	const int32 NumCityCompletions = CompletedCities.Num();
 	if (NumCityCompletions > 0)
 	{
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
@@ -136,6 +138,12 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
 	DoE::GAS::ApplyStockChange(Asc, BuildGain);
+	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
+	for (const FHex& Settlement : CompletedCities)
+	{
+		Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_City_Completed,
+			DoE::GAS::MakeHexCueParameters(Settlement, Host.FindTileDefinition(Territory.GetTile(Settlement)->TileId)));
+	}
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)

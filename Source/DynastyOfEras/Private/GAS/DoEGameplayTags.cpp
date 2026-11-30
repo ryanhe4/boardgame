@@ -17,6 +17,9 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GoldenAge_Pending, "State.GoldenAge.Pending", "This Player rolled a Golden Age and has not claimed it");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GoldenAge_BonusAction, "State.GoldenAge.BonusAction", "This Player holds an unused Golden Age bonus action");
 
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(GameplayCue_Tile_Built, "GameplayCue.Tile.Built", "A tile was Built; Location holds its hex (Q, R)");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(GameplayCue_City_Completed, "GameplayCue.City.Completed", "A City Completion; Location holds the Settlement's hex (Q, R)");
+
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Gold, "SetByCaller.Gold", "Gold change of an action GameplayEffect");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Food, "SetByCaller.Food", "Food change of an action GameplayEffect");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Materials, "SetByCaller.Materials", "Materials change of an action GameplayEffect");

@@ -1,0 +1,145 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Data/DoEDataTypes.h"
+#include "GameFramework/GameStateBase.h"
+#include "DoEGameState.generated.h"
+
+class ADoEPlayerState;
+
+/** Where the game as a whole stands. */
+UENUM(BlueprintType)
+enum class EDoEGamePhase : uint8
+{
+	/** Players are joining; no Era has started. */
+	WaitingToStart,
+	InProgress,
+	/** The last Round of the last Era is over and the winners are decided. */
+	GameOver,
+};
+
+/** Who acts now, in which Era, Round and Lap, and until when. Replicated as one unit so clients never see half a turn change. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEGameProgress
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoEGamePhase Phase = EDoEGamePhase::WaitingToStart;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoEEra Era = EDoEEra::Ancient;
+
+	/** 1 to 3; 0 before the game starts. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	int32 Round = 0;
+
+	/** 1 or 2; 0 before the game starts. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	int32 Lap = 0;
+
+	/** The Player whose turn it is; null outside a game in progress. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TObjectPtr<ADoEPlayerState> ActivePlayer;
+
+	/** The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is running. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	double TurnDeadline = 0.0;
+};
+
+/** The tile ids in one Market Sector. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEMarketSector
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Market")
+	TArray<FName> Tiles;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnTurnStarted, ADoEPlayerState*, ActivePlayer);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnEraStarted, EDoEEra, Era);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDoEOnGameStateChanged);
+
+/**
+ * GameState C++ base (ADR-0001, ADR-0004): the replicated, read-only view of the game every client sees. The
+ * GameMode is the only writer; it publishes the play order, the progress of turns and the Market here after each
+ * change. Each Player's own state (Territory, Holding Area, attributes) replicates on their ADoEPlayerState.
+ *
+ * The events fire on the server when the GameMode publishes a change and on clients when it arrives, so
+ * presentation can bind to them the same way everywhere.
+ */
+UCLASS(Blueprintable)
+class DYNASTYOFERAS_API ADoEGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	ADoEGameState();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION(BlueprintPure, Category = "Game")
+	const FDoEGameProgress& GetProgress() const { return Progress; }
+
+	/** The Players in play order, fixed for the whole game; empty before it starts. */
+	UFUNCTION(BlueprintPure, Category = "Game")
+	const TArray<ADoEPlayerState*>& GetPlayOrder() const { return ToRawPtrTArrayUnsafe(PlayOrder); }
+
+	/** The winners once the game is over: every Player still tied after the tie-breaks. Empty until then. */
+	UFUNCTION(BlueprintPure, Category = "Game")
+	const TArray<ADoEPlayerState*>& GetWinners() const { return ToRawPtrTArrayUnsafe(Winners); }
+
+	/** The tile ids in Market Sector 1 to 6; empty for any other Sector. */
+	UFUNCTION(BlueprintPure, Category = "Market")
+	TArray<FName> GetMarketSector(int32 Sector) const;
+
+	/** Seconds left in the current turn, never below 0; 0 when no turn is running. */
+	UFUNCTION(BlueprintPure, Category = "Game")
+	float GetTurnSecondsRemaining() const;
+
+	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
+	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
+	/** With NewMarket, the Market changes in the same step, before any event fires (as when a new Era starts). */
+	void SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket = nullptr);
+	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
+	void SetWinners(const TArray<ADoEPlayerState*>& InWinners);
+
+	/** A new turn started, or the active Player's turn restarted its timer after an action that did not end it. */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnTurnStarted OnTurnStarted;
+
+	/** A new Era started (also fires for the Ancient Era when the game starts). */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnEraStarted OnEraStarted;
+
+	UPROPERTY(BlueprintAssignable, Category = "Market")
+	FDoEOnGameStateChanged OnMarketChanged;
+
+	/** The game ended; GetWinners holds the winners. */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnGameOver;
+
+private:
+	UFUNCTION()
+	void OnRep_Progress(const FDoEGameProgress& OldProgress);
+
+	UFUNCTION()
+	void OnRep_Market();
+
+	/** Fires the events for the change from OldProgress to the current Progress. */
+	void NotifyProgressChanged(const FDoEGameProgress& OldProgress);
+
+	UPROPERTY(ReplicatedUsing = OnRep_Progress)
+	FDoEGameProgress Progress;
+
+	UPROPERTY(Replicated)
+	TArray<TObjectPtr<ADoEPlayerState>> PlayOrder;
+
+	UPROPERTY(Replicated)
+	TArray<TObjectPtr<ADoEPlayerState>> Winners;
+
+	/** Sectors 1 to 6 at indices 0 to 5. */
+	UPROPERTY(ReplicatedUsing = OnRep_Market)
+	TArray<FDoEMarketSector> Market;
+};

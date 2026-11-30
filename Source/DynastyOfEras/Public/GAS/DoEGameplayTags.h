@@ -29,6 +29,11 @@ namespace DoE::Tags
 	/** Owned by a Player's ASC who took a Golden Age as a bonus action and has not used it yet. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_BonusAction);
 
+	/** Executed on the Builder's ASC when a tile is Built, with DoE::GAS::MakeHexCueParameters. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Tile_Built);
+	/** Executed on the Builder's ASC for each City Completion, with the Settlement's hex. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_City_Completed);
+
 	/** SetByCaller magnitudes of the action GameplayEffects (GAS/DoEActionEffects.h). */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Gold);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Food);

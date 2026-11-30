@@ -1,0 +1,171 @@
+#pragma once
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "AbilitySystemComponent.h"
+#include "Data/DoEEraDefinition.h"
+#include "Data/DoEScoringDefinition.h"
+#include "Data/DoETerritoryMapDefinition.h"
+#include "Data/DoETileDefinition.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+#include "GameFramework/WorldSettings.h"
+#include "Game/DoEGameMode.h"
+#include "Game/DoEGameState.h"
+#include "Game/DoEPlayerController.h"
+#include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionTargetData.h"
+#include "GAS/DoEAttributeSet.h"
+#include "GAS/DoEGameplayTags.h"
+
+namespace DoE::Test
+{
+	/**
+	 * A game world without networking, begun play, holding an ADoEGameMode (and so an ADoEGameState) with test content
+	 * and one ADoEPlayerController per Player, each with the default ADoEPlayerState and its action Abilities. The world
+	 * has no authority GameMode registered, so the engine's login path is not used: tests drive the GameMode directly.
+	 */
+	class FDoEGameTestWorld
+	{
+	public:
+		/** Every Era brings this many copies of the Farm tile: enough to fill the Market for four Players. */
+		static constexpr int32 TilesPerEra = 30;
+
+		explicit FDoEGameTestWorld(int32 NumPlayers, int32 Seed = 7)
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false);
+			FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
+			WorldContext.SetCurrentWorld(World);
+
+			const FURL URL;
+			World->InitializeActorsForPlay(URL);
+			World->BeginPlay();
+			World->GetWorldSettings()->NotifyBeginPlay();
+
+			GameMode = World->SpawnActorDeferred<ADoEGameMode>(ADoEGameMode::StaticClass(), FTransform::Identity);
+			GameMode->Seed = Seed;
+			AddContent();
+			GameMode->FinishSpawning(FTransform::Identity);
+			GameState = GameMode->GetGameState<ADoEGameState>();
+
+			for (int32 Index = 0; Index < NumPlayers; ++Index)
+			{
+				AddController();
+			}
+		}
+
+		~FDoEGameTestWorld()
+		{
+			GEngine->DestroyWorldContext(World);
+			World->DestroyWorld(false);
+		}
+
+		/** Spawns a PlayerController, which spawns its ADoEPlayerState and registers it with the GameState. */
+		ADoEPlayerController* AddController()
+		{
+			ADoEPlayerController* Controller = World->SpawnActor<ADoEPlayerController>();
+			Controllers.Add(Controller);
+			return Controller;
+		}
+
+		static ADoEPlayerState* PlayerOf(const ADoEPlayerController* Controller) { return Controller->GetPlayerState<ADoEPlayerState>(); }
+
+		ADoEPlayerState* Active() const { return GameState->GetProgress().ActivePlayer; }
+
+		/** The Player who is not active, in a two-Player game. */
+		ADoEPlayerState* Waiting() const
+		{
+			for (APlayerState* Player : GameState->PlayerArray)
+			{
+				if (Player != Active())
+				{
+					return Cast<ADoEPlayerState>(Player);
+				}
+			}
+			return nullptr;
+		}
+
+		ADoEPlayerController* ControllerOf(const ADoEPlayerState* Player) const
+		{
+			for (ADoEPlayerController* Controller : Controllers)
+			{
+				if (PlayerOf(Controller) == Player)
+				{
+					return Controller;
+				}
+			}
+			return nullptr;
+		}
+
+		static bool HasTag(const ADoEPlayerState* Player, const FGameplayTag& Tag)
+		{
+			return Player->GetAbilitySystemComponent()->HasMatchingGameplayTag(Tag);
+		}
+
+		static float Attribute(const ADoEPlayerState* Player, const FGameplayAttribute& InAttribute)
+		{
+			return Player->GetAbilitySystemComponent()->GetNumericAttribute(InAttribute);
+		}
+
+		static FDoEActionTargetData Die(int32 DieIndex)
+		{
+			FDoEActionTargetData Data;
+			Data.ActionDie = DieIndex;
+			return Data;
+		}
+
+		/** Lets Seconds pass on the world's timers. Each call counts as a new frame, since the timer manager ticks once per frame. */
+		void AdvanceTimers(float Seconds) const
+		{
+			++GFrameCounter;
+			World->GetTimerManager().Tick(Seconds);
+		}
+
+		/** The active Player Grows with their lowest unused Action Die. */
+		FDoEActionResult GrowActive() const
+		{
+			ADoEPlayerState* Player = Active();
+			const int32 DieIndex = HasTag(Player, DoE::Tags::State_ActionDie_1_Used) ? 2 : 1;
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Die(DieIndex).MakeHandle());
+		}
+
+		UWorld* World = nullptr;
+		ADoEGameMode* GameMode = nullptr;
+		ADoEGameState* GameState = nullptr;
+		TArray<ADoEPlayerController*> Controllers;
+
+	private:
+		void AddContent()
+		{
+			UDoETileDefinition* Farm = NewObject<UDoETileDefinition>(GameMode, TEXT("Farm"));
+			Farm->Category = EDoETileCategory::Development;
+			Farm->AllowedTerrain = { EDoETerrain::Plains };
+
+			const EDoEEra AllEras[] = { EDoEEra::Ancient, EDoEEra::Classical, EDoEEra::Medieval, EDoEEra::Renaissance, EDoEEra::Industrial };
+			for (const EDoEEra Era : AllEras)
+			{
+				UDoEEraDefinition* Definition = NewObject<UDoEEraDefinition>(GameMode);
+				Definition->Era = Era;
+				Definition->MarketTiles.Add(FDoEEraMarketEntry{ Farm, TilesPerEra });
+				GameMode->Eras.Add(Definition);
+			}
+
+			UDoETerritoryMapDefinition* Map = NewObject<UDoETerritoryMapDefinition>(GameMode);
+			for (int32 Q = -3; Q <= 3; ++Q)
+			{
+				for (int32 R = -3; R <= 3; ++R)
+				{
+					if (FMath::Abs(Q + R) <= 3)
+					{
+						Map->Hexes.Add(FDoEMapHex{ Q, R, EDoETerrain::Plains });
+					}
+				}
+			}
+			GameMode->TerritoryMap = Map;
+			GameMode->Scoring = NewObject<UDoEScoringDefinition>(GameMode);
+		}
+	};
+}
+
+#endif

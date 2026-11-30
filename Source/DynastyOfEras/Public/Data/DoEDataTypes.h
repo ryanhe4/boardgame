@@ -108,6 +108,11 @@ namespace DoE::Data
 	DYNASTYOFERAS_API DoE::Rules::ETileCategory ToRules(EDoETileCategory Category);
 	DYNASTYOFERAS_API DoE::Rules::EEra ToRules(EDoEEra Era);
 
+	/** The editor-facing mirror of a rule-core value, for replicated state and Blueprints. */
+	DYNASTYOFERAS_API EDoETerrain FromRules(DoE::Rules::ETerrain Terrain);
+	DYNASTYOFERAS_API EDoETileCategory FromRules(DoE::Rules::ETileCategory Category);
+	DYNASTYOFERAS_API EDoEEra FromRules(DoE::Rules::EEra Era);
+
 	/** The Tile.Category.* tag of a tile category. */
 	DYNASTYOFERAS_API FGameplayTag ToTag(EDoETileCategory Category);
 }

@@ -204,6 +204,17 @@ namespace DoE::Rules
 
 		static bool IsValidSlot(int32 Slot) { return Slot >= 1 && Slot <= NumSlots; }
 
+		/** A Holding Area holding Slots[0] in slot 1, and so on; slots past the end of Slots are empty, extra entries ignored. */
+		static FHoldingArea FromSlots(TConstArrayView<FName> Slots)
+		{
+			FHoldingArea Area;
+			for (int32 Index = 0; Index < NumSlots && Index < Slots.Num(); ++Index)
+			{
+				Area.Slots[Index] = Slots[Index];
+			}
+			return Area;
+		}
+
 	private:
 		FName Slots[NumSlots];
 	};
