@@ -5,7 +5,7 @@
 ## 경제 규칙 (버건디의 성 방식, `Source/DynastyOfEras/Public/Rules/DoEEconomy.h`)
 
 - **시작 자원**: Gold 1, 상품 3개(Food·Materials·Luxuries 중 무작위), Population은 플레이 순서대로 1/2/3/4.
-- **Production**: 놓인 타일이 매 Era 끝에 생산한다. 마지막 Era 생산은 게임 종료 점수(남은 자원 3개당 1 VP)에 들어간다.
+- **Production**: 놓인 Development만 매 Era 끝에 생산한다. 마지막 Era 생산은 게임 종료 점수(남은 자원 3개당 1 VP)에 들어간다.
 - **Build Gain**: 타일을 Build할 때 한 번 받는 자원(교역소·시장·은행 등).
 
 ## 시대별 타일

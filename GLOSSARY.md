@@ -41,7 +41,7 @@ An action that takes one tile from a **Market Sector** into the **Player**'s hol
 _Avoid_: Buy, take, draft (for tiles)
 
 **Build**:
-An action that places a tile from the holding area onto the **Territory**, triggering its placement effect. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values.
+An action that places a tile from the holding area onto the **Territory**, triggering its **Build Effect**. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values.
 _Avoid_: Place, construct, play
 
 **Trade**:
@@ -57,12 +57,12 @@ An action that spends one **Great Person** to give one placed tile an **Upgrade*
 _Avoid_: Use Great Person, activate, recruit
 
 **Production**:
-The resources a placed tile gives its **Player** at the end of every **Era**. Separate from the tile's **Build Gain**.
+The resources a placed **Development** gives its **Player** at the end of every **Era**. Other tiles produce nothing. Separate from the tile's **Build Effect**.
 _Avoid_: Income, yield, harvest
 
-**Build Gain**:
-The resources a tile gives its **Player** once, when it is **Built**, such as a market's Gold.
-_Avoid_: Bonus, reward, placement income
+**Build Effect**:
+What a tile gives its **Player** once, at the moment it is **Built**, such as a market's Gold or a free extra action. A tile's base **Victory Points** and **Adjacency Bonus** are separate.
+_Avoid_: Build Gain, placement effect, on-build bonus
 
 **Population**:
 Tokens a **Player** spends to adjust an **Action Die** value by ±1.

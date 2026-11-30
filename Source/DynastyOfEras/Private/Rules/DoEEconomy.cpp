@@ -24,7 +24,8 @@ namespace DoE::Rules
 		FResources Total;
 		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 		{
-			if (const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId))
+			const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+			if (Spec.IsSet() && Spec->Category == ETileCategory::Development)
 			{
 				Total.Gold += Spec->Production.Gold;
 				Total.Food += Spec->Production.Food;

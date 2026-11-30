@@ -24,10 +24,11 @@ namespace
 		return FTerritory::CreateInitial(Map).GetValue();
 	}
 
-	FTileSpec MakeProducer(FName TileId, const FResources& Production)
+	FTileSpec MakeProducer(FName TileId, const FResources& Production, ETileCategory Category = ETileCategory::Development)
 	{
 		FTileSpec Spec;
 		Spec.TileId = TileId;
+		Spec.Category = Category;
 		Spec.AllowedTerrain = { ETerrain::Plains };
 		Spec.Production = Production;
 		return Spec;
@@ -48,7 +49,7 @@ namespace
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEEconomyProductionTest, "DynastyOfEras.Rules.Economy.Production.EveryPlacedTileProduces",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEEconomyProductionTest, "DynastyOfEras.Rules.Economy.Production.PlacedDevelopmentsProduce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEEconomyProductionTest::RunTest(const FString& Parameters)
@@ -56,6 +57,8 @@ bool FDoEEconomyProductionTest::RunTest(const FString& Parameters)
 	FProducerSpecs Lookup;
 	Lookup.Add(MakeProducer(TEXT("Farm"), FResources{ 0, 2, 0, 0 }));
 	Lookup.Add(MakeProducer(TEXT("Mine"), FResources{ 1, 0, 1, 0 }));
+	Lookup.Add(MakeProducer(TEXT("Market"), FResources{ 5, 0, 0, 0 }, ETileCategory::Building));
+	Lookup.Add(MakeProducer(TEXT("Statue"), FResources{ 0, 0, 0, 5 }, ETileCategory::Wonder));
 
 	FTerritory Territory = MakeEconomyTerritory();
 	TestTrue(TEXT("A Territory with only the Capital produces nothing"), TerritoryProduction(Territory, Lookup) == FResources());
@@ -64,7 +67,11 @@ bool FDoEEconomyProductionTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 	Territory.PlaceTile(FHex(0, 1), FPlacedTile(TEXT("Mine"), ETileCategory::Development, 4));
 	// Two Farms (2 Food each) and a Mine (1 Gold, 1 Material).
-	TestTrue(TEXT("Every placed tile's Production adds up"), TerritoryProduction(Territory, Lookup) == FResources{ 1, 4, 1, 0 });
+	TestTrue(TEXT("Every placed Development's Production adds up"), TerritoryProduction(Territory, Lookup) == FResources{ 1, 4, 1, 0 });
+
+	Territory.PlaceTile(FHex(1, -1), FPlacedTile(TEXT("Market"), ETileCategory::Building, 5));
+	Territory.PlaceTile(FHex(-1, 1), FPlacedTile(TEXT("Statue"), ETileCategory::Wonder, 6));
+	TestTrue(TEXT("Only Developments produce, whatever other tiles list"), TerritoryProduction(Territory, Lookup) == FResources{ 1, 4, 1, 0 });
 	return true;
 }
 

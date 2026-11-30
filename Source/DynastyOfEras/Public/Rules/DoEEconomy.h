@@ -9,7 +9,7 @@
 
 /**
  * Where resources come from (#15), outside the actions: what a Player starts with and what their tiles produce.
- * Players start with a little Gold, some random goods and more Population the later they act; placed tiles
+ * Players start with a little Gold, some random goods and more Population the later they act; placed Developments
  * produce when an Era ends.
  */
 namespace DoE::Rules
@@ -26,6 +26,6 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API FPlayerStock StartingStock(int32 PlayOrderPosition, FRandomStream& Random);
 
-	/** What every placed tile on the Territory produces, added up: paid to its Player when an Era ends. */
+	/** What every placed Development on the Territory produces, added up: paid to its Player when an Era ends. Other tiles produce nothing. */
 	DYNASTYOFERAS_API FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup);
 }
