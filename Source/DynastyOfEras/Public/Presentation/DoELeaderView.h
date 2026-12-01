@@ -126,6 +126,9 @@ private:
 
 	FIntPoint LeaderHex = FIntPoint::ZeroValue;
 
+	/** Whether LeaderHex comes from the shown Player's Territory, not the default before their Territory exists. */
+	bool bHasLeaderHex = false;
+
 	/** Hexes still to walk through, the last one LeaderHex. Empty when standing. */
 	TArray<FIntPoint> Waypoints;
 

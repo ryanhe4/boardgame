@@ -120,7 +120,11 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 	const FIntPoint NewLeaderHex(Territory.LeaderQ, Territory.LeaderR);
 	const bool bLeaderMoved = NewLeaderHex != LeaderHex;
 	LeaderHex = NewLeaderHex;
-	if (!bSameLeader)
+	// On a client the board can show a Player before their Territory arrives: until then the Leader hex is only the
+	// default, so the first real one is stood on, not walked to.
+	const bool bHadLeaderHex = bHasLeaderHex;
+	bHasLeaderHex = !Territory.Terrain.IsEmpty();
+	if (!bSameLeader || !bHadLeaderHex)
 	{
 		StandOnLeaderHex();
 	}

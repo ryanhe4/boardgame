@@ -455,6 +455,36 @@ bool FDoEBoardViewLeaderSnapsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsOnLateTerritoryTest, "DynastyOfEras.Presentation.BoardView.LeaderStandsWithoutWalkingWhenTerritoryArrivesLate",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderSnapsOnLateTerritoryTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	// As on a client that joins after a Build, whose board shows a Player before their Territory arrives.
+	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+	if (!TestNotNull(TEXT("The Player's Leader is shown"), Board->GetLeaderView()))
+	{
+		return false;
+	}
+
+	// The Territory arrives in one go, its Leader already off the Capital: the board hears of it once, as from OnRep.
+	const FDoEOnPlayerHoldingsChanged Listeners = Player->OnTerritoryChanged;
+	Player->OnTerritoryChanged.Clear();
+	Player->InitTerritory(Test.GameMode->TerritoryMap->ToTerritoryMap().GetValue());
+	BuildAndMoveLeader(*Player, 2, 0);
+	Player->OnTerritoryChanged = Listeners;
+	Player->OnTerritoryChanged.Broadcast(Player);
+
+	TestTrue(TEXT("The Leader reports its Leader hex"), Board->GetLeaderView()->GetLeaderHex() == FIntPoint(2, 0));
+	TestTrue(TEXT("It stands on its Leader hex at once"), LeaderDistanceTo(*Board, 2, 0) < 1.0);
+	TestFalse(TEXT("It does not walk there from the Capital"), Board->GetLeaderView()->IsWalking());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWearsPlayerColorTest, "DynastyOfEras.Presentation.BoardView.LeaderWearsPlayerColor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
