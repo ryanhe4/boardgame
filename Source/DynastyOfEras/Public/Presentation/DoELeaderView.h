@@ -10,6 +10,7 @@ class ADoEGameState;
 class ADoEPlayerState;
 class ADoETerritoryBoard;
 class UAnimInstance;
+class UAnimMontage;
 class UDoELeaderDefinition;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
@@ -56,7 +57,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
 	bool IsHeldForRollGathering() const { return bHeldForRollGathering; }
 
-	/** Moves the Leader at once to WorldLocation, facing WorldRotation. #108 adds the teleport effect here. */
+	/**
+	 * Moves the Leader at once to WorldLocation, facing WorldRotation, and puts its weapon away until ReturnToLeaderHex.
+	 * #108 adds the teleport effect here.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
 	void TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation);
 
@@ -68,15 +72,19 @@ public:
 	void SetDissolve(float Amount);
 
 	/**
-	 * The Leader strikes its dice: the board view calls it StrikeSeconds before the dice roll. It does nothing yet:
-	 * #109 hides the weapon and plays the look's dice montage here (a look without one just stands).
+	 * The Leader strikes its dice: the board view calls it StrikeSeconds before the dice roll. It plays the look's
+	 * DiceRollMontage; a look without one just stands.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
 	void BeginDiceStrike();
 
+	/** The dice montage the Leader has struck with since BeginDiceStrike, until ReturnToLeaderHex; null otherwise. */
+	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
+	UAnimMontage* GetDiceStrikeMontage() const { return DiceStrikeMontage; }
+
 	/**
-	 * Ends the hold: the Leader stands at once on its latest Leader hex, facing its owner. #108 adds the teleport
-	 * effect here, #109 shows the weapon again.
+	 * Ends the hold: the Leader stands at once on its latest Leader hex, facing its owner, holding the current Era's
+	 * weapon again. #108 adds the teleport effect here.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
 	void ReturnToLeaderHex();
@@ -176,4 +184,10 @@ private:
 	FLinearColor PlayerColor = FLinearColor::White;
 
 	bool bHeldForRollGathering = false;
+
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> DiceStrikeMontage;
+
+	/** Whether the weapon is put away for the Roll Gathering, from TeleportTo until ReturnToLeaderHex. */
+	bool bWeaponStowed = false;
 };
