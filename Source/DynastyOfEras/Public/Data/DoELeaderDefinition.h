@@ -6,6 +6,7 @@
 #include "DoELeaderDefinition.generated.h"
 
 class UAnimInstance;
+class UAnimMontage;
 class UNiagaraSystem;
 class USkeletalMesh;
 class UStaticMesh;
@@ -53,6 +54,14 @@ public:
 	/** The socket on Mesh the weapon is attached to. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
 	FName WeaponSocket;
+
+	/**
+	 * The montage the Leader plays at the Roll Gathering (#104) to strike its dice with its fist, its weapon put away.
+	 * The dice start rolling on the board view's RollGathering.StrikeSeconds, not on a notify in this montage, so set
+	 * that to the moment the fist hits here. None: the Leader just stands, and the dice roll at the same time.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
+	TSoftObjectPtr<UAnimMontage> DiceRollMontage;
 
 	/**
 	 * The scalar parameter of the Mesh's and the weapon's materials that dissolves them: 0 solid, 1 gone, such as
