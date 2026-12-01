@@ -56,6 +56,8 @@ namespace DoE::Rules
 			return false;
 		}
 		FPlace& Arrived = Places[FindPlace(Player)];
+		// A place keeps at most one Player on top, the first to arrive with a Great Person (ADR-0007): a later one stands
+		// just below them, like any Player who advances there, and is not kept on top.
 		if (Arrived.KeptOnTop == INDEX_NONE)
 		{
 			Arrived.KeptOnTop = Player;

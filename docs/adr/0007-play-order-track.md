@@ -12,3 +12,4 @@ Play order is no longer fixed for the game with the Round's start Player moving 
 
 - `FGameFlow` keeps the track as rule state and derives each Round's order from it, instead of one fixed `PlayOrder` and an Era rotation; it replicates with the game progress.
 - An advance is turn state like a **Free Action**, not a GameplayEffect (ADR-0005). The track length is rules data.
+- A place keeps at most one Player on top. A Player who uses a Great Person to advance onto a place where another Player is already kept on top stands just below that Player and is not kept on top, so the first to arrive keeps the place.
