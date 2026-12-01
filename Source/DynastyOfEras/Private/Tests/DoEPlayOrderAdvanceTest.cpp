@@ -25,7 +25,7 @@ namespace
 	bool StartWithTemple(FDoEGameTestWorld& Test, const UDoETileDefinition*& OutTemple)
 	{
 		OutTemple = AddTemple(Test);
-		return Test.GameMode->StartDynastyGame();
+		return Test.StartGame();
 	}
 
 	/** The Play Order Track mirror, first place first, each place's Players top first. */
@@ -106,6 +106,7 @@ bool FDoEPlayOrderAdvanceNextRoundTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
 	const TArray<ADoEPlayerState*> NextOrder = { Second, First };
 	TestTrue(TEXT("The next Round's play order puts the advanced Player first"), PlayOrderOfRound(Test) == NextOrder);
+	Test.FinishRollGathering();
 	TestTrue(TEXT("The advanced Player starts Round 2"), Test.Active() == Second);
 	return true;
 }

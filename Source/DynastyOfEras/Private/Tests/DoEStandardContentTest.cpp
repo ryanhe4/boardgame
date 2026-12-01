@@ -81,7 +81,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 	Test.GameMode->TerritoryMap = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
 	Test.GameMode->Scoring = LoadObject<UDoEScoringDefinition>(nullptr, TEXT("/Game/Data/DA_Scoring_Standard.DA_Scoring_Standard"));
 
-	if (!TestTrue(TEXT("Four Players start a game with the standard content"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("Four Players start a game with the standard content"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -93,7 +93,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 	// 5 Eras x 3 Rounds x 2 Laps x 4 Players.
 	for (int32 Turn = 0; Turn < 120; ++Turn)
 	{
-		Test.GameMode->HandleTurnTimeout();
+		Test.TimeOutActive();
 	}
 	TestEqual(TEXT("The game reaches its end"), Test.GameState->GetProgress().Phase, EDoEGamePhase::GameOver);
 	return true;

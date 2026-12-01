@@ -19,7 +19,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsTerritoryTest, "DynastyO
 bool FDoETerritoryBoardShowsTerritoryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -55,7 +55,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsUpgradeMarksTest, "Dynas
 bool FDoETerritoryBoardShowsUpgradeMarksTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -84,7 +84,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardSwitchPlayerTest,"DynastyOfEr
 bool FDoETerritoryBoardSwitchPlayerTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Active = Test.Active();
 	ADoEPlayerState* Waiting = Test.Waiting();
 
@@ -117,7 +117,7 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("Sector %d is drawn, empty, before the game starts"), Sector), Board->GetSectorTilesShown(Sector).Num(), 0);
 	}
 
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	for (int32 Sector = 1; Sector <= 6; ++Sector)
 	{
 		TestEqual(FString::Printf(TEXT("Sector %d shows the three Farms dealt to it"), Sector), Board->GetSectorTilesShown(Sector),
@@ -212,7 +212,7 @@ namespace
 	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, const TArray<FExpectedSide>& Expected)
 	{
 		FDoEGameTestWorld Test(NumPlayers);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		FActorSpawnParameters Spawn;
 		Spawn.Owner = Test.Controllers[0];
 		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -271,7 +271,7 @@ bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No Territory is drawn before the game starts"), View->GetTerritoryBoards().Num(), 0);
 	TestNotNull(TEXT("The Market is drawn from the start"), View->GetMarketBoard());
 
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	const TArray<ADoETerritoryBoard*> Boards = View->GetTerritoryBoards();
 	if (!TestEqual(TEXT("One Territory is drawn per Player"), Boards.Num(), 4))
 	{
@@ -322,7 +322,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLayoutIgnoresPlayOrderTest, "Dynas
 bool FDoEBoardViewLayoutIgnoresPlayOrderTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -357,7 +357,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewCameraTest, "DynastyOfEras.Present
 bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// I sit north, across from Seat 0, so my view is turned half around from the one a south viewer has.
 	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
 	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
@@ -410,7 +410,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderStandsOnLeaderHexTest, "Dyna
 bool FDoEBoardViewLeaderStandsOnLeaderHexTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -455,7 +455,7 @@ bool FDoELeaderViewWithoutLookTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->LeaderDefinition = nullptr;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
 	Board->ShowTerritoryOf(Test.Active());
 
@@ -497,7 +497,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWalksTest, "DynastyOfEras.Pr
 bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -549,7 +549,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderReroutesTest, "DynastyOfEras
 bool FDoEBoardViewLeaderReroutesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -579,7 +579,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsTest, "DynastyOfEras.Pr
 bool FDoEBoardViewLeaderSnapsTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Mover = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	ADoEPlayerState* Stayer = FDoEGameTestWorld::PlayerOf(Test.Controllers[2]);
 	BuildAndMoveLeader(*Mover, 2, 0);
@@ -608,7 +608,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsOnLateTerritoryTest, "D
 bool FDoEBoardViewLeaderSnapsOnLateTerritoryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// As on a client that joins after a Build, whose board shows a Player before their Territory arrives.
 	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -640,7 +640,7 @@ bool FDoEBoardViewLeaderWearsPlayerColorTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(4);
 	// A material parameter to tint, on a Leader look with no mesh (as in a clone without the third-party assets).
 	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -668,7 +668,7 @@ bool FDoELeaderViewLatePlayerColorTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// As on a client whose board shows a Player before their Seat arrives: a Player who has no Seat yet.
 	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();

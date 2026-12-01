@@ -191,18 +191,35 @@ void ADoEGameMode::StartRound(bool bNewMarket)
 	for (int32 Index = 0; Index < Rolls.Num(); ++Index)
 	{
 		Players[Index]->ApplyActionDiceRoll(Rolls[Index]);
+		Players[Index]->SetTurnActive(false);
 	}
-	StartTurn(bNewMarket);
+
+	// The Roll Gathering (ADR-0008): the rolled Round goes out at once with nobody active, so clients can show the scene,
+	// and its first turn starts after a fixed delay. The server never waits on a client.
+	bInRollGathering = true;
+	PublishProgress(bNewMarket);
+	if (RollGatheringDelaySeconds <= 0.f)
+	{
+		FinishRollGathering();
+		return;
+	}
+	GetWorldTimerManager().SetTimer(RollGatheringTimer, this, &ADoEGameMode::FinishRollGathering, RollGatheringDelaySeconds, false);
 }
 
-void ADoEGameMode::StartTurn(bool bNewMarket)
+void ADoEGameMode::FinishRollGathering()
+{
+	bInRollGathering = false;
+	StartTurn();
+}
+
+void ADoEGameMode::StartTurn()
 {
 	const int32 Active = Flow->GetActivePlayer();
 	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
 		Players[Index]->SetTurnActive(Index == Active);
 	}
-	PublishProgress(bNewMarket);
+	PublishProgress();
 }
 
 void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
@@ -279,7 +296,7 @@ void ADoEGameMode::EndGame()
 
 void ADoEGameMode::HandleTurnTimeout()
 {
-	if (!IsGameInProgress())
+	if (!IsGameInProgress() || bInRollGathering)
 	{
 		return;
 	}
@@ -349,10 +366,14 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.Era = DoE::Data::FromRules(Flow->GetEra());
 	Progress.Round = Flow->GetRound();
 	Progress.Lap = Flow->GetLap();
-	const int32 Active = Flow->GetActivePlayer();
+	// During the Roll Gathering the Round's first Player is not active yet.
+	const int32 Active = bInRollGathering ? INDEX_NONE : Flow->GetActivePlayer();
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
-	Progress.FreeActions = Flow->GetFreeActions(Active);
-	Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
+	if (Progress.ActivePlayer)
+	{
+		Progress.FreeActions = Flow->GetFreeActions(Active);
+		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
+	}
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
 	for (const int32 Index : Flow->GetRoundOrder())
 	{

@@ -87,7 +87,7 @@ bool FDoEFreeActionKeepsTurnTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	if (!TestTrue(TEXT("The active Player Builds a Settlement with Action Die 1"), BuildWithDie(Test, Village).IsActivated()))
@@ -114,7 +114,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionNoneFromFarmTest, "DynastyOfEras.
 bool FDoEFreeActionNoneFromFarmTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	TestTrue(TEXT("The active Player Builds a Farm"), BuildWithDie(Test, FarmOf(Test)).IsActivated());
@@ -130,7 +130,7 @@ bool FDoEFreeActionAcquireTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	int32 Sector = 1;
 	while (!Test.GameState->GetMarketSector(Sector).Contains(FName(TEXT("Farm"))))
@@ -162,7 +162,7 @@ bool FDoEFreeActionBuildTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = AddVillage(Test);
 	UDoETileDefinition* Farm = FarmOf(Test);
 	Farm->BuildEffect.Food = 2;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	BuildWithDie(Test, Village);
 	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
@@ -196,7 +196,7 @@ bool FDoEFreeActionTradeTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	DoE::Rules::FPlayerStock Food;
 	Food.Resources.Food = 5;
@@ -221,7 +221,7 @@ bool FDoEFreeActionChainTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	BuildWithDie(Test, Village);
 
@@ -248,7 +248,7 @@ bool FDoEFreeActionRejectionsTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const auto Request = [Player](const FGameplayTag& Event, const FDoEActionTargetData& Data)
 	{
@@ -283,7 +283,7 @@ bool FDoEFreeActionWaitingPlayerTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Waiting = Test.Waiting();
 	BuildWithDie(Test, Village);
 
@@ -300,7 +300,7 @@ bool FDoEFreeActionTimeoutTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	BuildWithDie(Test, Village);
 	const float PopulationBefore = PopulationOf(Player);
@@ -320,7 +320,7 @@ bool FDoEFreeActionTwoTimeoutsTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test, 2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
 	{
@@ -348,7 +348,7 @@ bool FDoEFreeActionDeclineTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = AddVillage(Test, 2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
 	{
@@ -381,7 +381,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionDeclineWithoutFreeActionTest, "Dy
 bool FDoEFreeActionDeclineWithoutFreeActionTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const DoE::Rules::FPlayerStock StockBefore = StockOf(Player);
 
@@ -399,7 +399,7 @@ bool FDoEFreeActionNegativeRefusesStartTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	AddVillage(Test)->FreeActions = -1;
-	TestFalse(TEXT("A tile with negative Free Actions refuses the start"), Test.GameMode->StartDynastyGame());
+	TestFalse(TEXT("A tile with negative Free Actions refuses the start"), Test.StartGame());
 	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	return true;
 }

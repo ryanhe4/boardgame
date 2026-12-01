@@ -75,7 +75,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReplicatedTerritorySyncTest, "DynastyOfEras
 bool FDoEReplicatedTerritorySyncTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	TestEqual(TEXT("The starting Territory is published with the Capital"), Player->GetTerritoryState().Tiles.Num(), 1);
 

@@ -43,7 +43,7 @@ bool FDoEPassiveFixedEndGameScoreTest::RunTest(const FString& Parameters)
 	Test.ScoreOnlyPassives();
 	UDoETileDefinition* Wonder = Test.AddTile(TEXT("Pyramid"), EDoETileCategory::Wonder);
 	Wonder->Passive = FixedEndGameScore(6);
-	if (!TestTrue(TEXT("The game starts with a Wonder that has a Passive"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("The game starts with a Wonder that has a Passive"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -54,7 +54,7 @@ bool FDoEPassiveFixedEndGameScoreTest::RunTest(const FString& Parameters)
 	// One Era: 3 Rounds x 2 Laps x 2 Players.
 	for (int32 Turn = 0; Turn < 12; ++Turn)
 	{
-		Test.GameMode->HandleTurnTimeout();
+		Test.TimeOutActive();
 	}
 	TestEqual(TEXT("An Era end does not pay end-game scoring"), VictoryPointsOf(Owner), 0.f);
 
@@ -76,7 +76,7 @@ bool FDoEPassiveCategoryEndGameScoreTest::RunTest(const FString& Parameters)
 	Monastery->Passive = EndGameScorePer(EDoETileCategory::Building, 2);
 	UDoETileDefinition* Temple = Test.AddTile(TEXT("Temple"), EDoETileCategory::Building);
 	UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
 	FDoEGameTestWorld::Place(Owner, Monastery, FHex(1, 0));
 	FDoEGameTestWorld::Place(Owner, Temple, FHex(-1, 0));
@@ -100,7 +100,7 @@ bool FDoEPassiveOncePerTypeTest::RunTest(const FString& Parameters)
 	Theater->Passive = EndGameScorePer(EDoETileCategory::Settlement, 2);
 	UDoETileDefinition* Obelisk = Test.AddTile(TEXT("Obelisk"), EDoETileCategory::Building);
 	Obelisk->Passive = FixedEndGameScore(3);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
 	FDoEGameTestWorld::Place(Owner, Theater, FHex(1, 0));
 	FDoEGameTestWorld::Place(Owner, Theater, FHex(-1, 0));
@@ -132,7 +132,7 @@ bool FDoEPassiveTypeAndTraitTest::RunTest(const FString& Parameters)
 	Guild->Passive = FixedEndGameScore(5);
 	Guild->Passive.Condition = EDoEPassiveCondition::Trait;
 	Guild->Passive.ConditionTrait = Mining;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 
 	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
 	FDoEGameTestWorld::Place(Owner, Granary, FHex(1, 0));
@@ -156,7 +156,7 @@ bool FDoEPassiveDecidesWinnerTest::RunTest(const FString& Parameters)
 	Test.ScoreOnlyPassives();
 	UDoETileDefinition* Wonder = Test.AddTile(TEXT("Pyramid"), EDoETileCategory::Wonder);
 	Wonder->Passive = FixedEndGameScore(1);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
 	ADoEPlayerState* Rich = Test.GameState->GetPlayOrder()[1];
 	FDoEGameTestWorld::Place(Owner, Wonder, FHex(1, 0));
@@ -182,7 +182,7 @@ bool FDoEPassiveInvalidRefusesStartTest::RunTest(const FString& Parameters)
 		UDoETileDefinition* Wonder = Test.AddTile(TEXT("Pyramid"), EDoETileCategory::Wonder);
 		Wonder->Passive = FixedEndGameScore(6);
 		Break(Wonder->Passive);
-		TestFalse(What, Test.GameMode->StartDynastyGame());
+		TestFalse(What, Test.StartGame());
 		TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	};
 	RefusesStart(TEXT("A Passive worth 0 Victory Points refuses the start"), [](FDoEPassive& Passive) { Passive.VictoryPoints = 0; });
