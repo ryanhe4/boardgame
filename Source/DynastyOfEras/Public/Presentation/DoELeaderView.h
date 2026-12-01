@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Data/DoEDataTypes.h"
 #include "GameFramework/Actor.h"
 #include "DoELeaderView.generated.h"
 
@@ -10,6 +11,7 @@ class ADoETerritoryBoard;
 class UAnimInstance;
 class UDoELeaderDefinition;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 
 /**
  * One Player's Leader on their Territory board (#12): a character standing on the Leader hex. Its ADoETerritoryBoard
@@ -69,6 +71,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Leader")
 	FLinearColor GetPlayerColor() const { return PlayerColor; }
 
+	/** The weapon in the Leader's hand, attached to Mesh at the look's WeaponSocket. Hidden, with no mesh, while the Leader holds none. */
+	UFUNCTION(BlueprintPure, Category = "Leader")
+	UStaticMeshComponent* GetWeapon() const { return Weapon; }
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -83,11 +89,20 @@ private:
 	/** Puts the shown Player's Player Color into the Leader look's TintParameter on every material of Mesh. */
 	void ApplyPlayerColor();
 
+	UFUNCTION()
+	void HandleEraStarted(EDoEEra Era);
+
+	/** Puts the current Era's weapon of the applied look in the Leader's hand (UDoELeaderDefinition::GetWeaponMeshFor). */
+	void UpdateWeapon();
+
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;
 
 	UPROPERTY(VisibleAnywhere, Category = "Leader")
 	TObjectPtr<USkeletalMeshComponent> Mesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Leader")
+	TObjectPtr<UStaticMeshComponent> Weapon;
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerState> ShownPlayer;

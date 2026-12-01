@@ -2,8 +2,10 @@
 
 #include "Animation/AnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerState.h"
@@ -68,6 +70,11 @@ ADoELeaderView::ADoELeaderView()
 	// Character meshes face +Y; turned so the Leader faces the actor's forward (+X). Blueprint children can change it.
 	Mesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Weapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Weapon"));
+	Weapon->SetupAttachment(Mesh);
+	Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Weapon->SetVisibility(false);
 }
 
 void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* Board)
@@ -104,6 +111,7 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 		if (GameState)
 		{
 			GameState->OnLeaderDefinitionChanged.AddDynamic(this, &ADoELeaderView::HandleLeaderDefinitionChanged);
+			GameState->OnEraStarted.AddDynamic(this, &ADoELeaderView::HandleEraStarted);
 		}
 	}
 	HandleLeaderDefinitionChanged();
@@ -203,6 +211,7 @@ void ADoELeaderView::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GameState)
 	{
 		GameState->OnLeaderDefinitionChanged.RemoveDynamic(this, &ADoELeaderView::HandleLeaderDefinitionChanged);
+		GameState->OnEraStarted.RemoveDynamic(this, &ADoELeaderView::HandleEraStarted);
 	}
 	if (ShownPlayer)
 	{
@@ -234,6 +243,7 @@ void ADoELeaderView::HandleLeaderDefinitionChanged()
 	}
 	SetActorRelativeScale3D(FVector(Definition ? Definition->Scale : 1.f));
 	ApplyPlayerColor();
+	UpdateWeapon();
 }
 
 void ADoELeaderView::HandleSeatChanged(ADoEPlayerState* Player)
@@ -258,4 +268,22 @@ void ADoELeaderView::ApplyPlayerColor()
 			Tint->SetVectorParameterValue(AppliedDefinition->TintParameter, PlayerColor);
 		}
 	}
+}
+
+void ADoELeaderView::HandleEraStarted(EDoEEra Era)
+{
+	UpdateWeapon();
+}
+
+void ADoELeaderView::UpdateWeapon()
+{
+	// Every Leader reads the one replicated Era, so all of them change weapons together when a new Era starts.
+	UStaticMesh* WeaponMesh = AppliedDefinition && GameState
+		? AppliedDefinition->GetWeaponMeshFor(GameState->GetProgress().Era).LoadSynchronous()
+		: nullptr;
+	Weapon->SetStaticMesh(WeaponMesh);
+	Weapon->SetVisibility(WeaponMesh != nullptr);
+	// Without the socket on Mesh (a clone without the third-party assets) the weapon sits at the mesh's origin.
+	Weapon->AttachToComponent(Mesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale,
+		AppliedDefinition ? AppliedDefinition->WeaponSocket : NAME_None);
 }
