@@ -34,7 +34,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetShowsOwnDiceTest, "DynastyO
 bool FDoEActionDiceWidgetShowsOwnDiceTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Viewer = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
 	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	SetDice(Viewer, 2, 5);
@@ -61,7 +61,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetFollowsDiceTest, "DynastyOf
 bool FDoEActionDiceWidgetFollowsDiceTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
 	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
@@ -95,7 +95,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetLateJoinTest, "DynastyOfEra
 bool FDoEActionDiceWidgetLateJoinTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
 	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	SetDice(First, 6, 6);
@@ -131,7 +131,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetKoreanTextTest, "DynastyOfE
 bool FDoEActionDiceWidgetKoreanTextTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
 	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	SetDice(First, 3, 5);
@@ -159,7 +159,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetShowHideTest, "DynastyOfEra
 bool FDoEActionDiceWidgetShowHideTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.Controllers[0]);
 
 	TestTrue(TEXT("The panel shows from the start"), Widget->IsDiceShown());
