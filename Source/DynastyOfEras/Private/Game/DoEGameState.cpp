@@ -107,6 +107,12 @@ void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress)
 	{
 		OnEraStarted.Broadcast(Progress.Era);
 	}
+	// The Roll Gathering signal (#104): a new (Era, Round) published before its first turn starts.
+	if (Progress.Phase == EDoEGamePhase::InProgress && !Progress.ActivePlayer
+		&& (bStarted || OldProgress.Era != Progress.Era || OldProgress.Round != Progress.Round))
+	{
+		OnRoundRolled.Broadcast();
+	}
 	if (Progress.Phase == EDoEGamePhase::InProgress && Progress.ActivePlayer
 		&& (bStarted || OldProgress.ActivePlayer != Progress.ActivePlayer || OldProgress.Round != Progress.Round
 			|| OldProgress.Lap != Progress.Lap || OldProgress.TurnDeadline != Progress.TurnDeadline))

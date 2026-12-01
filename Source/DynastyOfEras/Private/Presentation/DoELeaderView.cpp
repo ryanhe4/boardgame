@@ -79,6 +79,16 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 	// default, so the first real one is stood on, not walked to.
 	const bool bHadLeaderHex = bHasLeaderHex;
 	bHasLeaderHex = !Territory.Terrain.IsEmpty();
+	if (!bSameLeader)
+	{
+		// Another Player's Leader is not the one the Roll Gathering took.
+		bHeldForRollGathering = false;
+	}
+	if (bHeldForRollGathering)
+	{
+		// Away at the Roll Gathering: ReturnToLeaderHex stands it on the latest Leader hex.
+		return;
+	}
 	if (!bSameLeader || !bHadLeaderHex)
 	{
 		StandOnLeaderHex();
@@ -115,7 +125,7 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	USceneComponent* Root = GetRootComponent();
-	if (!ShownBoard)
+	if (!ShownBoard || bHeldForRollGathering)
 	{
 		SetActorTickEnabled(false);
 		return;
@@ -152,6 +162,37 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 		return;
 	}
 	Root->SetRelativeRotation(Rotation);
+}
+
+void ADoELeaderView::HoldForRollGathering()
+{
+	bHeldForRollGathering = true;
+	Waypoints.Reset();
+	SetActorTickEnabled(false);
+}
+
+void ADoELeaderView::TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation)
+{
+	SetActorLocationAndRotation(WorldLocation, WorldRotation);
+}
+
+void ADoELeaderView::SetDissolve(float Amount)
+{
+	// #108: drive the look's dissolve parameter on Mesh and Weapon from Amount.
+}
+
+void ADoELeaderView::BeginDiceStrike()
+{
+	// #109: hide the weapon and play the look's dice montage.
+}
+
+void ADoELeaderView::ReturnToLeaderHex()
+{
+	bHeldForRollGathering = false;
+	if (ShownBoard)
+	{
+		StandOnLeaderHex();
+	}
 }
 
 FRotator ADoELeaderView::GetRestRotation() const

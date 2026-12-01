@@ -155,6 +155,14 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnTurnStarted OnTurnStarted;
 
+	/**
+	 * A new Round (the first one of an Era included) arrived with nobody active yet: its Action Dice are rolled and
+	 * its Roll Gathering plays before its first turn (ADR-0008). Not for a Lap 2 or a new turn, and not for a Round
+	 * that arrives already under way.
+	 */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnRoundRolled;
+
 	/** A new Era started (also fires for the Ancient Era when the game starts). */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnEraStarted OnEraStarted;

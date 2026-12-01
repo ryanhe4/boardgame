@@ -1,0 +1,98 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DoERollGatheringDie.generated.h"
+
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/**
+ * One die the Roll Gathering (#104) draws in front of a Leader: a Hero-sized SM_Dice. The board view places it and
+ * moves it along its roll with SetRollAlpha; the roll is a fixed path, not physics, that always comes to rest with
+ * the face of its value up, so the scene plays the same with or without rendering. It is never replicated and holds
+ * no rule data: the value comes from the Player's Action Die. Blueprint children set the looks (ADR-0002).
+ */
+UCLASS(Blueprintable)
+class DYNASTYOFERAS_API ADoERollGatheringDie : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADoERollGatheringDie();
+
+	/** Sets the roll: from Start to rest at Landing, both on the surface the die lies on. Puts the die at Start. */
+	void SetRollPath(const FVector& Start, const FVector& Landing);
+
+	/** The value (1 to 6) the die comes to rest on. Out of range values are clamped. */
+	UFUNCTION(BlueprintCallable, Category = "Die")
+	void SetValue(int32 Value);
+
+	UFUNCTION(BlueprintPure, Category = "Die")
+	int32 GetValue() const { return TargetValue; }
+
+	/** Places the die Alpha (0 to 1) of the way along its roll: at 1 it lies still at Landing, its value's face up. */
+	UFUNCTION(BlueprintCallable, Category = "Die")
+	void SetRollAlpha(float Alpha);
+
+	/** Where the die comes to rest: the Landing it was given, raised by half its size so it lies on that surface. */
+	UFUNCTION(BlueprintPure, Category = "Die")
+	FVector GetRestLocation() const;
+
+	/** The pip count on the face that points up now, read from FaceDirections and the die's rotation. */
+	UFUNCTION(BlueprintPure, Category = "Die")
+	int32 GetTopValue() const;
+
+	/**
+	 * How far the die has dissolved: 0 solid, 1 gone. The board view sets it every frame while the die appears and
+	 * vanishes. It does nothing yet: #108 drives the dice material's dissolve parameter from it.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Die")
+	void SetDissolve(float Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Die")
+	UStaticMeshComponent* GetMesh() const { return Mesh; }
+
+	/** The die's mesh; by default the third-party SM_Dice, which a clone without it lacks (the die then draws nothing). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display")
+	TSoftObjectPtr<UStaticMesh> DieMesh;
+
+	/** The edge length of the die in world units, about a Hero's height; the mesh is scaled to it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", meta = (ClampMin = 1))
+	float DieSize = 100.f;
+
+	/**
+	 * Which way, in the mesh's own space, the face with each pip count points: entry 0 for 1 pip, up to entry 5 for 6
+	 * pips. Each a unit axis. The default is a guess for SM_Dice (1 up, 6 down, 2 and 5 on X, 3 and 4 on Y); check it
+	 * in the editor.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", EditFixedSize)
+	TArray<FVector> FaceDirections;
+
+	/** How many full turns the die tumbles on its roll (a quarter turn more than whole, so it does not start on its value). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0))
+	float RollTurns = 2.25f;
+
+	/** How high the die bounces on its roll, at the first bounce. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0))
+	float BounceHeight = 60.f;
+
+	/** How many bounces the die makes on its roll, each lower than the last. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0))
+	int32 Bounces = 2;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	/** The rotation the die rests in: its value's face up, turned to face along its roll. */
+	FQuat GetRestRotation() const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Die")
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	FVector RollStart = FVector::ZeroVector;
+	FVector RollLanding = FVector::ZeroVector;
+	int32 TargetValue = 1;
+	float RollAlpha = 0.f;
+};
