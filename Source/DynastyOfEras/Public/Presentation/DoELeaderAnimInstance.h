@@ -30,8 +30,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Leader", meta = (BlueprintThreadSafe))
 	bool ShouldEnterRelaxState() const { return bShouldEnterRelaxState; }
 
-	/** Starts the wait for the next Relax over. Call it when a Relax animation ends. */
-	UFUNCTION(BlueprintCallable, Category = "Leader", meta = (BlueprintThreadSafe))
+	/** Starts the wait for the next Relax over. Call it when a Relax animation ends, on the game thread: it is not thread safe. */
+	UFUNCTION(BlueprintCallable, Category = "Leader")
 	void RestartRelaxWait();
 
 	/** How long the Leader stands still before it Relaxes, in seconds. */

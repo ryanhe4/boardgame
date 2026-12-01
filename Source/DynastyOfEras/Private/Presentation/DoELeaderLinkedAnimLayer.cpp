@@ -3,27 +3,37 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Presentation/DoELeaderAnimInstance.h"
 
-UDoELeaderAnimInstance* UDoELeaderLinkedAnimLayer::GetLeaderAnimInstance() const
+void UDoELeaderLinkedAnimLayer::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+	CacheLeaderAnimInstance();
+}
+
+void UDoELeaderLinkedAnimLayer::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	// Again each update: the layer can be linked into a main animation, or relinked, after it was initialised.
+	CacheLeaderAnimInstance();
+}
+
+void UDoELeaderLinkedAnimLayer::CacheLeaderAnimInstance()
 {
 	// A linked layer lives on the same mesh as the main animation it is linked into.
 	const USkeletalMeshComponent* Mesh = Cast<USkeletalMeshComponent>(GetOuter());
-	return Mesh ? Cast<UDoELeaderAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	LeaderAnimInstance = Mesh ? Cast<UDoELeaderAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
 }
 
 float UDoELeaderLinkedAnimLayer::GetGroundSpeed() const
 {
-	const UDoELeaderAnimInstance* Leader = GetLeaderAnimInstance();
-	return Leader ? Leader->GetGroundSpeed() : 0.f;
+	return LeaderAnimInstance ? LeaderAnimInstance->GetGroundSpeed() : 0.f;
 }
 
 bool UDoELeaderLinkedAnimLayer::HasAcceleration() const
 {
-	const UDoELeaderAnimInstance* Leader = GetLeaderAnimInstance();
-	return Leader && Leader->HasAcceleration();
+	return LeaderAnimInstance && LeaderAnimInstance->HasAcceleration();
 }
 
 bool UDoELeaderLinkedAnimLayer::ShouldEnterRelaxState() const
 {
-	const UDoELeaderAnimInstance* Leader = GetLeaderAnimInstance();
-	return Leader && Leader->ShouldEnterRelaxState();
+	return LeaderAnimInstance && LeaderAnimInstance->ShouldEnterRelaxState();
 }

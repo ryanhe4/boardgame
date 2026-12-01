@@ -105,12 +105,15 @@ bool FDoELeaderAnimLayerTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	ADoELeaderView* Leader = Test.World->SpawnActor<ADoELeaderView>();
 	UDoELeaderLinkedAnimLayer* Layer = NewObject<UDoELeaderLinkedAnimLayer>(Leader->GetMesh());
+	Layer->NativeInitializeAnimation();
 	TestNull(TEXT("A layer not linked into a Leader's animation reads no Leader"), Layer->GetLeaderAnimInstance());
 	TestFalse(TEXT("It reads the Leader as standing"), Layer->HasAcceleration());
 
 	UDoELeaderAnimInstance* Anim = AnimateLeader(*Leader);
 	Leader->GetMesh()->AnimScriptInstance = Anim;
 	Animate(*Anim, *Leader, 0.5f, FVector(300.f, 0.f, 0.f));
+	// The engine updates a linked layer on the game thread each frame, where it finds the main animation.
+	Layer->NativeUpdateAnimation(FrameSeconds);
 	TestTrue(TEXT("A linked layer reads the Leader's main animation"), Layer->GetLeaderAnimInstance() == Anim);
 	TestNearlyEqual(TEXT("It reads the Leader's ground speed"), Layer->GetGroundSpeed(), 300.f, 1.f);
 	TestTrue(TEXT("It reads that the Leader walks"), Layer->HasAcceleration());
