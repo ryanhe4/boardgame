@@ -348,4 +348,133 @@ bool FDoEGreatPersonTimeoutDoesNotKeepTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** A game whose only Great Person, Admiral, has a one-time effect that advances on the Play Order Track and keeps on top. */
+	void SetUpOneShotGame(const FDoEGameTestWorld& Test)
+	{
+		Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+		Test.AddOneShotGreatPerson(TEXT("Admiral"));
+		Test.GameMode->GameRules->GreatPersonGold = SpentForGold;
+		Test.GameMode->GameRules->GreatPersonPopulation = SpentForPopulation;
+	}
+
+	TArray<ADoEPlayerState*> OneShotRoundOrder(const FDoEGameTestWorld& Test)
+	{
+		return ToRawPtrTArrayUnsafe(Test.GameState->GetProgress().RoundOrder);
+	}
+
+	/** The track mirror's place, or an empty one past the track's end. */
+	FDoEPlayOrderPlace OneShotTrackPlace(const FDoEGameTestWorld& Test, int32 Place)
+	{
+		const TArray<FDoEPlayOrderPlace>& Track = Test.GameState->GetProgress().PlayOrderTrack;
+		return Track.IsValidIndex(Place) ? Track[Place] : FDoEPlayOrderPlace();
+	}
+
+	TArray<ADoEPlayerState*> OneShotPlayersAt(const FDoEGameTestWorld& Test, int32 Place)
+	{
+		return ToRawPtrTArrayUnsafe(OneShotTrackPlace(Test, Place).Players);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonUseNowTest, "DynastyOfEras.Game.GameMode.GreatPerson.UseNowAdvancesAndKeepsOnTop",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonUseNowTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpOneShotGame(Test);
+	UDoETileDefinition* Temple = Test.AddTile(TEXT("Temple"), EDoETileCategory::Building);
+	Temple->bAdvancesOnPlayOrderTrack = true;
+	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	const TArray<ADoEPlayerState*> FirstOrder = OneShotRoundOrder(Test);
+	ADoEPlayerState* First = FirstOrder[0];
+	ADoEPlayerState* Second = FirstOrder[1];
+
+	Test.GrowActive();
+	if (!TestTrue(TEXT("The second Player completes a city"), CompleteCornerCity(Test).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("They earn the Admiral"), GreatPersonChoicesShown(Test), TArray<FName>{ TEXT("Admiral") });
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Second);
+	if (!TestTrue(TEXT("They use the Admiral now"), ChooseGreatPerson(Second, EDoEGreatPersonChoice::UseNow).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Using it gives no Gold or Population"), ChoiceStockOf(Second), Before);
+	TestEqual(TEXT("A used Great Person is not kept in the Pantheon"), Second->GetPantheon().Num(), 0);
+	TestEqual(TEXT("No choice is left"), GreatPersonChoicesShown(Test).Num(), 0);
+	TestTrue(TEXT("The track mirror shows them one place ahead"),
+		OneShotPlayersAt(Test, 0) == TArray<ADoEPlayerState*>{ First } && OneShotPlayersAt(Test, 1) == TArray<ADoEPlayerState*>{ Second });
+	TestTrue(TEXT("Kept on top of that place"), OneShotTrackPlace(Test, 1).KeptOnTop == Second);
+	TestTrue(TEXT("This Round's play order stays as it was"), OneShotRoundOrder(Test) == FirstOrder);
+
+	Test.GrowActive();
+	Test.GrowActive();
+	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
+	const TArray<ADoEPlayerState*> NextOrder = { Second, First };
+	TestTrue(TEXT("The next Round's play order puts the Player who used the Admiral first"), OneShotRoundOrder(Test) == NextOrder);
+
+	Test.GrowActive();
+	First->GetMutableHoldingArea().Add(Temple->GetTileId(), First->GetRuleModifiers().HoldingAreaSlots);
+	FDoEActionTargetData Build = FDoEGameTestWorld::Die(1);
+	Build.HoldingAreaSlot = 1;
+	Build.SetTargetHex(FHex(1, 0));
+	if (!TestTrue(TEXT("The other Player Builds a Temple, which advances them"),
+		First->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated()))
+	{
+		return false;
+	}
+	const TArray<ADoEPlayerState*> KeptPlace = { Second, First };
+	TestTrue(TEXT("A later Player stands just below the kept Player"), OneShotPlayersAt(Test, 1) == KeptPlace);
+	TestTrue(TEXT("Who stays kept on top"), OneShotTrackPlace(Test, 1).KeptOnTop == Second);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonUseNowChoicesTest, "DynastyOfEras.Game.GameMode.GreatPerson.UseNowOnlyForOneTimeEffect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonUseNowChoicesTest::RunTest(const FString& Parameters)
+{
+	{
+		FDoEGameTestWorld Test(2);
+		SetUpOneShotGame(Test);
+		Test.GameMode->StartDynastyGame();
+		ADoEPlayerState* Player = Test.Active();
+		CompleteCornerCity(Test);
+		const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+		TestEqual(TEXT("A Great Person with a one-time effect cannot be kept in a Pantheon"),
+			ChooseGreatPerson(Player, EDoEGreatPersonChoice::Pantheon).Rejection, EDoEActionRejection::GreatPersonChoiceNotAllowed);
+		TestEqual(TEXT("The Pantheon stays empty"), Player->GetPantheon().Num(), 0);
+		TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
+		TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
+
+		Test.GameMode->HandleTurnTimeout();
+		TestEqual(TEXT("A one-time Great Person's choice that runs out of time takes Gold"), ChoiceStockOf(Player).Resources.Gold,
+			Before.Resources.Gold + SpentForGold);
+		TestTrue(TEXT("Without using it"), OneShotPlayersAt(Test, 1).IsEmpty() && OneShotTrackPlace(Test, 0).KeptOnTop == nullptr);
+	}
+	{
+		FDoEGameTestWorld Test(2);
+		SetUpPantheonGame(Test);
+		Test.GameMode->StartDynastyGame();
+		ADoEPlayerState* Player = Test.Active();
+		CompleteCornerCity(Test);
+		const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+		TestEqual(TEXT("A Great Person with a Passive cannot be used now"),
+			ChooseGreatPerson(Player, EDoEGreatPersonChoice::UseNow).Rejection, EDoEActionRejection::GreatPersonChoiceNotAllowed);
+		TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
+		TestTrue(TEXT("Nobody advances"), OneShotPlayersAt(Test, 1).IsEmpty());
+		TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
+		TestTrue(TEXT("It can still be kept"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Pantheon).IsActivated());
+	}
+	return true;
+}
+
 #endif

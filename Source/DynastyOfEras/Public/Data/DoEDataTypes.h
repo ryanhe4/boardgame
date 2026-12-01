@@ -46,6 +46,16 @@ enum class EDoEEra : uint8
 	Industrial,
 };
 
+/** A Great Person's one-time effect, used at once instead of keeping it (ADR-0006). Mirrors DoE::Rules::EGreatPersonOneShot. */
+UENUM(BlueprintType)
+enum class EDoEGreatPersonOneShot : uint8
+{
+	/** No one-time effect. */
+	None,
+	/** Advances the Player one place on the Play Order Track and keeps them on top of it until they leave it (ADR-0007). */
+	AdvanceAndKeepOnTop,
+};
+
 /** What an Adjacency Bonus counts among the Built tile's neighbors. */
 UENUM(BlueprintType)
 enum class EDoEAdjacencyNeighbor : uint8
@@ -211,6 +221,8 @@ namespace DoE::Data
 	DYNASTYOFERAS_API DoE::Rules::ETerrain ToRules(EDoETerrain Terrain);
 	DYNASTYOFERAS_API DoE::Rules::ETileCategory ToRules(EDoETileCategory Category);
 	DYNASTYOFERAS_API DoE::Rules::EEra ToRules(EDoEEra Era);
+	/** Unset for None. */
+	DYNASTYOFERAS_API TOptional<DoE::Rules::EGreatPersonOneShot> ToRules(EDoEGreatPersonOneShot OneShot);
 
 	/** The editor-facing mirror of a rule-core value, for replicated state and Blueprints. */
 	DYNASTYOFERAS_API EDoETerrain FromRules(DoE::Rules::ETerrain Terrain);

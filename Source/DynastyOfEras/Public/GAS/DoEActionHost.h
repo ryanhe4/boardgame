@@ -66,10 +66,11 @@ public:
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) = 0;
 
 	/**
-	 * Advances Player one place on the Play Order Track, onto the top of that place (a Build Effect, ADR-0007). The new
-	 * place counts from the next Round's play order on.
+	 * Advances Player one place on the Play Order Track, onto the top of that place (a Build Effect, ADR-0007), and if
+	 * bKeepOnTop keeps them on top of it until they leave it (a Great Person's one-time effect). The new place counts
+	 * from the next Round's play order on.
 	 */
-	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) = 0;
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) = 0;
 
 	/** Player, whose turn it is, earns a Great Person for each of Count City Completions, while any is left to earn. */
 	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) = 0;

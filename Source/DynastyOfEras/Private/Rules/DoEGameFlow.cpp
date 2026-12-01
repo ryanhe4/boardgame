@@ -58,13 +58,13 @@ namespace DoE::Rules
 		return Flow;
 	}
 
-	bool FGameFlow::AdvanceOnPlayOrderTrack(int32 Player)
+	bool FGameFlow::AdvanceOnPlayOrderTrack(int32 Player, bool bKeepOnTop)
 	{
 		if (bGameOver || Player < 0 || Player >= NumPlayers())
 		{
 			return false;
 		}
-		return Track.Advance(Player);
+		return bKeepOnTop ? Track.AdvanceAndKeepOnTop(Player) : Track.Advance(Player);
 	}
 
 	int32 FGameFlow::GetActivePlayer() const

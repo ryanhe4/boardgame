@@ -63,7 +63,7 @@ public:
 	}
 
 	/** The action tests have no Play Order Track. */
-	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) override {}
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override {}
 
 	/** Earned Great People are named GreatPerson_1, GreatPerson_2, ... in order; one choice list for whoever acts. */
 	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override

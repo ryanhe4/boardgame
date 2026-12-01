@@ -1,6 +1,10 @@
 #include "Data/DoETileDefinition.h"
 #include "Rules/DoEActions.h"
 
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
+
 UDoETileDefinition::UDoETileDefinition()
 {
 	DefinitionType = TEXT("TileDefinition");
@@ -57,9 +61,13 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	{
 		return {};
 	}
-	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson && !GreatPersonPassive.ToRules(Spec.GreatPersonPassive))
+	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
 	{
-		return {};
+		if (!GreatPersonPassive.ToRules(Spec.GreatPersonPassive))
+		{
+			return {};
+		}
+		Spec.GreatPersonOneShot = DoE::Data::ToRules(GreatPersonOneShot);
 	}
 	for (const FGameplayTag& Trait : TraitTags)
 	{
@@ -67,6 +75,26 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	}
 	return Spec;
 }
+
+#if WITH_EDITOR
+EDataValidationResult UDoETileDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = Super::IsDataValid(Context);
+	if (Category == EDoETileCategory::GreatPerson)
+	{
+		const bool bHasPassive = GreatPersonPassive.Kind != EDoEGreatPersonPassiveKind::None;
+		const bool bHasOneShot = DoE::Data::ToRules(GreatPersonOneShot).IsSet();
+		if (bHasPassive == bHasOneShot)
+		{
+			Context.AddError(FText::FromString(bHasPassive
+				? TEXT("A Great Person has a Passive or a one-time effect, not both.")
+				: TEXT("A Great Person needs a Passive or a one-time effect.")));
+			Result = EDataValidationResult::Invalid;
+		}
+	}
+	return Result;
+}
+#endif
 
 FGameplayTag UDoETileDefinition::GetCategoryTag() const
 {

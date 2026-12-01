@@ -68,10 +68,11 @@ namespace DoE::Rules
 		const FPlayOrderTrack& GetPlayOrderTrack() const { return Track; }
 
 		/**
-		 * Advances Player 0..NumPlayers-1 one place on the Play Order Track (FPlayOrderTrack::Advance), from the next
-		 * Round's play order on. False, changing nothing, for a Player out of range or once the game is over.
+		 * Advances Player 0..NumPlayers-1 one place on the Play Order Track (FPlayOrderTrack::Advance, or with bKeepOnTop
+		 * FPlayOrderTrack::AdvanceAndKeepOnTop), from the next Round's play order on. False, changing nothing, for a
+		 * Player out of range or once the game is over.
 		 */
-		bool AdvanceOnPlayOrderTrack(int32 Player);
+		bool AdvanceOnPlayOrderTrack(int32 Player, bool bKeepOnTop = false);
 
 		EEra GetEra() const { return Eras[EraIndex].Era; }
 		/** 1 to RoundsPerEra. Once the game is over, the Era and Round stay at the last ones played. */

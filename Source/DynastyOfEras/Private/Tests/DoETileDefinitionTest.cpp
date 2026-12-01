@@ -4,6 +4,7 @@
 
 #include "Data/DoETileDefinition.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Misc/DataValidation.h"
 #include "UObject/Package.h"
 
 using DoE::Rules::ETerrain;
@@ -245,6 +246,58 @@ bool FDoETileDefinitionGreatPersonPassiveTest::RunTest(const FString& Parameters
 		FarmSpec.IsSet() && !FarmSpec->GreatPersonPassive.IsSet());
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionGreatPersonOneShotTest, "DynastyOfEras.Data.TileDefinition.GreatPersonOneShot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionGreatPersonOneShotTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* GreatPerson = MakePlainsTile();
+	GreatPerson->Category = EDoETileCategory::GreatPerson;
+	const TOptional<FTileSpec> Without = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("A Great Person has no one-time effect unless set"), Without.IsSet() && !Without->GreatPersonOneShot.IsSet());
+
+	GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
+	const TOptional<FTileSpec> With = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("A Great Person's one-time effect is carried"),
+		With.IsSet() && With->GreatPersonOneShot == DoE::Rules::EGreatPersonOneShot::AdvanceAndKeepOnTop);
+
+	UDoETileDefinition* Farm = MakePlainsTile();
+	Farm->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
+	const TOptional<FTileSpec> FarmSpec = Farm->ToTileSpec();
+	TestTrue(TEXT("Only a Great Person has a one-time effect: other tiles ignore the setting"),
+		FarmSpec.IsSet() && !FarmSpec->GreatPersonOneShot.IsSet());
+	return true;
+}
+
+#if WITH_EDITOR
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionGreatPersonEffectValidationTest, "DynastyOfEras.Data.TileDefinition.GreatPersonHasExactlyOneEffect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& Parameters)
+{
+	const auto IsInvalid = [](const UDoETileDefinition* Tile)
+	{
+		FDataValidationContext Context;
+		return Tile->IsDataValid(Context) == EDataValidationResult::Invalid;
+	};
+	UDoETileDefinition* GreatPerson = MakePlainsTile();
+	GreatPerson->Category = EDoETileCategory::GreatPerson;
+	TestTrue(TEXT("A Great Person with neither a Passive nor a one-time effect is invalid"), IsInvalid(GreatPerson));
+
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot;
+	TestFalse(TEXT("A Great Person with only a Passive is valid"), IsInvalid(GreatPerson));
+
+	GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
+	TestTrue(TEXT("A Great Person with both is invalid"), IsInvalid(GreatPerson));
+
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::None;
+	TestFalse(TEXT("A Great Person with only a one-time effect is valid"), IsInvalid(GreatPerson));
+
+	TestFalse(TEXT("Other tiles need neither"), IsInvalid(MakePlainsTile()));
+	return true;
+}
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

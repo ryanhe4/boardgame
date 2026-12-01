@@ -26,6 +26,11 @@ namespace DoE::Rules
 		return Places.IsValidIndex(Place) ? TConstArrayView<int32>(Places[Place].Players) : TConstArrayView<int32>();
 	}
 
+	int32 FPlayOrderTrack::GetKeptOnTop(int32 Place) const
+	{
+		return Places.IsValidIndex(Place) ? Places[Place].KeptOnTop : INDEX_NONE;
+	}
+
 	bool FPlayOrderTrack::Advance(int32 Player)
 	{
 		const int32 From = FindPlace(Player);
@@ -33,8 +38,28 @@ namespace DoE::Rules
 		{
 			return false;
 		}
-		Places[From].Players.Remove(Player);
-		Places[FMath::Min(From + 1, NumPlaces() - 1)].Players.Insert(Player, 0);
+		FPlace& Leaving = Places[From];
+		Leaving.Players.Remove(Player);
+		if (Leaving.KeptOnTop == Player)
+		{
+			Leaving.KeptOnTop = INDEX_NONE;
+		}
+		FPlace& Arriving = Places[FMath::Min(From + 1, NumPlaces() - 1)];
+		Arriving.Players.Insert(Player, Arriving.KeptOnTop == INDEX_NONE ? 0 : 1);
+		return true;
+	}
+
+	bool FPlayOrderTrack::AdvanceAndKeepOnTop(int32 Player)
+	{
+		if (!Advance(Player))
+		{
+			return false;
+		}
+		FPlace& Arrived = Places[FindPlace(Player)];
+		if (Arrived.KeptOnTop == INDEX_NONE)
+		{
+			Arrived.KeptOnTop = Player;
+		}
 		return true;
 	}
 

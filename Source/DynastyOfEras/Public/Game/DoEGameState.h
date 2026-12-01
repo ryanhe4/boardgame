@@ -27,6 +27,10 @@ struct DYNASTYOFERAS_API FDoEPlayOrderPlace
 	/** The Players on this place, top first. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TArray<TObjectPtr<ADoEPlayerState>> Players;
+
+	/** The Player a Great Person keeps on top of this place until they leave it, always Players[0]; null if none is. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TObjectPtr<ADoEPlayerState> KeptOnTop;
 };
 
 /**
