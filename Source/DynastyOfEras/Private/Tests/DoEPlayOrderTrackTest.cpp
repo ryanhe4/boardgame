@@ -7,7 +7,7 @@ using namespace DoE::Rules;
 
 namespace
 {
-	/** The Players on every place, first place first, each top first, as text: "[2 0 1] [] []". */
+	/** The Players on every place, first place first, each top first, as text: "[2 0 1] [] []"; a Player kept on top is starred. */
 	FString Describe(const FPlayOrderTrack& Track)
 	{
 		TArray<FString> Places;
@@ -16,7 +16,7 @@ namespace
 			TArray<FString> Players;
 			for (const int32 Player : Track.GetPlayersAt(Place))
 			{
-				Players.Add(FString::FromInt(Player));
+				Players.Add(FString::FromInt(Player) + (Track.GetKeptOnTop(Place) == Player ? TEXT("*") : TEXT("")));
 			}
 			Places.Add(TEXT("[") + FString::Join(Players, TEXT(" ")) + TEXT("]"));
 		}
@@ -84,6 +84,42 @@ bool FDoEPlayOrderTrackOrderTest::RunTest(const FString& Parameters)
 	Track.Advance(1);
 	TestEqual(TEXT("The track"), Describe(Track), FString(TEXT("[0] [1 3] [2] []")));
 	TestEqual(TEXT("Further places first, top first within a place"), Track.GetOrder(), TArray<int32>({ 2, 1, 3, 0 }));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPlayOrderTrackKeepOnTopTest, "DynastyOfEras.Rules.PlayOrderTrack.KeepOnTop",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPlayOrderTrackKeepOnTopTest::RunTest(const FString& Parameters)
+{
+	FPlayOrderTrack Track = FPlayOrderTrack::Start(3, { 0, 1, 2, 3 }).GetValue();
+
+	TestTrue(TEXT("A Player advances and is kept on top"), Track.AdvanceAndKeepOnTop(1));
+	TestEqual(TEXT("One place ahead, kept on top"), Describe(Track), FString(TEXT("[0 2 3] [1*] []")));
+
+	Track.Advance(2);
+	TestEqual(TEXT("A later Player stands just below the kept Player"), Describe(Track), FString(TEXT("[0 3] [1* 2] []")));
+	Track.AdvanceAndKeepOnTop(3);
+	TestEqual(TEXT("Even a later Player using a Great Person stands just below, and is not kept"), Describe(Track),
+		FString(TEXT("[0] [1* 3 2] []")));
+	TestEqual(TEXT("The kept Player goes first on their place"), Track.GetOrder(), TArray<int32>({ 1, 3, 2, 0 }));
+
+	Track.Advance(1);
+	TestEqual(TEXT("Leaving the place ends the keeping"), Describe(Track), FString(TEXT("[0] [3 2] [1]")));
+	Track.Advance(0);
+	TestEqual(TEXT("So the next Player onto that place goes on top"), Describe(Track), FString(TEXT("[] [0 3 2] [1]")));
+
+	Track.AdvanceAndKeepOnTop(2);
+	Track.Advance(0);
+	TestEqual(TEXT("A Player kept on top of the last place stays on top"), Describe(Track), FString(TEXT("[] [3] [2* 0 1]")));
+	Track.Advance(2);
+	TestEqual(TEXT("The kept Player's next advance ends the keeping, on the last place too"), Describe(Track),
+		FString(TEXT("[] [3] [2 0 1]")));
+	Track.Advance(3);
+	TestEqual(TEXT("So a later Player goes on top again"), Describe(Track), FString(TEXT("[] [] [3 2 0 1]")));
+
+	TestFalse(TEXT("A Player not on the track cannot advance"), Track.AdvanceAndKeepOnTop(4));
+	TestEqual(TEXT("The rejected advance changes nothing"), Describe(Track), FString(TEXT("[] [] [3 2 0 1]")));
 	return true;
 }
 

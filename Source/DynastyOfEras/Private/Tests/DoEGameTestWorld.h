@@ -158,6 +158,14 @@ namespace DoE::Test
 			return GreatPerson;
 		}
 
+		/** Registers a Great Person type with the game whose one-time effect advances and keeps on top. Call before StartDynastyGame. */
+		UDoETileDefinition* AddOneShotGreatPerson(const TCHAR* Name) const
+		{
+			UDoETileDefinition* GreatPerson = AddGreatPerson(Name);
+			GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
+			return GreatPerson;
+		}
+
 		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
 		static void Place(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const DoE::Rules::FHex& Hex)
 		{

@@ -23,21 +23,34 @@ namespace DoE::Rules
 		/** The Players on Place 0..NumPlaces-1, top first; empty for any other place. */
 		TConstArrayView<int32> GetPlayersAt(int32 Place) const;
 
+		/** The Player kept on top of Place 0..NumPlaces-1 (AdvanceAndKeepOnTop); INDEX_NONE if none is, or for any other place. */
+		int32 GetKeptOnTop(int32 Place) const;
+
 		/**
-		 * Moves Player one place ahead, onto the top of that place; on the last place already, to its top. False,
-		 * changing nothing, for a Player not on the track.
+		 * Moves Player one place ahead, onto the top of that place; on the last place already, to its top. A Player kept
+		 * on top of that place stays on top, and Player stands just below them. Advancing ends any keeping on top of
+		 * Player's own. False, changing nothing, for a Player not on the track.
 		 */
 		bool Advance(int32 Player);
+
+		/**
+		 * Advance, then keeps Player on top of their new place until they next advance (a Great Person's one-time effect,
+		 * ADR-0007): Players arriving later stand just below them. A Player already kept on top of that place keeps it,
+		 * and Player only stands just below them.
+		 */
+		bool AdvanceAndKeepOnTop(int32 Player);
 
 		/** Every Player once: furthest place first, and on one place the Player on top first. */
 		TArray<int32> GetOrder() const;
 
 	private:
-		/** One place of the track. A struct so a Great Person's "kept on top" (#86) has a home next to the stack. */
+		/** One place of the track. */
 		struct FPlace
 		{
 			/** Top first. */
 			TArray<int32> Players;
+			/** The Player kept on top of this place, always Players[0]; INDEX_NONE if none is. */
+			int32 KeptOnTop = INDEX_NONE;
 		};
 
 		/** The place Player is on; INDEX_NONE if they are not on the track. */

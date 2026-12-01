@@ -63,6 +63,13 @@ namespace DoE::Rules
 	{
 	};
 
+	/** A Great Person's one-time effect, used at once instead of keeping it (ADR-0006). The kinds are a closed list. */
+	enum class EGreatPersonOneShot : uint8
+	{
+		/** Advances its Player one place on the Play Order Track and keeps them on top of it until they leave it (ADR-0007). */
+		AdvanceAndKeepOnTop,
+	};
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -92,6 +99,8 @@ namespace DoE::Rules
 		TOptional<FPassive> Passive;
 		/** For a Great Person: its Passive, if it has one, which lets it be kept in a Pantheon. Unset for other tiles. */
 		TOptional<FGreatPersonPassive> GreatPersonPassive;
+		/** For a Great Person: its one-time effect, if it has one, which lets it be used at once. Unset for other tiles. */
+		TOptional<EGreatPersonOneShot> GreatPersonOneShot;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
 	};

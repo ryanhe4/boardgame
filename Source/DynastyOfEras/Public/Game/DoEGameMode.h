@@ -104,7 +104,7 @@ public:
 	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
-	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) override;
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override;
 	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override;
 	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
 	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override;

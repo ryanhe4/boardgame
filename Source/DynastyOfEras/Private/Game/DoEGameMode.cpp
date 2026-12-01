@@ -352,6 +352,8 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		{
 			Mirror.Players.Add(Players[Index]);
 		}
+		const int32 KeptOnTop = Track.GetKeptOnTop(Place);
+		Mirror.KeptOnTop = Players.IsValidIndex(KeptOnTop) ? Players[KeptOnTop].Get() : nullptr;
 	}
 
 	FTimerManager& Timers = GetWorldTimerManager();
@@ -459,13 +461,13 @@ bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }
 
-void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player)
+void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop)
 {
 	// The track mirror is published with the progress, which every action that advances goes on to publish.
 	const int32 Index = FindFlowPlayer(Player);
 	if (Index != INDEX_NONE)
 	{
-		Flow->AdvanceOnPlayOrderTrack(Index);
+		Flow->AdvanceOnPlayOrderTrack(Index, bKeepOnTop);
 	}
 }
 

@@ -33,6 +33,8 @@ enum class EDoEGreatPersonChoice : uint8
 	Population,
 	/** Keep it in the Pantheon for its Passive. */
 	Pantheon,
+	/** Use its one-time effect at once. */
+	UseNow,
 };
 
 /**

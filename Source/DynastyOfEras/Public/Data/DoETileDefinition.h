@@ -30,6 +30,11 @@ public:
 	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
+#if WITH_EDITOR
+	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006). */
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
+
 	/** The Tile.Category.* tag matching Category. */
 	UFUNCTION(BlueprintPure, Category = "Tile")
 	FGameplayTag GetCategoryTag() const;
@@ -98,6 +103,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
 		meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
 	FDoEGreatPersonPassive GreatPersonPassive;
+
+	/**
+	 * For a Great Person: its one-time effect, which the Player can use at once on earning it instead of keeping it
+	 * (ADR-0006). A Great Person has exactly one of a Passive and a one-time effect. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
+	EDoEGreatPersonOneShot GreatPersonOneShot = EDoEGreatPersonOneShot::None;
 
 	/** Trait tags (Tile.Trait.*) that rules and effects can query. Category has its own tag; see GetCategoryTag. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))

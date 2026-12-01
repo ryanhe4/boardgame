@@ -26,6 +26,7 @@ namespace
 		case EDoEGreatPersonChoice::Gold: return EGreatPersonChoice::Gold;
 		case EDoEGreatPersonChoice::Population: return EGreatPersonChoice::Population;
 		case EDoEGreatPersonChoice::Pantheon: return EGreatPersonChoice::Pantheon;
+		case EDoEGreatPersonChoice::UseNow: return EGreatPersonChoice::UseNow;
 		default: return {};
 		}
 	}
@@ -168,7 +169,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
 		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
-		Host.AdvanceOnPlayOrderTrack(Player);
+		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/false);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -317,6 +318,17 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	if (Choice == EGreatPersonChoice::Pantheon)
 	{
 		Player.KeepInPantheon(GreatPersonId);
+	}
+	else if (Choice == EGreatPersonChoice::UseNow)
+	{
+		// CheckAction found the definition with a one-time effect. Using it takes it out of the game: it was already out of the pool.
+		const UDoETileDefinition* Definition = Host.FindTileDefinition(GreatPersonId);
+		const TOptional<FTileSpec> GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<FTileSpec>();
+		if (GreatPerson.IsSet() && GreatPerson->GreatPersonOneShot == EGreatPersonOneShot::AdvanceAndKeepOnTop)
+		{
+			// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
+			Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
+		}
 	}
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
 }

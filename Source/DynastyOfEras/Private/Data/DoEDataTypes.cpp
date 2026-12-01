@@ -180,6 +180,15 @@ TOptional<DoE::Rules::FGreatPersonPassive> FDoEGreatPersonPassive::ToRules() con
 
 namespace DoE::Data
 {
+	TOptional<DoE::Rules::EGreatPersonOneShot> ToRules(EDoEGreatPersonOneShot OneShot)
+	{
+		switch (OneShot)
+		{
+		case EDoEGreatPersonOneShot::AdvanceAndKeepOnTop: return DoE::Rules::EGreatPersonOneShot::AdvanceAndKeepOnTop;
+		default: return {};
+		}
+	}
+
 	DoE::Rules::ETerrain ToRules(EDoETerrain Terrain)
 	{
 		return FindRow(TerrainRows, Terrain).Rules;

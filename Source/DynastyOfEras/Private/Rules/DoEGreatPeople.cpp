@@ -24,6 +24,10 @@ namespace DoE::Rules
 				return EActionRejection::PantheonFull;
 			}
 		}
+		if (Choice.GetValue() == EGreatPersonChoice::UseNow && !GreatPerson->GreatPersonOneShot.IsSet())
+		{
+			return EActionRejection::GreatPersonChoiceNotAllowed;
+		}
 		// Every Great Person can be spent for Gold or Population.
 		return EActionRejection::None;
 	}
@@ -40,6 +44,7 @@ namespace DoE::Rules
 			Gain.Population = Rules.Population;
 			break;
 		case EGreatPersonChoice::Pantheon:
+		case EGreatPersonChoice::UseNow:
 			break;
 		}
 		return Gain;
