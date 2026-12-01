@@ -11,6 +11,7 @@
 
 class ADoEPlayerState;
 class UDoEEraDefinition;
+class UDoELeaderDefinition;
 class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
 class UDoETerritoryMapDefinition;
@@ -76,6 +77,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoEScoringDefinition> Scoring;
 
+	/** The Leader look every Player's Leader is drawn with. Optional: without it Leaders stand with no mesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
 	/** The game's Great People, outside every Era's Market: one copy of each is earned at City Completions. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TArray<TObjectPtr<UDoETileDefinition>> GreatPeople;

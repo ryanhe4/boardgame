@@ -111,7 +111,7 @@ Capital의 이웃은 평원 3, 언덕 1, 강 2칸이다.
 
 ## 그 밖의 에셋
 
-- **DA_Leader_Placeholder**: 이름은 "왕조의 지도자"이고, 메시와 애니메이션은 비워 둔다(#12).
+- **DA_Leader_Warrior** (`Data/Leaders`): 이름은 "왕조의 지도자"이고, 메시는 `SK_CharM_Warrior`, Scale은 약 0.6이다(#96). 메시는 공개 저장소에 없는 서드파티 애셋이다(`docs/content/third-party-assets.md`). `BP_DoEGameMode`의 LeaderDefinition에 연결한다.
 - **DA_Scoring_Standard**: ScoringDefinition 기본값을 그대로 쓴다(City Completion 10/8/6/4/2, Era Pioneer 5/2, 문화·과학 순위 3/2/1, Leader 인접 1, 남은 자원 3개당 1 VP).
 - **DA_Era_Ancient … DA_Era_Industrial**: 위 표의 장수대로 만든다. `BP_DoEGameMode`의 Eras, TerritoryMap, Scoring에 연결한다.
 
