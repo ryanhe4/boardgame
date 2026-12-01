@@ -79,6 +79,8 @@ namespace DoE::Rules
 		FResources BuildEffect;
 		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
 		int32 FreeActions = 0;
+		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
+		bool bAdvancesOnPlayOrderTrack = false;
 		/** For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, 1 or 2 (ADR-0006). 0 for other tiles. */
 		int32 UpgradeMarks = 0;
 		int32 Culture = 0;
