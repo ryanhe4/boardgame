@@ -100,8 +100,13 @@ FVector ADoETerritoryBoard::GetHexWorldLocation(int32 Q, int32 R) const
 
 FVector ADoETerritoryBoard::GetStandingWorldLocation(int32 Q, int32 R) const
 {
-	const FDoETileVisual* Visual = TileVisuals.Find(FIntPoint(Q, R));
-	return GetHexWorldLocation(Q, R) + GetActorUpVector() * (Visual ? Visual->TopHeight : 0.0);
+	return GetActorTransform().TransformPosition(GetStandingLocalLocation(DoE::Rules::FHex(Q, R)));
+}
+
+FVector ADoETerritoryBoard::GetStandingLocalLocation(const DoE::Rules::FHex& Hex) const
+{
+	const FDoETileVisual* Visual = TileVisuals.Find(FIntPoint(Hex.Q, Hex.R));
+	return DoE::Presentation::HexToLocal(Hex.Q, Hex.R, HexSize) + FVector(0.0, 0.0, HexHeight + (Visual ? Visual->TopHeight : 0.0));
 }
 
 int32 ADoETerritoryBoard::GetNumHexesShown() const

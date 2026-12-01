@@ -136,9 +136,11 @@ bool ADoEGameMode::StartDynastyGame()
 		PlayOrder.Add(Players[Index]);
 	}
 	// Seats follow the starting play order and stay for the whole game, whatever the Play Order Track does later.
+	// With no palette set, the empty default palette gives every Seat its fallback color.
+	const UDoEPlayerColorsDefinition* Palette = PlayerColors ? PlayerColors.Get() : GetDefault<UDoEPlayerColorsDefinition>();
 	for (int32 Seat = 0; Seat < PlayOrder.Num(); ++Seat)
 	{
-		PlayOrder[Seat]->AssignSeat(Seat, PlayerColors ? PlayerColors->GetColorForSeat(Seat) : FLinearColor::White);
+		PlayOrder[Seat]->AssignSeat(Seat, Palette->GetColorForSeat(Seat));
 	}
 	DoEGameState->SetLeaderDefinition(LeaderDefinition);
 	DoEGameState->SetPlayOrder(PlayOrder);

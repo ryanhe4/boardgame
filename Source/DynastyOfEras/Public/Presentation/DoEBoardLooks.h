@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
+#include "Rules/DoEHex.h"
 #include "DoEBoardLooks.generated.h"
 
 class AActor;
@@ -89,4 +90,7 @@ namespace DoE::Presentation
 
 	/** A hex's center relative to its Territory's center, pointy-top axial layout. */
 	DYNASTYOFERAS_API FVector HexToLocal(int32 Q, int32 R, float HexSize);
+
+	/** The hex whose center is nearest to Location, relative to its Territory's center: the inverse of HexToLocal. */
+	DYNASTYOFERAS_API DoE::Rules::FHex LocalToHex(const FVector& Location, float HexSize);
 }

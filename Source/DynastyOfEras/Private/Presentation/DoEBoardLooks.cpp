@@ -147,4 +147,10 @@ namespace DoE::Presentation
 	{
 		return FVector(HexSize * 1.5 * R, HexSize * FMath::Sqrt(3.0) * (Q + R / 2.0), 0.0);
 	}
+
+	DoE::Rules::FHex LocalToHex(const FVector& Location, float HexSize)
+	{
+		const double R = Location.X / (1.5 * HexSize);
+		return DoE::Rules::FHex::Round(Location.Y / (FMath::Sqrt(3.0) * HexSize) - R / 2.0, R);
+	}
 }

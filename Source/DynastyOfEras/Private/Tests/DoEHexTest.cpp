@@ -44,4 +44,22 @@ bool FDoEHexNeighborsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHexLineTest, "DynastyOfEras.Rules.Hex.Line",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEHexLineTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("A point inside a hex rounds to it"), FHex::Round(1.2, -0.1) == FHex(1, 0));
+	// Rounding each coordinate alone would give (0, 0), whose S of 0 is far from -0.85.
+	TestTrue(TEXT("A point between hexes rounds as a cube coordinate"), FHex::Round(0.45, 0.4) == FHex(1, 0));
+
+	TestEqual(TEXT("No hexes on the line to the same hex"), FHex::Line(FHex(1, 1), FHex(1, 1)).Num(), 0);
+	TestTrue(TEXT("A straight line runs through each hex on the way"),
+		FHex::Line(FHex(0, 0), FHex(3, 0)) == TArray<FHex>({ FHex(1, 0), FHex(2, 0), FHex(3, 0) }));
+	// Off the axes: (3, -1) is reached through (1, 0) and (2, -1).
+	TestTrue(TEXT("A line off the axes steps from neighbor to neighbor"),
+		FHex::Line(FHex(0, 0), FHex(3, -1)) == TArray<FHex>({ FHex(1, 0), FHex(2, -1), FHex(3, -1) }));
+	return true;
+}
+
 #endif

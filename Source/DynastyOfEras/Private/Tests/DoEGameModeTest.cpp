@@ -423,4 +423,23 @@ bool FDoEGameModeSeatsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeSeatsWithoutPaletteTest, "DynastyOfEras.Game.GameMode.SeatsWithoutPaletteAreWhite",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeSeatsWithoutPaletteTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->PlayerColors = nullptr;
+	if (!TestTrue(TEXT("A game starts without a palette"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	for (ADoEPlayerState* Player : Test.GameState->GetPlayOrder())
+	{
+		TestTrue(TEXT("Every Player still gets a Seat"), Player->GetSeat() != INDEX_NONE);
+		TestEqual(TEXT("and wears white"), Player->GetPlayerColor(), FLinearColor::White);
+	}
+	return true;
+}
+
 #endif

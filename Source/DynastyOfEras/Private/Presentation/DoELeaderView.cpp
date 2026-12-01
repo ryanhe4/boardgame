@@ -13,51 +13,6 @@
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEHex.h"
 
-namespace
-{
-	/** The hex (X = Q, Y = R) holding fractional axial coordinates (Q, R). */
-	FIntPoint RoundToHex(double Q, double R)
-	{
-		const double S = -Q - R;
-		double RoundQ = FMath::RoundToDouble(Q);
-		double RoundR = FMath::RoundToDouble(R);
-		const double RoundS = FMath::RoundToDouble(S);
-		const double DiffQ = FMath::Abs(RoundQ - Q);
-		const double DiffR = FMath::Abs(RoundR - R);
-		const double DiffS = FMath::Abs(RoundS - S);
-		if (DiffQ > DiffR && DiffQ > DiffS)
-		{
-			RoundQ = -RoundR - RoundS;
-		}
-		else if (DiffR > DiffS)
-		{
-			RoundR = -RoundQ - RoundS;
-		}
-		return FIntPoint(FMath::RoundToInt(RoundQ), FMath::RoundToInt(RoundR));
-	}
-
-	/** The hex whose center is nearest to Location, in a board's space (pointy-top, as DoE::Presentation::HexToLocal). */
-	FIntPoint LocalToHex(const FVector& Location, float HexSize)
-	{
-		const double R = Location.X / (1.5 * HexSize);
-		return RoundToHex(Location.Y / (FMath::Sqrt(3.0) * HexSize) - R / 2.0, R);
-	}
-
-	/** The hexes on the straight (cube) line from From to To, From left out and To last. */
-	TArray<FIntPoint> HexLine(const FIntPoint& From, const FIntPoint& To)
-	{
-		const int32 Steps = DoE::Rules::FHex::Distance(DoE::Rules::FHex(From.X, From.Y), DoE::Rules::FHex(To.X, To.Y));
-		TArray<FIntPoint> Line;
-		for (int32 Step = 1; Step <= Steps; ++Step)
-		{
-			const double Alpha = static_cast<double>(Step) / Steps;
-			// Nudged off the hex edges, so a line along an edge always picks the same side.
-			Line.Add(RoundToHex(FMath::Lerp<double>(From.X, To.X, Alpha) + 1e-6, FMath::Lerp<double>(From.Y, To.Y, Alpha) + 2e-6));
-		}
-		return Line;
-	}
-}
-
 ADoELeaderView::ADoELeaderView()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -117,7 +72,7 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 	HandleLeaderDefinitionChanged();
 
 	const FDoETerritoryState& Territory = Player->GetTerritoryState();
-	const FIntPoint NewLeaderHex(Territory.LeaderQ, Territory.LeaderR);
+	const DoE::Rules::FHex NewLeaderHex(Territory.LeaderQ, Territory.LeaderR);
 	const bool bLeaderMoved = NewLeaderHex != LeaderHex;
 	LeaderHex = NewLeaderHex;
 	// On a client the board can show a Player before their Territory arrives: until then the Leader hex is only the
@@ -137,7 +92,7 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 void ADoELeaderView::StandOnLeaderHex()
 {
 	Waypoints.Reset();
-	GetRootComponent()->SetRelativeLocationAndRotation(GetStandingLocation(LeaderHex), GetRestRotation());
+	GetRootComponent()->SetRelativeLocationAndRotation(ShownBoard->GetStandingLocalLocation(LeaderHex), GetRestRotation());
 	SetActorTickEnabled(false);
 }
 
@@ -146,8 +101,8 @@ void ADoELeaderView::WalkToLeaderHex()
 	// From where the Leader is now, even mid-walk, so a Leader that moves again turns straight to its latest hex.
 	SegmentStart = GetRootComponent()->GetRelativeLocation();
 	SegmentAlpha = 0.f;
-	const FIntPoint Here = LocalToHex(SegmentStart, ShownBoard->HexSize);
-	Waypoints = HexLine(Here, LeaderHex);
+	const DoE::Rules::FHex Here = DoE::Presentation::LocalToHex(SegmentStart, ShownBoard->HexSize);
+	Waypoints = DoE::Rules::FHex::Line(Here, LeaderHex);
 	if (Waypoints.IsEmpty())
 	{
 		// Back to the center of the hex it is on.
@@ -171,7 +126,7 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 	if (!Waypoints.IsEmpty())
 	{
 		// Tiles stand at different heights: the Leader keeps its pace across the board and climbs as it goes.
-		const FVector SegmentEnd = GetStandingLocation(Waypoints[0]);
+		const FVector SegmentEnd = ShownBoard->GetStandingLocalLocation(Waypoints[0]);
 		const double Length = FVector::Dist2D(SegmentStart, SegmentEnd);
 		const double HexSpacing = FMath::Sqrt(3.0) * ShownBoard->HexSize;
 		SegmentAlpha = Length > UE_KINDA_SMALL_NUMBER
@@ -199,14 +154,9 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 	Root->SetRelativeRotation(Rotation);
 }
 
-FVector ADoELeaderView::GetStandingLocation(const FIntPoint& Hex) const
-{
-	return ShownBoard->GetActorTransform().InverseTransformPosition(ShownBoard->GetStandingWorldLocation(Hex.X, Hex.Y));
-}
-
 FRotator ADoELeaderView::GetRestRotation() const
 {
-	// Faces the board's camera side (-X) until Seats give each Territory its owner's side (#94).
+	// Faces the board's camera side (-X) for every Seat for now: #94 turns it to the side of the Seat its owner sits in.
 	return FRotator(0.f, 180.f, 0.f);
 }
 

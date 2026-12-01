@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
 #include "GameFramework/Actor.h"
+#include "Rules/DoEHex.h"
 #include "DoELeaderView.generated.h"
 
 class ADoEGameState;
@@ -36,7 +37,7 @@ public:
 
 	/** The axial hex (X = Q, Y = R) the Leader stands on, or walks to. */
 	UFUNCTION(BlueprintPure, Category = "Leader")
-	FIntPoint GetLeaderHex() const { return LeaderHex; }
+	FIntPoint GetLeaderHex() const { return FIntPoint(LeaderHex.Q, LeaderHex.R); }
 
 	/** Whether the Leader is on its way to its Leader hex. */
 	UFUNCTION(BlueprintPure, Category = "Leader")
@@ -114,8 +115,6 @@ private:
 	void StandOnLeaderHex();
 	/** Sets off from where the Leader is along the line of hexes to LeaderHex. */
 	void WalkToLeaderHex();
-	/** Where the Leader stands on Hex, in the board's space (its relative location, since it is attached to the board). */
-	FVector GetStandingLocation(const FIntPoint& Hex) const;
 	/** The way the Leader faces standing still, in the board's space: towards its owner. */
 	FRotator GetRestRotation() const;
 
@@ -124,13 +123,13 @@ private:
 	UPROPERTY()
 	TSubclassOf<UAnimInstance> LinkedAnimLayerClass;
 
-	FIntPoint LeaderHex = FIntPoint::ZeroValue;
+	DoE::Rules::FHex LeaderHex;
 
 	/** Whether LeaderHex comes from the shown Player's Territory, not the default before their Territory exists. */
 	bool bHasLeaderHex = false;
 
 	/** Hexes still to walk through, the last one LeaderHex. Empty when standing. */
-	TArray<FIntPoint> Waypoints;
+	TArray<DoE::Rules::FHex> Waypoints;
 
 	/** Where the walk to Waypoints[0] started, in the board's space. */
 	FVector SegmentStart = FVector::ZeroVector;
