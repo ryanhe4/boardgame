@@ -28,6 +28,21 @@ public:
 		return Found ? Found->Get() : nullptr;
 	}
 
+	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override
+	{
+		TArray<DoE::Rules::FTileSpec> Specs;
+		for (const TPair<FName, TObjectPtr<UDoETileDefinition>>& Tile : Tiles)
+		{
+			if (const TOptional<DoE::Rules::FTileSpec> Spec = Tile.Value->ToTileSpec())
+			{
+				Specs.Add(Spec.GetValue());
+			}
+		}
+		return Specs;
+	}
+
+	virtual FRandomStream& GetGameRandom() override { return Random; }
+
 	virtual DoE::Rules::EEra GetEra() const override { return Era; }
 
 	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
@@ -66,6 +81,7 @@ public:
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 	int32 FreeActions = 0;
+	FRandomStream Random{ 1 };
 
 private:
 	UPROPERTY()

@@ -169,7 +169,33 @@ bool FDoETileDefinitionRejectsBadTerrainTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest, "DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionUpgradeMarksTest, "DynastyOfEras.Data.TileDefinition.WonderUpgradeMarks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionUpgradeMarksTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Wonder = MakePlainsTile();
+	Wonder->Category = EDoETileCategory::Wonder;
+	const TOptional<FTileSpec> Default = Wonder->ToTileSpec();
+	TestTrue(TEXT("A Wonder marks one hex unless set otherwise"), Default.IsSet() && Default->UpgradeMarks == 1);
+
+	Wonder->UpgradeMarks = 2;
+	const TOptional<FTileSpec> Two = Wonder->ToTileSpec();
+	TestTrue(TEXT("A Wonder's Upgrade marks are carried"), Two.IsSet() && Two->UpgradeMarks == 2);
+
+	Wonder->UpgradeMarks = 0;
+	TestFalse(TEXT("A Wonder marking no hex is rejected"), Wonder->ToTileSpec().IsSet());
+	Wonder->UpgradeMarks = 3;
+	TestFalse(TEXT("A Wonder marking more than two hexes is rejected"), Wonder->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Farm = MakePlainsTile();
+	Farm->UpgradeMarks = 2;
+	const TOptional<FTileSpec> FarmSpec = Farm->ToTileSpec();
+	TestTrue(TEXT("Only a Wonder marks hexes: other tiles ignore the setting"), FarmSpec.IsSet() && FarmSpec->UpgradeMarks == 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoETileDefinitionCategoryTest::RunTest(const FString& Parameters)

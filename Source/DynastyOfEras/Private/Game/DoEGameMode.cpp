@@ -111,10 +111,10 @@ bool ADoEGameMode::StartDynastyGame()
 
 	TArray<ADoEPlayerState*> PlayOrder;
 	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
-	FRandomStream GoodsStream(GameSeed);
+	GameRandom.Initialize(GameSeed);
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
-		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GoodsStream));
+		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
 		PlayOrder.Add(Players[Index]);
 	}
 	DoEGameState->SetPlayOrder(PlayOrder);
@@ -374,6 +374,19 @@ const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const
 {
 	const TObjectPtr<UDoETileDefinition>* Found = TileDefinitions.Find(TileId);
 	return Found ? Found->Get() : nullptr;
+}
+
+TArray<FTileSpec> ADoEGameMode::GetTileSpecs() const
+{
+	TArray<FTileSpec> Specs;
+	for (const TPair<FName, TObjectPtr<UDoETileDefinition>>& Tile : TileDefinitions)
+	{
+		if (const TOptional<FTileSpec> Spec = Tile.Value->ToTileSpec())
+		{
+			Specs.Add(Spec.GetValue());
+		}
+	}
+	return Specs;
 }
 
 EEra ADoEGameMode::GetEra() const

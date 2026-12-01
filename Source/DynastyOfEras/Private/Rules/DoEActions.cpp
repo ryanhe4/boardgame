@@ -1,5 +1,7 @@
 #include "Rules/DoEActions.h"
 
+#include "Algo/AnyOf.h"
+
 namespace DoE::Rules
 {
 	int32 DieValueDistance(int32 A, int32 B)
@@ -213,5 +215,42 @@ namespace DoE::Rules
 			}
 		}
 		return Values;
+	}
+
+	TArray<FHex> FindUpgradeMarkCandidates(const FTerritory& Territory, const FHex& WonderHex, TConstArrayView<FTileSpec> Tiles)
+	{
+		TArray<FHex> Candidates;
+		for (const FHex& Neighbor : WonderHex.Neighbors())
+		{
+			const TOptional<ETerrain> Terrain = Territory.GetTerrain(Neighbor);
+			if (!Terrain.IsSet() || Territory.GetTile(Neighbor) != nullptr)
+			{
+				continue;
+			}
+			const bool bSomeTileAllows = Algo::AnyOf(Tiles, [&Terrain](const FTileSpec& Tile)
+			{
+				return Tile.Category != ETileCategory::GreatPerson && Tile.AllowsTerrain(Terrain.GetValue());
+			});
+			if (bSomeTileAllows)
+			{
+				Candidates.Add(Neighbor);
+			}
+		}
+		return Candidates;
+	}
+
+	TArray<FHex> PlaceUpgradeMarks(FTerritory& Territory, const FHex& WonderHex, int32 NumMarks, TConstArrayView<FTileSpec> Tiles,
+		FRandomStream& Random)
+	{
+		TArray<FHex> Candidates = FindUpgradeMarkCandidates(Territory, WonderHex, Tiles);
+		const int32 NumMarked = FMath::Clamp(NumMarks, 0, Candidates.Num());
+		// A partial Fisher-Yates shuffle: the first NumMarked candidates end up a uniform random pick.
+		for (int32 Index = 0; Index < NumMarked; ++Index)
+		{
+			Candidates.Swap(Index, Random.RandRange(Index, Candidates.Num() - 1));
+			Territory.MarkUpgrade(Candidates[Index]);
+		}
+		Candidates.SetNum(NumMarked);
+		return Candidates;
 	}
 }

@@ -11,7 +11,7 @@ using DoE::Test::FDoEGameTestWorld;
 namespace
 {
 	/** A hex next to the Capital, where any Tile Value connects. */
-	const FHex NextToCapital(1, 0);
+	const FHex TempleHexNextToCapital(1, 0);
 
 	/** Adds a Building type whose Build Effect advances its Player on the Play Order Track. Call before StartDynastyGame. */
 	UDoETileDefinition* AddTemple(const FDoEGameTestWorld& Test)
@@ -29,7 +29,7 @@ namespace
 	}
 
 	/** The Play Order Track mirror, first place first, each place's Players top first. */
-	TArray<TArray<ADoEPlayerState*>> TrackOf(const FDoEGameTestWorld& Test)
+	TArray<TArray<ADoEPlayerState*>> PlayOrderTrackOf(const FDoEGameTestWorld& Test)
 	{
 		TArray<TArray<ADoEPlayerState*>> Track;
 		for (const FDoEPlayOrderPlace& Place : Test.GameState->GetProgress().PlayOrderTrack)
@@ -40,20 +40,20 @@ namespace
 	}
 
 	/** Whether the track mirror holds FirstPlace on the first place, SecondPlace on the second, and nobody further ahead. */
-	bool TrackIs(const FDoEGameTestWorld& Test, const TArray<ADoEPlayerState*>& FirstPlace, const TArray<ADoEPlayerState*>& SecondPlace)
+	bool PlayOrderTrackIs(const FDoEGameTestWorld& Test, const TArray<ADoEPlayerState*>& FirstPlace, const TArray<ADoEPlayerState*>& SecondPlace)
 	{
 		TArray<TArray<ADoEPlayerState*>> Expected = { FirstPlace, SecondPlace };
 		Expected.SetNum(FMath::Max(Test.GameState->GetProgress().PlayOrderTrack.Num(), 2));
-		return TrackOf(Test) == Expected;
+		return PlayOrderTrackOf(Test) == Expected;
 	}
 
-	TArray<ADoEPlayerState*> RoundOrderOf(const FDoEGameTestWorld& Test)
+	TArray<ADoEPlayerState*> PlayOrderOfRound(const FDoEGameTestWorld& Test)
 	{
 		return ToRawPtrTArrayUnsafe(Test.GameState->GetProgress().RoundOrder);
 	}
 
 	/** Puts Tile into the Player's Holding Area slot 1 and asks to Build it on Hex with Request. */
-	FDoEActionResult Build(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const FHex& Hex, FDoEActionTargetData Request)
+	FDoEActionResult BuildFromHoldingArea(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const FHex& Hex, FDoEActionTargetData Request)
 	{
 		Player->GetMutableHoldingArea().Add(Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 		Request.HoldingAreaSlot = 1;
@@ -61,7 +61,7 @@ namespace
 		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Request.MakeHandle());
 	}
 
-	FDoEActionTargetData FreeAction(int32 Value)
+	FDoEActionTargetData FreeActionWithValue(int32 Value)
 	{
 		FDoEActionTargetData Data;
 		Data.bFreeAction = true;
@@ -81,19 +81,19 @@ bool FDoEPlayOrderAdvanceNextRoundTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const TArray<ADoEPlayerState*> FirstOrder = RoundOrderOf(Test);
+	const TArray<ADoEPlayerState*> FirstOrder = PlayOrderOfRound(Test);
 	ADoEPlayerState* First = FirstOrder[0];
 	ADoEPlayerState* Second = FirstOrder[1];
 
 	Test.GrowActive();
 	if (!TestTrue(TEXT("The second Player Builds the Temple"),
-		Build(Second, Temple, NextToCapital, FDoEGameTestWorld::Die(1)).IsActivated()))
+		BuildFromHoldingArea(Second, Temple, TempleHexNextToCapital, FDoEGameTestWorld::Die(1)).IsActivated()))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("The track mirror shows the second Player one place ahead"), TrackIs(Test, { First }, { Second }));
-	TestTrue(TEXT("This Round's play order stays as it was"), RoundOrderOf(Test) == FirstOrder);
+	TestTrue(TEXT("The track mirror shows the second Player one place ahead"), PlayOrderTrackIs(Test, { First }, { Second }));
+	TestTrue(TEXT("This Round's play order stays as it was"), PlayOrderOfRound(Test) == FirstOrder);
 
 	TArray<ADoEPlayerState*> SecondLap;
 	for (int32 Turn = 0; Turn < 2; ++Turn)
@@ -105,7 +105,7 @@ bool FDoEPlayOrderAdvanceNextRoundTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
 	const TArray<ADoEPlayerState*> NextOrder = { Second, First };
-	TestTrue(TEXT("The next Round's play order puts the advanced Player first"), RoundOrderOf(Test) == NextOrder);
+	TestTrue(TEXT("The next Round's play order puts the advanced Player first"), PlayOrderOfRound(Test) == NextOrder);
 	TestTrue(TEXT("The advanced Player starts Round 2"), Test.Active() == Second);
 	return true;
 }
@@ -130,16 +130,16 @@ bool FDoEPlayOrderAdvanceFreeActionTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld::Place(Player, Test.GameMode->Eras[0]->MarketTiles[0].Tile, FHex(2, 0));
 	DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 1);
 	if (!TestTrue(TEXT("The Player Builds a Settlement with a Free Action"),
-		Build(Player, Village, FHex(3, 0), FDoEGameTestWorld::Die(1)).IsActivated()))
+		BuildFromHoldingArea(Player, Village, FHex(3, 0), FDoEGameTestWorld::Die(1)).IsActivated()))
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("The Free Action Builds the Temple"), Build(Player, Temple, FHex(-1, 0), FreeAction(3)).IsActivated()))
+	if (!TestTrue(TEXT("The Free Action Builds the Temple"), BuildFromHoldingArea(Player, Temple, FHex(-1, 0), FreeActionWithValue(3)).IsActivated()))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("A Temple Built with a Free Action advances its Player too"), TrackIs(Test, { Other }, { Player }));
+	TestTrue(TEXT("A Temple Built with a Free Action advances its Player too"), PlayOrderTrackIs(Test, { Other }, { Player }));
 	return true;
 }
 
@@ -155,11 +155,11 @@ bool FDoEPlayOrderAdvanceRejectedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	ADoEPlayerState* Player = Test.Active();
-	const TArray<TArray<ADoEPlayerState*>> TrackBefore = TrackOf(Test);
+	const TArray<TArray<ADoEPlayerState*>> TrackBefore = PlayOrderTrackOf(Test);
 
 	TestEqual(TEXT("A Temple Build off the Territory is rejected"),
-		Build(Player, Temple, FHex(9, 0), FDoEGameTestWorld::Die(1)).Rejection, EDoEActionRejection::HexOffTerritory);
-	TestTrue(TEXT("The rejected Build leaves the track as it was"), TrackOf(Test) == TrackBefore);
+		BuildFromHoldingArea(Player, Temple, FHex(9, 0), FDoEGameTestWorld::Die(1)).Rejection, EDoEActionRejection::HexOffTerritory);
+	TestTrue(TEXT("The rejected Build leaves the track as it was"), PlayOrderTrackOf(Test) == TrackBefore);
 	return true;
 }
 

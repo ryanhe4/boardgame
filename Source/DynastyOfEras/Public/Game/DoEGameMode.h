@@ -86,6 +86,8 @@ public:
 	virtual TConstArrayView<FName> GetMarketSector(int32 Sector) const override;
 	virtual bool TakeMarketTile(int32 Sector, FName TileId) override;
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
+	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
+	virtual FRandomStream& GetGameRandom() override { return GameRandom; }
 	virtual DoE::Rules::EEra GetEra() const override;
 	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
 	virtual int32 RecordCityCompletion(int32 PlayerId) override;
@@ -138,4 +140,7 @@ private:
 
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
+
+	/** Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow. */
+	FRandomStream GameRandom;
 };
