@@ -2,12 +2,30 @@
 
 #include "AbilitySystemComponent.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Game/DoEPlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "GAS/DoEAttributeSet.h"
+#include "Internationalization/StringTable.h"
+#include "Internationalization/StringTableRegistry.h"
+
+namespace
+{
+	/** The Korean String Table for the panel, read from a CSV in Content so it needs no asset. */
+	const FName DiceStringTable(TEXT("DoEActionDice"));
+
+	FText FromDiceStringTable(const TCHAR* Key)
+	{
+		if (!FStringTableRegistry::Get().FindStringTable(DiceStringTable).IsValid())
+		{
+			LOCTABLE_FROMFILE_GAME("DoEActionDice", "DoEActionDice", "Localization/StringTables/ActionDice.csv");
+		}
+		return FText::FromStringTable(DiceStringTable, Key);
+	}
+}
 
 void UDoEActionDiceWidget::NativeOnInitialized()
 {
@@ -17,15 +35,19 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		// No Widget Blueprint layout: a column at the bottom left of the screen.
 		UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
 		WidgetTree->RootWidget = Root;
+		// Fills the screen above the dice, pushing them to the bottom.
+		USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
+		Root->AddChildToVerticalBox(Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		for (TObjectPtr<UTextBlock>* DieText : { &Die1Text, &Die2Text })
 		{
 			*DieText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 			UVerticalBoxSlot* TextSlot = Root->AddChildToVerticalBox(*DieText);
 			TextSlot->SetHorizontalAlignment(HAlign_Left);
-			TextSlot->SetVerticalAlignment(VAlign_Bottom);
-			TextSlot->SetPadding(FMargin(24.f, 4.f));
+			TextSlot->SetPadding(FMargin(24.f, 0.f, 24.f, 12.f));
 		}
 	}
+	// Shown from the start until Roll Gathering (#107) decides when it appears.
+	ShowDice();
 	// Bound here as well as in NativeConstruct, so the panel reads the dice even before it is drawn.
 	TryBindViewer();
 }
@@ -112,7 +134,10 @@ void UDoEActionDiceWidget::Refresh()
 		Shown.bUsed = Asc->HasMatchingGameplayTag(Die.UsedTag);
 		if (UTextBlock* Text = GetDieTextBlock(DieIndex))
 		{
-			Text->SetText(FText::AsNumber(Shown.Value));
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Index"), DieIndex);
+			Arguments.Add(TEXT("Value"), Shown.Value);
+			Text->SetText(FText::Format(Shown.bUsed ? GetUsedDieFormat() : GetFreeDieFormat(), Arguments));
 		}
 	}
 }
@@ -139,8 +164,35 @@ bool UDoEActionDiceWidget::IsShownDieUsed(int32 DieIndex) const
 	return Shown && Shown->bUsed;
 }
 
+FText UDoEActionDiceWidget::GetFreeDieFormat()
+{
+	return FromDiceStringTable(TEXT("ActionDie.Free"));
+}
+
+FText UDoEActionDiceWidget::GetUsedDieFormat()
+{
+	return FromDiceStringTable(TEXT("ActionDie.Used"));
+}
+
 FText UDoEActionDiceWidget::GetDieText(int32 DieIndex) const
 {
 	const UTextBlock* Text = GetDieTextBlock(DieIndex);
 	return Text ? Text->GetText() : FText::GetEmpty();
+}
+
+void UDoEActionDiceWidget::ShowDice()
+{
+	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+}
+
+void UDoEActionDiceWidget::HideDice()
+{
+	SetVisibility(ESlateVisibility::Collapsed);
+}
+
+bool UDoEActionDiceWidget::IsDiceShown() const
+{
+	// Read from the property, not the Slate widget, which does not exist until the panel is drawn.
+	const ESlateVisibility Shown = GetVisibility();
+	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
 }

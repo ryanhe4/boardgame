@@ -1,9 +1,10 @@
-#include "Misc/AutomationTest.h"
+﻿#include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
 #include "Engine/LocalPlayer.h"
+#include "Internationalization/StringTableRegistry.h"
 #include "GAS/DoEActionEffects.h"
 #include "Presentation/DoEActionDiceWidget.h"
 
@@ -104,6 +105,67 @@ bool FDoEActionDiceWidgetLateJoinTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Action Die 2 shows its value"), Widget->GetShownDieValue(2), 6);
 	TestTrue(TEXT("Action Die 1 shows as already used"), Widget->IsShownDieUsed(1));
 	TestFalse(TEXT("Action Die 2 shows as free"), Widget->IsShownDieUsed(2));
+	return true;
+}
+
+namespace
+{
+	bool HasHangul(const FString& Text)
+	{
+		for (const TCHAR Character : Text)
+		{
+			if (Character >= 0xAC00 && Character <= 0xD7A3)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetKoreanTextTest, "DynastyOfEras.Presentation.ActionDiceWidget.WritesDiceInKoreanFromStringTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetKoreanTextTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	SetDice(First, 3, 5);
+	Test.GrowActive();
+	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
+
+	const FString Free = Widget->GetDieText(2).ToString();
+	const FString Used = Widget->GetDieText(1).ToString();
+	TestTrue(TEXT("A free die is written in Korean"), HasHangul(Free));
+	TestTrue(TEXT("A free die's text shows its value"), Free.Contains(TEXT("5")));
+	TestTrue(TEXT("A used die is written in Korean"), HasHangul(Used));
+	TestTrue(TEXT("A used die's text shows its value"), Used.Contains(TEXT("3")));
+	TestTrue(TEXT("A used die reads differently from a free one"), Used.Len() > Free.Len());
+
+	FName TableId;
+	FTextKey Key;
+	TestTrue(TEXT("The text comes from a String Table"), FTextInspector::GetTableIdAndKey(UDoEActionDiceWidget::GetUsedDieFormat(), TableId, Key));
+	TestNotNull(TEXT("That String Table is registered"), FStringTableRegistry::Get().FindStringTable(TableId).Get());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetShowHideTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsAndHidesOnRequest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetShowHideTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.Controllers[0]);
+
+	TestTrue(TEXT("The panel shows from the start"), Widget->IsDiceShown());
+	Widget->HideDice();
+	TestFalse(TEXT("HideDice hides it"), Widget->IsDiceShown());
+	SetDice(FDoEGameTestWorld::PlayerOf(Test.Controllers[0]), 4, 2);
+	TestEqual(TEXT("A hidden panel still follows the dice"), Widget->GetShownDieValue(1), 4);
+	Widget->ShowDice();
+	TestTrue(TEXT("ShowDice shows it again"), Widget->IsDiceShown());
 	return true;
 }
 

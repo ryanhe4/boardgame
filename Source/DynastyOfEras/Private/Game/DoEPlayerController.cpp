@@ -2,6 +2,7 @@
 
 #include "DynastyOfEras.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
 
@@ -12,6 +13,7 @@ ADoEPlayerController::ADoEPlayerController()
 	bShowMouseCursor = true;
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
+	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 }
 
 void ADoEPlayerController::ReceivedPlayer()
@@ -37,6 +39,11 @@ void ADoEPlayerController::ReceivedPlayer()
 		InputMode.SetHideCursorDuringCapture(false);
 		SetInputMode(InputMode);
 	}
+	if (ActionDiceClass)
+	{
+		ActionDiceWidget = CreateWidget<UDoEActionDiceWidget>(this, ActionDiceClass);
+		ActionDiceWidget->AddToViewport();
+	}
 }
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -44,6 +51,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (PortraitBar)
 	{
 		PortraitBar->RemoveFromParent();
+	}
+	if (ActionDiceWidget)
+	{
+		ActionDiceWidget->RemoveFromParent();
 	}
 	if (BoardView)
 	{

@@ -8,6 +8,7 @@
 #include "DoEPlayerController.generated.h"
 
 class ADoEBoardView;
+class UDoEActionDiceWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag,
  * ServerRequestAction; everything else about an action happens on the server.
  *
  * On the machine of the human it belongs to, it also puts up the board presentation (#11): an ADoEBoardView as the
- * view target and the portrait bar along the top of the screen.
+ * view target, the portrait bar along the top of the screen, and the panel of the player's own Action Dice.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEPlayerController : public APlayerController
@@ -42,6 +43,14 @@ public:
 	/** The portrait bar put up for the local player. Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
 	TSubclassOf<UDoEPlayerPortraitBar> PortraitBarClass;
+
+	/** The panel of the local player's own Action Dice (#106). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEActionDiceWidget> ActionDiceClass;
+
+	/** The local player's Action Dice panel; null on any other machine. Roll Gathering (#107) shows and hides it. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
 
 	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
@@ -76,6 +85,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEPlayerPortraitBar> PortraitBar;
+
+	UPROPERTY()
+	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;

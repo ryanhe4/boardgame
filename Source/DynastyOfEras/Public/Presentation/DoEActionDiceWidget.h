@@ -37,6 +37,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetDieText(int32 DieIndex) const;
 
+	/** Puts the panel on screen. Roll Gathering (#107) calls this once its scene ends. */
+	UFUNCTION(BlueprintCallable, Category = "Action Dice")
+	void ShowDice();
+
+	/** Takes the panel off screen while it keeps following the dice. Roll Gathering (#107) calls this as its scene starts. */
+	UFUNCTION(BlueprintCallable, Category = "Action Dice")
+	void HideDice();
+
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	bool IsDiceShown() const;
+
+	/** The Korean String Table format for a free die, with {Index} and {Value}. */
+	static FText GetFreeDieFormat();
+
+	/** The Korean String Table format for a used die, with {Index} and {Value}. */
+	static FText GetUsedDieFormat();
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
