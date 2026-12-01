@@ -28,6 +28,35 @@ namespace DoE::Rules
 		return EActionRejection::None;
 	}
 
+	FRuleModifiers PantheonRuleModifiers(TConstArrayView<FGreatPersonPassive> Passives)
+	{
+		FRuleModifiers Modifiers;
+		for (const FGreatPersonPassive& Passive : Passives)
+		{
+			if (Passive.Kind.IsType<FAcquireFromNeighboringSector>())
+			{
+				Modifiers.AcquireSectorReach = 1;
+			}
+			else if (Passive.Kind.IsType<FExtraHoldingAreaSlot>())
+			{
+				++Modifiers.HoldingAreaSlots;
+			}
+			else if (const FTerrainException* Exception = Passive.Kind.TryGet<FTerrainException>())
+			{
+				Modifiers.TerrainExceptions.AddUnique(*Exception);
+			}
+			else if (Passive.Kind.IsType<FGoldenAgeOnNeighboringDice>())
+			{
+				Modifiers.GoldenAgeReach = 1;
+			}
+			else if (Passive.Kind.IsType<FSettlementsTwoApart>())
+			{
+				Modifiers.MinSettlementDistance = 2;
+			}
+		}
+		return Modifiers;
+	}
+
 	FPlayerStock GreatPersonGain(EGreatPersonChoice Choice, const FGreatPersonRules& Rules)
 	{
 		FPlayerStock Gain;

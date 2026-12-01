@@ -57,9 +57,9 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	{
 		return {};
 	}
-	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
+	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson && !GreatPersonPassive.ToRules(Spec.GreatPersonPassive))
 	{
-		Spec.GreatPersonPassive = GreatPersonPassive.ToRules();
+		return {};
 	}
 	for (const FGameplayTag& Trait : TraitTags)
 	{

@@ -161,21 +161,49 @@ struct DYNASTYOFERAS_API FDoEPassive
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };
 
+/** The kind of a Great Person's Passive: which rule exception it is (ADR-0005, ADR-0006). A closed list. */
+UENUM(BlueprintType)
+enum class EDoEGreatPersonPassiveKind : uint8
+{
+	/** The Great Person has no Passive, so it cannot be kept in a Pantheon. */
+	None,
+	/** Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */
+	AcquireFromNeighboringSector,
+	/** One more Holding Area slot. */
+	ExtraHoldingAreaSlot,
+	/** One tile category may also be Built on one Terrain its tiles do not allow. */
+	TerrainException,
+	/** A Golden Age also when the two Action Dice are one apart, 6 and 1 next to each other. */
+	GoldenAgeOnNeighboringDice,
+	/** Settlements need be only two hexes apart instead of three. */
+	SettlementsTwoApart,
+};
+
 /**
- * A Great Person's Passive (ADR-0006): an exception to a rule it applies while kept in its Player's Pantheon. Only a
- * Great Person with one can be kept there. #85 replaces bHasPassive with the exception's kind and its arguments.
+ * A Great Person's Passive (ADR-0006): an exception to a rule it applies while kept in its Player's Pantheon, its kind
+ * and that kind's arguments. Only a Great Person with one can be kept there.
  */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEGreatPersonPassive
 {
 	GENERATED_BODY()
 
-	/** Whether the Great Person has a Passive, and so can be kept in a Pantheon. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	bool bHasPassive = false;
+	EDoEGreatPersonPassiveKind Kind = EDoEGreatPersonPassiveKind::None;
 
-	/** The Passive's rules, unset when it has none. */
-	TOptional<DoE::Rules::FGreatPersonPassive> ToRules() const;
+	/** For a Terrain exception: the tile category it lets onto TerrainExceptionTerrain. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEGreatPersonPassiveKind::TerrainException", EditConditionHides))
+	EDoETileCategory TerrainExceptionCategory = EDoETileCategory::Development;
+
+	/** For a Terrain exception: the Terrain TerrainExceptionCategory may also be Built on. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEGreatPersonPassiveKind::TerrainException", EditConditionHides))
+	EDoETerrain TerrainExceptionTerrain = EDoETerrain::Mountain;
+
+	/**
+	 * Whether the Passive is valid; if it is, Out is set to its rules, or unset for Kind None. Invalid: a Terrain
+	 * exception for Great People, which are never Built.
+	 */
+	bool ToRules(TOptional<DoE::Rules::FGreatPersonPassive>& Out) const;
 };
 
 namespace DoE::Data
