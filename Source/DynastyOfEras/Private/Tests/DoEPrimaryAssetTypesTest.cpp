@@ -5,6 +5,7 @@
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoELeaderDefinition.h"
+#include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -28,6 +29,7 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		{ TEXT("LeaderDefinition"), UDoELeaderDefinition::StaticClass() },
 		{ TEXT("ScoringDefinition"), UDoEScoringDefinition::StaticClass() },
 		{ TEXT("GameRulesDefinition"), UDoEGameRulesDefinition::StaticClass() },
+		{ TEXT("PlayerColors"), UDoEPlayerColorsDefinition::StaticClass() },
 	};
 
 	const UAssetManagerSettings* Settings = GetDefault<UAssetManagerSettings>();

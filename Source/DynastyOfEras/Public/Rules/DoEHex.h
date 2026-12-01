@@ -48,6 +48,42 @@ namespace DoE::Rules
 
 		static bool AreAdjacent(const FHex& A, const FHex& B) { return Distance(A, B) == 1; }
 
+		/** The hex holding fractional axial coordinates (Q, R) (cube rounding). */
+		static FHex Round(double FractionalQ, double FractionalR)
+		{
+			const double FractionalS = -FractionalQ - FractionalR;
+			double RoundQ = FMath::RoundToDouble(FractionalQ);
+			double RoundR = FMath::RoundToDouble(FractionalR);
+			const double RoundS = FMath::RoundToDouble(FractionalS);
+			const double DiffQ = FMath::Abs(RoundQ - FractionalQ);
+			const double DiffR = FMath::Abs(RoundR - FractionalR);
+			const double DiffS = FMath::Abs(RoundS - FractionalS);
+			if (DiffQ > DiffR && DiffQ > DiffS)
+			{
+				RoundQ = -RoundR - RoundS;
+			}
+			else if (DiffR > DiffS)
+			{
+				RoundR = -RoundQ - RoundS;
+			}
+			return FHex(FMath::RoundToInt(RoundQ), FMath::RoundToInt(RoundR));
+		}
+
+		/** The hexes on the straight (cube) line from From to To, each a neighbor of the one before: From left out, To last. */
+		static TArray<FHex> Line(const FHex& From, const FHex& To)
+		{
+			const int32 Steps = Distance(From, To);
+			TArray<FHex> Result;
+			Result.Reserve(Steps);
+			for (int32 Step = 1; Step <= Steps; ++Step)
+			{
+				const double Alpha = static_cast<double>(Step) / Steps;
+				// Nudged off the hex edges, so a line along an edge always picks the same side.
+				Result.Add(Round(FMath::Lerp<double>(From.Q, To.Q, Alpha) + 1e-6, FMath::Lerp<double>(From.R, To.R, Alpha) + 2e-6));
+			}
+			return Result;
+		}
+
 		friend uint32 GetTypeHash(const FHex& Hex) { return HashCombineFast(::GetTypeHash(Hex.Q), ::GetTypeHash(Hex.R)); }
 	};
 }

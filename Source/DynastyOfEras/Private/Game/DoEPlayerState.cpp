@@ -41,6 +41,8 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, Pantheon);
 	// So are the Great People each Player received, however they chose for them (#84).
 	DOREPLIFETIME(ADoEPlayerState, ReceivedGreatPeople);
+	// Seats and Player Colors tell every client whose Leader is whose (#12).
+	DOREPLIFETIME(ADoEPlayerState, SeatState);
 }
 
 bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive)
@@ -280,6 +282,25 @@ void ADoEPlayerState::ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGam
 	{
 		AbilitySystemComponent->ExecuteGameplayCue(CueTag, Parameters);
 	}));
+}
+
+bool ADoEPlayerState::AssignSeat(int32 Seat, const FLinearColor& PlayerColor)
+{
+	if (!HasAuthority() || Seat < 0 || SeatState.Seat != INDEX_NONE)
+	{
+		return false;
+	}
+	SeatState.Seat = Seat;
+	SeatState.PlayerColor = PlayerColor;
+	ForceNetUpdate();
+	// The listen server's own player gets no OnRep, so the server fires the event itself.
+	OnSeatChanged.Broadcast(this);
+	return true;
+}
+
+void ADoEPlayerState::OnRep_SeatState()
+{
+	OnSeatChanged.Broadcast(this);
 }
 
 void ADoEPlayerState::OnRep_TerritoryState()

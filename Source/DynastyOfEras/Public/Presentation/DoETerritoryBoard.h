@@ -73,6 +73,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetStandingWorldLocation(int32 Q, int32 R) const;
 
+	/** Where a piece stands on Hex in the board's own space, as GetStandingWorldLocation: for pieces attached to the board. */
+	FVector GetStandingLocalLocation(const DoE::Rules::FHex& Hex) const;
+
 	/** The shown Player's Leader; null until a Player is shown. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	ADoELeaderView* GetLeaderView() const { return LeaderView; }

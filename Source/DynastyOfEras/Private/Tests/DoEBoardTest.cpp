@@ -142,12 +142,24 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 
 namespace
 {
-	/** Ticks the view as a running game would, for Seconds in 30 fps frames. */
+	/** Ticks the view, its boards and their Leaders as a running game would, for Seconds in 30 fps frames. */
 	void TickView(ADoEBoardView& View, float Seconds)
 	{
 		for (float Elapsed = 0.f; Elapsed < Seconds; Elapsed += 1.f / 30.f)
 		{
 			View.Tick(1.f / 30.f);
+			for (ADoETerritoryBoard* Board : View.GetTerritoryBoards())
+			{
+				if (Board->IsActorTickEnabled())
+				{
+					Board->Tick(1.f / 30.f);
+				}
+				ADoELeaderView* Leader = Board->GetLeaderView();
+				if (Leader && Leader->IsActorTickEnabled())
+				{
+					Leader->Tick(1.f / 30.f);
+				}
+			}
 		}
 	}
 
@@ -309,4 +321,220 @@ bool FDoELeaderViewWithoutLookTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** Moves Player's Leader to (Q, R), Building a Farm there as a Build would, and publishes it. */
+	void BuildAndMoveLeader(ADoEPlayerState& Player, int32 Q, int32 R)
+	{
+		Player.GetMutableTerritory()->PlaceTile(FHex(Q, R), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+		Player.GetMutableTerritory()->MoveLeader(FHex(Q, R));
+		Player.PublishTerritoryAndHoldingArea();
+	}
+
+	/** How far the Leader is, across the board, from the center of hex (Q, R). */
+	double LeaderDistanceTo(const ADoETerritoryBoard& Board, int32 Q, int32 R)
+	{
+		return HorizontalDistance(Board.GetLeaderView()->GetActorLocation(), Board.GetHexWorldLocation(Q, R));
+	}
+
+	/** Whether the Leader faces its owner's side: the board's camera side (-X of the board) until Seats (#94). */
+	bool FacesOwner(const ADoETerritoryBoard& Board)
+	{
+		return FVector::DotProduct(Board.GetLeaderView()->GetActorForwardVector(), -Board.GetActorForwardVector()) > 0.99;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWalksTest, "DynastyOfEras.Presentation.BoardView.LeaderWalksAlongTheHexes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->StartDynastyGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Builder);
+	const ADoELeaderView* Leader = Board->GetLeaderView();
+	TestTrue(TEXT("A Leader standing still faces its owner"), FacesOwner(*Board));
+
+	// Three hexes away, off the straight line's hexes' centers: the line of hexes runs (1, 0), (2, -1), (3, -1).
+	BuildAndMoveLeader(*Builder, 3, -1);
+	TestTrue(TEXT("Right after the Build the Leader is still on the Capital"), LeaderDistanceTo(*Board, 0, 0) < 1.0);
+	TestTrue(TEXT("The Leader already reports its new Leader hex"), Leader->GetLeaderHex() == FIntPoint(3, -1));
+
+	double ClosestToFirst = TNumericLimits<double>::Max();
+	double ClosestToSecond = TNumericLimits<double>::Max();
+	for (int32 Frame = 0; Frame < 15; ++Frame)
+	{
+		TickView(*View, 1.f / 30.f);
+		ClosestToFirst = FMath::Min(ClosestToFirst, LeaderDistanceTo(*Board, 1, 0));
+		ClosestToSecond = FMath::Min(ClosestToSecond, LeaderDistanceTo(*Board, 2, -1));
+		if (Frame == 7)
+		{
+			const FVector Heading = (Board->GetHexWorldLocation(1, 0) - Board->GetHexWorldLocation(0, 0)).GetSafeNormal2D();
+			TestTrue(TEXT("A walking Leader faces where it walks"), FVector::DotProduct(Leader->GetActorForwardVector(), Heading) > 0.9);
+		}
+	}
+	TestTrue(TEXT("Half a second in, the Leader has reached the first hex on the way"), ClosestToFirst < 1.0);
+	TestTrue(TEXT("It has not reached the destination yet"), LeaderDistanceTo(*Board, 3, -1) > Board->HexSize);
+
+	for (int32 Frame = 0; Frame < 45; ++Frame)
+	{
+		TickView(*View, 1.f / 30.f);
+		ClosestToSecond = FMath::Min(ClosestToSecond, LeaderDistanceTo(*Board, 2, -1));
+	}
+	TestTrue(TEXT("The Leader walked through the center of the second hex on the way"), ClosestToSecond < 1.0);
+	TestTrue(TEXT("About half a second a hex: after two seconds the Leader stands on the new hex"), LeaderDistanceTo(*Board, 3, -1) < 1.0);
+	TestTrue(TEXT("It stands on top of the Farm"), Leader->GetActorLocation().Z > Board->GetHexWorldLocation(3, -1).Z);
+
+	TickView(*View, 2.f);
+	TestTrue(TEXT("Having stopped, the Leader turns back to face its owner"), FacesOwner(*Board));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderReroutesTest, "DynastyOfEras.Presentation.BoardView.LeaderReroutesMidWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderReroutesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->StartDynastyGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Builder);
+	BuildAndMoveLeader(*Builder, 3, 0);
+	TickView(*View, 0.6f);
+
+	// A Free Action Builds again while the Leader is on its way.
+	BuildAndMoveLeader(*Builder, -2, 2);
+	double ClosestToOld = TNumericLimits<double>::Max();
+	for (int32 Frame = 0; Frame < 120; ++Frame)
+	{
+		TickView(*View, 1.f / 30.f);
+		ClosestToOld = FMath::Min(ClosestToOld, LeaderDistanceTo(*Board, 3, 0));
+	}
+	TestTrue(TEXT("The Leader ends on the latest Leader hex"), LeaderDistanceTo(*Board, -2, 2) < 1.0);
+	TestTrue(TEXT("It turned back from where it was, not from the old destination"), ClosestToOld > Board->HexSize);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsTest, "DynastyOfEras.Presentation.BoardView.LeaderStandsWithoutWalkingWhenShownAnew",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderSnapsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Mover = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	ADoEPlayerState* Stayer = FDoEGameTestWorld::PlayerOf(Test.Controllers[2]);
+	BuildAndMoveLeader(*Mover, 2, 0);
+
+	// As on a client that joins, or rejoins, after the Build.
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Mover);
+	TestTrue(TEXT("A board made after the Build stands the Leader on its Leader hex at once"), LeaderDistanceTo(*Board, 2, 0) < 1.0);
+	TestTrue(TEXT("It faces its owner from the start"), FacesOwner(*Board));
+	TestFalse(TEXT("It has nowhere to walk"), Board->GetLeaderView()->IsActorTickEnabled() && Board->GetLeaderView()->IsWalking());
+
+	ADoETerritoryBoard* OtherBoard = View->GetTerritoryBoardOf(Stayer);
+	OtherBoard->ShowTerritoryOf(Mover);
+	TestTrue(TEXT("A board switched to another Player stands that Player's Leader on their hex at once"), LeaderDistanceTo(*OtherBoard, 2, 0) < 1.0);
+	OtherBoard->ShowTerritoryOf(Stayer);
+	TestTrue(TEXT("And back again, at once"), LeaderDistanceTo(*OtherBoard, 0, 0) < 1.0);
+	TestFalse(TEXT("Switching Players starts no walk"), OtherBoard->GetLeaderView()->IsWalking());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsOnLateTerritoryTest, "DynastyOfEras.Presentation.BoardView.LeaderStandsWithoutWalkingWhenTerritoryArrivesLate",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderSnapsOnLateTerritoryTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	// As on a client that joins after a Build, whose board shows a Player before their Territory arrives.
+	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+	if (!TestNotNull(TEXT("The Player's Leader is shown"), Board->GetLeaderView()))
+	{
+		return false;
+	}
+
+	// The Territory arrives in one go, its Leader already off the Capital: the board hears of it once, as from OnRep.
+	const FDoEOnPlayerHoldingsChanged Listeners = Player->OnTerritoryChanged;
+	Player->OnTerritoryChanged.Clear();
+	Player->InitTerritory(Test.GameMode->TerritoryMap->ToTerritoryMap().GetValue());
+	BuildAndMoveLeader(*Player, 2, 0);
+	Player->OnTerritoryChanged = Listeners;
+	Player->OnTerritoryChanged.Broadcast(Player);
+
+	TestTrue(TEXT("The Leader reports its Leader hex"), Board->GetLeaderView()->GetLeaderHex() == FIntPoint(2, 0));
+	TestTrue(TEXT("It stands on its Leader hex at once"), LeaderDistanceTo(*Board, 2, 0) < 1.0);
+	TestFalse(TEXT("It does not walk there from the Capital"), Board->GetLeaderView()->IsWalking());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWearsPlayerColorTest, "DynastyOfEras.Presentation.BoardView.LeaderWearsPlayerColor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderWearsPlayerColorTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	// A material parameter to tint, on a Leader look with no mesh (as in a clone without the third-party assets).
+	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
+	Test.GameMode->StartDynastyGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	// The test palette: red, green, blue, yellow (FDoEGameTestWorld), by Seat.
+	const FLinearColor Palette[] = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };
+	const TArray<ADoEPlayerState*>& PlayOrder = Test.GameState->GetPlayOrder();
+	for (int32 Seat = 0; Seat < PlayOrder.Num(); ++Seat)
+	{
+		const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(PlayOrder[Seat]);
+		const ADoELeaderView* Leader = Board ? Board->GetLeaderView() : nullptr;
+		if (TestNotNull(FString::Printf(TEXT("The Player in Seat %d has a Leader"), Seat), Leader))
+		{
+			TestEqual(FString::Printf(TEXT("The Leader of Seat %d wears that Seat's Player Color"), Seat), Leader->GetPlayerColor(), Palette[Seat]);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELeaderViewLatePlayerColorTest, "DynastyOfEras.Presentation.BoardView.LeaderTakesPlayerColorThatArrivesLater",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoELeaderViewLatePlayerColorTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
+	Test.GameMode->StartDynastyGame();
+	// As on a client whose board shows a Player before their Seat arrives: a Player who has no Seat yet.
+	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+	const ADoELeaderView* Leader = Board->GetLeaderView();
+	if (!TestNotNull(TEXT("The Player's Leader is shown"), Leader))
+	{
+		return false;
+	}
+	TestEqual(TEXT("With no Seat yet the Leader wears white"), Leader->GetPlayerColor(), FLinearColor::White);
+
+	Player->AssignSeat(3, FLinearColor::Yellow);
+	TestEqual(TEXT("The Player Color that arrives later is put on the Leader already shown"), Leader->GetPlayerColor(), FLinearColor::Yellow);
+	return true;
+}
 #endif

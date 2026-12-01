@@ -122,6 +122,14 @@ _Avoid_: Tag (in prose), keyword, attribute
 A **Player**'s character piece that stands on a hex of their **Territory**: the **Capital** at first, then the hex of their latest **Build**. A Build next to the Leader's hex scores extra **Victory Points**.
 _Avoid_: Avatar, pawn, little legend, mascot
 
+**Seat**:
+A **Player**'s place at the table, set by the play order at the start of the game and kept for the whole game, even as the **Play Order Track** changes. It decides their **Player Color** and on which side of the **Market** their **Territory** lies.
+_Avoid_: Slot, position, player index
+
+**Player Color**:
+The color that tells one **Player** apart from the others, drawn from a fixed palette of four by **Seat** and kept for the whole game. Their **Leader** wears it.
+_Avoid_: Team color, faction color
+
 ### Board and scoring
 
 **Territory**:

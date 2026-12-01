@@ -1,6 +1,6 @@
 # Third-party assets
 
-Some art comes from outside this project and its license does not let us publish it. It lives under `Content/Assets/`, which `.gitignore` keeps out of the repository. A fresh clone opens and passes its tests without it, but the Leader then stands with no mesh.
+Some art comes from outside this project and its license does not let us publish it. It lives under `Content/Assets/`, which `.gitignore` keeps out of the repository. A fresh clone opens and passes its tests without it, but the Leader then stands with no mesh and no weapon (see [Committed assets that reference it](#committed-assets-that-reference-it-12)).
 
 ## Warrior character (#96)
 
@@ -21,5 +21,19 @@ foreach ($folder in "HeroCharacter", "Weapons\Axe", "MaterialFunctions") { New-I
 ```
 
 Ask the maintainer for the Warrior project if you do not have it.
+
+### Committed assets that reference it (#12)
+
+These committed assets point into `/Game/Assets/`. Without the folders above they still load, with those references left empty, and the editor logs a missing-package warning for each. The automation tests use none of them, so they pass either way.
+
+| Asset | References under `/Game/Assets/` | Without them |
+|---|---|---|
+| `Content/Data/Leaders/DA_Leader_Warrior` | `HeroCharacter/SK_CharM_Warrior` (Mesh), `Weapons/Axe/SM_DefaultAxe` (every Era's weapon) | The Leader has no mesh and holds no weapon. It still stands and walks on its hex, invisible. |
+| `Content/Characters/Leader/Animation/ABP_Leader` | `HeroCharacter/SK_Hero` (its skeleton) | It has no skeleton, so the editor reports it as broken; with no mesh nothing plays it anyway. |
+| `Content/Characters/Leader/Animation/BS_Leader_Warrior` | `HeroCharacter/SK_Hero`, and the `Hero_Idle_Axe`, `Hero_Axe_Walk_Fwd` and `Hero_Axe_JogFwd_Loop` animations | The idle and walk blend space is empty. |
+| `Content/Characters/Leader/Animation/AnimLayer_Leader_Warrior` | the `Hero_Idle_AxeRelax` animation (its Relax sequence) | No Relax animation plays. |
+| `Content/Characters/Leader/Materials/MI_Leader_Warrior_Tinted` | the `CharM_Warrior` textures (`T_CharM_WarriorB_D`, `T_CharM_WarriorB_Mask`, `T_CharM_Warrior_JewelMask`, `T_CharM_Warrior_N`) | The tint material falls back to its parent's default textures. The Player Color is still set on it. |
+
+`M_Leader_Tinted`, `ALI_Leader`, `MasterAnimLayer_Leader` and `BP_DoELeaderView` reference nothing under `/Game/Assets/`.
 
 The Paladin RPG Set from Fab was considered and dropped: it supports UE 5.7 only.
