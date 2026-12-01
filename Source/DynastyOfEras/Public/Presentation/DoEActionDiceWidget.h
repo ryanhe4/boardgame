@@ -1,0 +1,78 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AttributeSet.h"
+#include "Blueprint/UserWidget.h"
+#include "GameplayTagContainer.h"
+#include "Rules/DoEActionDie.h"
+#include "DoEActionDiceWidget.generated.h"
+
+class ADoEPlayerState;
+class UTextBlock;
+class UVerticalBox;
+
+/**
+ * The minimal Action Dice panel (#106): the viewer's own two Action Dice, each with its value (from the ActionDie1/2
+ * attributes) and whether it has already paid for an action this Round (State.ActionDie.N.Used). The viewer is the
+ * owning player's ADoEPlayerState, never another Player's. The panel follows those values as they change, and shows
+ * the current ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a
+ * plain C++ widget; a Widget Blueprint child may lay it out itself by naming Text Blocks "Die1Text" and "Die2Text".
+ * Choosing a die to act with (#13) builds on this panel.
+ */
+UCLASS(Blueprintable)
+class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** The value (1-6) Action Die DieIndex (1 or 2) shows; 0 while there is no viewer or for any other die. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	int32 GetShownDieValue(int32 DieIndex) const;
+
+	/** Whether Action Die DieIndex (1 or 2) is shown as used this Round. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	bool IsShownDieUsed(int32 DieIndex) const;
+
+	/** The text drawn for Action Die DieIndex (1 or 2); empty for any other die. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetDieText(int32 DieIndex) const;
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	/** Optional in a Widget Blueprint child; the C++ widget builds its own. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Die1Text;
+
+	/** Optional in a Widget Blueprint child; the C++ widget builds its own. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Die2Text;
+
+private:
+	struct FShownDie
+	{
+		int32 Value = 0;
+		bool bUsed = false;
+	};
+
+	/** Finds the viewer's Player and follows their dice; true once following them. */
+	bool TryBindViewer();
+	void UnbindViewer();
+
+	/** Reads the viewer's dice into the panel. */
+	void Refresh();
+
+	const FShownDie* FindShownDie(int32 DieIndex) const;
+	UTextBlock* GetDieTextBlock(int32 DieIndex) const;
+
+	UPROPERTY()
+	TObjectPtr<ADoEPlayerState> Viewer;
+
+	FShownDie ShownDice[DoE::Rules::ActionDicePerPlayer];
+
+	TArray<TPair<FGameplayAttribute, FDelegateHandle>> ValueHandles;
+	TArray<TPair<FGameplayTag, FDelegateHandle>> UsedHandles;
+};

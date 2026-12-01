@@ -1,0 +1,110 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "DoEGameTestWorld.h"
+#include "Engine/LocalPlayer.h"
+#include "GAS/DoEActionEffects.h"
+#include "Presentation/DoEActionDiceWidget.h"
+
+using DoE::Test::FDoEGameTestWorld;
+
+namespace
+{
+	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and puts up the Action Dice panel for it. */
+	UDoEActionDiceWidget* MakeDiceWidgetFor(ADoEPlayerController* Controller)
+	{
+		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+		Controller->Player = LocalPlayer;
+		LocalPlayer->PlayerController = Controller;
+		return CreateWidget<UDoEActionDiceWidget>(Controller, UDoEActionDiceWidget::StaticClass());
+	}
+
+	void SetDice(ADoEPlayerState* Player, int32 Die1, int32 Die2)
+	{
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 2, Die2);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetShowsOwnDiceTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsOnlyTheViewersOwnDice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetShowsOwnDiceTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Viewer = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
+	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	SetDice(Viewer, 2, 5);
+	SetDice(Other, 6, 1);
+
+	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.Controllers[0]);
+	if (!TestNotNull(TEXT("The panel is made"), Widget))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Action Die 1 shows the viewer's value"), Widget->GetShownDieValue(1), 2);
+	TestEqual(TEXT("Action Die 2 shows the viewer's value"), Widget->GetShownDieValue(2), 5);
+	TestFalse(TEXT("Action Die 1 is not used"), Widget->IsShownDieUsed(1));
+	TestFalse(TEXT("Action Die 2 is not used"), Widget->IsShownDieUsed(2));
+
+	Other->MarkActionDieUsed(1);
+	TestFalse(TEXT("Another Player spending a die does not show on the viewer's panel"), Widget->IsShownDieUsed(1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetFollowsDiceTest, "DynastyOfEras.Presentation.ActionDiceWidget.FollowsRollsAndUsedDice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetFollowsDiceTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
+
+	SetDice(First, 3, 4);
+	TestEqual(TEXT("A new value for Action Die 1 shows at once"), Widget->GetShownDieValue(1), 3);
+	TestEqual(TEXT("A new value for Action Die 2 shows at once"), Widget->GetShownDieValue(2), 4);
+
+	Test.GrowActive();
+	TestTrue(TEXT("Action Die 1 shows as used after the viewer acts with it"), Widget->IsShownDieUsed(1));
+	TestFalse(TEXT("Action Die 2 is still free"), Widget->IsShownDieUsed(2));
+
+	Test.GrowActive();
+	Test.GrowActive();
+	TestTrue(TEXT("Both dice show as used after the viewer's second turn"), Widget->IsShownDieUsed(1) && Widget->IsShownDieUsed(2));
+
+	Test.GrowActive();
+	TestEqual(TEXT("A new Round has begun"), Test.GameState->GetProgress().Round, 2);
+	TestFalse(TEXT("The new Round frees Action Die 1"), Widget->IsShownDieUsed(1));
+	TestFalse(TEXT("The new Round frees Action Die 2"), Widget->IsShownDieUsed(2));
+	TestEqual(TEXT("Action Die 1 shows the new roll"), Widget->GetShownDieValue(1),
+		FMath::RoundToInt32(FDoEGameTestWorld::Attribute(First, UDoEAttributeSet::GetActionDie1Attribute())));
+	TestEqual(TEXT("Action Die 2 shows the new roll"), Widget->GetShownDieValue(2),
+		FMath::RoundToInt32(FDoEGameTestWorld::Attribute(First, UDoEAttributeSet::GetActionDie2Attribute())));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetLateJoinTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsCurrentDiceWhenPutUpMidRound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetLateJoinTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	SetDice(First, 6, 6);
+	Test.GrowActive();
+
+	// Put up only now, as for a player who joins or comes back mid-Round.
+	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
+	TestEqual(TEXT("Action Die 1 shows its value"), Widget->GetShownDieValue(1), 6);
+	TestEqual(TEXT("Action Die 2 shows its value"), Widget->GetShownDieValue(2), 6);
+	TestTrue(TEXT("Action Die 1 shows as already used"), Widget->IsShownDieUsed(1));
+	TestFalse(TEXT("Action Die 2 shows as free"), Widget->IsShownDieUsed(2));
+	return true;
+}
+
+#endif
