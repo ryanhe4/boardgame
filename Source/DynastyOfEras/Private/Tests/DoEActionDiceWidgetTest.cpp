@@ -1,4 +1,4 @@
-﻿#include "Misc/AutomationTest.h"
+#include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -62,7 +62,8 @@ bool FDoEActionDiceWidgetFollowsDiceTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
-	ADoEPlayerState* First = Test.Active();
+	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
+	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
 
 	SetDice(First, 3, 4);
@@ -95,7 +96,8 @@ bool FDoEActionDiceWidgetLateJoinTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
-	ADoEPlayerState* First = Test.Active();
+	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
+	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	SetDice(First, 6, 6);
 	Test.GrowActive();
 
@@ -130,7 +132,8 @@ bool FDoEActionDiceWidgetKoreanTextTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
-	ADoEPlayerState* First = Test.Active();
+	// First in play order, who takes the first turn of the Round (also while a Roll Gathering delays it).
+	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
 	SetDice(First, 3, 5);
 	Test.GrowActive();
 	const UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.ControllerOf(First));
