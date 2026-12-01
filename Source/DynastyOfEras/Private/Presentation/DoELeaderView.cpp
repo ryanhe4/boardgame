@@ -156,7 +156,7 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 
 FRotator ADoELeaderView::GetRestRotation() const
 {
-	// Faces the board's camera side (-X) for every Seat for now: #94 turns it to the side of the Seat its owner sits in.
+	// Faces the board's -X: the board view turns each Territory's +X to the Market (#94), so this faces the owner's Seat.
 	return FRotator(0.f, 180.f, 0.f);
 }
 
