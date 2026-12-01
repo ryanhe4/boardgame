@@ -48,7 +48,7 @@ namespace
 	{
 		FDoEGameTestWorld Test(2, Seed);
 		const UDoETileDefinition* Wonder = AddWonder(Test, 2);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		ADoEPlayerState* Player = Test.Active();
 		Build(Test, Wonder, WonderHex, 1);
 		return PublishedMarks(Player);
@@ -62,7 +62,7 @@ bool FDoEWonderMarksHexesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Wonder = AddWonder(Test, 2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	if (!TestTrue(TEXT("The active Player Builds the Wonder next to the Capital"), Build(Test, Wonder, WonderHex, 1).IsActivated()))
@@ -90,7 +90,7 @@ bool FDoEWonderMarkUpgradesBuildTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Wonder = AddWonder(Test, 1);
 	const UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	Build(Test, Wonder, WonderHex, 1);

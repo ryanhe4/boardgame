@@ -135,7 +135,7 @@ bool FDoELeaderViewAnimationTest::RunTest(const FString& Parameters)
 	UDoELeaderDefinition* Look = Test.GameMode->LeaderDefinition;
 	Look->AnimClass = UDoELeaderAnimInstance::StaticClass();
 	Look->AnimLayerClass = UDoELeaderLinkedAnimLayer::StaticClass();
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
 	Board->ShowTerritoryOf(Test.Active());

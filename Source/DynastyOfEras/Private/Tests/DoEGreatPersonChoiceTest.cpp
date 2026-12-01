@@ -92,7 +92,7 @@ bool FDoEGreatPersonCityCompletionTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	TestEqual(TEXT("No choice is shown before a City Completion"), GreatPersonChoicesShown(Test).Num(), 0);
 
@@ -123,7 +123,7 @@ bool FDoESpentForPopulationTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	CompleteCornerCity(Test);
 
@@ -142,7 +142,7 @@ bool FDoEGreatPersonTimeoutTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	CompleteCornerCity(Test);
 	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
@@ -166,7 +166,7 @@ bool FDoEGreatPersonRejectsTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
 
@@ -197,7 +197,7 @@ bool FDoEGreatPersonChoiceHoldsTurnTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	if (!TestTrue(TEXT("The Build completes a city"), CompleteCornerCity(Test).IsActivated()))
 	{
@@ -252,7 +252,7 @@ bool FDoEGreatPersonReceivedShownTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerState* Second = Test.Waiting();
 	TestEqual(TEXT("Nobody has received a Great Person at the start"), First->GetReceivedGreatPeople().Num(), 0);
@@ -273,7 +273,7 @@ bool FDoEGreatPersonPoolEmptyTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	CompleteCornerCity(Test);
 	TestEqual(TEXT("The first City Completion earns the only Great Person"), GreatPersonChoicesShown(Test), TArray<FName>{ TEXT("Scholar") });
@@ -301,7 +301,7 @@ bool FDoEGreatPersonSameSeedTest::RunTest(const FString& Parameters)
 	{
 		FDoEGameTestWorld Test(2, 99);
 		SetUpGreatPersonGame(Test);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		CompleteCornerCity(Test);
 		Choices = GreatPersonChoicesShown(Test);
 	}
@@ -329,7 +329,7 @@ bool FDoEGreatPersonKeepInPantheonTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpPantheonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	TestEqual(TEXT("A Pantheon starts empty"), First->GetPantheon().Num(), 0);
 	CompleteCornerCity(Test);
@@ -362,7 +362,7 @@ bool FDoEGreatPersonPantheonFullTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpPantheonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	TestTrue(TEXT("A first Great Person is kept"), Player->KeepInPantheon(TEXT("Polymath")));
 	TestTrue(TEXT("A second Great Person is kept"), Player->KeepInPantheon(TEXT("MasterBuilder")));
@@ -392,7 +392,7 @@ bool FDoEGreatPersonWithoutPassiveTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	CompleteCornerCity(Test);
 	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
@@ -412,12 +412,12 @@ bool FDoEGreatPersonTimeoutDoesNotKeepTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	SetUpPantheonGame(Test);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	CompleteCornerCity(Test);
 	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
 
-	Test.GameMode->HandleTurnTimeout();
+	Test.TimeOutActive();
 	TestEqual(TEXT("A choice that runs out of time takes Gold"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold + SpentForGold);
 	TestEqual(TEXT("Even with room in the Pantheon, it is not kept"), Player->GetPantheon().Num(), 0);
 	TestFalse(TEXT("And the turn passes"), Test.Active() == Player);
@@ -462,7 +462,7 @@ bool FDoEGreatPersonUseNowTest::RunTest(const FString& Parameters)
 	SetUpOneShotGame(Test);
 	UDoETileDefinition* Temple = Test.AddTile(TEXT("Temple"), EDoETileCategory::Building);
 	Temple->bAdvancesOnPlayOrderTrack = true;
-	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -519,7 +519,7 @@ bool FDoEGreatPersonUseNowChoicesTest::RunTest(const FString& Parameters)
 	{
 		FDoEGameTestWorld Test(2);
 		SetUpOneShotGame(Test);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		ADoEPlayerState* Player = Test.Active();
 		CompleteCornerCity(Test);
 		const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
@@ -530,7 +530,7 @@ bool FDoEGreatPersonUseNowChoicesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
 		TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
 
-		Test.GameMode->HandleTurnTimeout();
+		Test.TimeOutActive();
 		TestEqual(TEXT("A one-time Great Person's choice that runs out of time takes Gold"), ChoiceStockOf(Player).Resources.Gold,
 			Before.Resources.Gold + SpentForGold);
 		TestTrue(TEXT("Without using it"), OneShotPlayersAt(Test, 1).IsEmpty() && OneShotTrackPlace(Test, 0).KeptOnTop == nullptr);
@@ -538,7 +538,7 @@ bool FDoEGreatPersonUseNowChoicesTest::RunTest(const FString& Parameters)
 	{
 		FDoEGameTestWorld Test(2);
 		SetUpPantheonGame(Test);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		ADoEPlayerState* Player = Test.Active();
 		CompleteCornerCity(Test);
 		const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
