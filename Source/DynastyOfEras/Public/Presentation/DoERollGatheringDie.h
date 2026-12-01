@@ -45,10 +45,20 @@ public:
 
 	/**
 	 * How far the die has dissolved: 0 solid, 1 gone. The board view sets it every frame while the die appears and
-	 * vanishes. It does nothing yet: #108 drives the dice material's dissolve parameter from it.
+	 * vanishes. It goes into DissolveParameter on every material of the die's mesh.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Die")
 	void SetDissolve(float Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Die")
+	float GetDissolve() const { return Dissolve; }
+
+	/**
+	 * The scalar parameter of the die's materials that dissolves it (MF_ComputeCombatHitDissolveFX's DissolveAmount by
+	 * default). None leaves the materials as they are: the die then appears and vanishes at once.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display")
+	FName DissolveParameter = TEXT("DissolveAmount");
 
 	UFUNCTION(BlueprintPure, Category = "Die")
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
@@ -95,4 +105,5 @@ private:
 	FVector RollLanding = FVector::ZeroVector;
 	int32 TargetValue = 1;
 	float RollAlpha = 0.f;
+	float Dissolve = 0.f;
 };

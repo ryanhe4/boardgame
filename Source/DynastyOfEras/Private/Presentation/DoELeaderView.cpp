@@ -10,6 +10,8 @@
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEHex.h"
 
@@ -173,12 +175,61 @@ void ADoELeaderView::HoldForRollGathering()
 
 void ADoELeaderView::TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation)
 {
+	PlayTeleportEffect(GetActorLocation());
 	SetActorLocationAndRotation(WorldLocation, WorldRotation);
+	PlayTeleportEffect(GetActorLocation());
+}
+
+void ADoELeaderView::PlayTeleportEffect(const FVector& WorldLocation)
+{
+	// A look without an effect (or a clone without its asset) just moves the Leader.
+	UNiagaraSystem* Effect = AppliedDefinition ? AppliedDefinition->TeleportEffect.LoadSynchronous() : nullptr;
+	if (!Effect)
+	{
+		return;
+	}
+	// Spawns nothing where nothing renders.
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, WorldLocation, FRotator::ZeroRotator, FVector(1.f),
+		/*bAutoDestroy*/ true, /*bAutoActivate*/ true, ENCPoolMethod::None, /*bPreCullCheck*/ false);
+	OnTeleportEffectPlayed.Broadcast(WorldLocation);
 }
 
 void ADoELeaderView::SetDissolve(float Amount)
 {
-	// #108: drive the look's dissolve parameter on Mesh and Weapon from Amount.
+	Dissolve = FMath::Clamp(Amount, 0.f, 1.f);
+	ApplyDissolve();
+}
+
+void ADoELeaderView::ApplyDissolve()
+{
+	if (!AppliedDefinition || AppliedDefinition->DissolveParameter.IsNone())
+	{
+		return;
+	}
+	// Each slot's material as ApplyPlayerColor finds it: the dynamic instance it tints is reused, not replaced. A slot
+	// with no material draws the engine default, which has no dissolve.
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		if (UMaterialInstanceDynamic* Instance = Mesh->GetMaterial(Slot) ? Mesh->CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
+		{
+			Instance->SetScalarParameterValue(AppliedDefinition->DissolveParameter, Dissolve);
+		}
+	}
+	for (int32 Slot = 0; Slot < Weapon->GetNumMaterials(); ++Slot)
+	{
+		if (!Weapon->GetMaterial(Slot))
+		{
+			continue;
+		}
+		if (!WeaponMaterialsBeforeDissolve.Contains(Slot))
+		{
+			WeaponMaterialsBeforeDissolve.Add(Slot, Weapon->OverrideMaterials.IsValidIndex(Slot) ? Weapon->OverrideMaterials[Slot] : nullptr);
+		}
+		if (UMaterialInstanceDynamic* Instance = Weapon->CreateAndSetMaterialInstanceDynamic(Slot))
+		{
+			Instance->SetScalarParameterValue(AppliedDefinition->DissolveParameter, Dissolve);
+		}
+	}
 }
 
 void ADoELeaderView::BeginDiceStrike()
@@ -188,10 +239,17 @@ void ADoELeaderView::BeginDiceStrike()
 
 void ADoELeaderView::ReturnToLeaderHex()
 {
+	const bool bWasAway = bHeldForRollGathering;
 	bHeldForRollGathering = false;
 	if (ShownBoard)
 	{
+		const FVector From = GetActorLocation();
 		StandOnLeaderHex();
+		if (bWasAway)
+		{
+			PlayTeleportEffect(From);
+			PlayTeleportEffect(GetActorLocation());
+		}
 	}
 }
 
@@ -276,7 +334,21 @@ void ADoELeaderView::UpdateWeapon()
 	UStaticMesh* WeaponMesh = AppliedDefinition && GameState
 		? AppliedDefinition->GetWeaponMeshFor(GameState->GetProgress().Era).LoadSynchronous()
 		: nullptr;
+	if (WeaponMesh != Weapon->GetStaticMesh())
+	{
+		// The dissolve's dynamic instances were made from the old weapon's materials.
+		for (const TPair<int32, TObjectPtr<UMaterialInterface>>& Before : WeaponMaterialsBeforeDissolve)
+		{
+			Weapon->SetMaterial(Before.Key, Before.Value);
+		}
+		WeaponMaterialsBeforeDissolve.Reset();
+	}
 	Weapon->SetStaticMesh(WeaponMesh);
+	if (Dissolve > 0.f)
+	{
+		// A new weapon in hand mid-fade fades with the Leader.
+		ApplyDissolve();
+	}
 	Weapon->SetVisibility(WeaponMesh != nullptr);
 	// Without the socket on Mesh (a clone without the third-party assets) the weapon sits at the mesh's origin.
 	Weapon->AttachToComponent(Mesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale,
