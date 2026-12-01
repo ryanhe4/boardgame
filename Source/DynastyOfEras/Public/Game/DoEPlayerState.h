@@ -4,6 +4,7 @@
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/PlayerState.h"
+#include "Data/DoEDataTypes.h"
 #include "Game/DoEReplicatedTypes.h"
 #include "GAS/DoEActionHost.h"
 #include "Rules/DoEActions.h"
@@ -184,10 +185,10 @@ public:
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
 
 	/**
-	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes.
-	 * The normal rules for now; the Pantheon's Great Person Passives will change them (#85).
+	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes: the
+	 * normal rules changed by the Passives of the Great People in their Pantheon. Works on clients too.
 	 */
-	DoE::Rules::FRuleModifiers GetRuleModifiers() const { return {}; }
+	DoE::Rules::FRuleModifiers GetRuleModifiers() const;
 
 	/**
 	 * The Great People this Player keeps in their Pantheon (ADR-0006), as tile ids in the order kept: at most
@@ -197,10 +198,11 @@ public:
 	const TArray<FName>& GetPantheon() const { return Pantheon; }
 
 	/**
-	 * Keeps a Great Person in this Player's Pantheon for good. Returns false, changing nothing, off the server, for
-	 * None, or if the Pantheon is full. Does not judge whether the Great Person has a Passive: the choice Ability does. Server only.
+	 * Keeps a Great Person in this Player's Pantheon for good, with its Passive, which applies from now on. Returns
+	 * false, changing nothing, off the server, for None, or if the Pantheon is full. Does not judge whether the Great
+	 * Person has a Passive: the choice Ability does. Server only.
 	 */
-	bool KeepInPantheon(FName GreatPersonId);
+	bool KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive = FDoEGreatPersonPassive());
 
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
@@ -275,6 +277,10 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<FName> Pantheon;
+
+	/** The Passive of each Great Person in Pantheon, at the same index, so clients judge the rules without the tile definitions. */
+	UPROPERTY(Replicated)
+	TArray<FDoEGreatPersonPassive> PantheonPassives;
 
 	bool bKeptOnDisconnect = false;
 
