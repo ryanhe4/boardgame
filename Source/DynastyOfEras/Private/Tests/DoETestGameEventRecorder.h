@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Game/DoEGameState.h"
+#include "Presentation/DoEBoardView.h"
 #include "DoETestGameEventRecorder.generated.h"
 
 /** Test-only listener for ADoEGameState events: records what the GameState showed at the moment an event fired. */
@@ -31,4 +32,28 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;
+};
+
+/** Test-only listener for an ADoEBoardView's Roll Gathering events: counts them. */
+UCLASS(NotBlueprintable, HideDropdown)
+class UDoETestRollGatheringRecorder : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	void Listen(ADoEBoardView* View)
+	{
+		View->OnRollGatheringStarted.AddDynamic(this, &UDoETestRollGatheringRecorder::HandleStarted);
+		View->OnRollGatheringEnded.AddDynamic(this, &UDoETestRollGatheringRecorder::HandleEnded);
+	}
+
+	int32 Started = 0;
+	int32 Ended = 0;
+
+private:
+	UFUNCTION()
+	void HandleStarted() { ++Started; }
+
+	UFUNCTION()
+	void HandleEnded() { ++Ended; }
 };

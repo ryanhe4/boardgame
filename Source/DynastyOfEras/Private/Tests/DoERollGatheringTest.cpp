@@ -3,9 +3,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
+#include "DoETestGameEventRecorder.h"
+#include "Engine/LocalPlayer.h"
+#include "GAS/DoEActionEffects.h"
+#include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
+#include "Presentation/DoERollGatheringDie.h"
 #include "Presentation/DoETerritoryBoard.h"
 
 using DoE::Test::FDoEGameTestWorld;
@@ -148,6 +153,261 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringTwoTest, "DynastyOfEras.Presen
 bool FDoERollGatheringTwoTest::RunTest(const FString& Parameters)
 {
 	TestLeadersGather(*this, 2, { { 0, South }, { 1, North } });
+	return true;
+}
+
+namespace
+{
+	/** Seconds from the scene's start until its dice have come to rest. */
+	float SecondsUntilDiceLand(const FDoERollGatheringSettings& S)
+	{
+		return S.TeleportOutSeconds + S.ArriveSeconds + S.DiceAppearSeconds + S.StrikeSeconds + S.RollSeconds;
+	}
+
+	void SetDice(ADoEPlayerState* Player, int32 Die1, int32 Die2)
+	{
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 2, Die2);
+	}
+
+	/** Moves Player's Leader to (Q, R), Building a Farm there as a Build would, and publishes it. */
+	void BuildAndMoveLeader(ADoEPlayerState& Player, int32 Q, int32 R)
+	{
+		Player.GetMutableTerritory()->PlaceTile(DoE::Rules::FHex(Q, R), DoE::Rules::FPlacedTile(TEXT("Farm"), DoE::Rules::ETileCategory::Development, 3));
+		Player.GetMutableTerritory()->MoveLeader(DoE::Rules::FHex(Q, R));
+		Player.PublishTerritoryAndHoldingArea();
+	}
+
+	double LeaderDistanceTo(const ADoEBoardView& View, const ADoEPlayerState* Player, int32 Q, int32 R)
+	{
+		const ADoETerritoryBoard* Board = View.GetTerritoryBoardOf(Player);
+		return FVector::Dist2D(Board->GetLeaderView()->GetActorLocation(), Board->GetHexWorldLocation(Q, R));
+	}
+
+	/** Whether Player's Leader faces its owner's side of the table: away from the Market. */
+	bool FacesOwner(const ADoEBoardView& View, const ADoEPlayerState* Player)
+	{
+		const ADoETerritoryBoard* Board = View.GetTerritoryBoardOf(Player);
+		const FVector Outwards = (Board->GetActorLocation() - View.GetMarketBoard()->GetActorLocation()).GetSafeNormal2D();
+		return FVector::DotProduct(Board->GetLeaderView()->GetActorForwardVector(), Outwards) > 0.99;
+	}
+
+	/** Plays the scene to its end, as long as it is playing (at most a minute). */
+	void TickToSceneEnd(ADoEBoardView& View)
+	{
+		for (int32 Frame = 0; Frame < 1800 && View.IsRollGatheringPlaying(); ++Frame)
+		{
+			TickScene(View, FrameSeconds);
+		}
+	}
+
+	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and puts up the Action Dice panel for it. */
+	UDoEActionDiceWidget* MakeDiceWidgetFor(ADoEPlayerController* Controller)
+	{
+		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+		Controller->Player = LocalPlayer;
+		LocalPlayer->PlayerController = Controller;
+		return CreateWidget<UDoEActionDiceWidget>(Controller, UDoEActionDiceWidget::StaticClass());
+	}
+
+	/** Times out turns until the progress reaches Round (at most a few hundred turns). */
+	void PlayToRound(const FDoEGameTestWorld& Test, int32 Round)
+	{
+		for (int32 Turn = 0; Turn < 300 && Test.GameState->GetProgress().Round != Round; ++Turn)
+		{
+			Test.TimeOutActive();
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringDiceTest, "DynastyOfEras.Presentation.BoardView.RollGathering.DiceLandOnTheActionDieValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
+	Test.GameMode->StartDynastyGame();
+
+	// Every pip from 1 to 6, and a pair (a Golden Age).
+	const TArray<TPair<int32, int32>> Values = { { 1, 2 }, { 3, 4 }, { 5, 6 }, { 6, 6 } };
+	const FVector Sides[] = { South, West, North, East };
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		SetDice(PlayerInSeat(Test, Seat), Values[Seat].Key, Values[Seat].Value);
+	}
+
+	const FDoERollGatheringSettings& Settings = View->RollGathering;
+	TickScene(*View, SecondsUntilDiceLand(Settings) + Settings.HoldSeconds * 0.3f);
+	const FVector Point = View->GetRollGatheringPoint();
+	TArray<FVector> Landings;
+	TArray<FVector> Before;
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		const TArray<ADoERollGatheringDie*> Dice = View->GetRollGatheringDiceOf(PlayerInSeat(Test, Seat));
+		const FString Who = FString::Printf(TEXT("Seat %d: "), Seat);
+		if (!TestEqual(*(Who + TEXT("each Player rolls two dice")), Dice.Num(), 2))
+		{
+			continue;
+		}
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			const ADoERollGatheringDie* Die = Dice[Index];
+			TestFalse(*(Who + TEXT("the landed dice are shown")), Die->IsHidden());
+			const double Ahead = FVector::DotProduct(Die->GetActorLocation() - Point, Sides[Seat]);
+			TestTrue(*(Who + TEXT("the dice lie in front of their Leader")), Ahead > Settings.LeaderDistance + Die->DieSize * 0.5);
+			TestTrue(*(Who + TEXT("the dice lie on the gathering")), Die->GetActorLocation().Z > Point.Z);
+			Landings.Add(Die->GetActorLocation());
+		}
+		TestEqual(*(Who + TEXT("Action Die 1's die shows its value")), Dice[0]->GetTopValue(), Values[Seat].Key);
+		TestEqual(*(Who + TEXT("Action Die 2's die shows its value")), Dice[1]->GetTopValue(), Values[Seat].Value);
+	}
+	const double DieSize = View->GetRollGatheringDiceOf(PlayerInSeat(Test, 0))[0]->DieSize;
+	for (int32 A = 0; A < Landings.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Landings.Num(); ++B)
+		{
+			// Further apart than a die's diagonal, so they cannot overlap however they are turned.
+			TestTrue(TEXT("No two dice overlap where they land"), FVector::Dist(Landings[A], Landings[B]) > DieSize * UE_SQRT_2);
+		}
+	}
+
+	TickScene(*View, Settings.HoldSeconds * 0.4f);
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		for (const ADoERollGatheringDie* Die : View->GetRollGatheringDiceOf(PlayerInSeat(Test, Seat)))
+		{
+			TestTrue(TEXT("Landed dice lie still while their values are shown"), Die->GetActorLocation().Equals(Landings[Before.Num()], 0.01));
+			Before.Add(Die->GetActorLocation());
+		}
+	}
+
+	TickToSceneEnd(*View);
+	TestFalse(TEXT("The scene ends"), View->IsRollGatheringPlaying());
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		const TArray<ADoERollGatheringDie*> Dice = View->GetRollGatheringDiceOf(PlayerInSeat(Test, Seat));
+		if (Dice.Num() == 2)
+		{
+			TestTrue(TEXT("The dice are gone once the scene ends"), Dice[0]->IsHidden() && Dice[1]->IsHidden());
+			TestEqual(TEXT("After the scene Action Die 1's die still shows its value"), Dice[0]->GetTopValue(), Values[Seat].Key);
+			TestEqual(TEXT("After the scene Action Die 2's die still shows its value"), Dice[1]->GetTopValue(), Values[Seat].Value);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringReturnTest, "DynastyOfEras.Presentation.BoardView.RollGathering.LeadersAndCameraGoBackWhenItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringReturnTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
+	UDoETestRollGatheringRecorder* Recorder = NewObject<UDoETestRollGatheringRecorder>();
+	Recorder->Listen(View);
+	ADoEPlayerState* Mover = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	ADoEPlayerState* Stayer = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
+
+	Test.GameMode->StartDynastyGame();
+	TestEqual(TEXT("The scene start is announced once"), Recorder->Started, 1);
+	TickScene(*View, View->GetRollGatheringSeconds() * 0.4f);
+
+	// A Free Action Builds and moves the Leader while it is away at the gathering.
+	BuildAndMoveLeader(*Mover, 2, 0);
+	TickScene(*View, 0.5f);
+	const ADoELeaderView* MoverLeader = LeaderOf(*View, Mover);
+	TestFalse(TEXT("A Leader at the gathering does not walk to its new hex"), MoverLeader->IsWalking());
+	TestNearlyEqual(TEXT("It stays at the gathering"), FVector::Dist2D(MoverLeader->GetActorLocation(), View->GetRollGatheringPoint()),
+		static_cast<double>(View->RollGathering.LeaderDistance), 1.0);
+	TestEqual(TEXT("The end is not announced before the scene ends"), Recorder->Ended, 0);
+
+	TickToSceneEnd(*View);
+	TestFalse(TEXT("The scene ends"), View->IsRollGatheringPlaying());
+	TestEqual(TEXT("The end is announced once"), Recorder->Ended, 1);
+	TestTrue(TEXT("The moved Leader is back on its latest Leader hex"), LeaderDistanceTo(*View, Mover, 2, 0) < 1.0);
+	TestTrue(TEXT("The other Leader is back on its Capital"), LeaderDistanceTo(*View, Stayer, 0, 0) < 1.0);
+	TestTrue(TEXT("The Leaders face their owners again"), FacesOwner(*View, Mover) && FacesOwner(*View, Stayer));
+	TestFalse(TEXT("The Leaders stand still"), MoverLeader->IsWalking());
+
+	// The camera as a board view that never played the scene has it: on the viewer's own Territory.
+	ADoEBoardView* Reference = SpawnViewFor(Test, Test.Controllers[0]);
+	TickScene(*View, 3.f);
+	TickScene(*Reference, 3.f);
+	TestTrue(TEXT("The camera is back where the viewer was looking"), View->GetCameraLocation().Equals(Reference->GetCameraLocation(), 1.0));
+	TestTrue(TEXT("The camera has its turn back"), View->GetCameraRotation().Equals(Reference->GetCameraRotation(), 0.1));
+	TestEqual(TEXT("The end is announced only once"), Recorder->Ended, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringOnlyNewRoundsTest, "DynastyOfEras.Presentation.BoardView.RollGathering.PlaysOnlyForANewRound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringOnlyNewRoundsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
+	UDoETestRollGatheringRecorder* Recorder = NewObject<UDoETestRollGatheringRecorder>();
+	Recorder->Listen(View);
+
+	Test.StartGame();
+	TestTrue(TEXT("The first Round plays the scene, even once its first turn has started"), View->IsRollGatheringPlaying());
+	TickToSceneEnd(*View);
+
+	Test.TimeOutActive();
+	TickScene(*View, 0.1f);
+	TestFalse(TEXT("A new turn does not play the scene"), View->IsRollGatheringPlaying());
+
+	for (int32 Turn = 0; Turn < 10 && Test.GameState->GetProgress().Lap != 2; ++Turn)
+	{
+		Test.TimeOutActive();
+	}
+	TestEqual(TEXT("Lap 2 has started"), Test.GameState->GetProgress().Lap, 2);
+	TickScene(*View, 0.1f);
+	TestFalse(TEXT("Lap 2 does not play the scene"), View->IsRollGatheringPlaying());
+	TestEqual(TEXT("Only the first Round started a scene so far"), Recorder->Started, 1);
+
+	PlayToRound(Test, 2);
+	TestTrue(TEXT("The next Round's progress arrives with nobody active"), Test.Active() == nullptr);
+	TestTrue(TEXT("The next Round plays the scene again"), View->IsRollGatheringPlaying());
+	TestEqual(TEXT("A second scene started"), Recorder->Started, 2);
+
+	// As on a client that joins, or rejoins, while the next Round's scene plays on the others' screens.
+	ADoEBoardView* Late = SpawnViewFor(Test, Test.Controllers[1]);
+	TickScene(*Late, View->GetRollGatheringSeconds() * 0.5f);
+	TestFalse(TEXT("A board view made in the middle of a game plays no scene"), Late->IsRollGatheringPlaying());
+	const ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	TestFalse(TEXT("Its Leaders stay on their hexes"), LeaderOf(*Late, Player)->IsHeldForRollGathering());
+	TestTrue(TEXT("Its Leaders stand on their Leader hexes"), LeaderDistanceTo(*Late, Player, 0, 0) < 1.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringDicePanelTest, "DynastyOfEras.Presentation.BoardView.RollGathering.DicePanelShowsWhenItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringDicePanelTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
+	UDoEActionDiceWidget* Panel = MakeDiceWidgetFor(Test.Controllers[0]);
+	Panel->FollowRollGathering(View);
+	TestTrue(TEXT("The panel shows before any Round is rolled"), Panel->IsDiceShown());
+
+	Test.GameMode->StartDynastyGame();
+	TestFalse(TEXT("The panel hides as the scene starts"), Panel->IsDiceShown());
+	TickScene(*View, View->GetRollGatheringSeconds() - 0.2f);
+	TestFalse(TEXT("The panel stays hidden while the scene plays"), Panel->IsDiceShown());
+	TickToSceneEnd(*View);
+	TestTrue(TEXT("The panel shows once the scene ends"), Panel->IsDiceShown());
+
+	PlayToRound(Test, 2);
+	TestTrue(TEXT("The next Round's scene plays"), View->IsRollGatheringPlaying());
+	// As on a client that joins while the scene plays on the others' screens.
+	ADoEBoardView* LateView = SpawnViewFor(Test, Test.Controllers[1]);
+	UDoEActionDiceWidget* LatePanel = MakeDiceWidgetFor(Test.Controllers[1]);
+	LatePanel->FollowRollGathering(LateView);
+	TickScene(*LateView, 0.5f);
+	TestTrue(TEXT("A late joiner's panel shows at once"), LatePanel->IsDiceShown());
 	return true;
 }
 
