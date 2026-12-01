@@ -108,9 +108,11 @@ protected:
 
 /**
  * Decides what to do with the Great Person the active Player has to choose for (ADR-0006), per GreatPersonChoice:
- * spend it for the fixed Gold or Population of the game's rules data, or keep it in the Player's Pantheon for its Passive.
- * Spends no Action Die. Refused with NoGreatPersonChoice when no choice is left, GreatPersonChoiceNotAllowed for a choice
- * that Great Person does not offer (keeping one without a Passive), and PantheonFull to keep one in a full Pantheon.
+ * spend it for the fixed Gold or Population of the game's rules data, keep it in the Player's Pantheon for its Passive,
+ * or use its one-time effect now (UseNow), which takes it out of the game. Spends no Action Die, and is the only action
+ * allowed while the choice waits. Refused with NoGreatPersonChoice when no choice is left, GreatPersonChoiceNotAllowed for
+ * a choice that Great Person does not offer (keeping one without a Passive, or using one without a one-time effect), and
+ * PantheonFull to keep one in a full Pantheon.
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEChooseGreatPersonAbility : public UDoEActionAbility

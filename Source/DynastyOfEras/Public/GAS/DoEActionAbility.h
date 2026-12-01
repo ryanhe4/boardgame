@@ -73,6 +73,12 @@ protected:
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;
 
+	/**
+	 * Whether the action may go ahead while a Great Person waits for the Player's choice. Only the choice itself may:
+	 * the turn does not go on until it is made (#84), so every other request is refused with GreatPersonChoicePending.
+	 */
+	bool bAllowedDuringGreatPersonChoice = false;
+
 private:
 	/** Judges the whole request: die, adjustment, CheckAction and affordability. Sets the die value and total cost. */
 	EDoEActionRejection CheckRequest(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32& OutDieValue,

@@ -277,6 +277,7 @@ UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_ChooseGreatPerson;
 	bSpendsActionDie = false;
+	bAllowedDuringGreatPersonChoice = true;
 }
 
 EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
@@ -296,12 +297,11 @@ EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerSt
 	TOptional<FTileSpec> GreatPerson;
 	if (!GreatPersonId.IsNone())
 	{
-		// The GameMode checked every Great Person's definition when the game started; one it cannot find has no Passive.
-		const UDoETileDefinition* Definition = Host->FindTileDefinition(GreatPersonId);
-		GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<FTileSpec>();
+		// The GameMode checked every Great Person's definition when the game started, so this finds one.
+		GreatPerson = Host->FindTileSpec(GreatPersonId);
 		if (!GreatPerson.IsSet())
 		{
-			GreatPerson.Emplace().TileId = GreatPersonId;
+			return EDoEActionRejection::UnknownTile;
 		}
 	}
 	return ToActionRejection(CheckGreatPersonChoice(GreatPerson.GetPtrOrNull(), ToGreatPersonChoice(Data.GreatPersonChoice),
@@ -313,23 +313,19 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	IDoEActionHost& Host = *Player.GetActionHost();
 	const FName GreatPersonId = Host.GetGreatPersonToChoose(Player);
 	const EGreatPersonChoice Choice = ToGreatPersonChoice(Data.GreatPersonChoice).GetValue();
-	// CheckAction found a choice left, a choice made and, to keep it, room in the Pantheon, so all of these succeed.
+	// CheckAction found a choice left, its valid definition, a choice made and, to keep it, room in the Pantheon, so all of these succeed.
+	const UDoETileDefinition& Definition = *Host.FindTileDefinition(GreatPersonId);
 	Host.ResolveGreatPersonChoice(Player);
 	if (Choice == EGreatPersonChoice::Pantheon)
 	{
 		// Its Passive applies from here on, to the rest of this turn's Free Actions too (GetRuleModifiers).
-		Player.KeepInPantheon(GreatPersonId, Host.FindTileDefinition(GreatPersonId)->GreatPersonPassive);
+		Player.KeepInPantheon(GreatPersonId, Definition.GreatPersonPassive);
 	}
-	else if (Choice == EGreatPersonChoice::UseNow)
+	else if (Choice == EGreatPersonChoice::UseNow && Definition.GreatPersonOneShot == EDoEGreatPersonOneShot::AdvanceAndKeepOnTop)
 	{
-		// CheckAction found the definition with a one-time effect. Using it takes it out of the game: it was already out of the pool.
-		const UDoETileDefinition* Definition = Host.FindTileDefinition(GreatPersonId);
-		const TOptional<FTileSpec> GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<FTileSpec>();
-		if (GreatPerson.IsSet() && GreatPerson->GreatPersonOneShot == EGreatPersonOneShot::AdvanceAndKeepOnTop)
-		{
-			// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
-			Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
-		}
+		// Using it takes it out of the game: it was already out of the pool.
+		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
+		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
 	}
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
 }
