@@ -306,8 +306,9 @@ void ADoEBoardView::StartRollGathering()
 	DestroyDice();
 	bRollGatheringPlaying = true;
 	RollGatheringElapsed = 0.f;
-	TickRollGathering(0.f);
+	// Announced before the first step, which ends at once a scene whose phases all last 0 seconds.
 	OnRollGatheringStarted.Broadcast();
+	TickRollGathering(0.f);
 }
 
 void ADoEBoardView::TickRollGathering(float DeltaSeconds)

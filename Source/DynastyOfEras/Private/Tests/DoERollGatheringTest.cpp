@@ -15,6 +15,10 @@
 
 using DoE::Test::FDoEGameTestWorld;
 
+// Named, so its helpers do not clash with other test files' in a unity build.
+namespace DoE::Test::RollGatheringScene
+{
+
 namespace
 {
 	const FVector South(-1.0, 0.0, 0.0);
@@ -410,5 +414,7 @@ bool FDoERollGatheringDicePanelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A late joiner's panel shows at once"), LatePanel->IsDiceShown());
 	return true;
 }
+
+} // namespace DoE::Test::RollGatheringScene
 
 #endif
