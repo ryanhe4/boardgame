@@ -33,6 +33,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	Spec.Culture = Culture;
 	Spec.Science = Science;
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)

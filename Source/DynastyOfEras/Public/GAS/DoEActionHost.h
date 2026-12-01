@@ -56,4 +56,10 @@ public:
 
 	/** Spends one of Player's Free Actions. Returns false, changing nothing, if they have none left. */
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) = 0;
+
+	/**
+	 * Advances Player one place on the Play Order Track, onto the top of that place (a Build Effect, ADR-0007). The new
+	 * place counts from the next Round's play order on.
+	 */
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) = 0;
 };

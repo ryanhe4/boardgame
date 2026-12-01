@@ -47,6 +47,9 @@ public:
 		return true;
 	}
 
+	/** The action tests have no Play Order Track. */
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) override {}
+
 	/** Creates a tile definition allowed on Plains, owned by this host. */
 	UDoETileDefinition& AddTile(FName TileId, EDoETileCategory Category = EDoETileCategory::Development)
 	{

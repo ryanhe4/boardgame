@@ -411,3 +411,13 @@ bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 	const int32 Index = FindFlowPlayer(Player);
 	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }
+
+void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player)
+{
+	// The track mirror is published with the progress, which every action that advances goes on to publish.
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->AdvanceOnPlayOrderTrack(Index);
+	}
+}

@@ -71,6 +71,8 @@ namespace DoE::Rules
 		FResources BuildEffect;
 		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
 		int32 FreeActions = 0;
+		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
+		bool bAdvancesOnPlayOrderTrack = false;
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;

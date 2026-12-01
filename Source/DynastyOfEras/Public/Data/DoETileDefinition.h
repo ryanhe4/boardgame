@@ -63,6 +63,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;
 
+	/**
+	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top
+	 * of that place (ADR-0007). The new place counts from the next Round's play order on.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	bool bAdvancesOnPlayOrderTrack = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;
 

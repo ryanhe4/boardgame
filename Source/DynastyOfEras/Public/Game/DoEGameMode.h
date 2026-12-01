@@ -92,6 +92,7 @@ public:
 	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) override;
 
 private:
 	ADoEGameState* GetDoEGameState() const;
