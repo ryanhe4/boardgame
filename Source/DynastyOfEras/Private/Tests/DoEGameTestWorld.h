@@ -4,6 +4,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
+#include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -143,6 +144,28 @@ namespace DoE::Test
 			return Tile;
 		}
 
+		/**
+		 * Registers a Great Person type with the game, outside every Market, with a Passive of this kind (so it can be
+		 * kept in a Pantheon) unless None. Call before StartDynastyGame.
+		 */
+		UDoETileDefinition* AddGreatPerson(const TCHAR* Name, EDoEGreatPersonPassiveKind Passive = EDoEGreatPersonPassiveKind::None) const
+		{
+			UDoETileDefinition* GreatPerson = NewObject<UDoETileDefinition>(GameMode, Name);
+			GreatPerson->Category = EDoETileCategory::GreatPerson;
+			GreatPerson->AllowedTerrain = { EDoETerrain::Plains };
+			GreatPerson->GreatPersonPassive.Kind = Passive;
+			GameMode->GreatPeople.Add(GreatPerson);
+			return GreatPerson;
+		}
+
+		/** Registers a Great Person type with the game whose one-time effect advances and keeps on top. Call before StartDynastyGame. */
+		UDoETileDefinition* AddOneShotGreatPerson(const TCHAR* Name) const
+		{
+			UDoETileDefinition* GreatPerson = AddGreatPerson(Name);
+			GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
+			return GreatPerson;
+		}
+
 		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
 		static void Place(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const DoE::Rules::FHex& Hex)
 		{
@@ -204,6 +227,7 @@ namespace DoE::Test
 			}
 			GameMode->TerritoryMap = Map;
 			GameMode->Scoring = NewObject<UDoEScoringDefinition>(GameMode);
+			GameMode->GameRules = NewObject<UDoEGameRulesDefinition>(GameMode);
 		}
 	};
 }

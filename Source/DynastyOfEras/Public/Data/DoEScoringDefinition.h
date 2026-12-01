@@ -6,8 +6,9 @@
 #include "DoEScoringDefinition.generated.h"
 
 /**
- * The scoring numbers of a game, as content (ADR-0002, #8), so balance changes need no recompile. The defaults
- * are a starting balance, not rules. A list indexed by Era or by place scores 0 past its end.
+ * The scoring numbers of a game, as content (ADR-0002, #8), so balance changes need no recompile. Rules numbers that
+ * are not scoring, such as the Play Order Track's length, are in UDoEGameRulesDefinition. The defaults are a starting
+ * balance, not rules. A list indexed by Era or by place scores 0 past its end.
  */
 UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoEScoringDefinition : public UDoEDefinitionAsset

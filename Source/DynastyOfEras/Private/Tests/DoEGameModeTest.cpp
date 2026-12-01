@@ -56,6 +56,44 @@ bool FDoEGameModeStartTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModePlayOrderTrackTest, "DynastyOfEras.Game.GameMode.TurnsFollowPlayOrderTrack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModePlayOrderTrackTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(3);
+	Test.GameMode->GameRules->PlayOrderTrackPlaces = 3;
+	if (!TestTrue(TEXT("Three Players can start a game"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	const TArray<ADoEPlayerState*> RoundOrder = ToRawPtrTArrayUnsafe(Progress.RoundOrder);
+	TestEqual(TEXT("The Round's play order holds every Player"), RoundOrder.Num(), 3);
+	TestEqual(TEXT("The Play Order Track has the rules' places"), Progress.PlayOrderTrack.Num(), 3);
+	if (Progress.PlayOrderTrack.Num() == 3)
+	{
+		TestEqual(TEXT("Every Player starts stacked on the first place, in the Round's play order"),
+			ToRawPtrTArrayUnsafe(Progress.PlayOrderTrack[0].Players), RoundOrder);
+		TestEqual(TEXT("The second place is empty"), Progress.PlayOrderTrack[1].Players.Num(), 0);
+		TestEqual(TEXT("The last place is empty"), Progress.PlayOrderTrack[2].Players.Num(), 0);
+	}
+	TestTrue(TEXT("The starting play order is the Round's"), Test.GameState->GetPlayOrder() == RoundOrder);
+
+	TArray<ADoEPlayerState*> Turns;
+	for (int32 Turn = 0; Turn < 6; ++Turn)
+	{
+		Turns.Add(Test.Active());
+		Test.GrowActive();
+	}
+	const TArray<ADoEPlayerState*> Expected = { RoundOrder[0], RoundOrder[1], RoundOrder[2], RoundOrder[0], RoundOrder[1], RoundOrder[2] };
+	TestTrue(TEXT("Both Laps take turns in the Round's play order"), Turns == Expected);
+	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
+	TestTrue(TEXT("Round 2 starts with the first Player on the track"), Test.Active() == RoundOrder[0]);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTurnPassesTest, "DynastyOfEras.Game.GameMode.TurnPassesAfterActionDieIsSpent",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -159,7 +197,7 @@ bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
-	ADoEPlayerState* AncientStarter = Test.GameState->GetPlayOrder()[0];
+	ADoEPlayerState* AncientStarter = Test.GameState->GetProgress().RoundOrder[0];
 	Test.GameState->SetMarket({});
 
 	// Three Rounds of four turns each.
@@ -170,7 +208,7 @@ bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
 	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
 	TestEqual(TEXT("The Classical Era starts"), Progress.Era, EDoEEra::Classical);
 	TestEqual(TEXT("At Round 1"), Progress.Round, 1);
-	TestFalse(TEXT("The start Player moves one place along the play order"), Test.Active() == AncientStarter);
+	TestTrue(TEXT("With nobody advanced on the Play Order Track, the same Player starts the new Era"), Test.Active() == AncientStarter);
 	TestEqual(TEXT("The new Era's Market is dealt and published"), Test.GameState->GetMarketSector(1).Num(), 3);
 	return true;
 }
@@ -338,6 +376,18 @@ bool FDoEGameModeStartNeedsPlayersTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(1);
 	TestFalse(TEXT("One Player cannot start a game"), Test.GameMode->StartDynastyGame());
+	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartNeedsTrackPlacesTest, "DynastyOfEras.Game.GameMode.StartNeedsPlayOrderTrackPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeStartNeedsTrackPlacesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->GameRules->PlayOrderTrackPlaces = 0;
+	TestFalse(TEXT("The rules data's Play Order Track needs a place"), Test.GameMode->StartDynastyGame());
 	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	return true;
 }

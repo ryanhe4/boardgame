@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Misc/TVariant.h"
+#include "Rules/DoERuleModifiers.h"
 #include "Rules/DoETerritory.h"
 
 namespace DoE::Rules
@@ -55,6 +56,43 @@ namespace DoE::Rules
 		TVariant<FEndGameScorePassive> Effect;
 	};
 
+	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */
+	struct FAcquireFromNeighboringSector
+	{
+	};
+
+	/** A Great Person Passive: one more Holding Area slot. */
+	struct FExtraHoldingAreaSlot
+	{
+	};
+
+	/** A Great Person Passive: a Golden Age also when the two Action Dice are one apart, 6 and 1 next to each other. */
+	struct FGoldenAgeOnNeighboringDice
+	{
+	};
+
+	/** A Great Person Passive: Settlements, the Capital included, need be only two hexes apart instead of three. */
+	struct FSettlementsTwoApart
+	{
+	};
+
+	/**
+	 * A Great Person's Passive: an exception to a rule that applies to its Player while the Great Person is kept in
+	 * their Pantheon (ADR-0006). The kinds are a closed list; a Terrain exception (FTerrainException) carries its
+	 * category and Terrain. Only a Great Person with one can be kept.
+	 */
+	struct FGreatPersonPassive
+	{
+		TVariant<FAcquireFromNeighboringSector, FExtraHoldingAreaSlot, FTerrainException, FGoldenAgeOnNeighboringDice, FSettlementsTwoApart> Kind;
+	};
+
+	/** A Great Person's one-time effect, used at once instead of keeping it (ADR-0006). The kinds are a closed list. */
+	enum class EGreatPersonOneShot : uint8
+	{
+		/** Advances its Player one place on the Play Order Track and keeps them on top of it until they leave it (ADR-0007). */
+		AdvanceAndKeepOnTop,
+	};
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -71,6 +109,10 @@ namespace DoE::Rules
 		FResources BuildEffect;
 		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
 		int32 FreeActions = 0;
+		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
+		bool bAdvancesOnPlayOrderTrack = false;
+		/** For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, 1 or 2 (ADR-0006). 0 for other tiles. */
+		int32 UpgradeMarks = 0;
 		int32 Culture = 0;
 		int32 Science = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
@@ -78,6 +120,10 @@ namespace DoE::Rules
 		TArray<FName> Traits;
 		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
 		TOptional<FPassive> Passive;
+		/** For a Great Person: its Passive, if it has one, which lets it be kept in a Pantheon. Unset for other tiles. */
+		TOptional<FGreatPersonPassive> GreatPersonPassive;
+		/** For a Great Person: its one-time effect, if it has one, which lets it be used at once. Unset for other tiles. */
+		TOptional<EGreatPersonOneShot> GreatPersonOneShot;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
 	};

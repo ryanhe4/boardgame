@@ -4,6 +4,7 @@
 #include "Math/RandomStream.h"
 #include "Rules/DoEActionDie.h"
 #include "Rules/DoEEraSpec.h"
+#include "Rules/DoEPlayOrderTrack.h"
 
 namespace DoE::Rules
 {
@@ -24,8 +25,11 @@ namespace DoE::Rules
 
 	/**
 	 * The Era, Round and turn flow of one game (#6): who acts next and the Market they draw from.
-	 * Players are numbered 0..NumPlayers-1. All randomness (play order, Action Die rolls, Market shuffles)
-	 * comes from one stream seeded at Start, so a seed replays the same game.
+	 * Players are numbered 0..NumPlayers-1. All randomness (the starting stack on the Play Order Track, Action Die
+	 * rolls, Market shuffles) comes from one stream seeded at Start, so a seed replays the same game.
+	 *
+	 * The Play Order Track (ADR-0007) sets each Round's play order when the Round starts; advancing on it during a
+	 * Round changes the order from the next Round on, so both Laps and the Bonus Lap of a Round share one order.
 	 *
 	 * Action Die values and which Action Dice are used live only in the GAS layer (ADR-0004): this flow rolls
 	 * values for it to store and takes the Used state as input; it keeps no copy of either.
@@ -44,14 +48,31 @@ namespace DoE::Rules
 		static constexpr int32 MaxPlayers = 4;
 
 		/**
-		 * Starts a game: random play order, Ancient Era with its Market dealt, Round 1. Unset for a bad Player
-		 * count, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * Starts a game: every Player stacked in random order on the first place of a Play Order Track of
+		 * PlayOrderTrackPlaces places, Ancient Era with its Market dealt, Round 1. Unset for a bad Player count, a track
+		 * without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * GreatPeople are the tile ids of the game's Great People, outside every Era's Market: one copy of each, however
+		 * often an id is listed.
 		 */
-		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed);
+		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces,
+			const TArray<FName>& GreatPeople = {});
 
-		int32 NumPlayers() const { return PlayOrder.Num(); }
-		/** Player indices in play order, fixed for the whole game. */
-		const TArray<int32>& GetPlayOrder() const { return PlayOrder; }
+		int32 NumPlayers() const { return RoundOrder.Num(); }
+		/**
+		 * Player indices in this Round's play order, read from the Play Order Track when the Round started. Both Laps
+		 * and the Bonus Lap follow it; once the game is over it stays the last Round's.
+		 */
+		const TArray<int32>& GetRoundOrder() const { return RoundOrder; }
+
+		/** Where every Player stands on the Play Order Track now; the next Round's play order reads from it. */
+		const FPlayOrderTrack& GetPlayOrderTrack() const { return Track; }
+
+		/**
+		 * Advances Player 0..NumPlayers-1 one place on the Play Order Track (FPlayOrderTrack::Advance, or with bKeepOnTop
+		 * FPlayOrderTrack::AdvanceAndKeepOnTop), from the next Round's play order on. False, changing nothing, for a
+		 * Player out of range or once the game is over.
+		 */
+		bool AdvanceOnPlayOrderTrack(int32 Player, bool bKeepOnTop = false);
 
 		EEra GetEra() const { return Eras[EraIndex].Era; }
 		/** 1 to RoundsPerEra. Once the game is over, the Era and Round stay at the last ones played. */
@@ -134,6 +155,22 @@ namespace DoE::Rules
 		/** Spends (or discards) one of the active Player's Free Actions. False, changing nothing, if Player has none left. */
 		bool SpendFreeAction(int32 Player);
 
+		/**
+		 * The active Player earns a Great Person for each of Count City Completions, each drawn from InRandom (the game's
+		 * seeded stream) among those nobody has earned yet. Once none is left, the rest earn nobody. Returns the Great People earned,
+		 * in order; each waits for the Player's choice (GetGreatPersonChoices). Empty for any other Player.
+		 */
+		TArray<FName> EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom);
+
+		/**
+		 * The Great People Player earned this turn and has not chosen for yet, in the order earned: the first is the one
+		 * to choose for now. The turn does not end while any is left. Always empty for a Player who is not active.
+		 */
+		TConstArrayView<FName> GetGreatPersonChoices(int32 Player) const;
+
+		/** Records Player's choice for their first Great Person waiting and returns it; unset, changing nothing, if none is waiting. */
+		TOptional<FName> ResolveGreatPersonChoice(int32 Player);
+
 	private:
 		/** This Round's Bonus Lap: who joined it, then whose turn it is and whether that turn's die is rolled. */
 		struct FBonusLap
@@ -157,14 +194,13 @@ namespace DoE::Rules
 			TOptional<int32> GetTimeoutDie(const FUsedActionDice& UsedDice) const;
 		};
 
-		FGameFlow(const TArray<FEraSpec>& InEras, int32 Seed) : Eras(InEras), Random(Seed) {}
+		FGameFlow(const TArray<FEraSpec>& InEras, const FRandomStream& InRandom, FPlayOrderTrack InTrack)
+			: Eras(InEras), Random(InRandom), Track(MoveTemp(InTrack)) {}
 
 		static int32 TilesPerSector(int32 NumPlayers) { return NumPlayers + 1; }
 
 		/** The Player taking turn Turn of a regular Lap this Round, counting from 0 within each Lap or across both. */
 		int32 PlayerAtTurn(int32 Turn) const;
-		/** Every Player once, in this Round's turn order, which starts with the Era's start Player. */
-		TArray<int32> GetRoundOrder() const;
 		/** Ends the Round, the Era or the game once the Round's last turn (regular or Bonus Lap) is over. */
 		ETurnEnd EndRound();
 		void DealMarket();
@@ -172,7 +208,9 @@ namespace DoE::Rules
 
 		TArray<FEraSpec> Eras;
 		FRandomStream Random;
-		TArray<int32> PlayOrder;
+		FPlayOrderTrack Track;
+		/** This Round's play order, read from Track when the Round starts. */
+		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;
@@ -183,6 +221,10 @@ namespace DoE::Rules
 		FBonusLap BonusLap;
 		/** The active Player's Free Actions left this turn; 0 whenever a turn ends. */
 		int32 FreeActions = 0;
+		/** The Great People nobody has earned yet. */
+		TArray<FName> GreatPersonPool;
+		/** The active Player's Great People still to choose for; empty whenever a turn ends. */
+		TArray<FName> GreatPersonChoices;
 		bool bGameOver = false;
 	};
 }

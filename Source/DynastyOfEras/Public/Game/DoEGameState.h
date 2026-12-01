@@ -18,7 +18,25 @@ enum class EDoEGamePhase : uint8
 	GameOver,
 };
 
-/** Who acts now, in which Era, Round and Lap, and until when. Replicated as one unit so clients never see half a turn change. */
+/** One place of the Play Order Track. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEPlayOrderPlace
+{
+	GENERATED_BODY()
+
+	/** The Players on this place, top first. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<TObjectPtr<ADoEPlayerState>> Players;
+
+	/** The Player a Great Person keeps on top of this place until they leave it, always Players[0]; null if none is. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TObjectPtr<ADoEPlayerState> KeptOnTop;
+};
+
+/**
+ * Who acts now, in which Era, Round and Lap, and until when, and the play order. Replicated as one unit so clients
+ * never see half a turn change.
+ */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEGameProgress
 {
@@ -46,9 +64,24 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	int32 FreeActions = 0;
 
+	/**
+	 * The Great People the active Player earned this turn and has not chosen for yet, as tile ids in the order earned:
+	 * the first is the one to choose for now. The turn does not pass while any is left.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> GreatPersonChoices;
+
 	/** The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is running. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	double TurnDeadline = 0.0;
+
+	/** This Round's play order, set from the Play Order Track when the Round started; both Laps and the Bonus Lap follow it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<TObjectPtr<ADoEPlayerState>> RoundOrder;
+
+	/** The Play Order Track now, first place first; the next Round's play order reads from it (ADR-0007). */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FDoEPlayOrderPlace> PlayOrderTrack;
 };
 
 /** The tile ids in one Market Sector. */
@@ -86,7 +119,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Game")
 	const FDoEGameProgress& GetProgress() const { return Progress; }
 
-	/** The Players in play order, fixed for the whole game; empty before it starts. */
+	/**
+	 * The Players in the first Round's play order, fixed for the whole game (it seats their boards); empty before it
+	 * starts. Each Round's own play order is GetProgress().RoundOrder.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Game")
 	const TArray<ADoEPlayerState*>& GetPlayOrder() const { return ToRawPtrTArrayUnsafe(PlayOrder); }
 

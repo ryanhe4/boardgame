@@ -39,7 +39,7 @@ struct FDoETileVisual
 
 /**
  * Draws one Player's Territory from its replicated state (#11): a placeholder mesh per hex by Terrain, a mesh per
- * placed tile and the tile's Tile Value. It only reads ADoEPlayerState::GetTerritoryState, so it works the same on
+ * placed tile and the tile's Tile Value, and a highlight on every hex with an Upgrade mark. It only reads ADoEPlayerState::GetTerritoryState, so it works the same on
  * the server and on clients, and the rules never wait for it: a change is drawn at once and a new tile only plays its
  * appear animation afterwards. Blueprint children set the looks (ADR-0002).
  */
@@ -78,6 +78,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FText GetTileValueTextAt(int32 Q, int32 R) const;
 
+	/** Hexes drawn with an Upgrade mark highlight. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetNumUpgradeMarksShown() const;
+
+	/** Whether hex (Q, R) is drawn with an Upgrade mark highlight. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsUpgradeMarkShownAt(int32 Q, int32 R) const { return ShownUpgradeMarks.Contains(FIntPoint(Q, R)); }
+
 	/** Distance from a hex's center to its corners, in world units. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float HexSize = 100.f;
@@ -96,6 +104,10 @@ public:
 	/** Tile looks: a tile definition's own Mesh first, then its category's look, then TileLooks.Default. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
+
+	/** The highlight drawn on top of a hex with an Upgrade mark from a Wonder, under any tile Built there. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook UpgradeMarkLook;
 
 	/** Seconds a newly drawn tile takes to grow to full size. 0 draws it at full size at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Animation", meta = (ClampMin = 0))
@@ -118,6 +130,7 @@ private:
 	void Refresh();
 	void RefreshHexes();
 	void RefreshTiles();
+	void RefreshUpgradeMarks();
 	void ClearTiles();
 
 	/** Terrain's entry in TerrainLooks if it has a Mesh, otherwise DefaultTerrainLook. */
@@ -130,6 +143,13 @@ private:
 
 	UPROPERTY()
 	TMap<EDoETerrain, TObjectPtr<UInstancedStaticMeshComponent>> HexComponents;
+
+	/** Created on the first Upgrade mark drawn, with UpgradeMarkLook. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> UpgradeMarkComponent;
+
+	/** The hexes UpgradeMarkComponent draws (X = Q, Y = R). */
+	TSet<FIntPoint> ShownUpgradeMarks;
 
 	/** Keyed by axial hex (X = Q, Y = R). */
 	UPROPERTY()

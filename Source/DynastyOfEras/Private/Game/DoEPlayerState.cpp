@@ -24,7 +24,7 @@ ADoEPlayerState::ADoEPlayerState()
 
 	ActionAbilities = DoE::GAS::GetActionAbilityClasses();
 
-	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
+	HoldingAreaSlots.Init(NAME_None, GetRuleModifiers().HoldingAreaSlots);
 
 	// Turn-based: state changes rarely, and the action and turn paths below call ForceNetUpdate, so a
 	// modest rate only bounds the delay of changes made elsewhere.
@@ -37,7 +37,57 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
-	DOREPLIFETIME(ADoEPlayerState, GreatPeople);
+	// Pantheons are public information too: they tell other Players which rule exceptions this Player has.
+	DOREPLIFETIME(ADoEPlayerState, Pantheon);
+	// So are the Great People each Player received, however they chose for them (#84).
+	DOREPLIFETIME(ADoEPlayerState, ReceivedGreatPeople);
+}
+
+bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive)
+{
+	if (!HasAuthority() || GreatPersonId.IsNone() || Pantheon.Num() >= DoE::Rules::PantheonSize)
+	{
+		return false;
+	}
+	Pantheon.Add(FDoEPantheonEntry{ GreatPersonId, Passive });
+	ForceNetUpdate();
+	return true;
+}
+
+TArray<FName> ADoEPlayerState::GetPantheon() const
+{
+	TArray<FName> Ids;
+	for (const FDoEPantheonEntry& Entry : Pantheon)
+	{
+		Ids.Add(Entry.GreatPersonId);
+	}
+	return Ids;
+}
+
+bool ADoEPlayerState::AddReceivedGreatPerson(FName GreatPersonId)
+{
+	if (!HasAuthority() || GreatPersonId.IsNone())
+	{
+		return false;
+	}
+	ReceivedGreatPeople.Add(GreatPersonId);
+	ForceNetUpdate();
+	return true;
+}
+
+DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
+{
+	TArray<DoE::Rules::FGreatPersonPassive, TInlineAllocator<DoE::Rules::PantheonSize>> Passives;
+	for (const FDoEPantheonEntry& Entry : Pantheon)
+	{
+		// The GameMode checked every Great Person's definition when the game started, so each converts.
+		TOptional<DoE::Rules::FGreatPersonPassive> Rules;
+		if (Entry.Passive.ToRules(Rules) && Rules.IsSet())
+		{
+			Passives.Add(Rules.GetValue());
+		}
+	}
+	return DoE::Rules::PantheonRuleModifiers(Passives);
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const
@@ -184,21 +234,8 @@ void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Rol
 		DoE::GAS::SetActionDie(*AbilitySystemComponent, Die, Roll[Die - 1]);
 	}
 	ClearActionDiceUsed();
-	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll));
+	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll, GetRuleModifiers()));
 	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
-}
-
-bool ADoEPlayerState::GrantGreatPerson(FName GreatPersonId)
-{
-	const IDoEActionHost* Host = GetActionHost();
-	const UDoETileDefinition* Definition = Host ? Host->FindTileDefinition(GreatPersonId) : nullptr;
-	if (!HasAuthority() || Definition == nullptr || Definition->Category != EDoETileCategory::GreatPerson)
-	{
-		return false;
-	}
-	GreatPeople.Add(GreatPersonId);
-	ForceNetUpdate();
-	return true;
 }
 
 bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
@@ -220,7 +257,8 @@ void ADoEPlayerState::PublishTerritoryAndHoldingArea()
 		return;
 	}
 	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
-	for (int32 Slot = 1; Slot <= DoE::Rules::FHoldingArea::NumSlots; ++Slot)
+	HoldingAreaSlots.SetNum(GetRuleModifiers().HoldingAreaSlots);
+	for (int32 Slot = 1; Slot <= HoldingAreaSlots.Num(); ++Slot)
 	{
 		HoldingAreaSlots[Slot - 1] = HoldingArea.GetSlot(Slot);
 	}

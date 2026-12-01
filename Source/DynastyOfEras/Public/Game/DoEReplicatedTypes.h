@@ -55,6 +55,10 @@ struct DYNASTYOFERAS_API FDoETerritoryState
 	UPROPERTY(BlueprintReadOnly, Category = "Territory")
 	TArray<FDoEPlacedTileState> Tiles;
 
+	/** Every hex with an Upgrade mark from a Wonder (X = Q, Y = R), empty or not: a tile Built there is upgraded. */
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	TArray<FIntPoint> UpgradeMarks;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Territory")
 	int32 LeaderQ = 0;
 
