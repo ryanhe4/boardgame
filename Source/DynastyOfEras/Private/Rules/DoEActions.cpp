@@ -4,19 +4,26 @@
 
 namespace DoE::Rules
 {
+	int32 DieValueDistance(int32 A, int32 B)
+	{
+		constexpr int32 Faces = ActionDieMax - ActionDieMin + 1;
+		const int32 Up = ((B - A) % Faces + Faces) % Faces;
+		return FMath::Min(Up, Faces - Up);
+	}
+
 	bool AreDieValuesConnected(int32 A, int32 B)
 	{
-		return A == B || AdjustActionDie(A, 1) == B || AdjustActionDie(A, -1) == B;
+		return DieValueDistance(A, B) <= 1;
 	}
 
 	EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
-		const FHoldingArea& HoldingArea, TOptional<ETileCategory> TileCategory)
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, TOptional<ETileCategory> TileCategory)
 	{
 		if (Request.Sector < ActionDieMin || Request.Sector > ActionDieMax)
 		{
 			return EActionRejection::InvalidMarketSector;
 		}
-		if (Request.Sector != DieValue)
+		if (DieValueDistance(Request.Sector, DieValue) > Modifiers.AcquireSectorReach)
 		{
 			return EActionRejection::SectorDoesNotMatchDie;
 		}
@@ -28,7 +35,7 @@ namespace DoE::Rules
 		{
 			return EActionRejection::TileNotAcquirable;
 		}
-		if (!HoldingArea.IsFull())
+		if (!HoldingArea.IsFull(Modifiers.HoldingAreaSlots))
 		{
 			return Request.DiscardSlot == 0 ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
 		}
@@ -36,19 +43,20 @@ namespace DoE::Rules
 		{
 			return EActionRejection::HoldingAreaFull;
 		}
-		return FHoldingArea::IsValidSlot(Request.DiscardSlot) ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
+		return FHoldingArea::IsValidSlot(Request.DiscardSlot, Modifiers.HoldingAreaSlots) ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
 	}
 
-	int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea)
+	int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 	{
 		if (Request.DiscardSlot != 0)
 		{
 			HoldingArea.Remove(Request.DiscardSlot);
 		}
-		return HoldingArea.Add(Request.TileId).Get(0);
+		return HoldingArea.Add(Request.TileId, Modifiers.HoldingAreaSlots).Get(0);
 	}
 
-	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue)
+	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers)
 	{
 		const TOptional<ETerrain> Terrain = Territory.GetTerrain(Hex);
 		if (!Terrain.IsSet())
@@ -63,7 +71,7 @@ namespace DoE::Rules
 		{
 			return EActionRejection::TileNotPlaceable;
 		}
-		if (!Tile.AllowsTerrain(Terrain.GetValue()))
+		if (!Tile.AllowsTerrain(Terrain.GetValue()) && !Modifiers.TerrainExceptions.Contains(FTerrainException{ Tile.Category, Terrain.GetValue() }))
 		{
 			return EActionRejection::TerrainNotAllowed;
 		}
@@ -71,7 +79,7 @@ namespace DoE::Rules
 		{
 			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 			{
-				if (Placed.Value.Category == ETileCategory::Settlement && FHex::Distance(Placed.Key, Hex) < MinSettlementDistance)
+				if (Placed.Value.Category == ETileCategory::Settlement && FHex::Distance(Placed.Key, Hex) < Modifiers.MinSettlementDistance)
 				{
 					return EActionRejection::SettlementTooClose;
 				}
@@ -164,9 +172,9 @@ namespace DoE::Rules
 		return Adjustment.Steps != 0 || Adjustment.GoldSteps != 0 ? EActionRejection::FreeActionAdjusted : EActionRejection::None;
 	}
 
-	bool IsGoldenAge(const FActionDiceRoll& Roll)
+	bool IsGoldenAge(const FActionDiceRoll& Roll, const FRuleModifiers& Modifiers)
 	{
-		return Roll[0] == Roll[1];
+		return DieValueDistance(Roll[0], Roll[1]) <= Modifiers.GoldenAgeReach;
 	}
 
 	FPlayerStock GoldenAgeGoldGain()
@@ -176,7 +184,7 @@ namespace DoE::Rules
 		return Gain;
 	}
 
-	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue)
+	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue, const FRuleModifiers& Modifiers)
 	{
 		// Only a neighbor of a placed tile can connect, so those are the only candidates.
 		TSet<FHex> Candidates;
@@ -188,7 +196,7 @@ namespace DoE::Rules
 		TArray<FHex> Buildable;
 		for (const FHex& Hex : Candidates)
 		{
-			if (CheckBuildPlacement(Territory, Hex, Tile, DieValue) == EActionRejection::None)
+			if (CheckBuildPlacement(Territory, Hex, Tile, DieValue, Modifiers) == EActionRejection::None)
 			{
 				Buildable.Add(Hex);
 			}
@@ -196,12 +204,12 @@ namespace DoE::Rules
 		return Buildable;
 	}
 
-	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile)
+	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FRuleModifiers& Modifiers)
 	{
 		TArray<int32> Values;
 		for (int32 Value = ActionDieMin; Value <= ActionDieMax; ++Value)
 		{
-			if (CheckBuildPlacement(Territory, Hex, Tile, Value) == EActionRejection::None)
+			if (CheckBuildPlacement(Territory, Hex, Tile, Value, Modifiers) == EActionRejection::None)
 			{
 				Values.Add(Value);
 			}

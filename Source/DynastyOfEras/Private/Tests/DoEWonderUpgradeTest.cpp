@@ -25,7 +25,7 @@ namespace
 	{
 		ADoEPlayerState* Player = Test.Active();
 		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), DieIndex, 3);
-		Player->GetMutableHoldingArea().Add(Tile->GetTileId());
+		Player->GetMutableHoldingArea().Add(Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 		FDoEActionTargetData Data = FDoEGameTestWorld::Die(DieIndex);
 		Data.HoldingAreaSlot = 1;
 		Data.SetTargetHex(Hex);

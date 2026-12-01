@@ -88,7 +88,7 @@ bool ADoEGameMode::StartDynastyGame()
 	}
 
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
-	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed);
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, Scoring->PlayOrderTrackPlaces);
 	if (!Started.IsSet())
 	{
 		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players and these Eras"), *GetName(), Joined.Num());
@@ -112,7 +112,7 @@ bool ADoEGameMode::StartDynastyGame()
 	TArray<ADoEPlayerState*> PlayOrder;
 	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
 	GameRandom.Initialize(GameSeed);
-	for (const int32 Index : Flow->GetPlayOrder())
+	for (const int32 Index : Flow->GetRoundOrder())
 	{
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
 		PlayOrder.Add(Players[Index]);
@@ -306,6 +306,19 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
 	Progress.FreeActions = Flow->GetFreeActions(Active);
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
+	for (const int32 Index : Flow->GetRoundOrder())
+	{
+		Progress.RoundOrder.Add(Players[Index]);
+	}
+	const FPlayOrderTrack& Track = Flow->GetPlayOrderTrack();
+	for (int32 Place = 0; Place < Track.NumPlaces(); ++Place)
+	{
+		FDoEPlayOrderPlace& Mirror = Progress.PlayOrderTrack.AddDefaulted_GetRef();
+		for (const int32 Index : Track.GetPlayersAt(Place))
+		{
+			Mirror.Players.Add(Players[Index]);
+		}
+	}
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)
