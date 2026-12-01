@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 	/** The Tile.Category.* tag matching Category. */
@@ -62,6 +62,14 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;
+
+	/**
+	 * For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, drawn at random (ADR-0006).
+	 * 1 or 2; anything else makes a Wonder's definition invalid. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (ClampMin = 1, ClampMax = 2, EditCondition = "Category == EDoETileCategory::Wonder", EditConditionHides))
+	int32 UpgradeMarks = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;

@@ -155,11 +155,11 @@ namespace DoE::Rules
 		bool SpendFreeAction(int32 Player);
 
 		/**
-		 * The active Player earns a Great Person for each of Count City Completions, each drawn from the seeded stream
-		 * among those nobody has earned yet. Once none is left, the rest earn nobody. Returns the Great People earned,
+		 * The active Player earns a Great Person for each of Count City Completions, each drawn from InRandom (the game's
+		 * seeded stream) among those nobody has earned yet. Once none is left, the rest earn nobody. Returns the Great People earned,
 		 * in order; each waits for the Player's choice (GetGreatPersonChoices). Empty for any other Player.
 		 */
-		TArray<FName> EarnGreatPeople(int32 Player, int32 Count);
+		TArray<FName> EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom);
 
 		/**
 		 * The Great People Player earned this turn and has not chosen for yet, in the order earned: the first is the one

@@ -126,10 +126,10 @@ bool ADoEGameMode::StartDynastyGame()
 
 	TArray<ADoEPlayerState*> PlayOrder;
 	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
-	FRandomStream GoodsStream(GameSeed);
+	GameRandom.Initialize(GameSeed);
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
-		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GoodsStream));
+		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
 		PlayOrder.Add(Players[Index]);
 	}
 	DoEGameState->SetPlayOrder(PlayOrder);
@@ -410,6 +410,19 @@ const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const
 	return Found ? Found->Get() : nullptr;
 }
 
+TArray<FTileSpec> ADoEGameMode::GetTileSpecs() const
+{
+	TArray<FTileSpec> Specs;
+	for (const TPair<FName, TObjectPtr<UDoETileDefinition>>& Tile : TileDefinitions)
+	{
+		if (const TOptional<FTileSpec> Spec = Tile.Value->ToTileSpec())
+		{
+			Specs.Add(Spec.GetValue());
+		}
+	}
+	return Specs;
+}
+
 EEra ADoEGameMode::GetEra() const
 {
 	return Flow.IsSet() ? Flow->GetEra() : EEra::Ancient;
@@ -451,7 +464,7 @@ void ADoEGameMode::EarnGreatPeople(const ADoEPlayerState& Player, int32 Count)
 	const int32 Index = FindFlowPlayer(Player);
 	if (Index != INDEX_NONE)
 	{
-		Flow->EarnGreatPeople(Index, Count);
+		Flow->EarnGreatPeople(Index, Count, GameRandom);
 	}
 }
 

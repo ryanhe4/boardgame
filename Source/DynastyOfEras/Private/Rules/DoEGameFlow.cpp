@@ -170,7 +170,7 @@ namespace DoE::Rules
 		return true;
 	}
 
-	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count)
+	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom)
 	{
 		TArray<FName> Earned;
 		if (bGameOver || Player != GetActivePlayer())
@@ -180,7 +180,7 @@ namespace DoE::Rules
 		for (int32 Draw = 0; Draw < Count && !GreatPersonPool.IsEmpty(); ++Draw)
 		{
 			// RemoveAt keeps the pool's order, so the stream alone decides who is drawn.
-			const int32 Index = Random.RandRange(0, GreatPersonPool.Num() - 1);
+			const int32 Index = InRandom.RandRange(0, GreatPersonPool.Num() - 1);
 			Earned.Add(GreatPersonPool[Index]);
 			GreatPersonPool.RemoveAt(Index);
 		}

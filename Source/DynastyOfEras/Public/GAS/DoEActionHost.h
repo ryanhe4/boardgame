@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 #include "UObject/Interface.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
@@ -36,6 +37,12 @@ public:
 
 	/** The rules of the tile type with this id, from its definition; unset if there is none or it is invalid. */
 	TOptional<DoE::Rules::FTileSpec> FindTileSpec(FName TileId) const;
+
+	/** The rules of every tile type the game knows, whether or not the Market holds it now. Invalid definitions are left out. */
+	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const = 0;
+
+	/** The game's random stream, seeded from the game's seed, for draws such as a Wonder's Upgrade marks: the same seed draws the same. */
+	virtual FRandomStream& GetGameRandom() = 0;
 
 	/** The Era being played. */
 	virtual DoE::Rules::EEra GetEra() const = 0;
