@@ -7,6 +7,7 @@
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayCues.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
 
 using namespace DoE::Rules;
@@ -16,6 +17,16 @@ namespace
 	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
 	{
 		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
+	}
+
+	TOptional<EGreatPersonChoice> ToGreatPersonChoice(EDoEGreatPersonChoice Choice)
+	{
+		switch (Choice)
+		{
+		case EDoEGreatPersonChoice::Gold: return EGreatPersonChoice::Gold;
+		case EDoEGreatPersonChoice::Population: return EGreatPersonChoice::Population;
+		default: return {};
+		}
 	}
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
@@ -143,6 +154,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);
 
@@ -254,8 +266,40 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	Player.GetActionHost()->SpendFreeAction(Player);
 }
 
+UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_ChooseGreatPerson;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a choice that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	return ToActionRejection(CheckGreatPersonChoice(Host->GetGreatPersonToChoose(Player), ToGreatPersonChoice(Data.GreatPersonChoice)));
+}
+
+void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	IDoEActionHost& Host = *Player.GetActionHost();
+	// CheckAction found a choice left and a choice made, so both succeed.
+	Host.ResolveGreatPersonChoice(Player);
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(),
+		GreatPersonGain(ToGreatPersonChoice(Data.GreatPersonChoice).GetValue(), Host.GetGreatPersonRules()));
+}
+
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass() };
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
+		UDoEChooseGreatPersonAbility::StaticClass() };
 }

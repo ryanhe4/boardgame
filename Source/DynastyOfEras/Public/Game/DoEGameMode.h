@@ -11,6 +11,7 @@
 
 class ADoEPlayerState;
 class UDoEEraDefinition;
+class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
 class UDoETerritoryMapDefinition;
 class UDoETileDefinition;
@@ -31,7 +32,7 @@ public:
 
 	/**
 	 * Starts a game with the Players present (2 to 4, not spectating): stacked in random order on the first place of the
-	 * Play Order Track (its length from Scoring), the Ancient Era's Market,
+	 * Play Order Track (its length from GameRules), the Ancient Era's Market,
 	 * a Territory for every Player and the first Round's roll. Returns false, changing nothing, if a game was
 	 * already started, the Player count is wrong or the content below is missing or invalid.
 	 */
@@ -39,7 +40,8 @@ public:
 	bool StartDynastyGame();
 
 	/**
-	 * Takes the default action for the active Player when their action time runs out. With a Free Action left, that
+	 * Takes the default action for the active Player when their action time runs out. With a Great Person to choose
+	 * for, it is spent for Gold, and the turn goes on to the next choice or action, or ends if nothing is left. With a Free Action left, that
 	 * Free Action is discarded (no Grow) and the turn goes on to the next one, or ends if none is left and the Lap's
 	 * Action Die is spent. Otherwise a pending Golden Age is taken as Gold, then they Grow with their lowest unused
 	 * Action Die (FGameFlow::GetTimeoutDie), which ends the turn. The turn timer calls it; does nothing outside a game
@@ -74,6 +76,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoEScoringDefinition> Scoring;
 
+	/** The game's Great People, outside every Era's Market: one copy of each is earned at City Completions. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TArray<TObjectPtr<UDoETileDefinition>> GreatPeople;
+
+	/** The rule numbers that are not scoring, such as what a spent Great Person gives and the Play Order Track's length; the class defaults when unset. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoEGameRulesDefinition> GameRules;
+
 	/** Seconds the active Player has for each action, on the server's clock, before the default action is taken for them. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
 	float ActionTimeLimitSeconds = 30.f;
@@ -94,6 +104,10 @@ public:
 	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
+	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override;
+	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
+	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override;
+	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
 
 private:
 	ADoEGameState* GetDoEGameState() const;
@@ -138,6 +152,7 @@ private:
 	TMap<FName, TObjectPtr<UDoETileDefinition>> TileDefinitions;
 
 	DoE::Rules::FScoringRules ScoringRules;
+	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 
 	/** Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow. */

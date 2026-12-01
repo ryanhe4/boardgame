@@ -1,0 +1,237 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Data/DoEGameRulesDefinition.h"
+#include "DoEGameTestWorld.h"
+#include "GAS/DoEActionEffects.h"
+
+using DoE::Rules::FHex;
+using DoE::Test::FDoEGameTestWorld;
+
+namespace
+{
+	/** A Settlement at a corner of the Territory: its City Ring is the three hexes below. */
+	const FHex CornerSettlementHex(3, 0);
+	const FHex CornerRingHexes[] = { FHex(2, 0), FHex(3, -1), FHex(2, 1) };
+
+	constexpr int32 SpentForGold = 4;
+	constexpr int32 SpentForPopulation = 3;
+
+	const TArray<FName> GreatPeopleForChoice = { TEXT("Scholar"), TEXT("Polymath"), TEXT("MasterBuilder") };
+
+	/**
+	 * A game ready to start: a Settlement type, the Great People named, and rules data giving SpentForGold or
+	 * SpentForPopulation for a spent Great Person.
+	 */
+	void SetUpGreatPersonGame(const FDoEGameTestWorld& Test, const TArray<FName>& GreatPeople = GreatPeopleForChoice)
+	{
+		Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+		for (const FName GreatPerson : GreatPeople)
+		{
+			Test.AddGreatPerson(*GreatPerson.ToString());
+		}
+		Test.GameMode->GameRules->GreatPersonGold = SpentForGold;
+		Test.GameMode->GameRules->GreatPersonPopulation = SpentForPopulation;
+	}
+
+	UDoETileDefinition* GreatPersonTestTileOf(const FDoEGameTestWorld& Test, const TCHAR* Name)
+	{
+		for (const FDoEEraMarketEntry& Entry : Test.GameMode->Eras[0]->MarketTiles)
+		{
+			if (Entry.Tile->GetTileId() == Name)
+			{
+				return Entry.Tile;
+			}
+		}
+		return nullptr;
+	}
+
+	/**
+	 * The active Player completes a city: a Settlement with two of its three City Ring hexes filled, then a Farm
+	 * Built with Action Die 1 on the last one. Returns the Build's result.
+	 */
+	FDoEActionResult CompleteCornerCity(const FDoEGameTestWorld& Test)
+	{
+		ADoEPlayerState* Player = Test.Active();
+		const UDoETileDefinition* Farm = GreatPersonTestTileOf(Test, TEXT("Farm"));
+		FDoEGameTestWorld::Place(Player, GreatPersonTestTileOf(Test, TEXT("Village")), CornerSettlementHex);
+		FDoEGameTestWorld::Place(Player, Farm, CornerRingHexes[0]);
+		FDoEGameTestWorld::Place(Player, Farm, CornerRingHexes[1]);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 1);
+		Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+
+		FDoEActionTargetData Build = FDoEGameTestWorld::Die(1);
+		Build.HoldingAreaSlot = 1;
+		Build.SetTargetHex(CornerRingHexes[2]);
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle());
+	}
+
+	FDoEActionResult ChooseGreatPerson(ADoEPlayerState* Player, EDoEGreatPersonChoice Choice)
+	{
+		FDoEActionTargetData Data;
+		Data.GreatPersonChoice = Choice;
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseGreatPerson, Data.MakeHandle());
+	}
+
+	const TArray<FName>& GreatPersonChoicesShown(const FDoEGameTestWorld& Test)
+	{
+		return Test.GameState->GetProgress().GreatPersonChoices;
+	}
+
+	DoE::Rules::FPlayerStock ChoiceStockOf(const ADoEPlayerState* Player)
+	{
+		return DoE::GAS::GetStock(*Player->GetAbilitySystemComponent());
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonCityCompletionTest, "DynastyOfEras.Game.GameMode.GreatPerson.CityCompletionLeavesChoice",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonCityCompletionTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	TestEqual(TEXT("No choice is shown before a City Completion"), GreatPersonChoicesShown(Test).Num(), 0);
+
+	if (!TestTrue(TEXT("The Build completes a city"), CompleteCornerCity(Test).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The choice keeps the turn although the Lap's Action Die is spent"), Test.Active() == Player);
+	if (!TestEqual(TEXT("The progress shows one Great Person to choose for"), GreatPersonChoicesShown(Test).Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("It is one of the game's Great People"), GreatPeopleForChoice.Contains(GreatPersonChoicesShown(Test)[0]));
+
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+	TestTrue(TEXT("The Player spends it for Gold"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Gold).IsActivated());
+	TestEqual(TEXT("Gold gives the fixed Gold amount"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold + SpentForGold);
+	TestEqual(TEXT("And no Population"), ChoiceStockOf(Player).Population, Before.Population);
+	TestFalse(TEXT("With the choice made, the turn passes"), Test.Active() == Player);
+	TestEqual(TEXT("No choice is shown any more"), GreatPersonChoicesShown(Test).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESpentForPopulationTest, "DynastyOfEras.Game.GameMode.GreatPerson.PopulationGivesFixedAmount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESpentForPopulationTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	CompleteCornerCity(Test);
+
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+	TestTrue(TEXT("The Player spends it for Population"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Population).IsActivated());
+	TestEqual(TEXT("Population gives the fixed Population amount"), ChoiceStockOf(Player).Population, Before.Population + SpentForPopulation);
+	TestEqual(TEXT("And no Gold"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold);
+	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonTimeoutTest, "DynastyOfEras.Game.GameMode.GreatPerson.TimeoutTakesGold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonTimeoutTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+	// A timer set this frame starts counting on the timer manager's next tick.
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds - 1.f);
+	TestTrue(TEXT("The choice waits until its time runs out"), Test.Active() == Player);
+	Test.AdvanceTimers(2.f);
+	TestEqual(TEXT("A choice that runs out of time takes Gold"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold + SpentForGold);
+	TestEqual(TEXT("Not Population"), ChoiceStockOf(Player).Population, Before.Population);
+	TestFalse(TEXT("And the turn goes on to the next Player"), Test.Active() == Player);
+	TestEqual(TEXT("No choice is left"), GreatPersonChoicesShown(Test).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonRejectsTest, "DynastyOfEras.Game.GameMode.GreatPerson.RejectsChoiceWithoutGreatPerson",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonRejectsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+	TestEqual(TEXT("A choice with no Great Person to choose for is refused"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Gold).Rejection,
+		EDoEActionRejection::NoGreatPersonChoice);
+	TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
+	TestTrue(TEXT("The turn stays"), Test.Active() == Player);
+	TestFalse(TEXT("No Action Die is spent"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock AfterBuild = ChoiceStockOf(Player);
+	TestEqual(TEXT("Choosing nothing is refused"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::None).Rejection,
+		EDoEActionRejection::GreatPersonChoiceNotAllowed);
+	TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), AfterBuild);
+	TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
+
+	ADoEPlayerState* Waiting = Test.Waiting();
+	TestEqual(TEXT("A Player whose turn it is not cannot choose"), ChooseGreatPerson(Waiting, EDoEGreatPersonChoice::Gold).Rejection,
+		EDoEActionRejection::TurnNotActive);
+	TestEqual(TEXT("The choice still waits for the active Player"), GreatPersonChoicesShown(Test).Num(), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonPoolEmptyTest, "DynastyOfEras.Game.GameMode.GreatPerson.EmptyPoolGivesOnlyVictoryPoints",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonPoolEmptyTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	CompleteCornerCity(Test);
+	TestEqual(TEXT("The first City Completion earns the only Great Person"), GreatPersonChoicesShown(Test), TArray<FName>{ TEXT("Scholar") });
+	ChooseGreatPerson(First, EDoEGreatPersonChoice::Gold);
+
+	ADoEPlayerState* Second = Test.Active();
+	const int32 PointsBefore = ChoiceStockOf(Second).VictoryPoints;
+	if (!TestTrue(TEXT("The second Player completes a city"), CompleteCornerCity(Test).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The City Completion still scores Victory Points"), ChoiceStockOf(Second).VictoryPoints > PointsBefore);
+	TestEqual(TEXT("No Great Person is left to earn"), GreatPersonChoicesShown(Test).Num(), 0);
+	TestFalse(TEXT("So the turn passes at once"), Test.Active() == Second);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonSameSeedTest, "DynastyOfEras.Game.GameMode.GreatPerson.SameSeedEarnsSameGreatPerson",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonSameSeedTest::RunTest(const FString& Parameters)
+{
+	TArray<FName> Earned[2];
+	for (TArray<FName>& Choices : Earned)
+	{
+		FDoEGameTestWorld Test(2, 99);
+		SetUpGreatPersonGame(Test);
+		Test.GameMode->StartDynastyGame();
+		CompleteCornerCity(Test);
+		Choices = GreatPersonChoicesShown(Test);
+	}
+	TestEqual(TEXT("A game with the same seed earns the same Great Person"), Earned[0], Earned[1]);
+	TestEqual(TEXT("One was earned"), Earned[0].Num(), 1);
+	return true;
+}
+
+#endif

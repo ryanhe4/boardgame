@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
+#include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -80,6 +81,17 @@ bool ADoEGameMode::StartDynastyGame()
 			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
 		}
 	}
+	TArray<FName> GreatPersonIds;
+	for (UDoETileDefinition* GreatPerson : GreatPeople)
+	{
+		if (GreatPerson == nullptr || GreatPerson->Category != EDoETileCategory::GreatPerson || !GreatPerson->ToTileSpec().IsSet())
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Great Person definition is missing or invalid"), *GetName());
+			return false;
+		}
+		GreatPersonIds.Add(GreatPerson->GetTileId());
+		Tiles.Add(GreatPerson->GetTileId(), GreatPerson);
+	}
 	const TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
 	if (!Map.IsSet() || !FTerritory::CreateInitial(Map.GetValue()).IsSet())
 	{
@@ -87,17 +99,20 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
-	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, Scoring->PlayOrderTrackPlaces);
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds);
 	if (!Started.IsSet())
 	{
-		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players and these Eras"), *GetName(), Joined.Num());
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players, these Eras and a Play Order Track of %d places"),
+			*GetName(), Joined.Num(), RulesData->PlayOrderTrackPlaces);
 		return false;
 	}
 
 	Flow = MoveTemp(Started);
 	TileDefinitions = MoveTemp(Tiles);
 	ScoringRules = Scoring->ToScoringRules();
+	GreatPersonRules = RulesData->ToGreatPersonRules();
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -250,6 +265,24 @@ void ADoEGameMode::HandleTurnTimeout()
 	}
 	const int32 Active = Flow->GetActivePlayer();
 	ADoEPlayerState* Player = Players[Active];
+	if (!Flow->GetGreatPersonChoices(Active).IsEmpty())
+	{
+		// A choice that runs out of time spends the Great Person for Gold; each choice left gets its own time.
+		FDoEActionTargetData Choice;
+		Choice.GreatPersonChoice = EDoEGreatPersonChoice::Gold;
+		if (!Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseGreatPerson, Choice.MakeHandle()).IsActivated())
+		{
+			// The default choice must never stall the game: without its Ability the Great Person is lost.
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not spend their Great Person for Gold; it is lost"),
+				*Player->GetPlayerName());
+			Flow->ResolveGreatPersonChoice(Active);
+			if (!TryEndTurn(*Player))
+			{
+				PublishProgress();
+			}
+		}
+		return;
+	}
 	if (Flow->SpendFreeAction(Active))
 	{
 		// A Free Action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
@@ -305,6 +338,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	const int32 Active = Flow->GetActivePlayer();
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
 	Progress.FreeActions = Flow->GetFreeActions(Active);
+	Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
@@ -423,4 +457,26 @@ bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
+}
+
+void ADoEGameMode::EarnGreatPeople(const ADoEPlayerState& Player, int32 Count)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->EarnGreatPeople(Index, Count, GameRandom);
+	}
+}
+
+FName ADoEGameMode::GetGreatPersonToChoose(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	const TConstArrayView<FName> Choices = Index != INDEX_NONE ? Flow->GetGreatPersonChoices(Index) : TConstArrayView<FName>();
+	return Choices.IsEmpty() ? NAME_None : Choices[0];
+}
+
+bool ADoEGameMode::ResolveGreatPersonChoice(const ADoEPlayerState& Player)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->ResolveGreatPersonChoice(Index).IsSet();
 }

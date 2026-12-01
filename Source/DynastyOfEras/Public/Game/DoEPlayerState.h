@@ -56,6 +56,8 @@ enum class EDoEActionRejection : uint8
 	InvalidFreeActionValue,
 	FreeActionAdjusted,
 	NotAFreeAction,
+	NoGreatPersonChoice,
+	GreatPersonChoiceNotAllowed,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -186,17 +188,6 @@ public:
 	 */
 	DoE::Rules::FRuleModifiers GetRuleModifiers() const { return {}; }
 
-	/**
-	 * Gives this Player one Great Person, kept apart from the Holding Area and without limit. Returns false, changing
-	 * nothing, off the server or if the action host knows no Great Person with this tile id. Server only.
-	 */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Great People")
-	bool GrantGreatPerson(FName GreatPersonId);
-
-	/** The tile ids of the Great People this Player holds, one entry per Great Person, replicated to every client. */
-	UFUNCTION(BlueprintPure, Category = "Great People")
-	const TArray<FName>& GetGreatPeople() const { return GreatPeople; }
-
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
@@ -267,10 +258,6 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;
-
-	/** The Great People this Player holds, as plain tile ids. */
-	UPROPERTY(Replicated)
-	TArray<FName> GreatPeople;
 
 	bool bKeptOnDisconnect = false;
 

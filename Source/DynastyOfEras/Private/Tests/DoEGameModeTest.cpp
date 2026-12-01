@@ -62,7 +62,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModePlayOrderTrackTest, "DynastyOfEras.
 bool FDoEGameModePlayOrderTrackTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(3);
-	Test.GameMode->Scoring->PlayOrderTrackPlaces = 3;
+	Test.GameMode->GameRules->PlayOrderTrackPlaces = 3;
 	if (!TestTrue(TEXT("Three Players can start a game"), Test.GameMode->StartDynastyGame()))
 	{
 		return false;
@@ -376,6 +376,18 @@ bool FDoEGameModeStartNeedsPlayersTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(1);
 	TestFalse(TEXT("One Player cannot start a game"), Test.GameMode->StartDynastyGame());
+	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartNeedsTrackPlacesTest, "DynastyOfEras.Game.GameMode.StartNeedsPlayOrderTrackPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeStartNeedsTrackPlacesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->GameRules->PlayOrderTrackPlaces = 0;
+	TestFalse(TEXT("The rules data's Play Order Track needs a place"), Test.GameMode->StartDynastyGame());
 	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	return true;
 }

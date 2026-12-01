@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Data/DoEEraDefinition.h"
+#include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
@@ -26,6 +27,7 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		{ TEXT("TerritoryMapDefinition"), UDoETerritoryMapDefinition::StaticClass() },
 		{ TEXT("LeaderDefinition"), UDoELeaderDefinition::StaticClass() },
 		{ TEXT("ScoringDefinition"), UDoEScoringDefinition::StaticClass() },
+		{ TEXT("GameRulesDefinition"), UDoEGameRulesDefinition::StaticClass() },
 	};
 
 	const UAssetManagerSettings* Settings = GetDefault<UAssetManagerSettings>();
