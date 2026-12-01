@@ -1,15 +1,31 @@
-#include "Rules/DoEGreatPeople.h"
+﻿#include "Rules/DoEGreatPeople.h"
 
 namespace DoE::Rules
 {
-	EActionRejection CheckGreatPersonChoice(FName GreatPersonId, TOptional<EGreatPersonChoice> Choice)
+	EActionRejection CheckGreatPersonChoice(const FTileSpec* GreatPerson, TOptional<EGreatPersonChoice> Choice,
+		TConstArrayView<FName> Pantheon)
 	{
-		if (GreatPersonId.IsNone())
+		if (GreatPerson == nullptr)
 		{
 			return EActionRejection::NoGreatPersonChoice;
 		}
-		// Every Great Person can be spent for Gold or Population; only a missing choice is refused for now.
-		return Choice.IsSet() ? EActionRejection::None : EActionRejection::GreatPersonChoiceNotAllowed;
+		if (!Choice.IsSet())
+		{
+			return EActionRejection::GreatPersonChoiceNotAllowed;
+		}
+		if (Choice.GetValue() == EGreatPersonChoice::Pantheon)
+		{
+			if (!GreatPerson->GreatPersonPassive.IsSet())
+			{
+				return EActionRejection::GreatPersonChoiceNotAllowed;
+			}
+			if (Pantheon.Num() >= PantheonSize)
+			{
+				return EActionRejection::PantheonFull;
+			}
+		}
+		// Every Great Person can be spent for Gold or Population.
+		return EActionRejection::None;
 	}
 
 	FPlayerStock GreatPersonGain(EGreatPersonChoice Choice, const FGreatPersonRules& Rules)
@@ -22,6 +38,8 @@ namespace DoE::Rules
 			break;
 		case EGreatPersonChoice::Population:
 			Gain.Population = Rules.Population;
+			break;
+		case EGreatPersonChoice::Pantheon:
 			break;
 		}
 		return Gain;

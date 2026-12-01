@@ -55,6 +55,14 @@ namespace DoE::Rules
 		TVariant<FEndGameScorePassive> Effect;
 	};
 
+	/**
+	 * A Great Person's Passive: an exception to a rule that applies to its Player while the Great Person is kept in
+	 * their Pantheon (ADR-0006). Only a Great Person with one can be kept. #85 adds which exception it is and its arguments.
+	 */
+	struct FGreatPersonPassive
+	{
+	};
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -80,6 +88,8 @@ namespace DoE::Rules
 		TArray<FName> Traits;
 		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
 		TOptional<FPassive> Passive;
+		/** For a Great Person: its Passive, if it has one, which lets it be kept in a Pantheon. Unset for other tiles. */
+		TOptional<FGreatPersonPassive> GreatPersonPassive;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
 	};

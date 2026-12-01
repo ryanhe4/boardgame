@@ -58,6 +58,7 @@ enum class EDoEActionRejection : uint8
 	NotAFreeAction,
 	NoGreatPersonChoice,
 	GreatPersonChoiceNotAllowed,
+	PantheonFull,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -188,6 +189,19 @@ public:
 	 */
 	DoE::Rules::FRuleModifiers GetRuleModifiers() const { return {}; }
 
+	/**
+	 * The Great People this Player keeps in their Pantheon (ADR-0006), as tile ids in the order kept: at most
+	 * DoE::Rules::PantheonSize, never released. Replicated to every client as is, so the rules read it there too.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Great People")
+	const TArray<FName>& GetPantheon() const { return Pantheon; }
+
+	/**
+	 * Keeps a Great Person in this Player's Pantheon for good. Returns false, changing nothing, off the server, for
+	 * None, or if the Pantheon is full. Does not judge whether the Great Person has a Passive: the choice Ability does. Server only.
+	 */
+	bool KeepInPantheon(FName GreatPersonId);
+
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
@@ -258,6 +272,9 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;
+
+	UPROPERTY(Replicated)
+	TArray<FName> Pantheon;
 
 	bool bKeptOnDisconnect = false;
 

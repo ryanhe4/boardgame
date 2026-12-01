@@ -37,6 +37,19 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
+	// Pantheons are public information too: they tell other Players which rule exceptions this Player has.
+	DOREPLIFETIME(ADoEPlayerState, Pantheon);
+}
+
+bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId)
+{
+	if (!HasAuthority() || GreatPersonId.IsNone() || Pantheon.Num() >= DoE::Rules::PantheonSize)
+	{
+		return false;
+	}
+	Pantheon.Add(GreatPersonId);
+	ForceNetUpdate();
+	return true;
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const

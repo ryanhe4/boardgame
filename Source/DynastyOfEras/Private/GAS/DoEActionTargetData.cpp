@@ -163,7 +163,7 @@ FString FDoEActionTargetData::ToString() const
 	}
 	if (GreatPersonChoice != EDoEGreatPersonChoice::None)
 	{
-		Result += GreatPersonChoice == EDoEGreatPersonChoice::Gold ? TEXT(" GreatPerson=Gold") : TEXT(" GreatPerson=Population");
+		Result += TEXT(" GreatPerson=") + StaticEnum<EDoEGreatPersonChoice>()->GetNameStringByValue(static_cast<int64>(GreatPersonChoice));
 	}
 	return Result;
 }

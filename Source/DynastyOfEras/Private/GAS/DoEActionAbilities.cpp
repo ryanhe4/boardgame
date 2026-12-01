@@ -25,6 +25,7 @@ namespace
 		{
 		case EDoEGreatPersonChoice::Gold: return EGreatPersonChoice::Gold;
 		case EDoEGreatPersonChoice::Population: return EGreatPersonChoice::Population;
+		case EDoEGreatPersonChoice::Pantheon: return EGreatPersonChoice::Pantheon;
 		default: return {};
 		}
 	}
@@ -285,16 +286,34 @@ EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerSt
 		// Paying to adjust a die for a choice that uses none is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
-	return ToActionRejection(CheckGreatPersonChoice(Host->GetGreatPersonToChoose(Player), ToGreatPersonChoice(Data.GreatPersonChoice)));
+	const FName GreatPersonId = Host->GetGreatPersonToChoose(Player);
+	TOptional<FTileSpec> GreatPerson;
+	if (!GreatPersonId.IsNone())
+	{
+		// The GameMode checked every Great Person's definition when the game started; one it cannot find has no Passive.
+		const UDoETileDefinition* Definition = Host->FindTileDefinition(GreatPersonId);
+		GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<FTileSpec>();
+		if (!GreatPerson.IsSet())
+		{
+			GreatPerson.Emplace().TileId = GreatPersonId;
+		}
+	}
+	return ToActionRejection(CheckGreatPersonChoice(GreatPerson.GetPtrOrNull(), ToGreatPersonChoice(Data.GreatPersonChoice),
+		Player.GetPantheon()));
 }
 
 void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	IDoEActionHost& Host = *Player.GetActionHost();
-	// CheckAction found a choice left and a choice made, so both succeed.
+	const FName GreatPersonId = Host.GetGreatPersonToChoose(Player);
+	const EGreatPersonChoice Choice = ToGreatPersonChoice(Data.GreatPersonChoice).GetValue();
+	// CheckAction found a choice left, a choice made and, to keep it, room in the Pantheon, so all of these succeed.
 	Host.ResolveGreatPersonChoice(Player);
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(),
-		GreatPersonGain(ToGreatPersonChoice(Data.GreatPersonChoice).GetValue(), Host.GetGreatPersonRules()));
+	if (Choice == EGreatPersonChoice::Pantheon)
+	{
+		Player.KeepInPantheon(GreatPersonId);
+	}
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
 }
 
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
