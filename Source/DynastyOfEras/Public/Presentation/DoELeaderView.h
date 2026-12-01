@@ -7,6 +7,7 @@
 class ADoEGameState;
 class ADoEPlayerState;
 class ADoETerritoryBoard;
+class UAnimInstance;
 class UDoELeaderDefinition;
 class USkeletalMeshComponent;
 
@@ -42,6 +43,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Leader")
 	USkeletalMeshComponent* GetMesh() const { return Mesh; }
 
+	/** The look's animation layer linked into the Leader's main animation; null when the look has none. */
+	UFUNCTION(BlueprintPure, Category = "Leader")
+	TSubclassOf<UAnimInstance> GetAnimLayerClass() const { return LinkedAnimLayerClass; }
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -61,6 +66,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoELeaderDefinition> AppliedDefinition;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> LinkedAnimLayerClass;
 
 	FIntPoint LeaderHex = FIntPoint::ZeroValue;
 };
