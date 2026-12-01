@@ -51,8 +51,11 @@ namespace DoE::Rules
 		 * Starts a game: every Player stacked in random order on the first place of a Play Order Track of
 		 * PlayOrderTrackPlaces places, Ancient Era with its Market dealt, Round 1. Unset for a bad Player count, a track
 		 * without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * GreatPeople are the tile ids of the game's Great People, outside every Era's Market: one copy of each, however
+		 * often an id is listed.
 		 */
-		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces);
+		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces,
+			const TArray<FName>& GreatPeople = {});
 
 		int32 NumPlayers() const { return RoundOrder.Num(); }
 		/**
@@ -151,6 +154,22 @@ namespace DoE::Rules
 		/** Spends (or discards) one of the active Player's Free Actions. False, changing nothing, if Player has none left. */
 		bool SpendFreeAction(int32 Player);
 
+		/**
+		 * The active Player earns a Great Person for each of Count City Completions, each drawn from InRandom (the game's
+		 * seeded stream) among those nobody has earned yet. Once none is left, the rest earn nobody. Returns the Great People earned,
+		 * in order; each waits for the Player's choice (GetGreatPersonChoices). Empty for any other Player.
+		 */
+		TArray<FName> EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom);
+
+		/**
+		 * The Great People Player earned this turn and has not chosen for yet, in the order earned: the first is the one
+		 * to choose for now. The turn does not end while any is left. Always empty for a Player who is not active.
+		 */
+		TConstArrayView<FName> GetGreatPersonChoices(int32 Player) const;
+
+		/** Records Player's choice for their first Great Person waiting and returns it; unset, changing nothing, if none is waiting. */
+		TOptional<FName> ResolveGreatPersonChoice(int32 Player);
+
 	private:
 		/** This Round's Bonus Lap: who joined it, then whose turn it is and whether that turn's die is rolled. */
 		struct FBonusLap
@@ -201,6 +220,10 @@ namespace DoE::Rules
 		FBonusLap BonusLap;
 		/** The active Player's Free Actions left this turn; 0 whenever a turn ends. */
 		int32 FreeActions = 0;
+		/** The Great People nobody has earned yet. */
+		TArray<FName> GreatPersonPool;
+		/** The active Player's Great People still to choose for; empty whenever a turn ends. */
+		TArray<FName> GreatPersonChoices;
 		bool bGameOver = false;
 	};
 }

@@ -37,7 +37,6 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
-	DOREPLIFETIME(ADoEPlayerState, GreatPeople);
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const
@@ -186,19 +185,6 @@ void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Rol
 	ClearActionDiceUsed();
 	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll, GetRuleModifiers()));
 	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
-}
-
-bool ADoEPlayerState::GrantGreatPerson(FName GreatPersonId)
-{
-	const IDoEActionHost* Host = GetActionHost();
-	const UDoETileDefinition* Definition = Host ? Host->FindTileDefinition(GreatPersonId) : nullptr;
-	if (!HasAuthority() || Definition == nullptr || Definition->Category != EDoETileCategory::GreatPerson)
-	{
-		return false;
-	}
-	GreatPeople.Add(GreatPersonId);
-	ForceNetUpdate();
-	return true;
 }
 
 bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)

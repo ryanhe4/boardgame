@@ -32,6 +32,7 @@ namespace
 		Data.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
 		Data.bFreeAction = true;
 		Data.FreeActionValue = 5;
+		Data.GreatPersonChoice = EDoEGreatPersonChoice::Population;
 		return Data;
 	}
 
@@ -70,6 +71,7 @@ namespace
 		Test.TestTrue(Where + TEXT(": Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::BonusAction);
 		Test.TestTrue(Where + TEXT(": is a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
+		Test.TestTrue(Where + TEXT(": Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::Population);
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -91,6 +93,7 @@ namespace
 		Test.TestTrue(Where + TEXT(": no Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::None);
 		Test.TestFalse(Where + TEXT(": not a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
+		Test.TestTrue(Where + TEXT(": no Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::None);
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

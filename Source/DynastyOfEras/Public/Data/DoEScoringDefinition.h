@@ -44,8 +44,4 @@ public:
 	/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	int32 ResourcesPerVictoryPoint = 3;
-
-	/** Places on the Play Order Track (ADR-0007). Every Player starts on the first; a game needs at least one. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Play Order", meta = (ClampMin = 1))
-	int32 PlayOrderTrackPlaces = 5;
 };

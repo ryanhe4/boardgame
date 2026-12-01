@@ -22,10 +22,21 @@ enum class EDoEGoldenAgeChoice : uint8
 	BonusAction,
 };
 
+/** What a Player does with the Great Person they have to choose for. Mirrors DoE::Rules::EGreatPersonChoice. */
+UENUM(BlueprintType)
+enum class EDoEGreatPersonChoice : uint8
+{
+	None,
+	/** Spend it for a fixed amount of Gold. */
+	Gold,
+	/** Spend it for a fixed amount of Population. */
+	Population,
+};
+
 /**
  * The arguments of one action request (ADR-0004): which Action Die pays for it and how it is
  * adjusted first (or that a Free Action with a chosen value pays instead), and optionally a Market Sector and tile, a Holding Area slot, a target hex,
- * the goods to Trade and a Golden Age choice. Each action reads only the fields it needs. It travels from the
+ * the goods to Trade, a Golden Age choice and a Great Person choice. Each action reads only the fields it needs. It travels from the
  * client in the PlayerController Server RPC and reaches the action Ability in the
  * gameplay event's TargetData, so it serializes itself for the network.
  *
@@ -92,6 +103,10 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	/** How a Golden Age claim takes the Golden Age. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	EDoEGoldenAgeChoice GoldenAgeChoice = EDoEGoldenAgeChoice::None;
+
+	/** What a Great Person choice does with the Great Person. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
+	EDoEGreatPersonChoice GreatPersonChoice = EDoEGreatPersonChoice::None;
 
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }

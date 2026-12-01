@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Math/RandomStream.h"
 #include "UObject/Interface.h"
+#include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
 #include "DoEActionHost.generated.h"
 
@@ -17,7 +18,7 @@ class UDoEActionHost : public UInterface
 
 /**
  * What the action Abilities need from the running game beyond the acting Player's own state: the Market, the
- * tile definitions, the current Era, the scoring numbers and the active Player's Free Actions. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
+ * tile definitions, the current Era, the scoring numbers, the active Player's Free Actions and the Great People they earn. The GameMode implements it over FGameFlow (#9); tests use a stand-in. A Player's
  * PlayerState is given its host with ADoEPlayerState::SetActionHost.
  */
 class DYNASTYOFERAS_API IDoEActionHost
@@ -69,4 +70,16 @@ public:
 	 * place counts from the next Round's play order on.
 	 */
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player) = 0;
+
+	/** Player, whose turn it is, earns a Great Person for each of Count City Completions, while any is left to earn. */
+	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) = 0;
+
+	/** The Great Person Player has to choose for now; None unless it is their turn and a choice is left. */
+	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const = 0;
+
+	/** Records Player's choice for GetGreatPersonToChoose. Returns false, changing nothing, if no choice is left. */
+	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) = 0;
+
+	/** The fixed amounts a spent Great Person gives, from the game's rules data. */
+	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const = 0;
 };

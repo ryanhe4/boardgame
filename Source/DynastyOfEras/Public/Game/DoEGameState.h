@@ -60,6 +60,13 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	int32 FreeActions = 0;
 
+	/**
+	 * The Great People the active Player earned this turn and has not chosen for yet, as tile ids in the order earned:
+	 * the first is the one to choose for now. The turn does not pass while any is left.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> GreatPersonChoices;
+
 	/** The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is running. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	double TurnDeadline = 0.0;
