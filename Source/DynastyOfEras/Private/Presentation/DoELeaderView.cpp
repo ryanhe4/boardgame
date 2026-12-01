@@ -203,6 +203,16 @@ void ADoELeaderView::HandleLeaderDefinitionChanged()
 	AppliedDefinition = Definition;
 	// A look whose assets are missing (a clone without the third-party folder) leaves the Leader with no mesh.
 	Mesh->SetSkeletalMeshAsset(Definition ? Definition->Mesh.LoadSynchronous() : nullptr);
+	if (LinkedAnimLayerClass)
+	{
+		Mesh->UnlinkAnimClassLayers(LinkedAnimLayerClass);
+	}
 	Mesh->SetAnimInstanceClass(Definition ? Definition->AnimClass.LoadSynchronous() : nullptr);
+	// The look's layer gives the main animation its sequences. Without a mesh there is no animation to link it into yet.
+	LinkedAnimLayerClass = Definition ? Definition->AnimLayerClass.LoadSynchronous() : nullptr;
+	if (LinkedAnimLayerClass)
+	{
+		Mesh->LinkAnimClassLayers(LinkedAnimLayerClass);
+	}
 	SetActorRelativeScale3D(FVector(Definition ? Definition->Scale : 1.f));
 }
