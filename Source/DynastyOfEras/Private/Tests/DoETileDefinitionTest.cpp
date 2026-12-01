@@ -105,6 +105,27 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionPlayOrderAdvanceTest, "DynastyOfEras.Data.TileDefinition.CarriesPlayOrderAdvance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionPlayOrderAdvanceTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Tile = MakePlainsTile();
+	const TOptional<FTileSpec> Plain = Tile->ToTileSpec();
+	if (TestTrue(TEXT("A tile without the advance converts"), Plain.IsSet()))
+	{
+		TestFalse(TEXT("By default a Build Effect does not advance on the Play Order Track"), Plain->bAdvancesOnPlayOrderTrack);
+	}
+
+	Tile->bAdvancesOnPlayOrderTrack = true;
+	const TOptional<FTileSpec> Advancing = Tile->ToTileSpec();
+	if (TestTrue(TEXT("A tile with the advance converts"), Advancing.IsSet()))
+	{
+		TestTrue(TEXT("The Build Effect's Play Order Track advance is carried"), Advancing->bAdvancesOnPlayOrderTrack);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsBonusWithoutTileTest, "DynastyOfEras.Data.TileDefinition.RejectsBonusWithoutTile",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

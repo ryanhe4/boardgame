@@ -64,6 +64,13 @@ public:
 	int32 FreeActions = 0;
 
 	/**
+	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top
+	 * of that place (ADR-0007). The new place counts from the next Round's play order on.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	bool bAdvancesOnPlayOrderTrack = false;
+
+	/**
 	 * For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, drawn at random (ADR-0006).
 	 * 1 or 2; anything else makes a Wonder's definition invalid. Ignored for other tiles.
 	 */

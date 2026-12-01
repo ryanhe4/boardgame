@@ -164,6 +164,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
 	}
+	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
+	{
+		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
+		Host.AdvanceOnPlayOrderTrack(Player);
+	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
 	{

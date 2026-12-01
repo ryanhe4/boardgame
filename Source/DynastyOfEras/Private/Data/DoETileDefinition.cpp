@@ -33,6 +33,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
 	{
 		if (UpgradeMarks < 1 || UpgradeMarks > 2)
