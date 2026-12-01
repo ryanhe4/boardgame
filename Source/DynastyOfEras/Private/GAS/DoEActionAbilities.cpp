@@ -317,7 +317,8 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	Host.ResolveGreatPersonChoice(Player);
 	if (Choice == EGreatPersonChoice::Pantheon)
 	{
-		Player.KeepInPantheon(GreatPersonId);
+		// Its Passive applies from here on, to the rest of this turn's Free Actions too (GetRuleModifiers).
+		Player.KeepInPantheon(GreatPersonId, Host.FindTileDefinition(GreatPersonId)->GreatPersonPassive);
 	}
 	else if (Choice == EGreatPersonChoice::UseNow)
 	{

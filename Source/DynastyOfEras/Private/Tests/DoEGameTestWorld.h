@@ -145,15 +145,15 @@ namespace DoE::Test
 		}
 
 		/**
-		 * Registers a Great Person type with the game, outside every Market, with a Passive (so it can be kept in a
-		 * Pantheon) if bWithPassive. Call before StartDynastyGame.
+		 * Registers a Great Person type with the game, outside every Market, with a Passive of this kind (so it can be
+		 * kept in a Pantheon) unless None. Call before StartDynastyGame.
 		 */
-		UDoETileDefinition* AddGreatPerson(const TCHAR* Name, bool bWithPassive = false) const
+		UDoETileDefinition* AddGreatPerson(const TCHAR* Name, EDoEGreatPersonPassiveKind Passive = EDoEGreatPersonPassiveKind::None) const
 		{
 			UDoETileDefinition* GreatPerson = NewObject<UDoETileDefinition>(GameMode, Name);
 			GreatPerson->Category = EDoETileCategory::GreatPerson;
 			GreatPerson->AllowedTerrain = { EDoETerrain::Plains };
-			GreatPerson->GreatPersonPassive.bHasPassive = bWithPassive;
+			GreatPerson->GreatPersonPassive.Kind = Passive;
 			GameMode->GreatPeople.Add(GreatPerson);
 			return GreatPerson;
 		}

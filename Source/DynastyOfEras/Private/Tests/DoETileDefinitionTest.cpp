@@ -206,12 +206,41 @@ bool FDoETileDefinitionGreatPersonPassiveTest::RunTest(const FString& Parameters
 	const TOptional<FTileSpec> Without = GreatPerson->ToTileSpec();
 	TestTrue(TEXT("A Great Person has no Passive unless set"), Without.IsSet() && !Without->GreatPersonPassive.IsSet());
 
-	GreatPerson->GreatPersonPassive.bHasPassive = true;
-	const TOptional<FTileSpec> With = GreatPerson->ToTileSpec();
-	TestTrue(TEXT("A Great Person's Passive is carried"), With.IsSet() && With->GreatPersonPassive.IsSet());
+	const EDoEGreatPersonPassiveKind PlainKinds[] = { EDoEGreatPersonPassiveKind::AcquireFromNeighboringSector,
+		EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot, EDoEGreatPersonPassiveKind::GoldenAgeOnNeighboringDice,
+		EDoEGreatPersonPassiveKind::SettlementsTwoApart };
+	for (const EDoEGreatPersonPassiveKind Kind : PlainKinds)
+	{
+		GreatPerson->GreatPersonPassive.Kind = Kind;
+		const TOptional<FTileSpec> With = GreatPerson->ToTileSpec();
+		TestTrue(FString::Printf(TEXT("A Great Person's Passive of kind %d is carried"), static_cast<int32>(Kind)),
+			With.IsSet() && With->GreatPersonPassive.IsSet());
+	}
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::AcquireFromNeighboringSector;
+	const TOptional<FTileSpec> Acquire = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("Its kind is carried"), Acquire.IsSet() && Acquire->GreatPersonPassive.IsSet()
+		&& Acquire->GreatPersonPassive->Kind.IsType<DoE::Rules::FAcquireFromNeighboringSector>());
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::SettlementsTwoApart;
+	const TOptional<FTileSpec> Settlements = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("Another kind is carried as itself"), Settlements.IsSet() && Settlements->GreatPersonPassive.IsSet()
+		&& Settlements->GreatPersonPassive->Kind.IsType<DoE::Rules::FSettlementsTwoApart>());
+
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::TerrainException;
+	GreatPerson->GreatPersonPassive.TerrainExceptionCategory = EDoETileCategory::Building;
+	GreatPerson->GreatPersonPassive.TerrainExceptionTerrain = EDoETerrain::Hills;
+	const TOptional<FTileSpec> Terrain = GreatPerson->ToTileSpec();
+	const DoE::Rules::FTerrainException* Exception = Terrain.IsSet() && Terrain->GreatPersonPassive.IsSet()
+		? Terrain->GreatPersonPassive->Kind.TryGet<DoE::Rules::FTerrainException>() : nullptr;
+	if (TestNotNull(TEXT("A Terrain exception is carried"), Exception))
+	{
+		TestTrue(TEXT("With its category and Terrain"),
+			*Exception == DoE::Rules::FTerrainException{ DoE::Rules::ETileCategory::Building, DoE::Rules::ETerrain::Hills });
+	}
+	GreatPerson->GreatPersonPassive.TerrainExceptionCategory = EDoETileCategory::GreatPerson;
+	TestFalse(TEXT("A Terrain exception for Great People, which are never Built, is invalid"), GreatPerson->ToTileSpec().IsSet());
 
 	UDoETileDefinition* Farm = MakePlainsTile();
-	Farm->GreatPersonPassive.bHasPassive = true;
+	Farm->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot;
 	const TOptional<FTileSpec> FarmSpec = Farm->ToTileSpec();
 	TestTrue(TEXT("Only a Great Person has a Great Person Passive: other tiles ignore the setting"),
 		FarmSpec.IsSet() && !FarmSpec->GreatPersonPassive.IsSet());
@@ -256,13 +285,13 @@ bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& P
 	GreatPerson->Category = EDoETileCategory::GreatPerson;
 	TestTrue(TEXT("A Great Person with neither a Passive nor a one-time effect is invalid"), IsInvalid(GreatPerson));
 
-	GreatPerson->GreatPersonPassive.bHasPassive = true;
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot;
 	TestFalse(TEXT("A Great Person with only a Passive is valid"), IsInvalid(GreatPerson));
 
 	GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
 	TestTrue(TEXT("A Great Person with both is invalid"), IsInvalid(GreatPerson));
 
-	GreatPerson->GreatPersonPassive.bHasPassive = false;
+	GreatPerson->GreatPersonPassive.Kind = EDoEGreatPersonPassiveKind::None;
 	TestFalse(TEXT("A Great Person with only a one-time effect is valid"), IsInvalid(GreatPerson));
 
 	TestFalse(TEXT("Other tiles need neither"), IsInvalid(MakePlainsTile()));

@@ -173,9 +173,35 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	}
 }
 
-TOptional<DoE::Rules::FGreatPersonPassive> FDoEGreatPersonPassive::ToRules() const
+bool FDoEGreatPersonPassive::ToRules(TOptional<DoE::Rules::FGreatPersonPassive>& Out) const
 {
-	return bHasPassive ? TOptional<DoE::Rules::FGreatPersonPassive>(DoE::Rules::FGreatPersonPassive()) : TOptional<DoE::Rules::FGreatPersonPassive>();
+	using namespace DoE::Rules;
+	Out.Reset();
+	switch (Kind)
+	{
+	case EDoEGreatPersonPassiveKind::None:
+		return true;
+	case EDoEGreatPersonPassiveKind::AcquireFromNeighboringSector:
+		Out.Emplace().Kind.Set<FAcquireFromNeighboringSector>({});
+		return true;
+	case EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot:
+		Out.Emplace().Kind.Set<FExtraHoldingAreaSlot>({});
+		return true;
+	case EDoEGreatPersonPassiveKind::TerrainException:
+		if (TerrainExceptionCategory == EDoETileCategory::GreatPerson)
+		{
+			return false;
+		}
+		Out.Emplace().Kind.Set<FTerrainException>({ DoE::Data::ToRules(TerrainExceptionCategory), DoE::Data::ToRules(TerrainExceptionTerrain) });
+		return true;
+	case EDoEGreatPersonPassiveKind::GoldenAgeOnNeighboringDice:
+		Out.Emplace().Kind.Set<FGoldenAgeOnNeighboringDice>({});
+		return true;
+	case EDoEGreatPersonPassiveKind::SettlementsTwoApart:
+		Out.Emplace().Kind.Set<FSettlementsTwoApart>({});
+		return true;
+	}
+	return false;
 }
 
 namespace DoE::Data

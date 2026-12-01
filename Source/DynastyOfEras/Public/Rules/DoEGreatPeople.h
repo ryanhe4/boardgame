@@ -42,6 +42,12 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckGreatPersonChoice(const FTileSpec* GreatPerson, TOptional<EGreatPersonChoice> Choice,
 		TConstArrayView<FName> Pantheon);
 
+	/**
+	 * The rules for a Player whose Pantheon holds Great People with these Passives: the normal rules with each
+	 * Passive's exception added. A Holding Area slot adds up; the other kinds are one away or two apart however many apply.
+	 */
+	DYNASTYOFERAS_API FRuleModifiers PantheonRuleModifiers(TConstArrayView<FGreatPersonPassive> Passives);
+
 	/** What a choice gives in Gold or Population: nothing for keeping it. */
 	DYNASTYOFERAS_API FPlayerStock GreatPersonGain(EGreatPersonChoice Choice, const FGreatPersonRules& Rules);
 }

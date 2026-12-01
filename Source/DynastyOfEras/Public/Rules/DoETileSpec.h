@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Misc/TVariant.h"
+#include "Rules/DoERuleModifiers.h"
 #include "Rules/DoETerritory.h"
 
 namespace DoE::Rules
@@ -55,12 +56,34 @@ namespace DoE::Rules
 		TVariant<FEndGameScorePassive> Effect;
 	};
 
+	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */
+	struct FAcquireFromNeighboringSector
+	{
+	};
+
+	/** A Great Person Passive: one more Holding Area slot. */
+	struct FExtraHoldingAreaSlot
+	{
+	};
+
+	/** A Great Person Passive: a Golden Age also when the two Action Dice are one apart, 6 and 1 next to each other. */
+	struct FGoldenAgeOnNeighboringDice
+	{
+	};
+
+	/** A Great Person Passive: Settlements, the Capital included, need be only two hexes apart instead of three. */
+	struct FSettlementsTwoApart
+	{
+	};
+
 	/**
 	 * A Great Person's Passive: an exception to a rule that applies to its Player while the Great Person is kept in
-	 * their Pantheon (ADR-0006). Only a Great Person with one can be kept. #85 adds which exception it is and its arguments.
+	 * their Pantheon (ADR-0006). The kinds are a closed list; a Terrain exception (FTerrainException) carries its
+	 * category and Terrain. Only a Great Person with one can be kept.
 	 */
 	struct FGreatPersonPassive
 	{
+		TVariant<FAcquireFromNeighboringSector, FExtraHoldingAreaSlot, FTerrainException, FGoldenAgeOnNeighboringDice, FSettlementsTwoApart> Kind;
 	};
 
 	/** A Great Person's one-time effect, used at once instead of keeping it (ADR-0006). The kinds are a closed list. */

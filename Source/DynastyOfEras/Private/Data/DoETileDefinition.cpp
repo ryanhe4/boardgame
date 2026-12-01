@@ -63,7 +63,10 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	}
 	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)
 	{
-		Spec.GreatPersonPassive = GreatPersonPassive.ToRules();
+		if (!GreatPersonPassive.ToRules(Spec.GreatPersonPassive))
+		{
+			return {};
+		}
 		Spec.GreatPersonOneShot = DoE::Data::ToRules(GreatPersonOneShot);
 	}
 	for (const FGameplayTag& Trait : TraitTags)
@@ -79,7 +82,7 @@ EDataValidationResult UDoETileDefinition::IsDataValid(FDataValidationContext& Co
 	EDataValidationResult Result = Super::IsDataValid(Context);
 	if (Category == EDoETileCategory::GreatPerson)
 	{
-		const bool bHasPassive = GreatPersonPassive.ToRules().IsSet();
+		const bool bHasPassive = GreatPersonPassive.Kind != EDoEGreatPersonPassiveKind::None;
 		const bool bHasOneShot = DoE::Data::ToRules(GreatPersonOneShot).IsSet();
 		if (bHasPassive == bHasOneShot)
 		{

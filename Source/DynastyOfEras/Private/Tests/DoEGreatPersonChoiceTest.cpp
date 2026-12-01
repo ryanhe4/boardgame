@@ -240,7 +240,7 @@ namespace
 	void SetUpPantheonGame(const FDoEGameTestWorld& Test)
 	{
 		Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
-		Test.AddGreatPerson(TEXT("Scholar"), true);
+		Test.AddGreatPerson(TEXT("Scholar"), EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot);
 		Test.GameMode->GameRules->GreatPersonGold = SpentForGold;
 		Test.GameMode->GameRules->GreatPersonPopulation = SpentForPopulation;
 	}
