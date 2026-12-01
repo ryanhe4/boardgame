@@ -24,7 +24,7 @@ ADoEPlayerState::ADoEPlayerState()
 
 	ActionAbilities = DoE::GAS::GetActionAbilityClasses();
 
-	HoldingAreaSlots.Init(NAME_None, DoE::Rules::FHoldingArea::NumSlots);
+	HoldingAreaSlots.Init(NAME_None, GetRuleModifiers().HoldingAreaSlots);
 
 	// Turn-based: state changes rarely, and the action and turn paths below call ForceNetUpdate, so a
 	// modest rate only bounds the delay of changes made elsewhere.
@@ -183,7 +183,7 @@ void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Rol
 		DoE::GAS::SetActionDie(*AbilitySystemComponent, Die, Roll[Die - 1]);
 	}
 	ClearActionDiceUsed();
-	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll));
+	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll, GetRuleModifiers()));
 	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
 }
 
@@ -206,7 +206,8 @@ void ADoEPlayerState::PublishTerritoryAndHoldingArea()
 		return;
 	}
 	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
-	for (int32 Slot = 1; Slot <= DoE::Rules::FHoldingArea::NumSlots; ++Slot)
+	HoldingAreaSlots.SetNum(GetRuleModifiers().HoldingAreaSlots);
+	for (int32 Slot = 1; Slot <= HoldingAreaSlots.Num(); ++Slot)
 	{
 		HoldingAreaSlots[Slot - 1] = HoldingArea.GetSlot(Slot);
 	}

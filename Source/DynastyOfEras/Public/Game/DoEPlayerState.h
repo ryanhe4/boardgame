@@ -182,11 +182,17 @@ public:
 	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
 
+	/**
+	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes.
+	 * The normal rules for now; the Pantheon's Great Person Passives will change them (#85).
+	 */
+	DoE::Rules::FRuleModifiers GetRuleModifiers() const { return {}; }
+
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
 
-	/** The replicated Holding Area: the tile id in slot 1 to 3 at index 0 to 2, None for an empty slot. */
+	/** The replicated Holding Area: the tile id in slot 1 at index 0 and so on, one entry per slot, None for an empty slot. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const TArray<FName>& GetHoldingAreaSlots() const { return HoldingAreaSlots; }
 

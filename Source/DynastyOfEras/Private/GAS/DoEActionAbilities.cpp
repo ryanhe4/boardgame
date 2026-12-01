@@ -84,7 +84,7 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 	const FAcquireRequest Request = ToAcquireRequest(Data);
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
-	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Category));
+	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Player.GetRuleModifiers(), Category));
 }
 
 void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
@@ -92,7 +92,7 @@ void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTa
 	const FAcquireRequest Request = ToAcquireRequest(Data);
 	// CheckAction found the tile in the Sector, so taking it succeeds.
 	Player.GetActionHost()->TakeMarketTile(Request.Sector, Request.TileId);
-	ApplyAcquire(Request, Player.GetMutableHoldingArea());
+	ApplyAcquire(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
 }
 
 UDoEBuildAbility::UDoEBuildAbility()
@@ -113,7 +113,8 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	{
 		return EDoEActionRejection::MissingActionData;
 	}
-	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue);
+	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue,
+		Player.GetRuleModifiers());
 	if (Placement != EActionRejection::None)
 	{
 		return ToActionRejection(Placement);

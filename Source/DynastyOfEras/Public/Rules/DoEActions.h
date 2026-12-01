@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Rules/DoEActionDie.h"
+#include "Rules/DoERuleModifiers.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
 
@@ -22,9 +23,9 @@
 	X(TileNotInSector) \
 	/** The tile's category cannot be Acquired (see IsAcquirable). */ X(TileNotAcquirable) \
 	/** The Holding Area is full and the request names no slot to discard. */ X(HoldingAreaFull) \
-	/** The discard slot is not 1-3, or one is named while the Holding Area still has room. */ X(InvalidDiscardSlot) \
+	/** The discard slot is not one of the Holding Area's slots, or one is named while the Holding Area still has room. */ X(InvalidDiscardSlot) \
 	/* Build */ \
-	/** The Holding Area slot is not 1-3 or holds no tile. */ X(EmptyHoldingAreaSlot) \
+	/** The Holding Area slot holds no tile. */ X(EmptyHoldingAreaSlot) \
 	X(HexOffTerritory) \
 	X(HexOccupied) \
 	/** A Great Person is used, not placed on the Territory. */ X(TileNotPlaceable) \
@@ -47,9 +48,6 @@
 
 namespace DoE::Rules
 {
-	/** Settlements, the Capital included, must be at least this many hexes apart. */
-	inline constexpr int32 MinSettlementDistance = 3;
-
 	// Balance numbers the rules leave open (#7). Change them here.
 
 	/** Population a Grow gains, whatever the Action Die value. */
@@ -94,6 +92,9 @@ namespace DoE::Rules
 				&& Population >= Cost.Population && VictoryPoints >= Cost.VictoryPoints;
 		}
 	};
+
+	/** How many steps apart two Action Die values are, wrapping 6 and 1: 0 to 3. */
+	DYNASTYOFERAS_API int32 DieValueDistance(int32 A, int32 B);
 
 	/** Whether two Action Die values are equal or one apart, counting 6 and 1 as one apart. */
 	DYNASTYOFERAS_API bool AreDieValuesConnected(int32 A, int32 B);
@@ -157,25 +158,27 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckFreeAction(int32 FreeActionsLeft, int32 Value, const FDieAdjustment& Adjustment);
 
-	/** Whether a roll brings a Golden Age: both Action Dice show the same value. */
-	DYNASTYOFERAS_API bool IsGoldenAge(const FActionDiceRoll& Roll);
+	/** Whether a roll brings a Golden Age: the Action Dice are at most Modifiers.GoldenAgeReach apart (by default, the same value). */
+	DYNASTYOFERAS_API bool IsGoldenAge(const FActionDiceRoll& Roll, const FRuleModifiers& Modifiers);
 	/** What a Golden Age gains when taken as Gold instead of a bonus action. */
 	DYNASTYOFERAS_API FPlayerStock GoldenAgeGoldGain();
 
-	/** A Player's Holding Area: slots 1 to NumSlots, each holding one tile id or empty (NAME_None). */
+	/**
+	 * A Player's Holding Area: slots numbered from 1, each holding one tile id or empty (NAME_None). How many slots
+	 * it has is a rule (FRuleModifiers::HoldingAreaSlots), so the calls that fill it take that number.
+	 */
 	class FHoldingArea
 	{
 	public:
-		static constexpr int32 NumSlots = 3;
+		/** The tile id in Slot; NAME_None if the slot is empty or holds nothing yet. */
+		FName GetSlot(int32 Slot) const { return Slot >= 1 && Slot <= Slots.Num() ? Slots[Slot - 1] : NAME_None; }
 
-		/** The tile id in Slot; NAME_None if the slot is empty or not 1-3. */
-		FName GetSlot(int32 Slot) const { return IsValidSlot(Slot) ? Slots[Slot - 1] : NAME_None; }
-
-		bool IsFull() const
+		/** Whether slots 1 to NumSlots all hold a tile. */
+		bool IsFull(int32 NumSlots) const
 		{
-			for (const FName& Tile : Slots)
+			for (int32 Slot = 1; Slot <= NumSlots; ++Slot)
 			{
-				if (Tile.IsNone())
+				if (GetSlot(Slot).IsNone())
 				{
 					return false;
 				}
@@ -183,13 +186,17 @@ namespace DoE::Rules
 			return true;
 		}
 
-		/** Puts a tile into the lowest empty slot and returns that slot; unset, changing nothing, if full. */
-		TOptional<int32> Add(FName TileId)
+		/** Puts a tile into the lowest empty slot of 1 to NumSlots and returns that slot; unset, changing nothing, if full. */
+		TOptional<int32> Add(FName TileId, int32 NumSlots)
 		{
 			for (int32 Slot = 1; Slot <= NumSlots; ++Slot)
 			{
-				if (Slots[Slot - 1].IsNone())
+				if (GetSlot(Slot).IsNone())
 				{
+					if (Slots.Num() < Slot)
+					{
+						Slots.SetNum(Slot);
+					}
 					Slots[Slot - 1] = TileId;
 					return Slot;
 				}
@@ -197,33 +204,29 @@ namespace DoE::Rules
 			return {};
 		}
 
-		/** Empties Slot and returns the tile it held; NAME_None if it was empty or not 1-3. */
+		/** Empties Slot and returns the tile it held; NAME_None if it was empty. */
 		FName Remove(int32 Slot)
 		{
-			if (!IsValidSlot(Slot))
+			const FName Removed = GetSlot(Slot);
+			if (!Removed.IsNone())
 			{
-				return NAME_None;
+				Slots[Slot - 1] = NAME_None;
 			}
-			const FName Removed = Slots[Slot - 1];
-			Slots[Slot - 1] = NAME_None;
 			return Removed;
 		}
 
-		static bool IsValidSlot(int32 Slot) { return Slot >= 1 && Slot <= NumSlots; }
+		static bool IsValidSlot(int32 Slot, int32 NumSlots) { return Slot >= 1 && Slot <= NumSlots; }
 
-		/** A Holding Area holding Slots[0] in slot 1, and so on; slots past the end of Slots are empty, extra entries ignored. */
+		/** A Holding Area holding Slots[0] in slot 1, and so on. */
 		static FHoldingArea FromSlots(TConstArrayView<FName> Slots)
 		{
 			FHoldingArea Area;
-			for (int32 Index = 0; Index < NumSlots && Index < Slots.Num(); ++Index)
-			{
-				Area.Slots[Index] = Slots[Index];
-			}
+			Area.Slots = Slots;
 			return Area;
 		}
 
 	private:
-		FName Slots[NumSlots];
+		TArray<FName> Slots;
 	};
 
 	/** An Acquire request: take TileId from Sector, first discarding DiscardSlot (0 for none) when the Holding Area is full. */
@@ -241,28 +244,33 @@ namespace DoE::Rules
 	constexpr bool IsAcquirable(ETileCategory Category) { return Category != ETileCategory::GreatPerson; }
 
 	/**
-	 * Whether an Acquire with the given Action Die value is allowed: the Sector exists and matches DieValue,
-	 * SectorTiles (that Sector's current tiles) holds the tile, and a slot to discard is named exactly when the
-	 * Holding Area is full. TileCategory is the tile's category, unset when it has no known definition; a category
-	 * that is not IsAcquirable is refused even if the tile is in the Sector.
+	 * Whether an Acquire with the given Action Die value is allowed: the Sector exists and is within
+	 * Modifiers.AcquireSectorReach of DieValue (by default, matches it), SectorTiles (that Sector's current tiles)
+	 * holds the tile, and a slot to discard is named exactly when the Holding Area's Modifiers.HoldingAreaSlots are
+	 * full. TileCategory is the tile's category, unset when it has no known definition; a category that is not
+	 * IsAcquirable is refused even if the tile is in the Sector.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
-		const FHoldingArea& HoldingArea, TOptional<ETileCategory> TileCategory = {});
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, TOptional<ETileCategory> TileCategory = {});
 
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
-	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea);
+	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
 
 	/**
 	 * Whether a tile may be Built on Hex with the given Action Die value, judging placement only (not
 	 * the tile's cost): the hex is on the Territory and empty, the tile is not a Great Person and allows
-	 * the hex's Terrain, a Settlement stays at least MinSettlementDistance from every other Settlement,
-	 * and some neighbor is the Capital or has a Tile Value connected to DieValue.
+	 * the hex's Terrain (or Modifiers.TerrainExceptions let its category on it), a Settlement stays at least
+	 * Modifiers.MinSettlementDistance from every other Settlement, and some neighbor is the Capital or has a
+	 * Tile Value connected to DieValue.
 	 */
-	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue);
+	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers);
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
-	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue);
+	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers);
 
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
-	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile);
+	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers);
 }
