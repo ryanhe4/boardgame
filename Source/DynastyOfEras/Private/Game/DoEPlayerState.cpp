@@ -39,7 +39,8 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 	// Pantheons are public information too: they tell other Players which rule exceptions this Player has.
 	DOREPLIFETIME(ADoEPlayerState, Pantheon);
-	DOREPLIFETIME(ADoEPlayerState, PantheonPassives);
+	// So are the Great People each Player received, however they chose for them (#84).
+	DOREPLIFETIME(ADoEPlayerState, ReceivedGreatPeople);
 }
 
 bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive)
@@ -48,8 +49,28 @@ bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonP
 	{
 		return false;
 	}
-	Pantheon.Add(GreatPersonId);
-	PantheonPassives.Add(Passive);
+	Pantheon.Add(FDoEPantheonEntry{ GreatPersonId, Passive });
+	ForceNetUpdate();
+	return true;
+}
+
+TArray<FName> ADoEPlayerState::GetPantheon() const
+{
+	TArray<FName> Ids;
+	for (const FDoEPantheonEntry& Entry : Pantheon)
+	{
+		Ids.Add(Entry.GreatPersonId);
+	}
+	return Ids;
+}
+
+bool ADoEPlayerState::AddReceivedGreatPerson(FName GreatPersonId)
+{
+	if (!HasAuthority() || GreatPersonId.IsNone())
+	{
+		return false;
+	}
+	ReceivedGreatPeople.Add(GreatPersonId);
 	ForceNetUpdate();
 	return true;
 }
@@ -57,11 +78,11 @@ bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonP
 DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
 {
 	TArray<DoE::Rules::FGreatPersonPassive, TInlineAllocator<DoE::Rules::PantheonSize>> Passives;
-	for (const FDoEGreatPersonPassive& Passive : PantheonPassives)
+	for (const FDoEPantheonEntry& Entry : Pantheon)
 	{
 		// The GameMode checked every Great Person's definition when the game started, so each converts.
 		TOptional<DoE::Rules::FGreatPersonPassive> Rules;
-		if (Passive.ToRules(Rules) && Rules.IsSet())
+		if (Entry.Passive.ToRules(Rules) && Rules.IsSet())
 		{
 			Passives.Add(Rules.GetValue());
 		}

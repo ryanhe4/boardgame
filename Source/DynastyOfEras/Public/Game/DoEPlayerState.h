@@ -60,6 +60,7 @@ enum class EDoEActionRejection : uint8
 	NoGreatPersonChoice,
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
+	GreatPersonChoicePending,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -87,6 +88,19 @@ struct FDoEActionResult
 
 	/** Whether an action Ability activated and carried out the action. Blueprints use ADoEPlayerState::IsActionActivated. */
 	bool IsActivated() const { return Rejection == EDoEActionRejection::None; }
+};
+
+/** One Great Person kept in a Pantheon, with its Passive, so clients judge the rules without the tile definitions. */
+USTRUCT(BlueprintType)
+struct FDoEPantheonEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Great People")
+	FName GreatPersonId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Great People")
+	FDoEGreatPersonPassive Passive;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
@@ -192,10 +206,20 @@ public:
 
 	/**
 	 * The Great People this Player keeps in their Pantheon (ADR-0006), as tile ids in the order kept: at most
-	 * DoE::Rules::PantheonSize, never released. Replicated to every client as is, so the rules read it there too.
+	 * DoE::Rules::PantheonSize, never released. Replicated to every client with their Passives, so the rules read it there too.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Great People")
-	const TArray<FName>& GetPantheon() const { return Pantheon; }
+	TArray<FName> GetPantheon() const;
+
+	/**
+	 * Every Great Person this Player has earned at a City Completion, as tile ids in the order earned, whatever they
+	 * chose for it: spent, kept or used now. Replicated to every client, so other Players see who received whom.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Great People")
+	const TArray<FName>& GetReceivedGreatPeople() const { return ReceivedGreatPeople; }
+
+	/** Records that this Player earned a Great Person. Returns false, changing nothing, off the server or for None. Server only. */
+	bool AddReceivedGreatPerson(FName GreatPersonId);
 
 	/**
 	 * Keeps a Great Person in this Player's Pantheon for good, with its Passive, which applies from now on. Returns
@@ -276,11 +300,10 @@ private:
 	TArray<FName> HoldingAreaSlots;
 
 	UPROPERTY(Replicated)
-	TArray<FName> Pantheon;
+	TArray<FDoEPantheonEntry> Pantheon;
 
-	/** The Passive of each Great Person in Pantheon, at the same index, so clients judge the rules without the tile definitions. */
 	UPROPERTY(Replicated)
-	TArray<FDoEGreatPersonPassive> PantheonPassives;
+	TArray<FName> ReceivedGreatPeople;
 
 	bool bKeptOnDisconnect = false;
 

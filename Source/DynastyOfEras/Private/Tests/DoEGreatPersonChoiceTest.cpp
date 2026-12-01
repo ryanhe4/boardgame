@@ -190,6 +190,82 @@ bool FDoEGreatPersonRejectsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonChoiceHoldsTurnTest, "DynastyOfEras.Game.GameMode.GreatPerson.PendingChoiceRefusesOtherActions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonChoiceHoldsTurnTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	if (!TestTrue(TEXT("The Build completes a city"), CompleteCornerCity(Test).IsActivated()))
+	{
+		return false;
+	}
+	// One Free Action left after the choice keeps the turn, so the test can show actions are allowed again.
+	Test.GameMode->GrantFreeActions(*Player, 1);
+	const UDoETileDefinition* Farm = GreatPersonTestTileOf(Test, TEXT("Farm"));
+	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+	FDoEActionTargetData Build = FDoEGameTestWorld::Die(2);
+	Build.HoldingAreaSlot = 1;
+	Build.SetTargetHex(FHex(1, 0));
+	TestEqual(TEXT("A Build with the unused Action Die is refused while a choice waits"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).Rejection, EDoEActionRejection::GreatPersonChoicePending);
+	FDoEActionTargetData Acquire = FDoEGameTestWorld::Die(2);
+	Acquire.MarketSector = 1;
+	Acquire.MarketTile = Farm->GetTileId();
+	TestEqual(TEXT("So is an Acquire"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).Rejection, EDoEActionRejection::GreatPersonChoicePending);
+	FDoEActionTargetData FreeGrow;
+	FreeGrow.bFreeAction = true;
+	FreeGrow.FreeActionValue = 1;
+	TestEqual(TEXT("So is a Free Action"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeGrow.MakeHandle()).Rejection, EDoEActionRejection::GreatPersonChoicePending);
+	TestEqual(TEXT("And declining one"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData().MakeHandle()).Rejection,
+		EDoEActionRejection::GreatPersonChoicePending);
+
+	TestEqual(TEXT("Nothing is gained or paid"), ChoiceStockOf(Player), Before);
+	TestFalse(TEXT("Action Die 2 stays unused"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
+	TestEqual(TEXT("The Holding Area keeps the Farm"), Player->GetHoldingArea().GetSlot(1), Farm->GetTileId());
+	TestTrue(TEXT("Nothing is Built"), Player->GetTerritory()->GetTile(FHex(1, 0)) == nullptr);
+	TestEqual(TEXT("The Free Action is still left"), Test.GameMode->GetFreeActions(*Player), 1);
+	TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
+
+	if (!TestTrue(TEXT("Choosing goes through"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Gold).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The Free Action keeps the turn"), Test.Active() == Player);
+	TestTrue(TEXT("Once chosen, the Free Action is allowed again"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeGrow.MakeHandle()).IsActivated());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonReceivedShownTest, "DynastyOfEras.Game.GameMode.GreatPerson.ReceivedGreatPeopleStayVisible",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonReceivedShownTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	ADoEPlayerState* Second = Test.Waiting();
+	TestEqual(TEXT("Nobody has received a Great Person at the start"), First->GetReceivedGreatPeople().Num(), 0);
+
+	CompleteCornerCity(Test);
+	TestEqual(TEXT("A Great Person earned shows as received before the choice"), First->GetReceivedGreatPeople(),
+		TArray<FName>{ TEXT("Scholar") });
+	ChooseGreatPerson(First, EDoEGreatPersonChoice::Gold);
+	TestEqual(TEXT("It still shows once spent for Gold"), First->GetReceivedGreatPeople(), TArray<FName>{ TEXT("Scholar") });
+	TestEqual(TEXT("The other Player received none"), Second->GetReceivedGreatPeople().Num(), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonPoolEmptyTest, "DynastyOfEras.Game.GameMode.GreatPerson.EmptyPoolGivesOnlyVictoryPoints",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

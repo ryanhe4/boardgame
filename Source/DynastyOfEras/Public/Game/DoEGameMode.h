@@ -125,6 +125,8 @@ private:
 
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);
+	/** Ends the active Player's turn if it can end (TryEndTurn); otherwise publishes the progress, restarting the turn timer. */
+	void EndTurnOrPublishProgress(ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
 
@@ -156,6 +158,9 @@ private:
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 
-	/** Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow. */
+	/**
+	 * Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow (Great
+	 * People, Wonder Upgrade marks). One shared stream, so a new draw shifts every later one for the same seed.
+	 */
 	FRandomStream GameRandom;
 };

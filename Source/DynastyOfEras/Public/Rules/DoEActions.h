@@ -46,7 +46,8 @@
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
-	/** The Pantheon already holds as many Great People as it can (PantheonSize). */ X(PantheonFull)
+	/** The Pantheon already holds as many Great People as it can (PantheonSize). */ X(PantheonFull) \
+	/** A Great Person waits for the Player's choice: every other action waits until it is made. */ X(GreatPersonChoicePending)
 
 namespace DoE::Rules
 {

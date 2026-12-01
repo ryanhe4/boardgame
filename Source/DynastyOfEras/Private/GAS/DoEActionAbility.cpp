@@ -135,6 +135,14 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 
 	OutDieValue = 0;
 	OutCost = FPlayerStock();
+	if (!bAllowedDuringGreatPersonChoice)
+	{
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host != nullptr && !Host->GetGreatPersonToChoose(Player).IsNone())
+		{
+			return ToActionRejection(EActionRejection::GreatPersonChoicePending);
+		}
+	}
 	if (Data.bFreeAction)
 	{
 		if (!bSpendsActionDie)

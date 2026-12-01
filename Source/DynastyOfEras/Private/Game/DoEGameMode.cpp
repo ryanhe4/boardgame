@@ -125,7 +125,9 @@ bool ADoEGameMode::StartDynastyGame()
 	}
 
 	TArray<ADoEPlayerState*> PlayOrder;
-	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
+	// The game's seed also draws the starting goods, so a seeded game starts the same every time. The starting goods,
+	// Great Person draws and Wonder Upgrade marks share this one stream, in the order they happen: a seed replays the
+	// same game, but adding or removing a draw shifts every later draw for the same seed.
 	GameRandom.Initialize(GameSeed);
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
@@ -240,6 +242,15 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	return true;
 }
 
+void ADoEGameMode::EndTurnOrPublishProgress(ADoEPlayerState& Player)
+{
+	if (!TryEndTurn(Player))
+	{
+		// The turn goes on, with a new timer for what is left in it.
+		PublishProgress();
+	}
+}
+
 void ADoEGameMode::EndGame()
 {
 	for (ADoEPlayerState* Player : Players)
@@ -276,20 +287,14 @@ void ADoEGameMode::HandleTurnTimeout()
 			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not spend their Great Person for Gold; it is lost"),
 				*Player->GetPlayerName());
 			Flow->ResolveGreatPersonChoice(Active);
-			if (!TryEndTurn(*Player))
-			{
-				PublishProgress();
-			}
+			EndTurnOrPublishProgress(*Player);
 		}
 		return;
 	}
 	if (Flow->SpendFreeAction(Active))
 	{
 		// A Free Action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
-		if (!TryEndTurn(*Player))
-		{
-			PublishProgress();
-		}
+		EndTurnOrPublishProgress(*Player);
 		return;
 	}
 	if (Player->IsGoldenAgePending())
@@ -476,7 +481,11 @@ void ADoEGameMode::EarnGreatPeople(const ADoEPlayerState& Player, int32 Count)
 	const int32 Index = FindFlowPlayer(Player);
 	if (Index != INDEX_NONE)
 	{
-		Flow->EarnGreatPeople(Index, Count, GameRandom);
+		// Every Great Person received stays visible, whatever the Player then chooses for it (#84).
+		for (const FName GreatPersonId : Flow->EarnGreatPeople(Index, Count, GameRandom))
+		{
+			Players[Index]->AddReceivedGreatPerson(GreatPersonId);
+		}
 	}
 }
 
