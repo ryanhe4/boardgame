@@ -57,7 +57,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonPassiveHoldingAreaGameTest, "Dyn
 bool FDoEGreatPersonPassiveHoldingAreaGameTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
@@ -84,7 +84,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonPassiveGoldenAgeGameTest, "Dynas
 bool FDoEGreatPersonPassiveGoldenAgeGameTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	DoE::Rules::FActionDiceRoll SixAndOne;
 	SixAndOne[0] = 6;
@@ -111,7 +111,7 @@ bool FDoEGreatPersonPassiveBuildQueryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	const UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	// (2, -1) is two hexes from the Capital and touches this Farm, Tile Value 1.
 	FDoEGameTestWorld::Place(Player, PassiveTestTileOf(Test, TEXT("Farm")), FHex(1, 0));
@@ -149,7 +149,7 @@ bool FDoEGreatPersonPassiveTerrainGameTest::RunTest(const FString& Parameters)
 			Hex.Terrain = EDoETerrain::Hills;
 		}
 	}
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const UDoETileDefinition* Farm = PassiveTestTileOf(Test, TEXT("Farm"));
 	FDoEGameTestWorld::Place(Player, Farm, FHex(1, 0));
@@ -190,7 +190,7 @@ bool FDoEGreatPersonPassiveFreeActionTest::RunTest(const FString& Parameters)
 		UDoETileDefinition* Granary = Test.AddTile(TEXT("Granary"), EDoETileCategory::Development);
 		Granary->FreeActions = 1;
 		Test.AddGreatPerson(TEXT("Merchant"), EDoEGreatPersonPassiveKind::AcquireFromNeighboringSector);
-		Test.GameMode->StartDynastyGame();
+		Test.StartGame();
 		ADoEPlayerState* Player = Test.Active();
 		const UDoETileDefinition* Farm = PassiveTestTileOf(Test, TEXT("Farm"));
 

@@ -125,9 +125,41 @@ namespace DoE::Test
 			World->GetTimerManager().Tick(Seconds);
 		}
 
-		/** The active Player Grows with their lowest unused Action Die. */
+		/** Starts the game and lets its first Roll Gathering pass, so the first turn is running. Returns StartDynastyGame's result. */
+		bool StartGame() const
+		{
+			const bool bStarted = GameMode->StartDynastyGame();
+			FinishRollGathering();
+			return bStarted;
+		}
+
+		/**
+		 * If a Round was just rolled and its first turn has not started yet (a game in progress with nobody active), lets
+		 * the GameMode's Roll Gathering delay pass on the timers, which starts that turn.
+		 */
+		void FinishRollGathering() const
+		{
+			const FDoEGameProgress& Progress = GameState->GetProgress();
+			if (Progress.Phase == EDoEGamePhase::InProgress && Progress.ActivePlayer == nullptr)
+			{
+				// A timer set this frame starts counting on the timer manager's next tick, and fires only once its time
+				// is passed, not when it is reached.
+				AdvanceTimers(0.f);
+				AdvanceTimers(GameMode->RollGatheringDelaySeconds + 0.1f);
+			}
+		}
+
+		/** Takes the default action for the active Player, as their turn timer would, after any Roll Gathering in the way. */
+		void TimeOutActive() const
+		{
+			FinishRollGathering();
+			GameMode->HandleTurnTimeout();
+		}
+
+		/** The active Player Grows with their lowest unused Action Die, after any Roll Gathering in the way. */
 		FDoEActionResult GrowActive() const
 		{
+			FinishRollGathering();
 			ADoEPlayerState* Player = Active();
 			const int32 DieIndex = HasTag(Player, DoE::Tags::State_ActionDie_1_Used) ? 2 : 1;
 			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Die(DieIndex).MakeHandle());
@@ -191,7 +223,7 @@ namespace DoE::Test
 		{
 			for (int32 Turn = 0; Turn < 1000 && GameState->GetProgress().Phase != EDoEGamePhase::GameOver; ++Turn)
 			{
-				GameMode->HandleTurnTimeout();
+				TimeOutActive();
 			}
 		}
 
