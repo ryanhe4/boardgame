@@ -5,6 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoELeaderDefinition.h"
+#include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
@@ -231,6 +232,8 @@ namespace DoE::Test
 			// No mesh, as in a clone without the third-party Leader assets.
 			GameMode->LeaderDefinition = NewObject<UDoELeaderDefinition>(GameMode);
 			GameMode->GameRules = NewObject<UDoEGameRulesDefinition>(GameMode);
+			GameMode->PlayerColors = NewObject<UDoEPlayerColorsDefinition>(GameMode);
+			GameMode->PlayerColors->Colors = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };
 		}
 	};
 }

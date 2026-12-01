@@ -32,4 +32,11 @@ public:
 	/** How much the Mesh is scaled on the board, so the Leader fits inside one hex. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display", meta = (ClampMin = 0.01))
 	float Scale = 1.f;
+
+	/**
+	 * The vector parameter of the Mesh's materials that takes the Player's Player Color, such as a tint the material
+	 * multiplies into its masked area only. None leaves the materials untinted.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
+	FName TintParameter;
 };

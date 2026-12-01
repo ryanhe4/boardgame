@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerState.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEHex.h"
 
@@ -73,8 +74,21 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 {
 	// Only the Leader already shown walks: a first show, another Player or a late join stands it on its hex at once.
 	const bool bSameLeader = Player && Player == ShownPlayer && Board == ShownBoard;
+	if (Player != ShownPlayer)
+	{
+		// On a client the Seat and Player Color can arrive after the Player's Territory.
+		if (ShownPlayer)
+		{
+			ShownPlayer->OnSeatChanged.RemoveDynamic(this, &ADoELeaderView::HandleSeatChanged);
+		}
+		if (Player)
+		{
+			Player->OnSeatChanged.AddDynamic(this, &ADoELeaderView::HandleSeatChanged);
+		}
+	}
 	ShownPlayer = Player;
 	ShownBoard = Board;
+	ApplyPlayerColor();
 	SetActorHiddenInGame(Player == nullptr || Board == nullptr);
 	if (!Player || !Board)
 	{
@@ -190,6 +204,10 @@ void ADoELeaderView::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		GameState->OnLeaderDefinitionChanged.RemoveDynamic(this, &ADoELeaderView::HandleLeaderDefinitionChanged);
 	}
+	if (ShownPlayer)
+	{
+		ShownPlayer->OnSeatChanged.RemoveDynamic(this, &ADoELeaderView::HandleSeatChanged);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -215,4 +233,29 @@ void ADoELeaderView::HandleLeaderDefinitionChanged()
 		Mesh->LinkAnimClassLayers(LinkedAnimLayerClass);
 	}
 	SetActorRelativeScale3D(FVector(Definition ? Definition->Scale : 1.f));
+	ApplyPlayerColor();
+}
+
+void ADoELeaderView::HandleSeatChanged(ADoEPlayerState* Player)
+{
+	ApplyPlayerColor();
+}
+
+void ADoELeaderView::ApplyPlayerColor()
+{
+	PlayerColor = ShownPlayer ? ShownPlayer->GetPlayerColor() : FLinearColor::White;
+	if (!AppliedDefinition || AppliedDefinition->TintParameter.IsNone())
+	{
+		return;
+	}
+	// Tints each slot's material: a Blueprint child's override material if it sets one (the committed tint material,
+	// since the third-party mesh is not committed), otherwise the mesh's own. With no mesh there is nothing to tint;
+	// the Leader still records its Player Color.
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		if (UMaterialInstanceDynamic* Tint = Mesh->CreateAndSetMaterialInstanceDynamic(Slot))
+		{
+			Tint->SetVectorParameterValue(AppliedDefinition->TintParameter, PlayerColor);
+		}
+	}
 }

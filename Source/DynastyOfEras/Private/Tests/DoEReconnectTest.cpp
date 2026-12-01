@@ -75,4 +75,29 @@ bool FDoEReconnectBeforeStartTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReconnectKeepsSeatTest, "DynastyOfEras.Game.Reconnect.KeepsSeatAndPlayerColor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEReconnectKeepsSeatTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Leaver = Test.GameState->GetPlayOrder()[2];
+	Leaver->SetUniqueId(MakeNetId(TEXT("leaver")));
+	Test.ControllerOf(Leaver)->Destroy();
+	Test.GrowActive();
+
+	ADoEPlayerController* Returning = Test.AddController();
+	Test.PlayerOf(Returning)->SetUniqueId(MakeNetId(TEXT("leaver")));
+	if (!TestTrue(TEXT("The same id restores the Player"), Test.GameMode->RestoreDisconnectedPlayer(Returning)))
+	{
+		return false;
+	}
+	ADoEPlayerState* Restored = Test.PlayerOf(Returning);
+	// The test palette: red, green, blue, yellow (FDoEGameTestWorld).
+	TestEqual(TEXT("The returning Player keeps the Seat of their place in the starting play order"), Restored->GetSeat(), 2);
+	TestEqual(TEXT("and its Player Color"), Restored->GetPlayerColor(), FLinearColor::Blue);
+	return true;
+}
+
 #endif

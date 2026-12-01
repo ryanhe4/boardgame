@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
+#include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -133,6 +134,11 @@ bool ADoEGameMode::StartDynastyGame()
 	{
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
 		PlayOrder.Add(Players[Index]);
+	}
+	// Seats follow the starting play order and stay for the whole game, whatever the Play Order Track does later.
+	for (int32 Seat = 0; Seat < PlayOrder.Num(); ++Seat)
+	{
+		PlayOrder[Seat]->AssignSeat(Seat, PlayerColors ? PlayerColors->GetColorForSeat(Seat) : FLinearColor::White);
 	}
 	DoEGameState->SetLeaderDefinition(LeaderDefinition);
 	DoEGameState->SetPlayOrder(PlayOrder);

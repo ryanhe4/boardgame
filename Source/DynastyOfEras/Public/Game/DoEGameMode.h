@@ -12,6 +12,7 @@
 class ADoEPlayerState;
 class UDoEEraDefinition;
 class UDoELeaderDefinition;
+class UDoEPlayerColorsDefinition;
 class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
 class UDoETerritoryMapDefinition;
@@ -87,6 +88,10 @@ public:
 	/** The rule numbers that are not scoring, such as what a spent Great Person gives and the Play Order Track's length; the class defaults when unset. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoEGameRulesDefinition> GameRules;
+
+	/** The palette each Player's Player Color is drawn from by Seat. Optional: without it every Player is white. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoEPlayerColorsDefinition> PlayerColors;
 
 	/** Seconds the active Player has for each action, on the server's clock, before the default action is taken for them. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
