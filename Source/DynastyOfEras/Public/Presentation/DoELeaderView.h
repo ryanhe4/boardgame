@@ -45,6 +45,42 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/**
+	 * The Roll Gathering (#104) takes the Leader off its hex: it stops walking and turning, and stays wherever
+	 * TeleportTo puts it, while a new Leader hex is only remembered, until ReturnToLeaderHex.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void HoldForRollGathering();
+
+	/** Whether the Roll Gathering holds the Leader off its hex. */
+	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
+	bool IsHeldForRollGathering() const { return bHeldForRollGathering; }
+
+	/** Moves the Leader at once to WorldLocation, facing WorldRotation. #108 adds the teleport effect here. */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation);
+
+	/**
+	 * How far the Leader, weapon included, has dissolved: 0 solid, 1 gone. The board view sets it every frame while
+	 * the Leader vanishes and appears. It does nothing yet: #108 drives the look's dissolve parameter from it.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void SetDissolve(float Amount);
+
+	/**
+	 * The Leader strikes its dice: the board view calls it StrikeSeconds before the dice roll. It does nothing yet:
+	 * #109 hides the weapon and plays the look's dice montage here (a look without one just stands).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void BeginDiceStrike();
+
+	/**
+	 * Ends the hold: the Leader stands at once on its latest Leader hex, facing its owner. #108 adds the teleport
+	 * effect here, #109 shows the weapon again.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void ReturnToLeaderHex();
+
 	/** Seconds the Leader takes to walk from one hex to the next. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Movement", meta = (ClampMin = 0.01))
 	float SecondsPerHex = 0.5f;
@@ -138,4 +174,6 @@ private:
 	float SegmentAlpha = 0.f;
 
 	FLinearColor PlayerColor = FLinearColor::White;
+
+	bool bHeldForRollGathering = false;
 };

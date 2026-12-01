@@ -7,6 +7,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoEBoardView.h"
 #include "GameFramework/PlayerController.h"
 #include "GAS/DoEAttributeSet.h"
 #include "Internationalization/StringTable.h"
@@ -195,4 +196,24 @@ bool UDoEActionDiceWidget::IsDiceShown() const
 	// Read from the property, not the Slate widget, which does not exist until the panel is drawn.
 	const ESlateVisibility Shown = GetVisibility();
 	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+}
+
+void UDoEActionDiceWidget::FollowRollGathering(ADoEBoardView* View)
+{
+	if (FollowedView)
+	{
+		FollowedView->OnRollGatheringStarted.RemoveDynamic(this, &UDoEActionDiceWidget::HideDice);
+		FollowedView->OnRollGatheringEnded.RemoveDynamic(this, &UDoEActionDiceWidget::ShowDice);
+	}
+	FollowedView = View;
+	if (!View)
+	{
+		return;
+	}
+	View->OnRollGatheringStarted.AddDynamic(this, &UDoEActionDiceWidget::HideDice);
+	View->OnRollGatheringEnded.AddDynamic(this, &UDoEActionDiceWidget::ShowDice);
+	if (View->IsRollGatheringPlaying())
+	{
+		HideDice();
+	}
 }

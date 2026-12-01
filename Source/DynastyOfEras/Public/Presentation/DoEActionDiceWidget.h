@@ -7,6 +7,7 @@
 #include "Rules/DoEActionDie.h"
 #include "DoEActionDiceWidget.generated.h"
 
+class ADoEBoardView;
 class ADoEPlayerState;
 class UTextBlock;
 class UVerticalBox;
@@ -48,6 +49,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	bool IsDiceShown() const;
 
+	/**
+	 * Hides the panel while View's Roll Gathering plays and shows it once the scene ends (#107). A panel that starts
+	 * following in the middle of a game, as on a late join, stays shown.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Dice")
+	void FollowRollGathering(ADoEBoardView* View);
+
 	/** The Korean String Table format for a free die, with {Index} and {Value}. */
 	static FText GetFreeDieFormat();
 
@@ -87,6 +95,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerState> Viewer;
+
+	/** The board view whose Roll Gathering hides and shows the panel. */
+	UPROPERTY()
+	TObjectPtr<ADoEBoardView> FollowedView;
 
 	FShownDie ShownDice[DoE::Rules::ActionDicePerPlayer];
 

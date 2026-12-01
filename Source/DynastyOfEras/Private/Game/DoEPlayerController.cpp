@@ -43,6 +43,8 @@ void ADoEPlayerController::ReceivedPlayer()
 	{
 		ActionDiceWidget = CreateWidget<UDoEActionDiceWidget>(this, ActionDiceClass);
 		ActionDiceWidget->AddToViewport();
+		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
+		ActionDiceWidget->FollowRollGathering(BoardView);
 	}
 }
 
