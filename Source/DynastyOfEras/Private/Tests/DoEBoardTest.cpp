@@ -309,4 +309,56 @@ bool FDoELeaderViewWithoutLookTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWearsPlayerColorTest, "DynastyOfEras.Presentation.BoardView.LeaderWearsPlayerColor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderWearsPlayerColorTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	// A material parameter to tint, on a Leader look with no mesh (as in a clone without the third-party assets).
+	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
+	Test.GameMode->StartDynastyGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	// The test palette: red, green, blue, yellow (FDoEGameTestWorld), by Seat.
+	const FLinearColor Palette[] = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };
+	const TArray<ADoEPlayerState*>& PlayOrder = Test.GameState->GetPlayOrder();
+	for (int32 Seat = 0; Seat < PlayOrder.Num(); ++Seat)
+	{
+		const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(PlayOrder[Seat]);
+		const ADoELeaderView* Leader = Board ? Board->GetLeaderView() : nullptr;
+		if (TestNotNull(FString::Printf(TEXT("The Player in Seat %d has a Leader"), Seat), Leader))
+		{
+			TestEqual(FString::Printf(TEXT("The Leader of Seat %d wears that Seat's Player Color"), Seat), Leader->GetPlayerColor(), Palette[Seat]);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELeaderViewLatePlayerColorTest, "DynastyOfEras.Presentation.BoardView.LeaderTakesPlayerColorThatArrivesLater",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoELeaderViewLatePlayerColorTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
+	Test.GameMode->StartDynastyGame();
+	// As on a client whose board shows a Player before their Seat arrives: a Player who has no Seat yet.
+	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+	const ADoELeaderView* Leader = Board->GetLeaderView();
+	if (!TestNotNull(TEXT("The Player's Leader is shown"), Leader))
+	{
+		return false;
+	}
+	TestEqual(TEXT("With no Seat yet the Leader wears white"), Leader->GetPlayerColor(), FLinearColor::White);
+
+	Player->AssignSeat(3, FLinearColor::Yellow);
+	TestEqual(TEXT("The Player Color that arrives later is put on the Leader already shown"), Leader->GetPlayerColor(), FLinearColor::Yellow);
+	return true;
+}
 #endif

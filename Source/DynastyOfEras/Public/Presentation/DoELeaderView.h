@@ -42,6 +42,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Leader")
 	USkeletalMeshComponent* GetMesh() const { return Mesh; }
 
+	/** The Player Color the Leader wears: its Player's, or white while they have no Seat. */
+	UFUNCTION(BlueprintPure, Category = "Leader")
+	FLinearColor GetPlayerColor() const { return PlayerColor; }
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -49,6 +53,12 @@ private:
 	/** Puts the GameState's Leader look on the Leader: mesh and animation on Mesh, scale on the actor. */
 	UFUNCTION()
 	void HandleLeaderDefinitionChanged();
+
+	UFUNCTION()
+	void HandleSeatChanged(ADoEPlayerState* Player);
+
+	/** Puts the shown Player's Player Color into the Leader look's TintParameter on every material of Mesh. */
+	void ApplyPlayerColor();
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;
@@ -63,4 +73,6 @@ private:
 	TObjectPtr<UDoELeaderDefinition> AppliedDefinition;
 
 	FIntPoint LeaderHex = FIntPoint::ZeroValue;
+
+	FLinearColor PlayerColor = FLinearColor::White;
 };

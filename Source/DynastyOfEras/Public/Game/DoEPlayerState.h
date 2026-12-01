@@ -103,6 +103,20 @@ struct FDoEPantheonEntry
 	FDoEGreatPersonPassive Passive;
 };
 
+/** A Player's Seat and the Player Color it gives them, replicated together so a client never sees one without the other. */
+USTRUCT(BlueprintType)
+struct FDoEPlayerSeat
+{
+	GENERATED_BODY()
+
+	/** 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
+	UPROPERTY(BlueprintReadOnly, Category = "Seat")
+	int32 Seat = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Seat")
+	FLinearColor PlayerColor = FLinearColor::White;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
 
 /** Fired on the server after an action Ability carried out an action: the acting Player and the action's event tag. */
@@ -228,6 +242,24 @@ public:
 	 */
 	bool KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive = FDoEGreatPersonPassive());
 
+	/** This Player's Seat (GLOSSARY): 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
+	UFUNCTION(BlueprintPure, Category = "Seat")
+	int32 GetSeat() const { return SeatState.Seat; }
+
+	/** This Player's Player Color, drawn from the palette by Seat; white before the game starts. */
+	UFUNCTION(BlueprintPure, Category = "Seat")
+	FLinearColor GetPlayerColor() const { return SeatState.PlayerColor; }
+
+	/**
+	 * Gives this Player their Seat and Player Color for the whole game. Returns false, changing nothing, off the server,
+	 * for a negative Seat, or if this Player already has a Seat. Server only.
+	 */
+	bool AssignSeat(int32 Seat, const FLinearColor& PlayerColor);
+
+	/** The Seat and Player Color were set: fires on the server when assigned and on clients when they arrive. */
+	UPROPERTY(BlueprintAssignable, Category = "Seat")
+	FDoEOnPlayerHoldingsChanged OnSeatChanged;
+
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
@@ -298,6 +330,12 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;
+
+	UFUNCTION()
+	void OnRep_SeatState();
+
+	UPROPERTY(ReplicatedUsing = OnRep_SeatState)
+	FDoEPlayerSeat SeatState;
 
 	UPROPERTY(Replicated)
 	TArray<FDoEPantheonEntry> Pantheon;

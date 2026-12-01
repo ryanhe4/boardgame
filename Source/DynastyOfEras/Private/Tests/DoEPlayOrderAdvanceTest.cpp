@@ -163,4 +163,37 @@ bool FDoEPlayOrderAdvanceRejectedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPlayOrderAdvanceKeepsSeatsTest, "DynastyOfEras.Game.GameMode.PlayOrderAdvance.SeatsAndPlayerColorsStay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPlayOrderAdvanceKeepsSeatsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Temple = nullptr;
+	if (!TestTrue(TEXT("The game starts"), StartWithTemple(Test, Temple)))
+	{
+		return false;
+	}
+	const TArray<ADoEPlayerState*> FirstOrder = PlayOrderOfRound(Test);
+	ADoEPlayerState* First = FirstOrder[0];
+	ADoEPlayerState* Second = FirstOrder[1];
+
+	Test.GrowActive();
+	BuildFromHoldingArea(Second, Temple, TempleHexNextToCapital, FDoEGameTestWorld::Die(1));
+	Test.GrowActive();
+	Test.GrowActive();
+	const TArray<ADoEPlayerState*> NextOrder = { Second, First };
+	if (!TestTrue(TEXT("The Temple put the second Player first in the play order"), PlayOrderOfRound(Test) == NextOrder))
+	{
+		return false;
+	}
+
+	// The test palette: red, green, blue, yellow (FDoEGameTestWorld).
+	TestEqual(TEXT("The Player who started first keeps Seat 0"), First->GetSeat(), 0);
+	TestEqual(TEXT("and its Player Color"), First->GetPlayerColor(), FLinearColor::Red);
+	TestEqual(TEXT("The Player who started second keeps Seat 1"), Second->GetSeat(), 1);
+	TestEqual(TEXT("and its Player Color"), Second->GetPlayerColor(), FLinearColor::Green);
+	return true;
+}
+
 #endif

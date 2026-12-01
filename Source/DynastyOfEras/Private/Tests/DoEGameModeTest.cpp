@@ -392,4 +392,35 @@ bool FDoEGameModeStartNeedsTrackPlacesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeSeatsTest, "DynastyOfEras.Game.GameMode.SeatsFollowStartingPlayOrder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeSeatsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	for (APlayerState* Player : Test.GameState->PlayerArray)
+	{
+		TestEqual(TEXT("Before the start no Player has a Seat"), Cast<ADoEPlayerState>(Player)->GetSeat(), INDEX_NONE);
+	}
+	if (!TestTrue(TEXT("Four Players can start a game"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+
+	// The test palette: red, green, blue, yellow (FDoEGameTestWorld).
+	const FLinearColor Palette[] = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };
+	const TArray<ADoEPlayerState*>& PlayOrder = Test.GameState->GetPlayOrder();
+	TestEqual(TEXT("All four Players are in the play order"), PlayOrder.Num(), 4);
+	for (int32 Position = 0; Position < PlayOrder.Num(); ++Position)
+	{
+		TestEqual(FString::Printf(TEXT("Player %d in the starting play order sits in Seat %d"), Position + 1, Position),
+			PlayOrder[Position]->GetSeat(), Position);
+		TestEqual(FString::Printf(TEXT("Seat %d wears the palette's color %d"), Position, Position),
+			PlayOrder[Position]->GetPlayerColor(), Palette[Position]);
+	}
+	TestFalse(TEXT("A Seat is given only once"), PlayOrder[0]->AssignSeat(3, FLinearColor::Black));
+	TestEqual(TEXT("and stays as it was"), PlayOrder[0]->GetSeat(), 0);
+	return true;
+}
+
 #endif
