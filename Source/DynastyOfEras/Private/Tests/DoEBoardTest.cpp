@@ -46,7 +46,36 @@ bool FDoETerritoryBoardShowsTerritoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardSwitchPlayerTest, "DynastyOfEras.Presentation.TerritoryBoard.FollowsOnlyItsPlayer",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsUpgradeMarksTest, "DynastyOfEras.Presentation.TerritoryBoard.HighlightsUpgradeMarks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryBoardShowsUpgradeMarksTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+	TestEqual(TEXT("A new Territory shows no Upgrade marks"), Board->GetNumUpgradeMarksShown(), 0);
+
+	Player->GetMutableTerritory()->MarkUpgrade(FHex(1, 0));
+	Player->GetMutableTerritory()->MarkUpgrade(FHex(0, 1));
+	Player->PublishTerritoryAndHoldingArea();
+	TestEqual(TEXT("Both marks are highlighted as soon as the Territory changes"), Board->GetNumUpgradeMarksShown(), 2);
+	TestTrue(TEXT("The marked hex is highlighted"), Board->IsUpgradeMarkShownAt(1, 0));
+	TestFalse(TEXT("An unmarked hex is not"), Board->IsUpgradeMarkShownAt(-1, 0));
+
+	Player->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+	Player->PublishTerritoryAndHoldingArea();
+	TestTrue(TEXT("The highlight stays under a tile Built on the mark"), Board->IsUpgradeMarkShownAt(1, 0));
+
+	Board->ShowTerritoryOf(Test.Waiting());
+	TestEqual(TEXT("Another Player's Territory shows its own marks only"), Board->GetNumUpgradeMarksShown(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardSwitchPlayerTest,"DynastyOfEras.Presentation.TerritoryBoard.FollowsOnlyItsPlayer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoETerritoryBoardSwitchPlayerTest::RunTest(const FString& Parameters)
