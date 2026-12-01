@@ -24,7 +24,7 @@ namespace
 
 	FGameFlow StartWithGreatPeople(const TArray<FName>& GreatPeople, int32 Seed = 7)
 	{
-		return FGameFlow::Start(2, MakeGreatPersonEras(), Seed, GreatPeople).GetValue();
+		return FGameFlow::Start(2, MakeGreatPersonEras(), Seed, 5, GreatPeople).GetValue();
 	}
 }
 

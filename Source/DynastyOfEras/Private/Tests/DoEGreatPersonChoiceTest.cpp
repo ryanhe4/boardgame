@@ -31,10 +31,8 @@ namespace
 		{
 			Test.AddGreatPerson(*GreatPerson.ToString());
 		}
-		UDoEGameRulesDefinition* Rules = NewObject<UDoEGameRulesDefinition>(Test.GameMode);
-		Rules->GreatPersonGold = SpentForGold;
-		Rules->GreatPersonPopulation = SpentForPopulation;
-		Test.GameMode->GameRules = Rules;
+		Test.GameMode->GameRules->GreatPersonGold = SpentForGold;
+		Test.GameMode->GameRules->GreatPersonPopulation = SpentForPopulation;
 	}
 
 	UDoETileDefinition* GreatPersonTestTileOf(const FDoEGameTestWorld& Test, const TCHAR* Name)

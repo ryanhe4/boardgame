@@ -8,7 +8,7 @@ using namespace DoE::Rules;
 namespace
 {
 	/** A radius-3 Territory of Plains, except a Mountain at (0, 2), with only the Capital on it. */
-	FTerritory MakeTerritory()
+	FTerritory MakeModifiersTerritory()
 	{
 		FTerritoryMap Map;
 		for (int32 Q = -3; Q <= 3; ++Q)
@@ -25,7 +25,7 @@ namespace
 		return FTerritory::CreateInitial(Map).GetValue();
 	}
 
-	FTileSpec MakeTile(FName TileId, ETileCategory Category = ETileCategory::Development)
+	FTileSpec MakeModifiersTile(FName TileId, ETileCategory Category = ETileCategory::Development)
 	{
 		FTileSpec Spec;
 		Spec.TileId = TileId;
@@ -34,7 +34,7 @@ namespace
 		return Spec;
 	}
 
-	FActionDiceRoll MakeRoll(int32 Die1, int32 Die2)
+	FActionDiceRoll MakeModifiersRoll(int32 Die1, int32 Die2)
 	{
 		FActionDiceRoll Roll;
 		Roll[0] = Die1;
@@ -48,9 +48,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERuleModifiersSettlementTest, "DynastyOfEras
 
 bool FDoERuleModifiersSettlementTest::RunTest(const FString& Parameters)
 {
-	FTerritory Territory = MakeTerritory();
+	FTerritory Territory = MakeModifiersTerritory();
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
-	const FTileSpec Town = MakeTile(TEXT("Town"), ETileCategory::Settlement);
+	const FTileSpec Town = MakeModifiersTile(TEXT("Town"), ETileCategory::Settlement);
 	FRuleModifiers TwoApart;
 	TwoApart.MinSettlementDistance = 2;
 
@@ -123,11 +123,11 @@ bool FDoERuleModifiersGoldenAgeTest::RunTest(const FString& Parameters)
 	FRuleModifiers OneApart;
 	OneApart.GoldenAgeReach = 1;
 
-	TestFalse(TEXT("By default a 4 and a 5 are not a Golden Age"), IsGoldenAge(MakeRoll(4, 5), FRuleModifiers()));
-	TestTrue(TEXT("With reach 1, a 4 and a 5 are a Golden Age"), IsGoldenAge(MakeRoll(4, 5), OneApart));
-	TestTrue(TEXT("With reach 1, a 6 and a 1 are a Golden Age"), IsGoldenAge(MakeRoll(6, 1), OneApart));
-	TestTrue(TEXT("With reach 1, equal dice are still a Golden Age"), IsGoldenAge(MakeRoll(2, 2), OneApart));
-	TestFalse(TEXT("With reach 1, a 4 and a 6 are not a Golden Age"), IsGoldenAge(MakeRoll(4, 6), OneApart));
+	TestFalse(TEXT("By default a 4 and a 5 are not a Golden Age"), IsGoldenAge(MakeModifiersRoll(4, 5), FRuleModifiers()));
+	TestTrue(TEXT("With reach 1, a 4 and a 5 are a Golden Age"), IsGoldenAge(MakeModifiersRoll(4, 5), OneApart));
+	TestTrue(TEXT("With reach 1, a 6 and a 1 are a Golden Age"), IsGoldenAge(MakeModifiersRoll(6, 1), OneApart));
+	TestTrue(TEXT("With reach 1, equal dice are still a Golden Age"), IsGoldenAge(MakeModifiersRoll(2, 2), OneApart));
+	TestFalse(TEXT("With reach 1, a 4 and a 6 are not a Golden Age"), IsGoldenAge(MakeModifiersRoll(4, 6), OneApart));
 	return true;
 }
 
@@ -136,12 +136,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERuleModifiersTerrainTest, "DynastyOfEras.Ru
 
 bool FDoERuleModifiersTerrainTest::RunTest(const FString& Parameters)
 {
-	FTerritory Territory = MakeTerritory();
+	FTerritory Territory = MakeModifiersTerritory();
 	// The Mountain at (0, 2) touches this Farm.
 	Territory.PlaceTile(FHex(0, 1), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 	const FHex Mountain(0, 2);
-	const FTileSpec Mine = MakeTile(TEXT("Mine"));
-	const FTileSpec Library = MakeTile(TEXT("Library"), ETileCategory::Building);
+	const FTileSpec Mine = MakeModifiersTile(TEXT("Mine"));
+	const FTileSpec Library = MakeModifiersTile(TEXT("Library"), ETileCategory::Building);
 	FRuleModifiers DevelopmentsOnMountains;
 	DevelopmentsOnMountains.TerrainExceptions.Add({ ETileCategory::Development, ETerrain::Mountain });
 	FRuleModifiers DevelopmentsOnHills;

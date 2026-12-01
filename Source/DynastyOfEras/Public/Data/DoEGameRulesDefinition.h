@@ -27,4 +27,8 @@ public:
 	/** Population a Great Person spent for Population gives, whichever Great Person it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Great People", meta = (ClampMin = 0))
 	int32 GreatPersonPopulation = 3;
+
+	/** Places on the Play Order Track (ADR-0007). Every Player starts on the first; a game needs at least one. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Play Order", meta = (ClampMin = 1))
+	int32 PlayOrderTrackPlaces = 8;
 };

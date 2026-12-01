@@ -31,7 +31,8 @@ public:
 	ADoEGameMode();
 
 	/**
-	 * Starts a game with the Players present (2 to 4, not spectating): random play order, the Ancient Era's Market,
+	 * Starts a game with the Players present (2 to 4, not spectating): stacked in random order on the first place of the
+	 * Play Order Track (its length from GameRules), the Ancient Era's Market,
 	 * a Territory for every Player and the first Round's roll. Returns false, changing nothing, if a game was
 	 * already started, the Player count is wrong or the content below is missing or invalid.
 	 */
@@ -79,7 +80,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TArray<TObjectPtr<UDoETileDefinition>> GreatPeople;
 
-	/** The rule numbers that are not scoring, such as what a spent Great Person gives; the class defaults when unset. */
+	/** The rule numbers that are not scoring, such as what a spent Great Person gives and the Play Order Track's length; the class defaults when unset. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoEGameRulesDefinition> GameRules;
 

@@ -99,18 +99,20 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
-	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, GreatPersonIds);
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds);
 	if (!Started.IsSet())
 	{
-		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players and these Eras"), *GetName(), Joined.Num());
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players, these Eras and a Play Order Track of %d places"),
+			*GetName(), Joined.Num(), RulesData->PlayOrderTrackPlaces);
 		return false;
 	}
 
 	Flow = MoveTemp(Started);
 	TileDefinitions = MoveTemp(Tiles);
 	ScoringRules = Scoring->ToScoringRules();
-	GreatPersonRules = (GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>())->ToGreatPersonRules();
+	GreatPersonRules = RulesData->ToGreatPersonRules();
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -125,7 +127,7 @@ bool ADoEGameMode::StartDynastyGame()
 	TArray<ADoEPlayerState*> PlayOrder;
 	// The game's seed also draws the starting goods, so a seeded game starts the same every time.
 	FRandomStream GoodsStream(GameSeed);
-	for (const int32 Index : Flow->GetPlayOrder())
+	for (const int32 Index : Flow->GetRoundOrder())
 	{
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GoodsStream));
 		PlayOrder.Add(Players[Index]);
@@ -338,6 +340,19 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.FreeActions = Flow->GetFreeActions(Active);
 	Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
+	for (const int32 Index : Flow->GetRoundOrder())
+	{
+		Progress.RoundOrder.Add(Players[Index]);
+	}
+	const FPlayOrderTrack& Track = Flow->GetPlayOrderTrack();
+	for (int32 Place = 0; Place < Track.NumPlaces(); ++Place)
+	{
+		FDoEPlayOrderPlace& Mirror = Progress.PlayOrderTrack.AddDefaulted_GetRef();
+		for (const int32 Index : Track.GetPlayersAt(Place))
+		{
+			Mirror.Players.Add(Players[Index]);
+		}
+	}
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)

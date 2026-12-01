@@ -4,6 +4,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
+#include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -214,6 +215,7 @@ namespace DoE::Test
 			}
 			GameMode->TerritoryMap = Map;
 			GameMode->Scoring = NewObject<UDoEScoringDefinition>(GameMode);
+			GameMode->GameRules = NewObject<UDoEGameRulesDefinition>(GameMode);
 		}
 	};
 }
