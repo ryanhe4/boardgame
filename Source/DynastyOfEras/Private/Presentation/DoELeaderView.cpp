@@ -83,6 +83,12 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 	{
 		// Another Player's Leader is not the one the Roll Gathering took.
 		bHeldForRollGathering = false;
+		if (bWeaponStowed)
+		{
+			bWeaponStowed = false;
+			DiceStrikeMontage = nullptr;
+			UpdateWeapon();
+		}
 	}
 	if (bHeldForRollGathering)
 	{
@@ -174,6 +180,9 @@ void ADoELeaderView::HoldForRollGathering()
 void ADoELeaderView::TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation)
 {
 	SetActorLocationAndRotation(WorldLocation, WorldRotation);
+	// The Leader arrives at the gathering empty-handed, to strike with its fist; it is out of sight as it moves.
+	bWeaponStowed = true;
+	UpdateWeapon();
 }
 
 void ADoELeaderView::SetDissolve(float Amount)
@@ -183,12 +192,26 @@ void ADoELeaderView::SetDissolve(float Amount)
 
 void ADoELeaderView::BeginDiceStrike()
 {
-	// #109: hide the weapon and play the look's dice montage.
+	DiceStrikeMontage = AppliedDefinition ? AppliedDefinition->DiceRollMontage.LoadSynchronous() : nullptr;
+	// Without a mesh (a clone without the third-party assets, or a test) there is no animation to play it on.
+	UAnimInstance* Anim = Mesh->GetAnimInstance();
+	if (DiceStrikeMontage && Anim)
+	{
+		Anim->Montage_Play(DiceStrikeMontage);
+	}
 }
 
 void ADoELeaderView::ReturnToLeaderHex()
 {
 	bHeldForRollGathering = false;
+	UAnimInstance* Anim = Mesh->GetAnimInstance();
+	if (DiceStrikeMontage && Anim)
+	{
+		Anim->Montage_Stop(0.f, DiceStrikeMontage);
+	}
+	DiceStrikeMontage = nullptr;
+	bWeaponStowed = false;
+	UpdateWeapon();
 	if (ShownBoard)
 	{
 		StandOnLeaderHex();
@@ -277,7 +300,7 @@ void ADoELeaderView::UpdateWeapon()
 		? AppliedDefinition->GetWeaponMeshFor(GameState->GetProgress().Era).LoadSynchronous()
 		: nullptr;
 	Weapon->SetStaticMesh(WeaponMesh);
-	Weapon->SetVisibility(WeaponMesh != nullptr);
+	Weapon->SetVisibility(WeaponMesh != nullptr && !bWeaponStowed);
 	// Without the socket on Mesh (a clone without the third-party assets) the weapon sits at the mesh's origin.
 	Weapon->AttachToComponent(Mesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale,
 		AppliedDefinition ? AppliedDefinition->WeaponSocket : NAME_None);
