@@ -65,6 +65,7 @@ bool ADoEBoardView::TryBindGameState()
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = this;
 	MarketBoard = GetWorld()->SpawnActor<ADoEMarketBoard>(MarketBoardClass ? MarketBoardClass.Get() : ADoEMarketBoard::StaticClass(), Spawn);
+	MarketBoard->SetActorLocation(GetBoardCenter());
 	MarketBoard->ShowMarketOf(GameState);
 	RebuildTerritories();
 	return true;
@@ -86,19 +87,21 @@ void ADoEBoardView::RebuildTerritories()
 			Players.Add(Player);
 		}
 	}
+	Players.StableSort([this](const ADoEPlayerState& A, const ADoEPlayerState& B) { return GetSeatOrPlaceOf(&A) < GetSeatOrPlaceOf(&B); });
 
 	TArray<TObjectPtr<ADoETerritoryBoard>> Kept;
-	for (int32 Index = 0; Index < Players.Num(); ++Index)
+	for (ADoEPlayerState* Player : Players)
 	{
-		ADoETerritoryBoard* Board = GetTerritoryBoardOf(Players[Index]);
+		ADoETerritoryBoard* Board = GetTerritoryBoardOf(Player);
 		if (!Board)
 		{
 			FActorSpawnParameters Spawn;
 			Spawn.Owner = this;
 			Board = GetWorld()->SpawnActor<ADoETerritoryBoard>(TerritoryBoardClass ? TerritoryBoardClass.Get() : ADoETerritoryBoard::StaticClass(), Spawn);
-			Board->ShowTerritoryOf(Players[Index]);
+			// Stood in place before it shows the Territory, so its Leader is placed on the turned board from the start.
+			StandInSeat(*Board, Player);
+			Board->ShowTerritoryOf(Player);
 		}
-		Board->SetActorLocation(FVector(0.0, (Index - (Players.Num() - 1) / 2.0) * TerritorySpacing, 0.0));
 		Kept.Add(Board);
 	}
 	for (ADoETerritoryBoard* Board : TerritoryBoards)
@@ -109,6 +112,7 @@ void ADoEBoardView::RebuildTerritories()
 		}
 	}
 	TerritoryBoards = MoveTemp(Kept);
+	LayOutTerritories();
 
 	if (!GetTerritoryBoardOf(FocusedPlayer))
 	{
@@ -120,6 +124,56 @@ void ADoEBoardView::RebuildTerritories()
 			MoveTowardsFocus(-1.f);
 		}
 	}
+}
+
+void ADoEBoardView::LayOutTerritories()
+{
+	// Again every frame, as on a client a Seat can arrive after the board of its Player: until then it stands by play order.
+	for (ADoETerritoryBoard* Board : TerritoryBoards)
+	{
+		if (Board)
+		{
+			StandInSeat(*Board, Board->GetShownPlayer());
+		}
+	}
+}
+
+void ADoEBoardView::StandInSeat(ADoETerritoryBoard& Board, const ADoEPlayerState* Player) const
+{
+	const FVector Direction = GetSeatDirectionOf(Player);
+	Board.SetActorLocationAndRotation(GetBoardCenter() + Direction * TerritoryDistance, FRotator(0.f, (-Direction).Rotation().Yaw, 0.f));
+}
+
+FVector ADoEBoardView::GetSeatDirection(int32 Seat, int32 NumSeats)
+{
+	// Clockwise as seen from above, the camera of Seat 0 looking north (+X) with east (+Y) on its right.
+	static const FVector Sides[] = { FVector(-1.0, 0.0, 0.0), FVector(0.0, -1.0, 0.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0) };
+	if (Seat < 0)
+	{
+		return FVector::ZeroVector;
+	}
+	// Two Players sit across from each other.
+	return Sides[(NumSeats == 2 ? Seat * 2 : Seat) % UE_ARRAY_COUNT(Sides)];
+}
+
+FVector ADoEBoardView::GetSeatDirectionOf(const ADoEPlayerState* Player) const
+{
+	return GameState ? GetSeatDirection(GetSeatOrPlaceOf(Player), GameState->GetPlayOrder().Num()) : FVector::ZeroVector;
+}
+
+int32 ADoEBoardView::GetSeatOrPlaceOf(const ADoEPlayerState* Player) const
+{
+	if (!Player || !GameState || !GameState->GetPlayOrder().Contains(Player))
+	{
+		return INDEX_NONE;
+	}
+	return Player->GetSeat() != INDEX_NONE ? Player->GetSeat() : GameState->GetPlayOrder().IndexOfByKey(Player);
+}
+
+FRotator ADoEBoardView::GetViewTurn() const
+{
+	const FVector Direction = GetSeatDirectionOf(GetViewerPlayer());
+	return Direction.IsZero() ? FRotator::ZeroRotator : FRotator(0.f, (-Direction).Rotation().Yaw, 0.f);
 }
 
 ADoEPlayerState* ADoEBoardView::GetViewerPlayer() const
@@ -192,13 +246,11 @@ void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
 	const FVector Goal = GetFocusPoint();
 	CurrentFocusPoint = DeltaSeconds < 0.f ? Goal : FMath::VInterpTo(CurrentFocusPoint, Goal, DeltaSeconds, CameraMoveSpeed);
 
-	const FVector CameraLocation = CurrentFocusPoint + CameraOffset;
-	const FVector LookAt = CurrentFocusPoint + CameraLookAtOffset;
+	// The same turn whichever Territory is focused: peeking at another only slides the camera across the table.
+	const FRotator ViewTurn = GetViewTurn();
+	const FVector CameraLocation = CurrentFocusPoint + ViewTurn.RotateVector(CameraOffset);
+	const FVector LookAt = CurrentFocusPoint + ViewTurn.RotateVector(CameraLookAtOffset);
 	Camera->SetWorldLocationAndRotation(CameraLocation, (LookAt - CameraLocation).Rotation());
-	if (MarketBoard)
-	{
-		MarketBoard->SetActorLocation(CurrentFocusPoint + MarketOffset);
-	}
 }
 
 void ADoEBoardView::Tick(float DeltaSeconds)
@@ -208,6 +260,7 @@ void ADoEBoardView::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	LayOutTerritories();
 	// On a client the viewer's own PlayerState can arrive after the boards: move to it unless the viewer chose already.
 	if (!bViewerChoseFocus && FocusedPlayer != GetViewerPlayer())
 	{
