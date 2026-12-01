@@ -2,6 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ADoERollGatheringDie::ADoERollGatheringDie()
 {
@@ -115,5 +116,17 @@ int32 ADoERollGatheringDie::GetTopValue() const
 
 void ADoERollGatheringDie::SetDissolve(float Amount)
 {
-	// #108: drive the dice material's dissolve parameter (MF_ComputeCombatHitDissolveFX) from Amount.
+	Dissolve = FMath::Clamp(Amount, 0.f, 1.f);
+	if (DissolveParameter.IsNone())
+	{
+		return;
+	}
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		// A slot with no material draws the engine default, which has no dissolve.
+		if (UMaterialInstanceDynamic* Instance = Mesh->GetMaterial(Slot) ? Mesh->CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
+		{
+			Instance->SetScalarParameterValue(DissolveParameter, Dissolve);
+		}
+	}
 }

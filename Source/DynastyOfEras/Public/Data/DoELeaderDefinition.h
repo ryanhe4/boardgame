@@ -7,6 +7,7 @@
 
 class UAnimInstance;
 class UAnimMontage;
+class UNiagaraSystem;
 class USkeletalMesh;
 class UStaticMesh;
 
@@ -61,4 +62,16 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
 	TSoftObjectPtr<UAnimMontage> DiceRollMontage;
+
+	/**
+	 * The scalar parameter of the Mesh's and the weapon's materials that dissolves them: 0 solid, 1 gone, such as
+	 * DissolveAmount of MF_ComputeCombatHitDissolveFX. The Roll Gathering (#104) fades the Leader out and in with it.
+	 * None leaves the materials as they are: the Leader then vanishes and appears at once.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
+	FName DissolveParameter;
+
+	/** The effect played where the Leader teleports from and where it lands, in the Roll Gathering. None plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
+	TSoftObjectPtr<UNiagaraSystem> TeleportEffect;
 };

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Game/DoEGameState.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoELeaderView.h"
 #include "DoETestGameEventRecorder.generated.h"
 
 /** Test-only listener for ADoEGameState events: records what the GameState showed at the moment an event fired. */
@@ -56,4 +57,23 @@ private:
 
 	UFUNCTION()
 	void HandleEnded() { ++Ended; }
+};
+
+/** Test-only listener for Leader views' teleport effects: where each one played, from every Leader it listens to. */
+UCLASS(NotBlueprintable, HideDropdown)
+class UDoETestTeleportEffectRecorder : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	void Listen(ADoELeaderView* Leader)
+	{
+		Leader->OnTeleportEffectPlayed.AddDynamic(this, &UDoETestTeleportEffectRecorder::HandlePlayed);
+	}
+
+	TArray<FVector> Played;
+
+private:
+	UFUNCTION()
+	void HandlePlayed(FVector WorldLocation) { Played.Add(WorldLocation); }
 };
