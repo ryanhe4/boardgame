@@ -80,7 +80,10 @@ namespace DoE::Rules
 		/** Every placed tile, by hex, the Capital included. */
 		const TMap<FHex, FPlacedTile>& GetTiles() const { return Tiles; }
 
-		/** Puts a tile on an empty Territory hex. Returns false, changing nothing, if the hex is off the Territory or occupied. Does not check Build rules. */
+		/**
+		 * Puts a tile on an empty Territory hex, upgraded if the hex has an Upgrade mark. Returns false, changing nothing,
+		 * if the hex is off the Territory or occupied. Does not check Build rules.
+		 */
 		bool PlaceTile(const FHex& Hex, const FPlacedTile& Tile);
 
 		/** The City Ring of the Settlement on a hex: its neighbors that lie on the Territory. Empty if the hex holds no Settlement. */
@@ -95,11 +98,22 @@ namespace DoE::Rules
 		/** Moves the Leader onto a hex holding a tile. Returns false, changing nothing, for an empty or off-Territory hex. */
 		bool MoveLeader(const FHex& Hex);
 
+		/**
+		 * Gives a Territory hex an Upgrade mark (from a Wonder): a tile placed there later is upgraded, and the mark stays
+		 * after that. Does not upgrade a tile already on the hex. Returns false, changing nothing, for an off-Territory or
+		 * marked hex.
+		 */
+		bool MarkUpgrade(const FHex& Hex);
+		bool HasUpgradeMark(const FHex& Hex) const { return UpgradeMarks.Contains(Hex); }
+		/** Every hex with an Upgrade mark, empty or not. */
+		const TSet<FHex>& GetUpgradeMarks() const { return UpgradeMarks; }
+
 	private:
 		FTerritory() = default;
 
 		TMap<FHex, ETerrain> Terrain;
 		TMap<FHex, FPlacedTile> Tiles;
+		TSet<FHex> UpgradeMarks;
 		FHex LeaderHex = Center();
 	};
 }

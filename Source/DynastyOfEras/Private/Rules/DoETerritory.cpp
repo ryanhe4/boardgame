@@ -41,7 +41,18 @@ namespace DoE::Rules
 		{
 			return false;
 		}
-		Tiles.Add(Hex, Tile);
+		FPlacedTile& Placed = Tiles.Add(Hex, Tile);
+		Placed.bUpgraded |= UpgradeMarks.Contains(Hex);
+		return true;
+	}
+
+	bool FTerritory::MarkUpgrade(const FHex& Hex)
+	{
+		if (!Contains(Hex) || UpgradeMarks.Contains(Hex))
+		{
+			return false;
+		}
+		UpgradeMarks.Add(Hex);
 		return true;
 	}
 

@@ -45,6 +45,11 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 
 	TileLooks = DoE::Presentation::MakePlaceholderTileLooks();
 	LeaderViewClass = ADoELeaderView::StaticClass();
+
+	// A thin gold hex inset on the Terrain hex, so its rim shows around a tile Built on it.
+	UpgradeMarkLook = DefaultTerrainLook;
+	UpgradeMarkLook.Scale = FVector(1.6, 1.6, 0.02);
+	UpgradeMarkLook.Tint = FLinearColor(1.f, 0.78f, 0.1f);
 }
 
 void ADoETerritoryBoard::ShowTerritoryOf(ADoEPlayerState* Player)
@@ -120,9 +125,15 @@ FText ADoETerritoryBoard::GetTileValueTextAt(int32 Q, int32 R) const
 	return Visual && Visual->ValueText ? Visual->ValueText->Text : FText::GetEmpty();
 }
 
+int32 ADoETerritoryBoard::GetNumUpgradeMarksShown() const
+{
+	return ShownUpgradeMarks.Num();
+}
+
 void ADoETerritoryBoard::Refresh()
 {
 	RefreshHexes();
+	RefreshUpgradeMarks();
 	RefreshTiles();
 	RefreshLeader();
 }
@@ -141,6 +152,35 @@ void ADoETerritoryBoard::RefreshLeader()
 	if (LeaderView)
 	{
 		LeaderView->ShowLeaderOf(ShownPlayer, this);
+	}
+}
+
+void ADoETerritoryBoard::RefreshUpgradeMarks()
+{
+	ShownUpgradeMarks.Reset();
+	if (UpgradeMarkComponent)
+	{
+		UpgradeMarkComponent->ClearInstances();
+	}
+	if (!ShownPlayer || ShownPlayer->GetTerritoryState().UpgradeMarks.IsEmpty())
+	{
+		return;
+	}
+	if (!UpgradeMarkComponent)
+	{
+		UpgradeMarkComponent = NewObject<UInstancedStaticMeshComponent>(this);
+		UpgradeMarkComponent->SetupAttachment(RootComponent);
+		UpgradeMarkComponent->SetStaticMesh(UpgradeMarkLook.Mesh);
+		DoE::Presentation::ApplyMaterial(*UpgradeMarkComponent, UpgradeMarkLook);
+		UpgradeMarkComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		UpgradeMarkComponent->RegisterComponent();
+	}
+	// Basic-shape meshes are 100 units tall around their pivot: lift the highlight so it lies on top of the hex.
+	const FVector Lift(0.0, 0.0, HexHeight + DoE::Presentation::HalfHeight(UpgradeMarkLook));
+	for (const FIntPoint& Mark : ShownPlayer->GetTerritoryState().UpgradeMarks)
+	{
+		UpgradeMarkComponent->AddInstance(FTransform(FQuat::Identity, DoE::Presentation::HexToLocal(Mark.X, Mark.Y, HexSize) + Lift, UpgradeMarkLook.Scale));
+		ShownUpgradeMarks.Add(Mark);
 	}
 }
 

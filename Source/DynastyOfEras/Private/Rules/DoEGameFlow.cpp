@@ -15,9 +15,10 @@ namespace DoE::Rules
 		}
 	}
 
-	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed)
+	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces,
+		const TArray<FName>& GreatPeople)
 	{
-		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras)
+		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras || PlayOrderTrackPlaces < 1)
 		{
 			return {};
 		}
@@ -39,14 +40,31 @@ namespace DoE::Rules
 			}
 		}
 
-		FGameFlow Flow(Eras, Seed);
+		FRandomStream Random(Seed);
+		TArray<int32> StartStack;
 		for (int32 Player = 0; Player < NumPlayers; ++Player)
 		{
-			Flow.PlayOrder.Add(Player);
+			StartStack.Add(Player);
 		}
-		Shuffle(Flow.PlayOrder, Flow.Random);
+		Shuffle(StartStack, Random);
+
+		FGameFlow Flow(Eras, Random, FPlayOrderTrack::Start(PlayOrderTrackPlaces, StartStack).GetValue());
+		Flow.RoundOrder = Flow.Track.GetOrder();
 		Flow.DealMarket();
+		for (const FName GreatPerson : GreatPeople)
+		{
+			Flow.GreatPersonPool.AddUnique(GreatPerson);
+		}
 		return Flow;
+	}
+
+	bool FGameFlow::AdvanceOnPlayOrderTrack(int32 Player, bool bKeepOnTop)
+	{
+		if (bGameOver || Player < 0 || Player >= NumPlayers())
+		{
+			return false;
+		}
+		return bKeepOnTop ? Track.AdvanceAndKeepOnTop(Player) : Track.Advance(Player);
 	}
 
 	int32 FGameFlow::GetActivePlayer() const
@@ -60,18 +78,7 @@ namespace DoE::Rules
 
 	int32 FGameFlow::PlayerAtTurn(int32 Turn) const
 	{
-		// The start Player moves one place along the play order each Era.
-		return PlayOrder[(EraIndex + Turn) % NumPlayers()];
-	}
-
-	TArray<int32> FGameFlow::GetRoundOrder() const
-	{
-		TArray<int32> Order;
-		for (int32 Turn = 0; Turn < NumPlayers(); ++Turn)
-		{
-			Order.Add(PlayerAtTurn(Turn));
-		}
-		return Order;
+		return RoundOrder[Turn % NumPlayers()];
 	}
 
 	bool FGameFlow::JoinBonusLap(int32 Player)
@@ -111,7 +118,7 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0)
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty())
 		{
 			return {};
 		}
@@ -163,6 +170,40 @@ namespace DoE::Rules
 		return true;
 	}
 
+	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom)
+	{
+		TArray<FName> Earned;
+		if (bGameOver || Player != GetActivePlayer())
+		{
+			return Earned;
+		}
+		for (int32 Draw = 0; Draw < Count && !GreatPersonPool.IsEmpty(); ++Draw)
+		{
+			// RemoveAt keeps the pool's order, so the stream alone decides who is drawn.
+			const int32 Index = InRandom.RandRange(0, GreatPersonPool.Num() - 1);
+			Earned.Add(GreatPersonPool[Index]);
+			GreatPersonPool.RemoveAt(Index);
+		}
+		GreatPersonChoices.Append(Earned);
+		return Earned;
+	}
+
+	TConstArrayView<FName> FGameFlow::GetGreatPersonChoices(int32 Player) const
+	{
+		return !bGameOver && Player == GetActivePlayer() ? TConstArrayView<FName>(GreatPersonChoices) : TConstArrayView<FName>();
+	}
+
+	TOptional<FName> FGameFlow::ResolveGreatPersonChoice(int32 Player)
+	{
+		if (GetGreatPersonChoices(Player).IsEmpty())
+		{
+			return {};
+		}
+		const FName GreatPerson = GreatPersonChoices[0];
+		GreatPersonChoices.RemoveAt(0);
+		return GreatPerson;
+	}
+
 	ETurnEnd FGameFlow::EndRound()
 	{
 		TurnIndex = 0;
@@ -170,11 +211,13 @@ namespace DoE::Rules
 		bRoundRolled = false;
 		if (++RoundIndex < RoundsPerEra)
 		{
+			RoundOrder = Track.GetOrder();
 			return ETurnEnd::NextRound;
 		}
 		RoundIndex = 0;
 		if (++EraIndex < NumEras)
 		{
+			RoundOrder = Track.GetOrder();
 			DealMarket();
 			return ETurnEnd::NextEra;
 		}

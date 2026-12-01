@@ -12,6 +12,7 @@
 class ADoEPlayerState;
 class UDoEEraDefinition;
 class UDoELeaderDefinition;
+class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
 class UDoETerritoryMapDefinition;
 class UDoETileDefinition;
@@ -31,7 +32,8 @@ public:
 	ADoEGameMode();
 
 	/**
-	 * Starts a game with the Players present (2 to 4, not spectating): random play order, the Ancient Era's Market,
+	 * Starts a game with the Players present (2 to 4, not spectating): stacked in random order on the first place of the
+	 * Play Order Track (its length from GameRules), the Ancient Era's Market,
 	 * a Territory for every Player and the first Round's roll. Returns false, changing nothing, if a game was
 	 * already started, the Player count is wrong or the content below is missing or invalid.
 	 */
@@ -39,7 +41,8 @@ public:
 	bool StartDynastyGame();
 
 	/**
-	 * Takes the default action for the active Player when their action time runs out. With a Free Action left, that
+	 * Takes the default action for the active Player when their action time runs out. With a Great Person to choose
+	 * for, it is spent for Gold, and the turn goes on to the next choice or action, or ends if nothing is left. With a Free Action left, that
 	 * Free Action is discarded (no Grow) and the turn goes on to the next one, or ends if none is left and the Lap's
 	 * Action Die is spent. Otherwise a pending Golden Age is taken as Gold, then they Grow with their lowest unused
 	 * Action Die (FGameFlow::GetTimeoutDie), which ends the turn. The turn timer calls it; does nothing outside a game
@@ -77,6 +80,13 @@ public:
 	/** The Leader look every Player's Leader is drawn with. Optional: without it Leaders stand with no mesh. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
+	/** The game's Great People, outside every Era's Market: one copy of each is earned at City Completions. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TArray<TObjectPtr<UDoETileDefinition>> GreatPeople;
+
+	/** The rule numbers that are not scoring, such as what a spent Great Person gives and the Play Order Track's length; the class defaults when unset. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoEGameRulesDefinition> GameRules;
 
 	/** Seconds the active Player has for each action, on the server's clock, before the default action is taken for them. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
@@ -90,12 +100,19 @@ public:
 	virtual TConstArrayView<FName> GetMarketSector(int32 Sector) const override;
 	virtual bool TakeMarketTile(int32 Sector, FName TileId) override;
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
+	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
+	virtual FRandomStream& GetGameRandom() override { return GameRandom; }
 	virtual DoE::Rules::EEra GetEra() const override;
 	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
 	virtual int32 RecordCityCompletion(int32 PlayerId) override;
 	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override;
+	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override;
+	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
+	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override;
+	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
 
 private:
 	ADoEGameState* GetDoEGameState() const;
@@ -112,6 +129,8 @@ private:
 
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);
+	/** Ends the active Player's turn if it can end (TryEndTurn); otherwise publishes the progress, restarting the turn timer. */
+	void EndTurnOrPublishProgress(ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
 
@@ -140,5 +159,12 @@ private:
 	TMap<FName, TObjectPtr<UDoETileDefinition>> TileDefinitions;
 
 	DoE::Rules::FScoringRules ScoringRules;
+	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	DoE::Rules::FEraPioneers EraPioneers;
+
+	/**
+	 * Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow (Great
+	 * People, Wonder Upgrade marks). One shared stream, so a new draw shifts every later one for the same seed.
+	 */
+	FRandomStream GameRandom;
 };

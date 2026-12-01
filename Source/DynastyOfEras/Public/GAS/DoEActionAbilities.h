@@ -106,8 +106,30 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Decides what to do with the Great Person the active Player has to choose for (ADR-0006), per GreatPersonChoice:
+ * spend it for the fixed Gold or Population of the game's rules data, keep it in the Player's Pantheon for its Passive,
+ * or use its one-time effect now (UseNow), which takes it out of the game. Spends no Action Die, and is the only action
+ * allowed while the choice waits. Refused with NoGreatPersonChoice when no choice is left, GreatPersonChoiceNotAllowed for
+ * a choice that Great Person does not offer (keeping one without a Passive, or using one without a one-time effect), and
+ * PantheonFull to keep one in a full Pantheon.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEChooseGreatPersonAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEChooseGreatPersonAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the four actions, a Golden Age claim and declining a Free Action. */
+	/** Every action Ability a Player is granted: the four actions, a Golden Age claim, declining a Free Action and a Great Person choice. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
 }

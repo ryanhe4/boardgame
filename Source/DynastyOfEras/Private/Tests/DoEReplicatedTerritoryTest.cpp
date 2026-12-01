@@ -30,6 +30,9 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(0, 3), FPlacedTile(TEXT("Village"), ETileCategory::Settlement, 6));
 	Territory.UpgradeTile(FHex(1, 0));
 	Territory.MoveLeader(FHex(1, 0));
+	// One mark on an empty hex, one under a tile placed before it was marked (so the tile is not upgraded).
+	Territory.MarkUpgrade(FHex(2, -1));
+	Territory.MarkUpgrade(FHex(0, 3));
 
 	const FDoETerritoryState State = FDoETerritoryState::FromRules(Territory);
 	TestEqual(TEXT("The state lists every hex"), State.Terrain.Num(), 37);
@@ -59,6 +62,8 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The Village is not upgraded"), Village && !Village->bUpgraded);
 	TestTrue(TEXT("The Leader stands on the Farm"), Rebuilt->GetLeaderHex() == FHex(1, 0));
 	TestEqual(TEXT("No other tile appears"), Rebuilt->GetTiles().Num(), 3);
+	TestTrue(TEXT("The Upgrade marks are kept, on empty and occupied hexes alike"),
+		Rebuilt->GetUpgradeMarks().Num() == 2 && Rebuilt->HasUpgradeMark(FHex(2, -1)) && Rebuilt->HasUpgradeMark(FHex(0, 3)));
 
 	TestFalse(TEXT("An empty state is no Territory"), FDoETerritoryState().ToRules().IsSet());
 	return true;

@@ -28,6 +28,21 @@ public:
 		return Found ? Found->Get() : nullptr;
 	}
 
+	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override
+	{
+		TArray<DoE::Rules::FTileSpec> Specs;
+		for (const TPair<FName, TObjectPtr<UDoETileDefinition>>& Tile : Tiles)
+		{
+			if (const TOptional<DoE::Rules::FTileSpec> Spec = Tile.Value->ToTileSpec())
+			{
+				Specs.Add(Spec.GetValue());
+			}
+		}
+		return Specs;
+	}
+
+	virtual FRandomStream& GetGameRandom() override { return Random; }
+
 	virtual DoE::Rules::EEra GetEra() const override { return Era; }
 
 	virtual const DoE::Rules::FScoringRules& GetScoringRules() const override { return ScoringRules; }
@@ -47,6 +62,32 @@ public:
 		return true;
 	}
 
+	/** The action tests have no Play Order Track. */
+	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override {}
+
+	/** Earned Great People are named GreatPerson_1, GreatPerson_2, ... in order; one choice list for whoever acts. */
+	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override
+	{
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			GreatPersonChoices.Add(FName(TEXT("GreatPerson"), ++GreatPeopleEarned));
+		}
+	}
+	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override
+	{
+		return GreatPersonChoices.IsEmpty() ? NAME_None : GreatPersonChoices[0];
+	}
+	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override
+	{
+		if (GreatPersonChoices.IsEmpty())
+		{
+			return false;
+		}
+		GreatPersonChoices.RemoveAt(0);
+		return true;
+	}
+	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
+
 	/** Creates a tile definition allowed on Plains, owned by this host. */
 	UDoETileDefinition& AddTile(FName TileId, EDoETileCategory Category = EDoETileCategory::Development)
 	{
@@ -63,6 +104,10 @@ public:
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 	int32 FreeActions = 0;
+	TArray<FName> GreatPersonChoices;
+	int32 GreatPeopleEarned = 0;
+	DoE::Rules::FGreatPersonRules GreatPersonRules;
+	FRandomStream Random{ 1 };
 
 private:
 	UPROPERTY()

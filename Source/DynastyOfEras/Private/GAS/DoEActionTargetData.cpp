@@ -56,7 +56,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasTrade = HasTrade();
 	uint8 bHasChoice = GoldenAgeChoice != EDoEGoldenAgeChoice::None;
 	uint8 bFree = bFreeAction;
-	for (uint8* Bit : { &bHasAdjustment, &bBonus, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree })
+	uint8 bHasGreatPersonChoice = GreatPersonChoice != EDoEGreatPersonChoice::None;
+	for (uint8* Bit : { &bHasAdjustment, &bBonus, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
+		&bHasGreatPersonChoice })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -110,6 +112,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		Ar << FreeActionValue;
 	}
+	if (bHasGreatPersonChoice)
+	{
+		Ar << GreatPersonChoice;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -154,6 +160,10 @@ FString FDoEActionTargetData::ToString() const
 	if (GoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{
 		Result += GoldenAgeChoice == EDoEGoldenAgeChoice::Gold ? TEXT(" GoldenAge=Gold") : TEXT(" GoldenAge=BonusAction");
+	}
+	if (GreatPersonChoice != EDoEGreatPersonChoice::None)
+	{
+		Result += TEXT(" GreatPerson=") + StaticEnum<EDoEGreatPersonChoice>()->GetNameStringByValue(static_cast<int64>(GreatPersonChoice));
 	}
 	return Result;
 }

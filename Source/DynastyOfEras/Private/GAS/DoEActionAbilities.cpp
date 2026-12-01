@@ -7,6 +7,7 @@
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayCues.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
 
 using namespace DoE::Rules;
@@ -16,6 +17,18 @@ namespace
 	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
 	{
 		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
+	}
+
+	TOptional<EGreatPersonChoice> ToGreatPersonChoice(EDoEGreatPersonChoice Choice)
+	{
+		switch (Choice)
+		{
+		case EDoEGreatPersonChoice::Gold: return EGreatPersonChoice::Gold;
+		case EDoEGreatPersonChoice::Population: return EGreatPersonChoice::Population;
+		case EDoEGreatPersonChoice::Pantheon: return EGreatPersonChoice::Pantheon;
+		case EDoEGreatPersonChoice::UseNow: return EGreatPersonChoice::UseNow;
+		default: return {};
+		}
 	}
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
@@ -73,7 +86,7 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 	const FAcquireRequest Request = ToAcquireRequest(Data);
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
-	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Category));
+	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Player.GetRuleModifiers(), Category));
 }
 
 void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
@@ -81,7 +94,7 @@ void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTa
 	const FAcquireRequest Request = ToAcquireRequest(Data);
 	// CheckAction found the tile in the Sector, so taking it succeeds.
 	Player.GetActionHost()->TakeMarketTile(Request.Sector, Request.TileId);
-	ApplyAcquire(Request, Player.GetMutableHoldingArea());
+	ApplyAcquire(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
 }
 
 UDoEBuildAbility::UDoEBuildAbility()
@@ -102,7 +115,8 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	{
 		return EDoEActionRejection::MissingActionData;
 	}
-	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue);
+	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue,
+		Player.GetRuleModifiers());
 	if (Placement != EActionRejection::None)
 	{
 		return ToActionRejection(Placement);
@@ -120,10 +134,16 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const FHex Hex = Data.GetTargetHex().GetValue();
 	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
+	// A tile Built on an Upgrade mark is placed upgraded (FTerritory::PlaceTile).
 	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
 
-	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	IDoEActionHost& Host = *Player.GetActionHost();
+	if (Tile.Spec->UpgradeMarks > 0)
+	{
+		PlaceUpgradeMarks(Territory, Hex, Tile.Spec->UpgradeMarks, Host.GetTileSpecs(), Host.GetGameRandom());
+	}
+
+	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	const FScoringRules& Rules = Host.GetScoringRules();
 	FPlayerStock Gained;
 	Gained.Resources = Tile.Spec->BuildEffect;
@@ -136,6 +156,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);
 
@@ -144,6 +165,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->FreeActions > 0)
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
+	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
+	{
+		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
+		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/false);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -247,8 +273,66 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	Player.GetActionHost()->SpendFreeAction(Player);
 }
 
+UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_ChooseGreatPerson;
+	bSpendsActionDie = false;
+	bAllowedDuringGreatPersonChoice = true;
+}
+
+EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a choice that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	const FName GreatPersonId = Host->GetGreatPersonToChoose(Player);
+	TOptional<FTileSpec> GreatPerson;
+	if (!GreatPersonId.IsNone())
+	{
+		// The GameMode checked every Great Person's definition when the game started, so this finds one.
+		GreatPerson = Host->FindTileSpec(GreatPersonId);
+		if (!GreatPerson.IsSet())
+		{
+			return EDoEActionRejection::UnknownTile;
+		}
+	}
+	return ToActionRejection(CheckGreatPersonChoice(GreatPerson.GetPtrOrNull(), ToGreatPersonChoice(Data.GreatPersonChoice),
+		Player.GetPantheon()));
+}
+
+void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	IDoEActionHost& Host = *Player.GetActionHost();
+	const FName GreatPersonId = Host.GetGreatPersonToChoose(Player);
+	const EGreatPersonChoice Choice = ToGreatPersonChoice(Data.GreatPersonChoice).GetValue();
+	// CheckAction found a choice left, its valid definition, a choice made and, to keep it, room in the Pantheon, so all of these succeed.
+	const UDoETileDefinition& Definition = *Host.FindTileDefinition(GreatPersonId);
+	Host.ResolveGreatPersonChoice(Player);
+	if (Choice == EGreatPersonChoice::Pantheon)
+	{
+		// Its Passive applies from here on, to the rest of this turn's Free Actions too (GetRuleModifiers).
+		Player.KeepInPantheon(GreatPersonId, Definition.GreatPersonPassive);
+	}
+	else if (Choice == EGreatPersonChoice::UseNow && Definition.GreatPersonOneShot == EDoEGreatPersonOneShot::AdvanceAndKeepOnTop)
+	{
+		// Using it takes it out of the game: it was already out of the pool.
+		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
+		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
+	}
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
+}
+
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass() };
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
+		UDoEChooseGreatPersonAbility::StaticClass() };
 }

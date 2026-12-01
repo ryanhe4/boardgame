@@ -27,8 +27,13 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
+
+#if WITH_EDITOR
+	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006). */
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 
 	/** The Tile.Category.* tag matching Category. */
 	UFUNCTION(BlueprintPure, Category = "Tile")
@@ -63,6 +68,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;
 
+	/**
+	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top
+	 * of that place (ADR-0007). The new place counts from the next Round's play order on.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	bool bAdvancesOnPlayOrderTrack = false;
+
+	/**
+	 * For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, drawn at random (ADR-0006).
+	 * 1 or 2; anything else makes a Wonder's definition invalid. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (ClampMin = 1, ClampMax = 2, EditCondition = "Category == EDoETileCategory::Wonder", EditConditionHides))
+	int32 UpgradeMarks = 1;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Culture = 0;
 
@@ -75,6 +95,22 @@ public:
 	/** What the tile applies to its Player while placed, if anything, such as a Wonder's end-game Victory Points (ADR-0005). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEPassive Passive;
+
+	/**
+	 * For a Great Person: its Passive, an exception to a rule it applies while kept in a Pantheon (ADR-0006). Only a
+	 * Great Person with one can be kept there. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
+	FDoEGreatPersonPassive GreatPersonPassive;
+
+	/**
+	 * For a Great Person: its one-time effect, which the Player can use at once on earning it instead of keeping it
+	 * (ADR-0006). A Great Person has exactly one of a Passive and a one-time effect. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
+	EDoEGreatPersonOneShot GreatPersonOneShot = EDoEGreatPersonOneShot::None;
 
 	/** Trait tags (Tile.Trait.*) that rules and effects can query. Category has its own tag; see GetCategoryTag. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))
