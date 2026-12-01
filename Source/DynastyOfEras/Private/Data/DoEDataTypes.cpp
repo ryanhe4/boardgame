@@ -173,6 +173,11 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	}
 }
 
+TOptional<DoE::Rules::FGreatPersonPassive> FDoEGreatPersonPassive::ToRules() const
+{
+	return bHasPassive ? TOptional<DoE::Rules::FGreatPersonPassive>(DoE::Rules::FGreatPersonPassive()) : TOptional<DoE::Rules::FGreatPersonPassive>();
+}
+
 namespace DoE::Data
 {
 	DoE::Rules::ETerrain ToRules(EDoETerrain Terrain)

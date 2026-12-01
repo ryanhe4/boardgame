@@ -45,7 +45,8 @@
 	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction) \
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
-	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed)
+	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
+	/** The Pantheon already holds as many Great People as it can (PantheonSize). */ X(PantheonFull)
 
 namespace DoE::Rules
 {

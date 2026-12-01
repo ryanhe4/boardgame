@@ -234,4 +234,118 @@ bool FDoEGreatPersonSameSeedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** A game whose only Great Person, Scholar, has a Passive. */
+	void SetUpPantheonGame(const FDoEGameTestWorld& Test)
+	{
+		Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+		Test.AddGreatPerson(TEXT("Scholar"), true);
+		Test.GameMode->GameRules->GreatPersonGold = SpentForGold;
+		Test.GameMode->GameRules->GreatPersonPopulation = SpentForPopulation;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonKeepInPantheonTest, "DynastyOfEras.Game.GameMode.GreatPerson.KeepInPantheon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonKeepInPantheonTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpPantheonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* First = Test.Active();
+	TestEqual(TEXT("A Pantheon starts empty"), First->GetPantheon().Num(), 0);
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(First);
+
+	if (!TestTrue(TEXT("The Player keeps the Great Person in their Pantheon"),
+		ChooseGreatPerson(First, EDoEGreatPersonChoice::Pantheon).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The Pantheon holds it"), First->GetPantheon(), TArray<FName>{ TEXT("Scholar") });
+	TestEqual(TEXT("Keeping it gives no Gold or Population"), ChoiceStockOf(First), Before);
+	TestFalse(TEXT("With the choice made, the turn passes"), Test.Active() == First);
+
+	ADoEPlayerState* Second = Test.Active();
+	if (!TestTrue(TEXT("The second Player completes a city"), CompleteCornerCity(Test).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("A kept Great Person does not go back to be earned again"), GreatPersonChoicesShown(Test).Num(), 0);
+	TestEqual(TEXT("The second Player's Pantheon stays empty"), Second->GetPantheon().Num(), 0);
+	TestEqual(TEXT("The first Player's Pantheon still holds it"), First->GetPantheon(), TArray<FName>{ TEXT("Scholar") });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonPantheonFullTest, "DynastyOfEras.Game.GameMode.GreatPerson.FullPantheonRefusesKeeping",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonPantheonFullTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpPantheonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	TestTrue(TEXT("A first Great Person is kept"), Player->KeepInPantheon(TEXT("Polymath")));
+	TestTrue(TEXT("A second Great Person is kept"), Player->KeepInPantheon(TEXT("MasterBuilder")));
+	const TArray<FName> FullPantheon = { TEXT("Polymath"), TEXT("MasterBuilder") };
+	TestFalse(TEXT("A Pantheon holds at most two"), Player->KeepInPantheon(TEXT("Sage")));
+	TestEqual(TEXT("The refused one is not kept"), Player->GetPantheon(), FullPantheon);
+
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+	TestEqual(TEXT("Keeping a Great Person in a full Pantheon is refused"),
+		ChooseGreatPerson(Player, EDoEGreatPersonChoice::Pantheon).Rejection, EDoEActionRejection::PantheonFull);
+	TestEqual(TEXT("The Pantheon is unchanged"), Player->GetPantheon(), FullPantheon);
+	TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
+	TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test), TArray<FName>{ TEXT("Scholar") });
+	TestTrue(TEXT("The turn stays"), Test.Active() == Player);
+
+	TestTrue(TEXT("Spending it for Gold is still allowed"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Gold).IsActivated());
+	TestEqual(TEXT("Gold gives the fixed Gold amount"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold + SpentForGold);
+	TestFalse(TEXT("And the turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonWithoutPassiveTest, "DynastyOfEras.Game.GameMode.GreatPerson.OnlyPassiveCanBeKept",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonWithoutPassiveTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpGreatPersonGame(Test, { TEXT("Scholar") });
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+	TestEqual(TEXT("A Great Person without a Passive cannot be kept in a Pantheon"),
+		ChooseGreatPerson(Player, EDoEGreatPersonChoice::Pantheon).Rejection, EDoEActionRejection::GreatPersonChoiceNotAllowed);
+	TestEqual(TEXT("The Pantheon stays empty"), Player->GetPantheon().Num(), 0);
+	TestEqual(TEXT("It gives nothing"), ChoiceStockOf(Player), Before);
+	TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonTimeoutDoesNotKeepTest, "DynastyOfEras.Game.GameMode.GreatPerson.TimeoutTakesGoldOverPantheon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGreatPersonTimeoutDoesNotKeepTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	SetUpPantheonGame(Test);
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* Player = Test.Active();
+	CompleteCornerCity(Test);
+	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
+
+	Test.GameMode->HandleTurnTimeout();
+	TestEqual(TEXT("A choice that runs out of time takes Gold"), ChoiceStockOf(Player).Resources.Gold, Before.Resources.Gold + SpentForGold);
+	TestEqual(TEXT("Even with room in the Pantheon, it is not kept"), Player->GetPantheon().Num(), 0);
+	TestFalse(TEXT("And the turn passes"), Test.Active() == Player);
+	return true;
+}
+
 #endif

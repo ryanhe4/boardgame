@@ -31,6 +31,8 @@ enum class EDoEGreatPersonChoice : uint8
 	Gold,
 	/** Spend it for a fixed amount of Population. */
 	Population,
+	/** Keep it in the Pantheon for its Passive. */
+	Pantheon,
 };
 
 /**

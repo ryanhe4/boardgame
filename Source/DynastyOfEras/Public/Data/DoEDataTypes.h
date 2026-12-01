@@ -161,6 +161,23 @@ struct DYNASTYOFERAS_API FDoEPassive
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };
 
+/**
+ * A Great Person's Passive (ADR-0006): an exception to a rule it applies while kept in its Player's Pantheon. Only a
+ * Great Person with one can be kept there. #85 replaces bHasPassive with the exception's kind and its arguments.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEGreatPersonPassive
+{
+	GENERATED_BODY()
+
+	/** Whether the Great Person has a Passive, and so can be kept in a Pantheon. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	bool bHasPassive = false;
+
+	/** The Passive's rules, unset when it has none. */
+	TOptional<DoE::Rules::FGreatPersonPassive> ToRules() const;
+};
+
 namespace DoE::Data
 {
 	DYNASTYOFERAS_API DoE::Rules::ETerrain ToRules(EDoETerrain Terrain);

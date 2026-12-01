@@ -127,11 +127,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonCheckChoiceTest, "DynastyOfEras.
 
 bool FDoEGreatPersonCheckChoiceTest::RunTest(const FString& Parameters)
 {
+	FTileSpec Scholar;
+	Scholar.TileId = TEXT("Scholar");
+	Scholar.Category = ETileCategory::GreatPerson;
+	const TArray<FName> EmptyPantheon;
 	TestEqual(TEXT("Without a Great Person to choose for, any choice is refused"),
-		CheckGreatPersonChoice(NAME_None, EGreatPersonChoice::Gold), EActionRejection::NoGreatPersonChoice);
-	TestEqual(TEXT("Gold can be chosen"), CheckGreatPersonChoice(TEXT("Scholar"), EGreatPersonChoice::Gold), EActionRejection::None);
-	TestEqual(TEXT("Population can be chosen"), CheckGreatPersonChoice(TEXT("Scholar"), EGreatPersonChoice::Population), EActionRejection::None);
-	TestEqual(TEXT("Choosing nothing is refused"), CheckGreatPersonChoice(TEXT("Scholar"), {}), EActionRejection::GreatPersonChoiceNotAllowed);
+		CheckGreatPersonChoice(nullptr, EGreatPersonChoice::Gold, EmptyPantheon), EActionRejection::NoGreatPersonChoice);
+	TestEqual(TEXT("Gold can be chosen"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Gold, EmptyPantheon), EActionRejection::None);
+	TestEqual(TEXT("Population can be chosen"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Population, EmptyPantheon),
+		EActionRejection::None);
+	TestEqual(TEXT("Choosing nothing is refused"), CheckGreatPersonChoice(&Scholar, {}, EmptyPantheon), EActionRejection::GreatPersonChoiceNotAllowed);
+	TestEqual(TEXT("A Great Person without a Passive cannot be kept"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Pantheon, EmptyPantheon),
+		EActionRejection::GreatPersonChoiceNotAllowed);
+
+	Scholar.GreatPersonPassive.Emplace();
+	const TArray<FName> OneKept = { TEXT("Sage") };
+	const TArray<FName> TwoKept = { TEXT("Sage"), TEXT("Polymath") };
+	TestEqual(TEXT("A Great Person with a Passive can be kept in an empty Pantheon"),
+		CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Pantheon, EmptyPantheon), EActionRejection::None);
+	TestEqual(TEXT("And beside one other"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Pantheon, OneKept), EActionRejection::None);
+	TestEqual(TEXT("Not in a Pantheon holding two"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Pantheon, TwoKept),
+		EActionRejection::PantheonFull);
+	TestEqual(TEXT("A full Pantheon still lets it be spent for Gold"), CheckGreatPersonChoice(&Scholar, EGreatPersonChoice::Gold, TwoKept),
+		EActionRejection::None);
 
 	const FGreatPersonRules Rules{ 4, 3 };
 	FPlayerStock Gold;
@@ -140,6 +158,7 @@ bool FDoEGreatPersonCheckChoiceTest::RunTest(const FString& Parameters)
 	Population.Population = 3;
 	TestEqual(TEXT("Gold gives the fixed Gold amount"), GreatPersonGain(EGreatPersonChoice::Gold, Rules), Gold);
 	TestEqual(TEXT("Population gives the fixed Population amount"), GreatPersonGain(EGreatPersonChoice::Population, Rules), Population);
+	TestEqual(TEXT("Keeping it gives nothing"), GreatPersonGain(EGreatPersonChoice::Pantheon, Rules), FPlayerStock());
 	return true;
 }
 

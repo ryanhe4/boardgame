@@ -195,6 +195,28 @@ bool FDoETileDefinitionUpgradeMarksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionGreatPersonPassiveTest, "DynastyOfEras.Data.TileDefinition.GreatPersonPassive",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionGreatPersonPassiveTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* GreatPerson = MakePlainsTile();
+	GreatPerson->Category = EDoETileCategory::GreatPerson;
+	const TOptional<FTileSpec> Without = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("A Great Person has no Passive unless set"), Without.IsSet() && !Without->GreatPersonPassive.IsSet());
+
+	GreatPerson->GreatPersonPassive.bHasPassive = true;
+	const TOptional<FTileSpec> With = GreatPerson->ToTileSpec();
+	TestTrue(TEXT("A Great Person's Passive is carried"), With.IsSet() && With->GreatPersonPassive.IsSet());
+
+	UDoETileDefinition* Farm = MakePlainsTile();
+	Farm->GreatPersonPassive.bHasPassive = true;
+	const TOptional<FTileSpec> FarmSpec = Farm->ToTileSpec();
+	TestTrue(TEXT("Only a Great Person has a Great Person Passive: other tiles ignore the setting"),
+		FarmSpec.IsSet() && !FarmSpec->GreatPersonPassive.IsSet());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

@@ -91,6 +91,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	FDoEPassive Passive;
 
+	/**
+	 * For a Great Person: its Passive, an exception to a rule it applies while kept in a Pantheon (ADR-0006). Only a
+	 * Great Person with one can be kept there. Ignored for other tiles.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile",
+		meta = (EditCondition = "Category == EDoETileCategory::GreatPerson", EditConditionHides))
+	FDoEGreatPersonPassive GreatPersonPassive;
+
 	/** Trait tags (Tile.Trait.*) that rules and effects can query. Category has its own tag; see GetCategoryTag. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|GAS", meta = (Categories = "Tile.Trait"))
 	FGameplayTagContainer TraitTags;
