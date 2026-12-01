@@ -117,6 +117,7 @@ bool ADoEGameMode::StartDynastyGame()
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GoodsStream));
 		PlayOrder.Add(Players[Index]);
 	}
+	DoEGameState->SetLeaderDefinition(LeaderDefinition);
 	DoEGameState->SetPlayOrder(PlayOrder);
 	StartRound(true);
 	return true;

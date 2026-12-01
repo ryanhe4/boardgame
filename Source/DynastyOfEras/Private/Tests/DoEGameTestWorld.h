@@ -4,6 +4,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Data/DoEEraDefinition.h"
+#include "Data/DoELeaderDefinition.h"
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
@@ -204,6 +205,8 @@ namespace DoE::Test
 			}
 			GameMode->TerritoryMap = Map;
 			GameMode->Scoring = NewObject<UDoEScoringDefinition>(GameMode);
+			// No mesh, as in a clone without the third-party Leader assets.
+			GameMode->LeaderDefinition = NewObject<UDoELeaderDefinition>(GameMode);
 		}
 	};
 }

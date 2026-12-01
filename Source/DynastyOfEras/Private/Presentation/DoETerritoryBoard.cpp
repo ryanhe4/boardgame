@@ -4,7 +4,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/DoETileDefinition.h"
+#include "Engine/World.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoELeaderView.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -42,6 +44,7 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 	}
 
 	TileLooks = DoE::Presentation::MakePlaceholderTileLooks();
+	LeaderViewClass = ADoELeaderView::StaticClass();
 }
 
 void ADoETerritoryBoard::ShowTerritoryOf(ADoEPlayerState* Player)
@@ -70,6 +73,10 @@ void ADoETerritoryBoard::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ShownPlayer->OnTerritoryChanged.RemoveDynamic(this, &ADoETerritoryBoard::HandleTerritoryChanged);
 	}
+	if (LeaderView)
+	{
+		LeaderView->Destroy();
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -84,6 +91,12 @@ void ADoETerritoryBoard::HandleTerritoryChanged(ADoEPlayerState* Player)
 FVector ADoETerritoryBoard::GetHexWorldLocation(int32 Q, int32 R) const
 {
 	return GetActorTransform().TransformPosition(DoE::Presentation::HexToLocal(Q, R, HexSize) + FVector(0.0, 0.0, HexHeight));
+}
+
+FVector ADoETerritoryBoard::GetStandingWorldLocation(int32 Q, int32 R) const
+{
+	const FDoETileVisual* Visual = TileVisuals.Find(FIntPoint(Q, R));
+	return GetHexWorldLocation(Q, R) + GetActorUpVector() * (Visual ? Visual->TopHeight : 0.0);
 }
 
 int32 ADoETerritoryBoard::GetNumHexesShown() const
@@ -111,6 +124,24 @@ void ADoETerritoryBoard::Refresh()
 {
 	RefreshHexes();
 	RefreshTiles();
+	RefreshLeader();
+}
+
+void ADoETerritoryBoard::RefreshLeader()
+{
+	if (!LeaderView && ShownPlayer)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = this;
+		LeaderView = GetWorld()->SpawnActor<ADoELeaderView>(LeaderViewClass ? LeaderViewClass.Get() : ADoELeaderView::StaticClass(),
+			GetActorTransform(), Spawn);
+		// Attached, so the Leader moves with the board when the board view lays the Territories out again.
+		LeaderView->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	if (LeaderView)
+	{
+		LeaderView->ShowLeaderOf(ShownPlayer, this);
+	}
 }
 
 void ADoETerritoryBoard::RefreshHexes()
@@ -193,6 +224,7 @@ void ADoETerritoryBoard::RefreshTiles()
 		Visual.TileId = Tile.TileId;
 		Visual.TileValue = Tile.TileValue;
 		Visual.FullScale = Look.Scale;
+		Visual.TopHeight = 2.0 * HalfHeight;
 		Visual.Mesh = DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale));
 		if (!Tile.bCapital && Tile.TileValue > 0)
 		{

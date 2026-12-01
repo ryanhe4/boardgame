@@ -42,7 +42,7 @@ Make a Blueprint child of a C++ base class (ADR-0002):
 1. `BlueprintTools.create(folder_path, asset_name, asset_type={refPath: "/Script/<Module>.<CppClass>"})`. `asset_type` is the parent class.
 2. `BlueprintTools.get_parent(blueprint)` to confirm the parent.
 3. Components: `ActorTools.add_component(owner=<blueprint>, component_type={refPath: "/Script/Engine.StaticMeshComponent"}, name)`. It returns the component template (`...BP_X_C:Name_GEN_VARIABLE`). Set its properties with `ObjectTools` on that path.
-4. Class defaults: call `ObjectTools.set_properties` on the **Blueprint asset** path. ObjectTools redirects to the CDO.
+4. Class defaults: call `ObjectTools.set_properties` on the **Blueprint asset** path. ObjectTools redirects to the CDO. After the C++ parent gains a property, compile the Blueprint (step 5) before PIE: until then a value set on the new property reads back from the CDO but PIE spawns the actor without it (#96).
 5. `BlueprintTools.compile_blueprint(blueprint)`. It returns `null` on success. On failure the tool call errors with `Compile Errors: [...]`. Pass `warnings_as_errors: true` to fail on warnings too.
 6. Read back from the CDO: `BlueprintTools.get_default_object(blueprint)` returns `.../BP_X.Default__BP_X_C`. Pass that to `ObjectTools.get_properties` and to `ActorTools.get_components`.
 

@@ -11,6 +11,7 @@
 
 class ADoEPlayerState;
 class UDoEEraDefinition;
+class UDoELeaderDefinition;
 class UDoEScoringDefinition;
 class UDoETerritoryMapDefinition;
 class UDoETileDefinition;
@@ -72,6 +73,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
 	TObjectPtr<UDoEScoringDefinition> Scoring;
+
+	/** The Leader look every Player's Leader is drawn with. Optional: without it Leaders stand with no mesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game|Content")
+	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
 
 	/** Seconds the active Player has for each action, on the server's clock, before the default action is taken for them. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))

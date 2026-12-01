@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
+#include "Data/DoELeaderDefinition.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoETerritoryBoard.h"
 
@@ -205,6 +207,76 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 
 	View->FocusTerritory(nullptr);
 	TestTrue(TEXT("Focusing no Player keeps the current Territory"), View->GetFocusedPlayer() == Other);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderStandsOnLeaderHexTest, "DynastyOfEras.Presentation.BoardView.LeaderStandsOnTheLeaderHex",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLeaderStandsOnLeaderHexTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->StartDynastyGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		const ADoELeaderView* Leader = Board->GetLeaderView();
+		if (!TestNotNull(TEXT("Each Territory has a Leader"), Leader))
+		{
+			return false;
+		}
+		TestTrue(TEXT("The Leader is the Territory's own Player's"), Leader->GetShownPlayer() == Board->GetShownPlayer());
+		TestTrue(TEXT("The Leader shows the game's Leader look"), Leader->GetLeaderDefinition() == Test.GameMode->LeaderDefinition);
+		TestTrue(TEXT("The Leader starts on the Capital"), Leader->GetLeaderHex() == FIntPoint(0, 0));
+		TestTrue(TEXT("The Leader stands over the Capital"),
+			HorizontalDistance(Leader->GetActorLocation(), Board->GetHexWorldLocation(0, 0)) < 1.0);
+		TestTrue(TEXT("The Leader stands on top of the Capital tile"), Leader->GetActorLocation().Z > Board->GetHexWorldLocation(0, 0).Z);
+	}
+
+	// Build a Farm east of the Capital: the Leader moves onto it.
+	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
+	Builder->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+	Builder->GetMutableTerritory()->MoveLeader(FHex(1, 0));
+	Builder->PublishTerritoryAndHoldingArea();
+	TickView(*View, 1.f);
+
+	const ADoETerritoryBoard* BuilderBoard = View->GetTerritoryBoardOf(Builder);
+	const ADoELeaderView* Leader = BuilderBoard->GetLeaderView();
+	TestTrue(TEXT("The Leader stands on the new Leader hex"), Leader->GetLeaderHex() == FIntPoint(1, 0));
+	TestTrue(TEXT("The Leader stands over the Farm"),
+		HorizontalDistance(Leader->GetActorLocation(), BuilderBoard->GetHexWorldLocation(1, 0)) < 1.0);
+	const ADoELeaderView* OtherLeader = View->GetTerritoryBoardOf(FDoEGameTestWorld::PlayerOf(Test.Controllers[2]))->GetLeaderView();
+	TestTrue(TEXT("Another Player's Leader stays on their Capital"), OtherLeader->GetLeaderHex() == FIntPoint(0, 0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELeaderViewWithoutLookTest, "DynastyOfEras.Presentation.BoardView.LeaderWithoutLook",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoELeaderViewWithoutLookTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->LeaderDefinition = nullptr;
+	Test.GameMode->StartDynastyGame();
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Test.Active());
+
+	const ADoELeaderView* Leader = Board->GetLeaderView();
+	if (TestNotNull(TEXT("A Leader is shown even with no Leader look set"), Leader))
+	{
+		TestTrue(TEXT("It still stands on the Capital"), Leader->GetLeaderHex() == FIntPoint(0, 0));
+
+		// As on a client that gets the play order before the Leader look.
+		UDoELeaderDefinition* Look = NewObject<UDoELeaderDefinition>(Test.GameMode);
+		Test.GameState->SetLeaderDefinition(Look);
+		TestTrue(TEXT("A Leader look that arrives later is put on the Leader already shown"), Leader->GetLeaderDefinition() == Look);
+	}
+	Board->ShowTerritoryOf(nullptr);
+	TestTrue(TEXT("A cleared board shows no Player's Leader"), Board->GetLeaderView() == nullptr || Board->GetLeaderView()->IsHidden());
 	return true;
 }
 

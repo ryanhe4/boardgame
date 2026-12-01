@@ -1,5 +1,6 @@
 #include "Game/DoEGameState.h"
 
+#include "Data/DoELeaderDefinition.h"
 #include "Game/DoEPlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Rules/DoEGameFlow.h"
@@ -16,6 +17,7 @@ void ADoEGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ADoEGameState, PlayOrder);
 	DOREPLIFETIME(ADoEGameState, Winners);
 	DOREPLIFETIME(ADoEGameState, Market);
+	DOREPLIFETIME(ADoEGameState, LeaderDefinition);
 }
 
 TArray<FName> ADoEGameState::GetMarketSector(int32 Sector) const
@@ -38,6 +40,19 @@ void ADoEGameState::SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder)
 	ForceNetUpdate();
 	// The listen server's own player gets no OnRep, so the server fires the event itself.
 	OnPlayOrderChanged.Broadcast();
+}
+
+void ADoEGameState::SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition)
+{
+	LeaderDefinition = InLeaderDefinition;
+	ForceNetUpdate();
+	// The listen server's own player gets no OnRep, so the server fires the event itself.
+	OnLeaderDefinitionChanged.Broadcast();
+}
+
+void ADoEGameState::OnRep_LeaderDefinition()
+{
+	OnLeaderDefinitionChanged.Broadcast();
 }
 
 void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket)

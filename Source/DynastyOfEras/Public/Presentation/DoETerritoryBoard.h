@@ -6,6 +6,7 @@
 #include "Presentation/DoEBoardLooks.h"
 #include "DoETerritoryBoard.generated.h"
 
+class ADoELeaderView;
 class ADoEPlayerState;
 class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
@@ -32,6 +33,10 @@ struct FDoETileVisual
 
 	UPROPERTY()
 	FVector FullScale = FVector::OneVector;
+
+	/** Height of the tile's top above the top of its hex, at full size. */
+	UPROPERTY()
+	double TopHeight = 0.0;
 
 	UPROPERTY()
 	float AppearElapsed = 0.f;
@@ -63,6 +68,14 @@ public:
 	/** Where the center of hex (Q, R) is in the world, on top of the hex. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetHexWorldLocation(int32 Q, int32 R) const;
+
+	/** Where a piece stands on hex (Q, R) in the world: on top of its tile at full size, or on the hex if it has none. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetStandingWorldLocation(int32 Q, int32 R) const;
+
+	/** The shown Player's Leader; null until a Player is shown. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	ADoELeaderView* GetLeaderView() const { return LeaderView; }
 
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetNumHexesShown() const;
@@ -107,6 +120,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
 	float TileValueTextSize = 60.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Classes")
+	TSubclassOf<ADoELeaderView> LeaderViewClass;
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -119,6 +135,8 @@ private:
 	void RefreshHexes();
 	void RefreshTiles();
 	void ClearTiles();
+	/** Spawns the Leader view on first use and shows the shown Player's Leader on it. */
+	void RefreshLeader();
 
 	/** Terrain's entry in TerrainLooks if it has a Mesh, otherwise DefaultTerrainLook. */
 	const FDoEMeshLook& GetTerrainLook(EDoETerrain Terrain) const;
@@ -127,6 +145,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerState> ShownPlayer;
+
+	UPROPERTY()
+	TObjectPtr<ADoELeaderView> LeaderView;
 
 	UPROPERTY()
 	TMap<EDoETerrain, TObjectPtr<UInstancedStaticMeshComponent>> HexComponents;

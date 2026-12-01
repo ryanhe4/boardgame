@@ -6,6 +6,7 @@
 #include "DoEGameState.generated.h"
 
 class ADoEPlayerState;
+class UDoELeaderDefinition;
 
 /** Where the game as a whole stands. */
 UENUM(BlueprintType)
@@ -98,12 +99,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Market")
 	TArray<FName> GetMarketSector(int32 Sector) const;
 
+	/** The Leader look every Player's Leader is drawn with; null before the game starts or if the GameMode sets none. */
+	UFUNCTION(BlueprintPure, Category = "Game")
+	UDoELeaderDefinition* GetLeaderDefinition() const { return LeaderDefinition; }
+
 	/** Seconds left in the current turn, never below 0; 0 when no turn is running. */
 	UFUNCTION(BlueprintPure, Category = "Game")
 	float GetTurnSecondsRemaining() const;
 
 	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
 	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
+	void SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition);
 	/** With NewMarket, the Market changes in the same step, before any event fires (as when a new Era starts). */
 	void SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket = nullptr);
 	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
@@ -124,6 +130,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnPlayOrderChanged;
 
+	/** The Leader look was set, or arrived on a client (which may be after the play order). */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnLeaderDefinitionChanged;
+
 	/** The game ended; GetWinners holds the winners. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnGameOver;
@@ -138,6 +148,9 @@ private:
 	UFUNCTION()
 	void OnRep_PlayOrder();
 
+	UFUNCTION()
+	void OnRep_LeaderDefinition();
+
 	/** Fires the events for the change from OldProgress to the current Progress. */
 	void NotifyProgressChanged(const FDoEGameProgress& OldProgress);
 
@@ -149,6 +162,9 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<TObjectPtr<ADoEPlayerState>> Winners;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LeaderDefinition)
+	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
 
 	/** Sectors 1 to 6 at indices 0 to 5. */
 	UPROPERTY(ReplicatedUsing = OnRep_Market)

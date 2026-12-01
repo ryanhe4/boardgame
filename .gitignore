@@ -23,3 +23,6 @@ Plugins/*/Intermediate/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Third-party character assets, not ours to publish: see docs/content/third-party-assets.md
+Content/Assets/
