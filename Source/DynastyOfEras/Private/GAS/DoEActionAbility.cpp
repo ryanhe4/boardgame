@@ -124,6 +124,7 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		}
 	}
 	ApplyAction(*Player, *Data, DieValue);
+	Player->CompleteCurrentAction(bAffectsTurn);
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 

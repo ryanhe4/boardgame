@@ -145,9 +145,9 @@ private:
 
 	/**
 	 * After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn.
-	 * A Purchase is not an action: it neither ends the turn nor restarts its timer.
+	 * Leaves the turn and its timer alone after an Ability that does not affect the turn (a Purchase is not an action).
 	 */
-	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
+	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag, bool bAffectsTurn);
 	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
 	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
 
@@ -170,6 +170,8 @@ private:
 	/** Publishes the Market alone, after an Acquire. */
 	void PublishMarket();
 	TArray<FDoEMarketSector> MakeMarket() const;
+	/** The game's Black Market as the GameState publishes it. */
+	TArray<FName> MakeBlackMarket() const;
 
 	FTimerHandle TurnTimer;
 	FTimerHandle RollGatheringTimer;

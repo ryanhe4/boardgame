@@ -182,6 +182,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	}
 
 	CurrentActionRejection.Reset();
+	bCurrentActionAffectsTurn = true;
 	const int32 NumActivated = AbilitySystemComponent->HandleGameplayEvent(EventTag, &Payload);
 	if (CurrentActionRejection.IsSet())
 	{
@@ -191,7 +192,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	else if (NumActivated > 0)
 	{
 		PublishTerritoryAndHoldingArea();
-		OnActionActivated.Broadcast(*this, EventTag);
+		OnActionActivated.Broadcast(*this, EventTag, bCurrentActionAffectsTurn);
 	}
 	else
 	{
