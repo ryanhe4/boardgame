@@ -6,6 +6,7 @@
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
 
 ADoEPlayerController::ADoEPlayerController()
@@ -17,6 +18,7 @@ ADoEPlayerController::ADoEPlayerController()
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
+	HudClass = UDoEHudWidget::StaticClass();
 }
 
 void ADoEPlayerController::ReceivedPlayer()
@@ -57,6 +59,11 @@ void ADoEPlayerController::ReceivedPlayer()
 		GreatPersonChoiceWidget->SetActionComposer(GetActionComposer());
 		GreatPersonChoiceWidget->AddToViewport();
 	}
+	if (HudClass)
+	{
+		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
+		HudWidget->AddToViewport();
+	}
 }
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -72,6 +79,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GreatPersonChoiceWidget)
 	{
 		GreatPersonChoiceWidget->RemoveFromParent();
+	}
+	if (HudWidget)
+	{
+		HudWidget->RemoveFromParent();
 	}
 	if (BoardView)
 	{

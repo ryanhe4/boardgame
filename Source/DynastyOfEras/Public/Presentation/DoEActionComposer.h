@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
+#include "Rules/DoEActions.h"
 #include "UObject/Object.h"
 #include "DoEActionComposer.generated.h"
 
@@ -57,6 +58,30 @@ enum class EDoEComposerBlock : uint8
 	AwaitingResult,
 	/** Confirm needs one of the task's choices (such as a Great Person's) made first. */
 	NoChoiceMade,
+	/** Trade needs some Food, Materials or Luxuries held. */
+	NoGoodsToTrade,
+};
+
+/** A good a Trade can pay with. */
+UENUM(BlueprintType)
+enum class EDoETradeGood : uint8
+{
+	Food,
+	Materials,
+	Luxuries,
+};
+
+/** What the chosen Trade gains, before it is confirmed. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoETradePreview
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Gold = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 VictoryPoints = 0;
 };
 
 /**
@@ -146,6 +171,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Great Person")
 	bool ChooseGreatPerson(EDoEGreatPersonChoice Choice);
 
+	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
+	bool IncreaseTradeGood(EDoETradeGood Good);
+
+	/** Trade: one fewer of Good. Refused while GetTradeDecreaseOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
+	bool DecreaseTradeGood(EDoETradeGood Good);
+
+	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while Trade is not the chosen action. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
+	bool ChooseTradeFor(EDoETradeFor For);
+
 	/** Drops the last choice made: the Great Person choice, else the action, then the die. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
@@ -206,6 +243,32 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetConfirmOption() const;
 
+	/** Trade: how many of Good the chosen Trade pays. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	int32 GetTradeAmount(EDoETradeGood Good) const;
+
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	EDoETradeFor GetTradeFor() const { return TradeFor; }
+
+	/**
+	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the die value
+	 * (TradeExceedsActionDie) or the Player holds no more (CannotAfford).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	FDoEComposerOption GetTradeIncreaseOption(EDoETradeGood Good) const;
+
+	/** Trade: whether one fewer of Good can be chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	FDoEComposerOption GetTradeDecreaseOption(EDoETradeGood Good) const;
+
+	/** Trade: what the chosen goods gain, as the server will judge it (TradeGain). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	FDoETradePreview GetTradePreview() const;
+
+	/** The Korean label of a Trade good. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	static FText GetTradeGoodLabel(EDoETradeGood Good);
+
 	/** Why the server refused the last request sent; None once the selection changes or is cleared. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	EDoEActionRejection GetLastRejection() const { return LastRejection; }
@@ -263,6 +326,18 @@ private:
 	/** The arguments of the chosen request. */
 	FDoEActionTargetData MakeRequest() const;
 
+	/** The value the chosen Action Die pays with; 0 while none is chosen. */
+	int32 GetChosenDieValue() const;
+
+	/** The chosen Trade as the rules core takes it, with Delta more of Good. */
+	DoE::Rules::FTradeRequest MakeTradeRequest(EDoETradeGood Good = EDoETradeGood::Food, int32 Delta = 0) const;
+
+	/** Whether the chosen Trade, with Delta more of Good, is allowed and affordable; why not otherwise. */
+	FDoEComposerOption JudgeTrade(EDoETradeGood Good = EDoETradeGood::Food, int32 Delta = 0) const;
+
+	/** Drops the Trade amounts and what they convert into. */
+	void ClearTrade();
+
 	/** Drops every choice and any reason shown, and the wait for a result. */
 	void ClearSelection();
 
@@ -307,4 +382,8 @@ private:
 	/** The Great People waiting as last seen, to tell when one was chosen for. */
 	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
+
+	/** Trade amounts by EDoETradeGood: Food, Materials, Luxuries. */
+	int32 TradeAmounts[3] = {};
+	EDoETradeFor TradeFor = EDoETradeFor::Gold;
 };
