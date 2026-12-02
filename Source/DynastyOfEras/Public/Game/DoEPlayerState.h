@@ -121,8 +121,12 @@ struct FDoEPlayerSeat
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
 
-/** Fired on the server after an action Ability carried out an action: the acting Player and the action's event tag. */
-DECLARE_MULTICAST_DELEGATE_TwoParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/);
+/**
+ * Fired on the server after an action Ability carried out an action: the acting Player, the action's event tag, and
+ * whether the action can end the turn or restart its timer (UDoEActionAbility::AffectsTurn).
+ */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/,
+	bool /*bAffectsTurn*/);
 
 /**
  * PlayerState C++ base (ADR-0004). Owns the Player's AbilitySystemComponent;
@@ -308,6 +312,8 @@ public:
 
 	/** Called by an action Ability that refuses the action it was triggered for, so the entry point can report why. */
 	void RejectCurrentAction(EDoEActionRejection Rejection) { CurrentActionRejection = Rejection; }
+	/** Called by an action Ability that carried out the action it was triggered for, with its AffectsTurn. */
+	void CompleteCurrentAction(bool bAffectsTurn) { bCurrentActionAffectsTurn = bAffectsTurn; }
 
 	/** Action Abilities granted to this Player when it begins play on the server. By default every C++ action Ability. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Action")
@@ -362,4 +368,7 @@ private:
 
 	/** The refusal an action Ability reported while HandleActionOnServer dispatched the current action. */
 	TOptional<EDoEActionRejection> CurrentActionRejection;
+
+	/** The AffectsTurn the action Ability reported while HandleActionOnServer dispatched the current action. */
+	bool bCurrentActionAffectsTurn = true;
 };

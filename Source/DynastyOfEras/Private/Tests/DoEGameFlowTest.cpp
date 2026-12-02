@@ -433,7 +433,10 @@ bool FDoEUsedActionDiceTest::RunTest(const FString& Parameters)
 
 namespace
 {
-	/** Everything random in a whole game: the play order, then every Round's Action Die roll and the Market at that point. */
+	/**
+	 * Everything random in a whole game: the play order, then every Round's Action Die roll and the Market at that point,
+	 * and every Era's Black Market as dealt.
+	 */
 	TArray<FString> RecordGame(int32 NumPlayers, int32 Seed)
 	{
 		// Two tile types per Era, so the Market's shuffle shows in which Sector each lands.
@@ -451,8 +454,17 @@ namespace
 		{
 			Record.Add(FString::Printf(TEXT("order %d"), Player));
 		}
+		TOptional<EEra> RecordedEra;
 		while (!Flow.IsGameOver())
 		{
+			if (!RecordedEra.IsSet() || RecordedEra.GetValue() != Flow.GetEra())
+			{
+				RecordedEra = Flow.GetEra();
+				for (const FName& Tile : Flow.GetBlackMarket())
+				{
+					Record.Add(TEXT("Black Market ") + Tile.ToString());
+				}
+			}
 			// Rolling more than once per Round is refused, so extra calls cannot shift the stream.
 			for (const FActionDiceRoll& PlayerRoll : Flow.RollActionDice())
 			{

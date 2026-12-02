@@ -181,7 +181,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Market")
 	FDoEOnGameStateChanged OnMarketChanged;
 
-	/** The Black Market changed: dealt for a new Era, or discarded when the game ends. */
+	/** The Black Market changed: dealt for a new Era, a tile taken by a Purchase, or discarded when the game ends. */
 	UPROPERTY(BlueprintAssignable, Category = "Market")
 	FDoEOnGameStateChanged OnBlackMarketChanged;
 

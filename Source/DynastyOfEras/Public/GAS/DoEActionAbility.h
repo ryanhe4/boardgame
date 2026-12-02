@@ -30,6 +30,12 @@ class DYNASTYOFERAS_API UDoEActionAbility : public UGameplayAbility
 public:
 	UDoEActionAbility();
 
+	/**
+	 * Whether carrying this out can end the turn or restart its timer. False for a Purchase, which is not an action: the
+	 * GameMode leaves the turn and its timer as they were.
+	 */
+	bool AffectsTurn() const { return bAffectsTurn; }
+
 	virtual void PostInitProperties() override;
 	virtual void PostLoad() override;
 #if WITH_EDITOR
@@ -78,6 +84,9 @@ protected:
 	 * the turn does not go on until it is made (#84), so every other request is refused with GreatPersonChoicePending.
 	 */
 	bool bAllowedDuringGreatPersonChoice = false;
+
+	/** See AffectsTurn. */
+	bool bAffectsTurn = true;
 
 private:
 	/** Judges the whole request: die, adjustment, CheckAction and affordability. Sets the die value and total cost. */

@@ -228,11 +228,11 @@ void ADoEGameMode::StartTurn()
 	PublishProgress();
 }
 
-void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
+void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag, bool bAffectsTurn)
 {
-	if (EventTag == DoE::Tags::Event_Action_Purchase)
+	if (!bAffectsTurn)
 	{
-		// A Purchase keeps the turn and its timer: the Black Market and the Player's state it changed are already published.
+		// Such as a Purchase: it keeps the turn and its timer, and already published the state it changed.
 		return;
 	}
 	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
@@ -414,7 +414,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	if (bWithMarket)
 	{
 		const TArray<FDoEMarketSector> Market = MakeMarket();
-		const TArray<FName> BlackMarket(Flow->GetBlackMarket());
+		const TArray<FName> BlackMarket = MakeBlackMarket();
 		DoEGameState->SetProgress(Progress, &Market, &BlackMarket);
 	}
 	else
@@ -436,6 +436,11 @@ TArray<FDoEMarketSector> ADoEGameMode::MakeMarket() const
 		Market.Add(FDoEMarketSector{ TArray<FName>(Flow->GetMarketSector(Sector)) });
 	}
 	return Market;
+}
+
+TArray<FName> ADoEGameMode::MakeBlackMarket() const
+{
+	return TArray<FName>(Flow->GetBlackMarket());
 }
 
 TConstArrayView<FName> ADoEGameMode::GetMarketSector(int32 Sector) const
@@ -472,7 +477,7 @@ bool ADoEGameMode::TakeBlackMarketTile(const ADoEPlayerState& Player, FName Tile
 		return false;
 	}
 	Players[Index]->SetPurchasedThisRound(true);
-	GetDoEGameState()->SetBlackMarket(TArray<FName>(Flow->GetBlackMarket()));
+	GetDoEGameState()->SetBlackMarket(MakeBlackMarket());
 	return true;
 }
 

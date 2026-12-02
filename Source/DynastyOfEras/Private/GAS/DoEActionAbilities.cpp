@@ -340,6 +340,7 @@ UDoEPurchaseAbility::UDoEPurchaseAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Purchase;
 	bSpendsActionDie = false;
+	bAffectsTurn = false;
 }
 
 EDoEActionRejection UDoEPurchaseAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
