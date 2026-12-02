@@ -10,6 +10,7 @@
 class ADoEBoardView;
 class UDoEActionComposer;
 class UDoEActionDiceWidget;
+class UDoEGreatPersonChoiceWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -52,6 +53,14 @@ public:
 	/** The local player's Action Dice panel; null on any other machine. Roll Gathering (#107) shows and hides it. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
+
+	/** The panel for choosing what to do with an earned Great Person (#130). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEGreatPersonChoiceWidget> GreatPersonChoiceClass;
+
+	/** The local player's Great Person choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
 
 	/**
 	 * The local player's action composer (#126), made on first use; null on any other machine. The action widgets read
@@ -96,6 +105,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

@@ -174,6 +174,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnRoundRolled;
 
+	/** The progress changed in any way (published on the server, arrived on a client), after the more specific events. */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnProgressChanged;
+
 	/** A new Era started (also fires for the Ancient Era when the game starts). */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnEraStarted OnEraStarted;
