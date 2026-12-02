@@ -88,6 +88,25 @@ namespace
 		return Local.X > 0.0 && FMath::Abs(Local.Y / Local.X) < HalfWidth && FMath::Abs(Local.Z / Local.X) < HalfHeight;
 	}
 
+	/**
+	 * About how many pixels tall something Size units tall at Point shows on a 1080-line screen through the board view's
+	 * camera (the field of view is a 16:9 screen's width).
+	 */
+	double PixelsTall(const ADoEBoardView& View, const FVector& Point, double Size)
+	{
+		const UCameraComponent* Camera = View.FindComponentByClass<UCameraComponent>();
+		const double Depth = View.GetCameraRotation().UnrotateVector(Point - View.GetCameraLocation()).X;
+		const double HalfHeight = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5)) * 9.0 / 16.0;
+		return Depth > 0.0 ? Size / Depth / (2.0 * HalfHeight) * 1080.0 : 0.0;
+	}
+
+	/** About how tall a Leader stands. */
+	constexpr double LeaderHeight = 120.0;
+
+	/** The smallest a die and a Leader may show in the Roll Gathering, on a 1080-line screen, to read clearly. */
+	constexpr double MinDiePixels = 50.0;
+	constexpr double MinLeaderPixels = 80.0;
+
 	/** About how far a Leader reaches out from where it stands, seen from above. */
 	constexpr double LeaderRadius = 30.0;
 
@@ -308,7 +327,8 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 
 	const FDoERollGatheringSettings& Settings = View->RollGathering;
 	const float RollStart = SecondsUntilDiceLand(Settings) - Settings.RollSeconds;
-	TickScene(*View, RollStart + FrameSeconds);
+	// Just before the strike sends them rolling: the dice wait where they appeared.
+	TickScene(*View, RollStart - FrameSeconds);
 	TArray<ADoERollGatheringDie*> AllDice;
 	for (int32 Seat = 0; Seat < 4; ++Seat)
 	{
@@ -320,10 +340,20 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 	{
 		Starts.Add(Die->GetActorLocation());
 	}
-	TickScene(*View, Settings.RollSeconds * 0.1f);
+	// How far each die gets from where it waited, within the first tenth of the roll.
+	TArray<double> Farthest;
+	Farthest.SetNumZeroed(AllDice.Num());
+	for (float Rolled = -FrameSeconds; Rolled < Settings.RollSeconds * 0.1f; Rolled += FrameSeconds)
+	{
+		TickScene(*View, FrameSeconds);
+		for (int32 Index = 0; Index < AllDice.Num(); ++Index)
+		{
+			Farthest[Index] = FMath::Max(Farthest[Index], FVector::Dist(AllDice[Index]->GetActorLocation(), Starts[Index]));
+		}
+	}
 	for (int32 Index = 0; Index < AllDice.Num(); ++Index)
 	{
-		TestTrue(TEXT("The dice set off fast"), FVector::Dist(AllDice[Index]->GetActorLocation(), Starts[Index]) > AllDice[Index]->DieSize * 0.5);
+		TestTrue(FString::Printf(TEXT("The dice set off fast (die %d got %.0f away)"), Index, Farthest[Index]), Farthest[Index] > AllDice[Index]->DieSize * 0.5);
 	}
 	double Lowest = TNumericLimits<double>::Max();
 	double Closest = TNumericLimits<double>::Max();
@@ -407,12 +437,51 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringDieTipsOverTest, "DynastyOfEras.Presentation.RollGatheringDie.TipsOverOntoItsValueWithoutRocking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringDieTipsOverTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoERollGatheringDie* Die = Test.World->SpawnActor<ADoERollGatheringDie>();
+	for (int32 Value = 1; Value <= 6; ++Value)
+	{
+		const FString Rolls = FString::Printf(TEXT("Rolling a %d: "), Value);
+		Die->SetValue(Value);
+		Die->SetRollPath(FVector(0.0, 0.0, 0.0), FVector(200.0, 50.0, 0.0));
+		Die->SetRollAlpha(1.f);
+		const FQuat Rest = Die->GetActorQuat();
+		TestEqual(*(Rolls + TEXT("it comes to rest with its value up")), Die->GetTopValue(), Value);
+
+		// Once it comes within a quarter turn of lying still for the last time, it only ever turns on towards its face: no
+		// rocking on an edge, no rocking back up after it lands.
+		TArray<double> Angles;
+		for (int32 Step = 0; Step <= 300; ++Step)
+		{
+			Die->SetRollAlpha(Step / 300.f);
+			Angles.Add(FMath::RadiansToDegrees(Die->GetActorQuat().AngularDistance(Rest)));
+		}
+		int32 Close = Angles.Num() - 1;
+		while (Close > 0 && Angles[Close - 1] < 90.0)
+		{
+			--Close;
+		}
+		bool bTurnedBack = false;
+		for (int32 Step = Close + 1; Step < Angles.Num(); ++Step)
+		{
+			bTurnedBack |= Angles[Step] > Angles[Step - 1] + 0.01;
+		}
+		TestFalse(*(Rolls + TEXT("it never turns back once it is close to lying on its face")), bTurnedBack);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringFramingTest, "DynastyOfEras.Presentation.BoardView.RollGathering.EverySeatSeesEveryLeaderAndDie",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoERollGatheringFramingTest::RunTest(const FString& Parameters)
 {
-	// Each Player's own board view, turned from their Seat: the Market's long row runs across some screens and away on others.
+	// Each Player's own board view, turned from their Seat.
 	FDoEGameTestWorld Test(4);
 	TArray<ADoEBoardView*> Views;
 	for (ADoEPlayerController* Controller : Test.Controllers)
@@ -438,9 +507,13 @@ bool FDoERollGatheringFramingTest::RunTest(const FString& Parameters)
 			const FVector Leader = LeaderOf(*View, Player)->GetActorLocation();
 			TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's Leader, feet and head"), Seat)),
 				CameraShows(*View, Leader) && CameraShows(*View, Leader + FVector(0.0, 0.0, 120.0)));
+			TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's Leader at least %.0f px tall at 1080p (%.0f)"), Seat, MinLeaderPixels,
+				PixelsTall(*View, Leader, LeaderHeight))), PixelsTall(*View, Leader, LeaderHeight) >= MinLeaderPixels);
 			for (const ADoERollGatheringDie* Die : View->GetRollGatheringDiceOf(Player))
 			{
 				TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's dice"), Seat)), CameraShows(*View, Die->GetActorLocation()));
+				TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's dice at least %.0f px across at 1080p (%.0f)"), Seat, MinDiePixels,
+					PixelsTall(*View, Die->GetActorLocation(), Die->DieSize))), PixelsTall(*View, Die->GetActorLocation(), Die->DieSize) >= MinDiePixels);
 			}
 		}
 	}

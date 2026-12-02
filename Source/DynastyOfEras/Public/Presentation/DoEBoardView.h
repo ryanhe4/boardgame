@@ -29,11 +29,11 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	 * Seat's side. Its dice roll on from there towards its Territory.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float MarketGap = 50.f;
+	float MarketGap = 40.f;
 
 	/** How far in front of its Leader each pair of dice comes to rest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceDistance = 200.f;
+	float DiceDistance = 160.f;
 
 	/** How far in front of its Leader each die appears, before it rolls out to DiceDistance. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
@@ -41,18 +41,18 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/** How far apart, side to side, a Leader's two dice are (center to center). Keep it above the dice's size. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceSpacing = 100.f;
+	float DiceSpacing = 130.f;
 
 	/**
 	 * Where the camera stands during the scene, from the middle of the table in the viewer's frame (+X towards the
-	 * center). Far enough to show every Leader and die around the Market.
+	 * center). Far enough to show every Leader and die around the Market, and no further.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraOffset = FVector(-2200.0, 0.0, 1900.0);
+	FVector CameraOffset = FVector(-1450.0, 0.0, 1300.0);
 
 	/** The point the camera looks at during the scene, from the middle of the table in the viewer's frame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraLookAtOffset = FVector(-300.0, 0.0, 0.0);
+	FVector CameraLookAtOffset = FVector(-100.0, 0.0, 0.0);
 
 	/** 1. The Leaders vanish from their hexes (dissolve, #108). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -70,9 +70,9 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float StrikeSeconds = 1.4f;
 
-	/** 5. The dice roll to their values: they tumble, balance on an edge, and tip over onto their faces. */
+	/** 5. The dice roll to their values: they bounce and tumble, slow down, and tip over onto their faces. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float RollSeconds = 2.2f;
+	float RollSeconds = 1.8f;
 
 	/** 6. The dice lie still showing their values. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -226,11 +226,11 @@ public:
 	TSubclassOf<ADoEMarketBoard> MarketBoardClass;
 
 	/**
-	 * Distance from the board center to each Territory's center. The Market's Sectors stand in a row along Y, so the
-	 * west and east Territories need room beyond its ends, and the Roll Gathering's Leaders and dice room in between.
+	 * Distance from the board center to each Territory's center: room between the Market and each Territory for the
+	 * Roll Gathering's Leader and dice on that side.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	float TerritoryDistance = 1900.f;
+	float TerritoryDistance = 1300.f;
 
 	/**
 	 * Where the camera stands relative to the focused Territory's center, in the viewer's frame: +X points from the

@@ -22,12 +22,8 @@ class DYNASTYOFERAS_API ADoERollGatheringDie : public AActor
 public:
 	ADoERollGatheringDie();
 
-	/**
-	 * Sets the roll: from Start to rest at Landing, both on the surface the die lies on. Puts the die at Start. TipSide
-	 * is the way the die tips over onto its face at the end, across its roll: to its right (positive) or left (negative),
-	 * so it shows its edge to a camera behind or ahead of it.
-	 */
-	void SetRollPath(const FVector& Start, const FVector& Landing, double TipSide = 1.0);
+	/** Sets the roll: from Start to rest at Landing, both on the surface the die lies on. Puts the die at Start. */
+	void SetRollPath(const FVector& Start, const FVector& Landing);
 
 	/** The value (1 to 6) the die comes to rest on. Out of range values are clamped. */
 	UFUNCTION(BlueprintCallable, Category = "Die")
@@ -78,7 +74,7 @@ public:
 
 	/** The edge length of the die in world units, about a Hero's height; the mesh is scaled to it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", meta = (ClampMin = 1))
-	float DieSize = 60.f;
+	float DieSize = 80.f;
 
 	/**
 	 * Which way, in the mesh's own space, the face with each pip count points: entry 0 for 1 pip, up to entry 5 for 6
@@ -89,13 +85,13 @@ public:
 	TArray<FVector> FaceDirections;
 
 	/*
-	 * The roll, a fixed path in three parts. It sets off fast, bouncing and tumbling forward, and slows down, veering up
-	 * onto a side edge; it stands balanced there, wobbling; then it tips over sideways onto its value's face. The parts'
-	 * shares of the roll are below; the tumble takes what is left.
+	 * The roll, a fixed path in two parts. It sets off fast, bouncing and tumbling forward, and slows down until it comes
+	 * up onto the edge it last turns over; then it falls over that edge onto its value's face, faster and faster, and
+	 * lies still. TipShare is the fall's share of the roll; the tumble takes the rest.
 	 */
 
-	/** How many full turns the die tumbles before it comes up onto the edge it balances on. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0))
+	/** How many full turns the die makes, from the start of its roll until it lies on its face. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0.25))
 	float RollTurns = 1.25f;
 
 	/** How high the die bounces at the first bounce, just after the strike; each next bounce is lower. */
@@ -114,25 +110,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0, ClampMax = 1))
 	float BouncingShare = 0.5f;
 
-	/** The share of the roll (0 to 1) the die stands balanced on its edge, wobbling. */
+	/**
+	 * How fast the die still turns when it comes up onto its last edge, as a share of its average speed over the tumble
+	 * (0 to 1). Low: it nearly stops on the edge before it falls over. 0 stops it there for an instant.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0, ClampMax = 1))
-	float EdgeBalanceShare = 0.2f;
+	float EdgeSpeedShare = 0.15f;
 
-	/** How far, in degrees, the die rocks each way while it balances on its edge. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0, ClampMax = 40))
-	float WobbleDegrees = 9.f;
-
-	/** How many times the die rocks back and forth on its edge before it tips over. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0))
-	int32 Wobbles = 2;
-
-	/** The share of the roll (0 to 1) the die takes to tip over onto its face and settle, at the end. */
+	/** The share of the roll (0 to 1) the die takes to fall over its last edge onto its face, at the end. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0, ClampMax = 1))
-	float TipShare = 0.15f;
-
-	/** How far, in degrees, the die rocks back up as it lands on its face. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Roll", meta = (ClampMin = 0, ClampMax = 20))
-	float SettleDegrees = 4.f;
+	float TipShare = 0.2f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -152,7 +139,6 @@ private:
 
 	FVector RollStart = FVector::ZeroVector;
 	FVector RollLanding = FVector::ZeroVector;
-	double RollTipSide = 1.0;
 	int32 TargetValue = 1;
 	float RollAlpha = 0.f;
 	float Dissolve = 0.f;

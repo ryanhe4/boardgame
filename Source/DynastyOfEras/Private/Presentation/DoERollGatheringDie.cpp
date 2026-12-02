@@ -45,11 +45,10 @@ void ADoERollGatheringDie::BeginPlay()
 	}
 }
 
-void ADoERollGatheringDie::SetRollPath(const FVector& Start, const FVector& Landing, double TipSide)
+void ADoERollGatheringDie::SetRollPath(const FVector& Start, const FVector& Landing)
 {
 	RollStart = Start;
 	RollLanding = Landing;
-	RollTipSide = TipSide < 0.0 ? -1.0 : 1.0;
 	SetRollAlpha(0.f);
 }
 
@@ -111,29 +110,25 @@ void ADoERollGatheringDie::SetRollAlpha(float Alpha)
 	RollAlpha = FMath::Clamp(Alpha, 0.f, 1.f);
 	const double Half = DieSize * 0.5;
 	const FVector Heading = GetHeading();
-	// Turning about Up x D by a positive angle tips the die's top towards D: about Right, it tumbles forward.
+	// Turning about Up x Heading by a positive angle tips the die's top towards Heading: it tumbles forward.
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Heading);
-	const FVector Fall = Right * RollTipSide;
-	const FVector Sideways = FVector::CrossProduct(FVector::UpVector, Fall);
 	const FQuat Rest = GetRestRotation();
-	// The bottom edge the die balances on before it tips over onto its face: the edge of where it rests away from Fall.
-	const FVector Pivot = RollLanding - Fall * Half;
+	// The last edge the die turns over: the back bottom edge of where it rests.
+	const FVector Pivot = RollLanding - Heading * Half;
 
-	const double Balance = FMath::Clamp(EdgeBalanceShare, 0.f, 1.f);
-	const double Tip = FMath::Clamp(TipShare, 0.f, 1.0 - Balance);
-	const double TumbleEnd = 1.0 - Balance - Tip;
-	const double BalanceEnd = TumbleEnd + Balance;
-	const double EdgeDegrees = -45.0;
+	constexpr double EdgeDegrees = 45.0;
+	const double TotalDegrees = FMath::Max(360.0 * RollTurns, 2.0 * EdgeDegrees);
+	const double Tip = FMath::Clamp(TipShare, 0.f, 1.f);
+	const double TumbleEnd = 1.0 - Tip;
+	const double EdgeSpeed = FMath::Clamp(EdgeSpeedShare, 0.f, 1.f);
 
 	if (RollAlpha < TumbleEnd)
 	{
-		// Fast at first, then slower and slower, tumbling forward; over its last stretch it veers up onto a side edge.
+		// Fast at first, then slower and slower, until it stands on its last edge, still turning a little.
 		const double Tumble = RollAlpha / TumbleEnd;
-		const double Eased = 1.0 - FMath::Square(1.0 - Tumble);
-		constexpr double VeerStart = 0.55;
-		const double Veer = FMath::SmoothStep(VeerStart, 1.0, Tumble);
-		const FQuat Rotation = FQuat(Right, FMath::DegreesToRadians(-360.0 * RollTurns * (1.0 - Eased)))
-			* FQuat(Sideways, FMath::DegreesToRadians(EdgeDegrees * Veer)) * Rest;
+		const double Eased = (1.0 - EdgeSpeed) * (1.0 - FMath::Square(1.0 - Tumble)) + EdgeSpeed * Tumble;
+		const double Behind = EdgeDegrees + (TotalDegrees - EdgeDegrees) * (1.0 - Eased);
+		const FQuat Rotation = FQuat(Right, FMath::DegreesToRadians(-Behind)) * Rest;
 		// Its center rides as high as its lowest corner needs to stay on the table, plus the bounce.
 		const double Lift = Half * (FMath::Abs(Rotation.GetAxisX().Z) + FMath::Abs(Rotation.GetAxisY().Z) + FMath::Abs(Rotation.GetAxisZ().Z));
 		FVector Location = FMath::Lerp(RollStart, Pivot, Eased);
@@ -142,24 +137,14 @@ void ADoERollGatheringDie::SetRollAlpha(float Alpha)
 		return;
 	}
 
-	double Degrees = 0.0;
-	if (RollAlpha < BalanceEnd)
-	{
-		// Rocks on its edge, a little further over first, and ends leaning over, about to fall.
-		const double Rock = Balance > 0.0 ? (RollAlpha - TumbleEnd) / Balance : 1.0;
-		Degrees = EdgeDegrees + WobbleDegrees * FMath::Sin(2.0 * PI * (Wobbles + 0.25) * Rock);
-	}
-	else
-	{
-		// Falls over faster and faster onto its face, then rocks back up a little and settles.
-		const double Falling = Tip > 0.0 ? (RollAlpha - BalanceEnd) / Tip : 1.0;
-		constexpr double Lands = 0.75;
-		Degrees = Falling < Lands ? (EdgeDegrees + WobbleDegrees) * (1.0 - FMath::Square(Falling / Lands))
-			: -SettleDegrees * FMath::Sin(PI * (Falling - Lands) / (1.0 - Lands));
-	}
+	// Falls over the edge onto its face, from the speed it came up onto the edge with, faster and faster.
+	const double Falling = Tip > 0.0 ? (RollAlpha - TumbleEnd) / Tip : 1.0;
+	const double EdgeRate = TumbleEnd > 0.0 ? (TotalDegrees - EdgeDegrees) * EdgeSpeed / TumbleEnd : 0.0;
+	const double Start = FMath::Clamp(EdgeRate * Tip / EdgeDegrees, 0.0, 1.0);
+	const double Fallen = Start * Falling + (1.0 - Start) * FMath::Square(Falling);
 	// Turned about the edge it stands on, which stays put on the table.
-	const FQuat Turn(Sideways, FMath::DegreesToRadians(Degrees));
-	const FVector Location = Pivot + Turn.RotateVector((Fall + FVector::UpVector) * Half);
+	const FQuat Turn(Right, FMath::DegreesToRadians(-EdgeDegrees * (1.0 - Fallen)));
+	const FVector Location = Pivot + Turn.RotateVector((Heading + FVector::UpVector) * Half);
 	SetActorLocationAndRotation(Location, Turn * Rest);
 }
 

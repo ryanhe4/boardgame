@@ -457,8 +457,7 @@ void ADoEBoardView::DestroyDice()
 
 FTransform ADoEBoardView::GetGatheringTransformOf(const ADoEPlayerState* Player) const
 {
-	// On the table between the Market and the Player's Territory: the Market's Sectors stand in a long row, so the
-	// west and east Leaders stand further out than the south and north ones.
+	// On the table between the Market and the Player's Territory, just beyond the Market's edge on that side.
 	const FVector Direction = GetSeatDirectionOf(Player);
 	const double Distance = GetMarketReach(Direction) + RollGathering.MarketGap;
 	return FTransform(FRotator(0.f, Direction.Rotation().Yaw, 0.f), GetBoardCenter() + Direction * Distance);
@@ -502,8 +501,7 @@ void ADoEBoardView::SpawnDiceOf(ADoEPlayerState* Player)
 		Spawn.Owner = this;
 		ADoERollGatheringDie* Die = GetWorld()->SpawnActor<ADoERollGatheringDie>(
 			RollGathering.DieClass ? RollGathering.DieClass.Get() : ADoERollGatheringDie::StaticClass(), Spawn);
-		// Each balances on its outer edge at the end, clear of the other, and tips over inwards onto its face.
-		Die->SetRollPath(Spot + Forward * RollGathering.DiceStartDistance + Across, Spot + Forward * RollGathering.DiceDistance + Across, -Side);
+		Die->SetRollPath(Spot + Forward * RollGathering.DiceStartDistance + Across, Spot + Forward * RollGathering.DiceDistance + Across);
 		Entry.Dice.Add(Die);
 	}
 	RollGatheringDice.Add(Entry);
