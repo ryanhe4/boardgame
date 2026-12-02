@@ -109,19 +109,11 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	}
 	else if (bSpendsActionDie)
 	{
-		// A bonus action leaves its die unspent, so its adjustment must not outlive the action.
-		if (Data->HasDieAdjustment() && !Data->bUseGoldenAgeBonus)
+		if (Data->HasDieAdjustment())
 		{
 			DoE::GAS::SetActionDie(*Asc, Data->ActionDie, DieValue);
 		}
-		if (Data->bUseGoldenAgeBonus)
-		{
-			Player->SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
-		}
-		else
-		{
-			Player->MarkActionDieUsed(Data->ActionDie);
-		}
+		Player->MarkActionDieUsed(Data->ActionDie);
 	}
 	ApplyAction(*Player, *Data, DieValue);
 	Player->CompleteCurrentAction(bAffectsTurn);
@@ -143,6 +135,10 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 		{
 			return ToActionRejection(EActionRejection::GreatPersonChoicePending);
 		}
+	}
+	if (!bAllowedDuringGoldenAgeChoice && Asc.HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending))
+	{
+		return ToActionRejection(EActionRejection::GoldenAgeChoicePending);
 	}
 	if (Data.bFreeAction)
 	{
@@ -170,14 +166,7 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 		{
 			return EDoEActionRejection::InvalidActionDie;
 		}
-		if (Data.bUseGoldenAgeBonus)
-		{
-			if (!Asc.HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_BonusAction))
-			{
-				return EDoEActionRejection::NoGoldenAgeBonus;
-			}
-		}
-		else if (Asc.HasMatchingGameplayTag(Die->UsedTag))
+		if (Asc.HasMatchingGameplayTag(Die->UsedTag))
 		{
 			return EDoEActionRejection::ActionDieUsed;
 		}

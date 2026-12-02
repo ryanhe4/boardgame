@@ -84,6 +84,11 @@ UDoEAcquireAbility::UDoEAcquireAbility()
 EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
+	if (Player.IsBonusLapTurn())
+	{
+		// The Market is the whole table's Era resource: an extra turn must not take from it, not even with a Free Action.
+		return ToActionRejection(EActionRejection::NoAcquireInBonusLap);
+	}
 	const IDoEActionHost* Host = Player.GetActionHost();
 	if (Host == nullptr)
 	{
@@ -230,12 +235,19 @@ UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
 	ActionEventTag = DoE::Tags::Event_Action_ClaimGoldenAge;
 	ActivationRequiredTags.AddTag(DoE::Tags::State_GoldenAge_Pending);
 	bSpendsActionDie = false;
+	bAllowedDuringGoldenAgeChoice = true;
 }
 
 EDoEActionRejection UDoEClaimGoldenAgeAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
-	return Data.GoldenAgeChoice == EDoEGoldenAgeChoice::None ? EDoEActionRejection::InvalidGoldenAgeChoice : EDoEActionRejection::None;
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a claim that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	const bool bValidChoice = Data.GoldenAgeChoice == EDoEGoldenAgeChoice::Gold || Data.GoldenAgeChoice == EDoEGoldenAgeChoice::BonusLap;
+	return bValidChoice ? EDoEActionRejection::None : EDoEActionRejection::InvalidGoldenAgeChoice;
 }
 
 void UDoEClaimGoldenAgeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
@@ -247,7 +259,7 @@ void UDoEClaimGoldenAgeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEA
 	}
 	else
 	{
-		Player.SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, true);
+		Player.SetStateTag(DoE::Tags::State_GoldenAge_BonusLap, true);
 	}
 }
 

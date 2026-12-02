@@ -158,13 +158,38 @@ namespace DoE::Test
 			GameMode->HandleTurnTimeout();
 		}
 
-		/** The active Player Grows with their lowest unused Action Die, after any Roll Gathering in the way. */
+		/**
+		 * The active Player Grows with their lowest unused Action Die, after any Roll Gathering in the way. A pending Golden
+		 * Age is taken as Gold first, since no action goes ahead before that choice.
+		 */
 		FDoEActionResult GrowActive() const
 		{
 			FinishRollGathering();
 			ADoEPlayerState* Player = Active();
+			ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
 			const int32 DieIndex = HasTag(Player, DoE::Tags::State_ActionDie_1_Used) ? 2 : 1;
 			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Die(DieIndex).MakeHandle());
+		}
+
+		/** Takes the Player's pending Golden Age as Choice; does nothing without one. */
+		static FDoEActionResult ClaimGoldenAge(ADoEPlayerState* Player, EDoEGoldenAgeChoice Choice)
+		{
+			if (!Player->IsGoldenAgePending())
+			{
+				return FDoEActionResult();
+			}
+			FDoEActionTargetData Claim;
+			Claim.GoldenAgeChoice = Choice;
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_ClaimGoldenAge, Claim.MakeHandle());
+		}
+
+		/** Gives the Player a Golden Age roll of two Value dice, as if the Round's roll had brought it. */
+		static void RollGoldenAge(ADoEPlayerState* Player, int32 Value = 4)
+		{
+			DoE::Rules::FActionDiceRoll Doubles;
+			Doubles[0] = Value;
+			Doubles[1] = Value;
+			Player->ApplyActionDiceRoll(Doubles);
 		}
 
 		/**

@@ -16,8 +16,10 @@
 	/* Any action */ \
 	/** The request names no Action Die 1 or 2. */ X(InvalidActionDie) \
 	/** That Action Die already paid for an action this Round. */ X(ActionDieUsed) \
-	/** A Golden Age bonus action was requested without one to use. */ X(NoGoldenAgeBonus) \
 	/** The Player does not hold what the action and its die adjustment cost. */ X(CannotAfford) \
+	/* Golden Age and Bonus Lap */ \
+	/** A Golden Age waits for the Player's choice: every other action waits until it is made. */ X(GoldenAgeChoicePending) \
+	/** The Player is taking a Bonus Lap turn, which may not Acquire, not even with a Free Action. */ X(NoAcquireInBonusLap) \
 	/* Acquire */ \
 	/** Not one of Market Sectors 1-6. */ X(InvalidMarketSector) \
 	X(SectorDoesNotMatchDie) \
@@ -66,7 +68,7 @@ namespace DoE::Rules
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
 	inline constexpr int32 VictoryPointsPerTradedGood = 1;
-	/** The Gold a Golden Age gives when the Player does not take the bonus action. */
+	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
 	/** An amount of everything a Player holds that actions pay or gain: resources, Population and Victory Points. */

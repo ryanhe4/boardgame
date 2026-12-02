@@ -35,8 +35,9 @@ enum class EDoEActionRejection : uint8
 	// Action rules: the same names, in the same order, as DOE_ACTION_RULE_REJECTIONS (Rules/DoEActions.h)
 	InvalidActionDie,
 	ActionDieUsed,
-	NoGoldenAgeBonus,
 	CannotAfford,
+	GoldenAgeChoicePending,
+	NoAcquireInBonusLap,
 	InvalidMarketSector,
 	SectorDoesNotMatchDie,
 	TileNotInSector,
@@ -71,7 +72,7 @@ enum class EDoEActionRejection : uint8
 	GameNotReady,
 	/** The tile has no definition, or its definition is invalid. */
 	UnknownTile,
-	/** A Golden Age claim chose neither Gold nor a bonus action. */
+	/** A Golden Age claim chose neither Gold nor a Bonus Lap turn. */
 	InvalidGoldenAgeChoice,
 };
 
@@ -185,6 +186,14 @@ public:
 	/** Whether this Player rolled a Golden Age and has not claimed it yet (State.GoldenAge.Pending). */
 	bool IsGoldenAgePending() const;
 
+	/** Whether this Player took this Round's Golden Age as a Bonus Lap turn (State.GoldenAge.BonusLap). */
+	UFUNCTION(BlueprintPure, Category = "Turn")
+	bool HasChosenBonusLap() const;
+
+	/** Whether this Player is taking a Bonus Lap turn (State.BonusLap.Turn): one new Action Die, and no Acquire. */
+	UFUNCTION(BlueprintPure, Category = "Turn")
+	bool IsBonusLapTurn() const;
+
 	/** Frees both Action Dice for a new turn. Server only; the change replicates to every client. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Turn")
 	void ClearActionDiceUsed();
@@ -192,9 +201,17 @@ public:
 	/**
 	 * Starts this Player's Round with a roll (from FGameFlow::RollActionDice): sets both Action Die values,
 	 * frees both Action Dice, and grants State.GoldenAge.Pending exactly when the roll is a Golden Age. A
-	 * Golden Age or bonus action left over from the last Round is dropped. Server only.
+	 * Golden Age, Bonus Lap choice or Bonus Lap turn left over from the last Round is dropped. Server only.
 	 */
 	void ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Roll);
+
+	/**
+	 * Starts this Player's Bonus Lap turn with the new Action Die the flow rolled for it (FGameFlow::RollBonusLapDie): sets
+	 * Action Die 1 to DieValue and frees it, marks Action Die 2 used, and grants State.BonusLap.Turn until the next Round's
+	 * roll. Judges no Golden Age. The usual die checks, adjustments, costs and Used marks then apply to the new die.
+	 * Server only.
+	 */
+	void StartBonusLapTurn(int32 DieValue);
 
 	/** Sets a turn-state tag (State.*) to present or absent, replicated to every client. Server only. Idempotent. */
 	void SetStateTag(const FGameplayTag& Tag, bool bPresent);

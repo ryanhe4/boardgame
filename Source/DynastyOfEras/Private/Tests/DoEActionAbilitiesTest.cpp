@@ -200,7 +200,7 @@ bool FDoEAcquireFullAbilityTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	Test.Host->Market[4] = { TEXT("Port") };
-	Test.Roll(5, 5);
+	Test.Roll(5, 3);
 	FHoldingArea& Holding = Test.Player().GetMutableHoldingArea();
 	Holding.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
 	Holding.Add(TEXT("Mine"), FRuleModifiers().HoldingAreaSlots);
@@ -286,7 +286,7 @@ bool FDoEBuildRejectTest::RunTest(const FString& Parameters)
 	Holding.Add(TEXT("Palace"), FRuleModifiers().HoldingAreaSlots);
 	Holding.Add(TEXT("Unknown"), FRuleModifiers().HoldingAreaSlots);
 	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 3.f);
-	Test.Roll(2, 2);
+	Test.Roll(2, 4);
 
 	FDoEActionTargetData Far = Die(1);
 	Far.HoldingAreaSlot = 1;
@@ -402,55 +402,178 @@ bool FDoEClaimGoldTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEClaimBonusTest, "DynastyOfEras.GAS.Actions.GoldenAge.BonusActionSpendsNoDie",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEClaimBonusLapTest, "DynastyOfEras.GAS.Actions.GoldenAge.ClaimAsBonusLap",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEClaimBonusTest::RunTest(const FString& Parameters)
+bool FDoEClaimBonusLapTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	Test.Roll(3, 3);
 
-	FDoEActionTargetData Bonus = Die(1);
-	Bonus.bUseGoldenAgeBonus = true;
-	TestEqual(TEXT("A bonus action before claiming one is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Bonus).Rejection,
-		EDoEActionRejection::NoGoldenAgeBonus);
-
 	FDoEActionTargetData Claim;
-	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
-	TestTrue(TEXT("The Golden Age can be claimed as a bonus action"), Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim).IsActivated());
-	TestTrue(TEXT("The Player holds the bonus action"), Test.World.HasTag(DoE::Tags::State_GoldenAge_BonusAction));
+	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusLap;
+	TestTrue(TEXT("The Golden Age can be taken as a Bonus Lap turn"), Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim).IsActivated());
+	TestTrue(TEXT("The Player has chosen the Bonus Lap"), Test.Player().HasChosenBonusLap());
+	TestEqual(TEXT("A Bonus Lap gives no Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 0.f);
+	TestFalse(TEXT("It is no longer pending"), Test.Player().IsGoldenAgePending());
+	TestFalse(TEXT("Claiming spends no Action Die"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
 
-	Test.Act(DoE::Tags::Event_Action_Grow, Die(1));
-	TestTrue(TEXT("The bonus action may use a die already spent"), Test.Act(DoE::Tags::Event_Action_Grow, Bonus).IsActivated());
-	TestEqual(TEXT("Both Grows gained Population"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 4.f);
-	TestFalse(TEXT("The bonus action is used up"), Test.World.HasTag(DoE::Tags::State_GoldenAge_BonusAction));
-	TestFalse(TEXT("The bonus action spent no other die"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
-	TestEqual(TEXT("A second bonus action is rejected"), Test.Act(DoE::Tags::Event_Action_Grow, Bonus).Rejection,
-		EDoEActionRejection::NoGoldenAgeBonus);
+	FDoEActionTargetData Gold;
+	Gold.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+	TestFalse(TEXT("A second claim in the Round is rejected"), Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Gold).IsActivated());
+	TestEqual(TEXT("The second claim gives no Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 0.f);
+
+	Test.Roll(2, 5);
+	TestFalse(TEXT("The next Round's roll drops the Bonus Lap choice"), Test.Player().HasChosenBonusLap());
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBonusAdjustmentTest, "DynastyOfEras.GAS.Actions.GoldenAge.BonusAdjustmentLastsOneAction",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEClaimGoldNoBonusLapTest, "DynastyOfEras.GAS.Actions.GoldenAge.GoldGivesNoBonusLap",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEBonusAdjustmentTest::RunTest(const FString& Parameters)
+bool FDoEClaimGoldNoBonusLapTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Roll(5, 5);
+
+	FDoEActionTargetData Claim;
+	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+	TestTrue(TEXT("The Golden Age can be taken as Gold"), Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim).IsActivated());
+	TestEqual(TEXT("It gives 2 Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 2.f);
+	TestFalse(TEXT("Gold brings no Bonus Lap turn"), Test.Player().HasChosenBonusLap());
+	TestFalse(TEXT("It is no longer pending"), Test.Player().IsGoldenAgePending());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGoldenAgePendingBlocksTest, "DynastyOfEras.GAS.Actions.GoldenAge.PendingChoiceBlocksActions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGoldenAgePendingBlocksTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	Test.Host->Market[3] = { TEXT("Farm") };
-	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 1.f);
-	Test.Roll(3, 3);
-	FDoEActionTargetData Claim;
-	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusAction;
-	Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim);
+	Test.Host->BlackMarket = { TEXT("Mine") };
+	Test.Player().GetMutableHoldingArea().Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
+	Test.Set(UDoEAttributeSet::GetFoodAttribute(), 2.f);
+	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 5.f);
+	Test.Roll(4, 4);
 
-	// The bonus action uses die 1's 3, adjusted up one, without spending die 1.
-	FDoEActionTargetData Bonus = Die(1);
-	Bonus.bUseGoldenAgeBonus = true;
-	Bonus.DieSteps = 1;
-	Bonus.MarketSector = 4;
-	Bonus.MarketTile = TEXT("Farm");
-	TestTrue(TEXT("The adjusted bonus action takes from Sector 4"), Test.Act(DoE::Tags::Event_Action_Acquire, Bonus).IsActivated());
-	TestEqual(TEXT("The unspent die keeps its rolled value"), Test.Get(UDoEAttributeSet::GetActionDie1Attribute()), 3.f);
+	FDoEActionTargetData Acquire = Die(1);
+	Acquire.MarketSector = 4;
+	Acquire.MarketTile = TEXT("Farm");
+	FDoEActionTargetData Build = Die(1);
+	Build.HoldingAreaSlot = 1;
+	Build.SetTargetHex(FHex(1, 0));
+	FDoEActionTargetData Trade = Die(1);
+	Trade.TradeFood = 2;
+	FDoEActionTargetData Purchase;
+	Purchase.MarketTile = TEXT("Mine");
+
+	const TPair<FGameplayTag, FDoEActionTargetData> Requests[] = {
+		{ DoE::Tags::Event_Action_Acquire, Acquire },
+		{ DoE::Tags::Event_Action_Build, Build },
+		{ DoE::Tags::Event_Action_Trade, Trade },
+		{ DoE::Tags::Event_Action_Grow, Die(1) },
+		{ DoE::Tags::Event_Action_Purchase, Purchase },
+	};
+	for (const TPair<FGameplayTag, FDoEActionTargetData>& Request : Requests)
+	{
+		TestEqual(FString::Printf(TEXT("%s waits for the Golden Age choice"), *Request.Key.ToString()),
+			Test.Act(Request.Key, Request.Value).Rejection, EDoEActionRejection::GoldenAgeChoicePending);
+	}
+	TestEqual(TEXT("The Market keeps its tile"), Test.Host->Market[3].Num(), 1);
+	TestEqual(TEXT("The Black Market keeps its tile"), Test.Host->BlackMarket.Num(), 1);
+	TestEqual(TEXT("The Holding Area keeps its tile"), Test.Player().GetHoldingArea().GetSlot(1), FName(TEXT("Farm")));
+	TestEqual(TEXT("No Food is traded"), Test.Get(UDoEAttributeSet::GetFoodAttribute()), 2.f);
+	TestEqual(TEXT("No Gold is paid"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 5.f);
+	TestEqual(TEXT("No Population is gained"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 0.f);
+	TestFalse(TEXT("No Action Die is spent"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+
+	FDoEActionTargetData Claim;
+	Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+	Test.Act(DoE::Tags::Event_Action_ClaimGoldenAge, Claim);
+	TestTrue(TEXT("After the choice the Player may act"), Test.Act(DoE::Tags::Event_Action_Grow, Die(1)).IsActivated());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBonusLapTurnDiceTest, "DynastyOfEras.GAS.Actions.BonusLap.TurnStartsWithOneNewDie",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBonusLapTurnDiceTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Roll(2, 5);
+	Test.Act(DoE::Tags::Event_Action_Grow, Die(1));
+	Test.Act(DoE::Tags::Event_Action_Grow, Die(2));
+
+	Test.Player().StartBonusLapTurn(5);
+	TestEqual(TEXT("Action Die 1 shows the new roll"), Test.Get(UDoEAttributeSet::GetActionDie1Attribute()), 5.f);
+	TestFalse(TEXT("Action Die 1 is free"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	TestTrue(TEXT("Action Die 2 is used"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
+	TestTrue(TEXT("The Player is taking a Bonus Lap turn"), Test.Player().IsBonusLapTurn());
+	TestFalse(TEXT("A 5 next to the old 5 brings no Golden Age"), Test.Player().IsGoldenAgePending());
+
+	TestEqual(TEXT("Action Die 2 cannot pay"), Test.Act(DoE::Tags::Event_Action_Grow, Die(2)).Rejection, EDoEActionRejection::ActionDieUsed);
+	TestTrue(TEXT("The new die can Grow"), Test.Act(DoE::Tags::Event_Action_Grow, Die(1)).IsActivated());
+	TestTrue(TEXT("After the action both dice are used"),
+		Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used) && Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
+
+	Test.Roll(1, 3);
+	TestFalse(TEXT("The next Round's roll ends the Bonus Lap turn"), Test.Player().IsBonusLapTurn());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBonusLapNoAcquireTest, "DynastyOfEras.GAS.Actions.BonusLap.RejectsAcquire",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBonusLapNoAcquireTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Host->Market[3] = { TEXT("Farm") };
+	Test.Roll(1, 2);
+	Test.Player().StartBonusLapTurn(4);
+
+	FDoEActionTargetData Acquire = Die(1);
+	Acquire.MarketSector = 4;
+	Acquire.MarketTile = TEXT("Farm");
+	TestEqual(TEXT("A Bonus Lap turn cannot Acquire"), Test.Act(DoE::Tags::Event_Action_Acquire, Acquire).Rejection,
+		EDoEActionRejection::NoAcquireInBonusLap);
+
+	Test.Host->FreeActions = 1;
+	FDoEActionTargetData FreeAcquire = Acquire;
+	FreeAcquire.bFreeAction = true;
+	FreeAcquire.FreeActionValue = 4;
+	TestEqual(TEXT("Not even with a Free Action"), Test.Act(DoE::Tags::Event_Action_Acquire, FreeAcquire).Rejection,
+		EDoEActionRejection::NoAcquireInBonusLap);
+
+	TestEqual(TEXT("The Market keeps its tile"), Test.Host->Market[3].Num(), 1);
+	TestEqual(TEXT("The Holding Area stays empty"), Test.Player().GetHoldingArea().GetSlot(1), FName());
+	TestFalse(TEXT("The new die is not spent"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	TestEqual(TEXT("The Free Action is not spent"), Test.Host->FreeActions, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBonusLapAdjustedTradeTest, "DynastyOfEras.GAS.Actions.BonusLap.AdjustsNewDieAsUsual",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBonusLapAdjustedTradeTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Set(UDoEAttributeSet::GetFoodAttribute(), 4.f);
+	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 1.f);
+	Test.Roll(1, 2);
+	Test.Player().StartBonusLapTurn(3);
+
+	// The new die's 3 is raised to 4 with one Population, so it Trades four Food.
+	FDoEActionTargetData Trade = Die(1);
+	Trade.DieSteps = 1;
+	Trade.TradeFood = 4;
+	TestTrue(TEXT("The adjusted new die Trades"), Test.Act(DoE::Tags::Event_Action_Trade, Trade).IsActivated());
+	TestEqual(TEXT("The step costs one Population"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 0.f);
+	TestEqual(TEXT("Four Food become four Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 4.f);
+	TestEqual(TEXT("The die shows its adjusted value"), Test.Get(UDoEAttributeSet::GetActionDie1Attribute()), 4.f);
+	TestTrue(TEXT("Both dice are used"),
+		Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used) && Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
 	return true;
 }
 

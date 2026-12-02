@@ -628,4 +628,72 @@ bool FDoEGameModeSeatsWithoutPaletteTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeBonusLapTurnTest, "DynastyOfEras.Game.GameMode.BonusLap.ChosenBonusLapGivesATurnAfterLap2",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeBonusLapTurnTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Chooser = Test.Active();
+	ADoEPlayerState* Other = Test.Waiting();
+	FDoEGameTestWorld::RollGoldenAge(Chooser);
+
+	TestEqual(TEXT("Before the choice the Player cannot Grow"),
+		Chooser->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FDoEGameTestWorld::Die(1).MakeHandle()).Rejection,
+		EDoEActionRejection::GoldenAgeChoicePending);
+	TestTrue(TEXT("The Player takes the Golden Age as a Bonus Lap turn"),
+		FDoEGameTestWorld::ClaimGoldenAge(Chooser, EDoEGoldenAgeChoice::BonusLap).IsActivated());
+	TestTrue(TEXT("The claim keeps the turn"), Test.Active() == Chooser);
+
+	// Lap 1 and Lap 2 for both Players.
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	TestEqual(TEXT("The Bonus Lap stays in Round 1"), Progress.Round, 1);
+	TestTrue(TEXT("The Player who chose it takes the Bonus Lap turn"), Test.Active() == Chooser);
+	TestTrue(TEXT("It is a Bonus Lap turn"), Chooser->IsBonusLapTurn());
+	TestFalse(TEXT("The other Player is not on a Bonus Lap turn"), Other->IsBonusLapTurn());
+	TestFalse(TEXT("The new Action Die is free"), Test.HasTag(Chooser, DoE::Tags::State_ActionDie_1_Used));
+	TestTrue(TEXT("Action Die 2 is used"), Test.HasTag(Chooser, DoE::Tags::State_ActionDie_2_Used));
+	const float Die = Test.Attribute(Chooser, UDoEAttributeSet::GetActionDie1Attribute());
+	TestTrue(TEXT("The new Action Die shows a face"), Die >= 1.f && Die <= 6.f);
+
+	FDoEActionTargetData Acquire = FDoEGameTestWorld::Die(1);
+	Acquire.MarketSector = static_cast<uint8>(Die);
+	Acquire.MarketTile = TEXT("Farm");
+	TestEqual(TEXT("The Bonus Lap turn cannot Acquire"),
+		Chooser->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).Rejection, EDoEActionRejection::NoAcquireInBonusLap);
+	TestTrue(TEXT("The Bonus Lap turn Grows with the new die"), Test.GrowActive().IsActivated());
+
+	TestEqual(TEXT("The Round ends after the Bonus Lap"), Test.GameState->GetProgress().Round, 2);
+	Test.FinishRollGathering();
+	TestFalse(TEXT("The next Round's roll ends the Bonus Lap turn"), Chooser->IsBonusLapTurn());
+	TestFalse(TEXT("The next Round's roll drops the Bonus Lap choice"), Chooser->HasChosenBonusLap());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeGoldNoBonusLapTest, "DynastyOfEras.Game.GameMode.BonusLap.GoldGivesNoBonusLapTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeGoldNoBonusLapTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Chooser = Test.Active();
+	FDoEGameTestWorld::RollGoldenAge(Chooser);
+	FDoEGameTestWorld::ClaimGoldenAge(Chooser, EDoEGoldenAgeChoice::Gold);
+
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	TestEqual(TEXT("Round 2 follows Lap 2 at once"), Test.GameState->GetProgress().Round, 2);
+	TestFalse(TEXT("Nobody takes a Bonus Lap turn"), Chooser->IsBonusLapTurn());
+	return true;
+}
+
 #endif

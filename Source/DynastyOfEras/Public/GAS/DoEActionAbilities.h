@@ -71,8 +71,10 @@ protected:
 };
 
 /**
- * Takes a pending Golden Age (State.GoldenAge.Pending) as Gold or as a bonus action (State.GoldenAge.BonusAction),
- * per GoldenAgeChoice. Spends no Action Die; activates only while a Golden Age is pending.
+ * Takes a pending Golden Age (State.GoldenAge.Pending) as 2 Gold or as a turn in this Round's Bonus Lap
+ * (State.GoldenAge.BonusLap, which the GameMode passes on to the game flow), per GoldenAgeChoice. Spends no Action Die;
+ * activates only while a Golden Age is pending, so a second claim in the Round is refused. It is the only action allowed
+ * while the choice is pending.
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEClaimGoldenAgeAbility : public UDoEActionAbility

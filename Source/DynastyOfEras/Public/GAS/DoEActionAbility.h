@@ -17,8 +17,8 @@ struct FDoEActionTargetData;
  *
  * Each activation handles one confirmed request (#7): it validates the whole request first (the Action
  * Die, its adjustment, the subclass's CheckAction and the total cost), and only then pays the cost as the
- * Ability Cost, sets the adjusted Action Die value, marks the die used (or spends the Golden Age bonus
- * action) and calls ApplyAction. A Free Action request (bFreeAction) pays with one of the Player's Free
+ * Ability Cost, sets the adjusted Action Die value, marks the die used and calls ApplyAction. A Free Action
+ * request (bFreeAction) pays with one of the Player's Free
  * Actions instead: the action is judged with the chosen value, and no Action Die is changed or marked used.
  * A refused request changes nothing and reports its reason to the PlayerState's action entry point.
  */
@@ -84,6 +84,12 @@ protected:
 	 * the turn does not go on until it is made (#84), so every other request is refused with GreatPersonChoicePending.
 	 */
 	bool bAllowedDuringGreatPersonChoice = false;
+
+	/**
+	 * Whether the action may go ahead while the Player's Golden Age waits for their choice. Only the claim itself may: the
+	 * reward is settled before the turn goes on (#44), so every other request is refused with GoldenAgeChoicePending.
+	 */
+	bool bAllowedDuringGoldenAgeChoice = false;
 
 	/** See AffectsTurn. */
 	bool bAffectsTurn = true;

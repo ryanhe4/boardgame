@@ -32,8 +32,10 @@ namespace DoE::Tags
 
 	/** Owned by a Player's ASC from a Golden Age roll until the Player claims it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_Pending);
-	/** Owned by a Player's ASC who took a Golden Age as a bonus action and has not used it yet. */
-	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_BonusAction);
+	/** Owned by a Player's ASC who took this Round's Golden Age as a Bonus Lap turn, until the next Round's roll. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GoldenAge_BonusLap);
+	/** Owned by a Player's ASC from the start of their Bonus Lap turn until the next Round's roll. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_BonusLap_Turn);
 
 	/** Executed on the Builder's ASC when a tile is Built, with DoE::GAS::MakeHexCueParameters. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Tile_Built);

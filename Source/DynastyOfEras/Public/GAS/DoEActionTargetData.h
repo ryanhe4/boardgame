@@ -18,8 +18,10 @@ UENUM(BlueprintType)
 enum class EDoEGoldenAgeChoice : uint8
 {
 	None,
+	/** Take 2 Gold now. */
 	Gold,
-	BonusAction,
+	/** Take a turn in this Round's Bonus Lap. */
+	BonusLap,
 };
 
 /** What a Player does with the Great Person they have to choose for. Mirrors DoE::Rules::EGreatPersonChoice. */
@@ -64,13 +66,9 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 GoldDieSteps = 0;
 
-	/** Spend the Golden Age bonus action instead of the Action Die: the die's value is used, but the die stays unused. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
-	bool bUseGoldenAgeBonus = false;
-
 	/**
 	 * Spend one of the Player's Free Actions instead of an Action Die: the action is judged with FreeActionValue as its
-	 * die value. ActionDie and bUseGoldenAgeBonus are then ignored, and a die adjustment is refused.
+	 * die value. ActionDie is then ignored, and a die adjustment is refused.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
 	bool bFreeAction = false;
