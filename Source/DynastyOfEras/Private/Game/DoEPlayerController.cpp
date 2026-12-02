@@ -6,6 +6,7 @@
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEGoldenAgeChoiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
+#include "Presentation/DoEFreeActionWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -26,6 +27,7 @@ ADoEPlayerController::ADoEPlayerController()
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
 	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
+	FreeActionClass = UDoEFreeActionWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -73,6 +75,13 @@ void ADoEPlayerController::ReceivedPlayer()
 		GoldenAgeChoiceWidget = CreateWidget<UDoEGoldenAgeChoiceWidget>(this, GoldenAgeChoiceClass);
 		GoldenAgeChoiceWidget->SetActionComposer(GetActionComposer());
 		GoldenAgeChoiceWidget->AddToViewport();
+	}
+	if (FreeActionClass)
+	{
+		// Shows itself only while the local Player has a Free Action to use or decline.
+		FreeActionWidget = CreateWidget<UDoEFreeActionWidget>(this, FreeActionClass);
+		FreeActionWidget->SetActionComposer(GetActionComposer());
+		FreeActionWidget->AddToViewport();
 	}
 	if (HudClass)
 	{
@@ -156,6 +165,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GoldenAgeChoiceWidget)
 	{
 		GoldenAgeChoiceWidget->RemoveFromParent();
+	}
+	if (FreeActionWidget)
+	{
+		FreeActionWidget->RemoveFromParent();
 	}
 	if (HudWidget)
 	{

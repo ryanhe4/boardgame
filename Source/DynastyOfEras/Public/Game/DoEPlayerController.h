@@ -12,6 +12,7 @@ class UDoEActionComposer;
 class UDoEActionDiceWidget;
 class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
+class UDoEFreeActionWidget;
 class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
@@ -71,6 +72,14 @@ public:
 	/** The local player's Golden Age choice panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEGoldenAgeChoiceWidget* GetGoldenAgeChoiceWidget() const { return GoldenAgeChoiceWidget; }
+
+	/** The panel for using or declining a Free Action (#135). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEFreeActionWidget> FreeActionClass;
+
+	/** The local player's Free Action panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
 
 	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -141,6 +150,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

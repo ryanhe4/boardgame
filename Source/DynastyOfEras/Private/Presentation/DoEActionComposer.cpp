@@ -75,6 +75,7 @@ bool UDoEActionComposer::TryBind()
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnProgressChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleProgressChanged);
 	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
+	SeenFreeActions = GameState->GetProgress().FreeActions;
 	OnChanged.Broadcast();
 	return true;
 }
@@ -112,6 +113,10 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	if (Player->IsGoldenAgePending())
 	{
 		return EDoEComposerTask::GoldenAge;
+	}
+	if (Progress.FreeActions > 0)
+	{
+		return EDoEComposerTask::FreeAction;
 	}
 	return EDoEComposerTask::ActionDie;
 }
@@ -193,7 +198,19 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 		return Pending;
 	}
-	if (SpendsActionDie(Action))
+	if (GetTask() == EDoEComposerTask::FreeAction)
+	{
+		// A Free Action pays with the value chosen in place of a die, and only for an action an Action Die could pay.
+		if (!SpendsActionDie(Action))
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NotAFreeAction);
+		}
+		if (FreeActionValue == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoValueChosen);
+		}
+	}
+	else if (SpendsActionDie(Action))
 	{
 		if (ChosenDie == 0)
 		{
@@ -254,6 +271,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	}
 	if (ChosenAction == EDoEComposedAction::None)
 	{
+		if (GetTask() == EDoEComposerTask::FreeAction)
+		{
+			return FDoEComposerOption::Blocked(FreeActionValue == 0 ? EDoEComposerBlock::NoValueChosen : EDoEComposerBlock::NoActionChosen);
+		}
 		return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
 	}
 	const FDoEComposerOption Action = GetActionOption(ChosenAction);
@@ -314,6 +335,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 
 int32 UDoEActionComposer::GetChosenDieValue() const
 {
+	if (GetTask() == EDoEComposerTask::FreeAction)
+	{
+		return FreeActionValue;
+	}
 	const int32 Rolled = GetChosenDieRolledValue();
 	return Rolled == 0 ? 0 : DoE::Rules::ApplyDieAdjustment(Rolled, { DieSteps });
 }
@@ -331,6 +356,9 @@ FDoEComposerOption UDoEActionComposer::GetDieAdjustOption(int32 Delta) const
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
 	case EDoEComposerTask::ActionDie:
 		break;
+	case EDoEComposerTask::FreeAction:
+		// A Free Action's value is chosen outright: paying to change it is never meant (CheckFreeAction).
+		return FDoEComposerOption::Rejected(EDoEActionRejection::FreeActionAdjusted);
 	default:
 		// Only a rolled Action Die is adjusted: a Free Action's value is chosen outright (CheckFreeAction).
 		return FDoEComposerOption::Off();
@@ -746,6 +774,10 @@ void UDoEActionComposer::Back()
 		ChosenAction = EDoEComposedAction::None;
 		ClearTargets();
 	}
+	else if (FreeActionValue != 0)
+	{
+		FreeActionValue = 0;
+	}
 	else
 	{
 		ChosenDie = 0;
@@ -773,7 +805,13 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.GoldenAgeChoice = ChosenGoldenAgeChoice;
 		return Request;
 	}
-	if (SpendsActionDie(ChosenAction))
+	if (GetTask() == EDoEComposerTask::FreeAction)
+	{
+		// The chosen value stands in for the die, which is never adjusted (CheckFreeAction).
+		Request.bFreeAction = true;
+		Request.FreeActionValue = static_cast<uint8>(FreeActionValue);
+	}
+	else if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
 		// Population pays for the adjustment; Gold no longer adjusts dice (#125).
@@ -813,10 +851,17 @@ bool UDoEActionComposer::Confirm()
 	const FGameplayTag EventTag = Task == EDoEComposerTask::GreatPerson ? DoE::Tags::Event_Action_ChooseGreatPerson
 		: Task == EDoEComposerTask::GoldenAge ? DoE::Tags::Event_Action_ClaimGoldenAge
 		: GetEventTag(ChosenAction);
-	const FGameplayAbilityTargetDataHandle TargetData = MakeRequest().MakeHandle();
+	SendRequest(EventTag, MakeRequest());
+	return true;
+}
+
+void UDoEActionComposer::SendRequest(FGameplayTag EventTag, const FDoEActionTargetData& Request)
+{
+	const FGameplayAbilityTargetDataHandle TargetData = Request.MakeHandle();
 	// Set before sending: on a listen server or offline, the result comes back before the send returns.
 	LastRejection = EDoEActionRejection::None;
 	bAwaitingResult = true;
+	bAwaitingFreeActionResult = GetTask() == EDoEComposerTask::FreeAction;
 	OnChanged.Broadcast();
 	if (RequestSender)
 	{
@@ -826,6 +871,78 @@ bool UDoEActionComposer::Confirm()
 	{
 		Controller->ServerRequestAction(EventTag, TargetData);
 	}
+}
+
+int32 UDoEActionComposer::GetFreeActionsLeft() const
+{
+	return GetTask() == EDoEComposerTask::FreeAction ? GetGameState()->GetProgress().FreeActions : 0;
+}
+
+FDoEComposerOption UDoEActionComposer::GetFreeActionValueOption(int32 Value) const
+{
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	const FDoEComposerOption Pending = JudgePendingChoices();
+	if (!Pending.bEnabled)
+	{
+		return Pending;
+	}
+	if (GetTask() != EDoEComposerTask::FreeAction)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	const EDoEActionRejection Rejection = ToActionRejection(
+		DoE::Rules::CheckFreeAction(GetFreeActionsLeft(), Value, DoE::Rules::FDieAdjustment()));
+	return Rejection == EDoEActionRejection::None ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(Rejection);
+}
+
+bool UDoEActionComposer::ChooseFreeActionValue(int32 Value)
+{
+	if (!GetFreeActionValueOption(Value).bEnabled)
+	{
+		return false;
+	}
+	if (FreeActionValue != Value)
+	{
+		FreeActionValue = Value;
+		ChosenAction = EDoEComposedAction::None;
+		ClearTargets();
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetDeclineFreeActionOption() const
+{
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	const FDoEComposerOption Pending = JudgePendingChoices();
+	if (!Pending.bEnabled)
+	{
+		return Pending;
+	}
+	if (GetTask() != EDoEComposerTask::FreeAction)
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::NoFreeAction);
+	}
+	return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult) : FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::DeclineFreeAction()
+{
+	if (!GetDeclineFreeActionOption().bEnabled)
+	{
+		return false;
+	}
+	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData());
 	return true;
 }
 
@@ -845,8 +962,10 @@ void UDoEActionComposer::ClearSelection()
 	ChosenAction = EDoEComposedAction::None;
 	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	FreeActionValue = 0;
 	ClearTargets();
 	bAwaitingResult = false;
+	bAwaitingFreeActionResult = false;
 	LastRejection = EDoEActionRejection::None;
 }
 
@@ -859,6 +978,7 @@ void UDoEActionComposer::NoteChoiceChanged()
 void UDoEActionComposer::HandleActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection)
 {
 	bAwaitingResult = false;
+	bAwaitingFreeActionResult = false;
 	LastRejection = Rejection;
 	OnChanged.Broadcast();
 }
@@ -1027,11 +1147,18 @@ bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
 
 void UDoEActionComposer::HandleProgressChanged()
 {
-	const TArray<FName>& Choices = GetGameState()->GetProgress().GreatPersonChoices;
-	if (Choices != SeenGreatPersonChoices)
+	const FDoEGameProgress& Progress = GetGameState()->GetProgress();
+	if (Progress.GreatPersonChoices != SeenGreatPersonChoices)
 	{
 		// A Great Person was chosen for (the request went through) or a new one earned: what was chosen is done with.
-		SeenGreatPersonChoices = Choices;
+		SeenGreatPersonChoices = Progress.GreatPersonChoices;
+		ClearSelection();
+	}
+	if (Progress.FreeActions != SeenFreeActions || bAwaitingFreeActionResult)
+	{
+		// A Free Action was used (one that earns the next leaves the count as it was), declined, lost to the timeout or
+		// newly earned: what was chosen is done with.
+		SeenFreeActions = Progress.FreeActions;
 		ClearSelection();
 	}
 	OnChanged.Broadcast();

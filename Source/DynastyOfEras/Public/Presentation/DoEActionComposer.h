@@ -30,6 +30,11 @@ enum class EDoEComposerTask : uint8
 	 * task but a Great Person choice; a choice not made in time takes the Gold.
 	 */
 	GoldenAge,
+	/**
+	 * Use or decline one of the Free Actions the turn holds: choose a value 1-6 in place of an Action Die, then Acquire,
+	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
+	 */
+	FreeAction,
 };
 
 /**
@@ -77,6 +82,8 @@ enum class EDoEComposerBlock : uint8
 	NoBuildableHex,
 	/** Build needs one of the highlighted hexes chosen. */
 	NoHexChosen,
+	/** A Free Action needs its value (1-6) chosen first. */
+	NoValueChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -192,6 +199,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Golden Age")
 	bool ChooseGoldenAge(EDoEGoldenAgeChoice Choice);
 
+	/**
+	 * Free Action: chooses the value (1 to 6) to act with in place of an Action Die. A new value drops any action chosen
+	 * for the last one. Refused while GetFreeActionValueOption is off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
+	bool ChooseFreeActionValue(int32 Value);
+
+	/** Free Action: sends the request to decline one Free Action (Event.Action.DeclineFreeAction) at once. Refused while GetDeclineFreeActionOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
+	bool DeclineFreeAction();
+
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool IncreaseTradeGood(EDoETradeGood Good);
@@ -256,8 +274,9 @@ public:
 	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
 
 	/**
-	 * The value the chosen Action Die acts with: its rolled value after the adjustment (GetDieSteps); 0 while none is
-	 * chosen. Every highlight and limit (Market Sectors, hexes, Trade) follows this value.
+	 * The value the chosen action is judged with: during a Free Action the chosen value; otherwise the chosen Action
+	 * Die's rolled value after the adjustment (GetDieSteps). 0 while none is chosen. Every highlight and limit (Market
+	 * Sectors, hexes, Trade) follows this value.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	int32 GetChosenDieValue() const;
@@ -354,6 +373,22 @@ public:
 	/** Whether Choice can be chosen as the Golden Age's reward: Gold and a Bonus Lap while a Golden Age waits (GetTask). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
 	FDoEComposerOption GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const;
+
+	/** Free Action: how many Free Actions the local Player's turn has left; 0 outside a Free Action. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	int32 GetFreeActionsLeft() const;
+
+	/** Free Action: the chosen value, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	int32 GetFreeActionValue() const { return FreeActionValue; }
+
+	/** Free Action: whether Value can be chosen now, and why not (InvalidFreeActionValue outside 1-6). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	FDoEComposerOption GetFreeActionValueOption(int32 Value) const;
+
+	/** Free Action: whether one can be declined now, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	FDoEComposerOption GetDeclineFreeActionOption() const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -457,6 +492,9 @@ private:
 	/** The Event.Action.* tag that asks the server for Action. */
 	static FGameplayTag GetEventTag(EDoEComposedAction Action);
 
+	/** Sends a request the way requests leave (RequestSender, else ServerRequestAction), waiting for its result. */
+	void SendRequest(FGameplayTag EventTag, const FDoEActionTargetData& Request);
+
 	/** The arguments of the chosen request. */
 	FDoEActionTargetData MakeRequest() const;
 
@@ -529,6 +567,15 @@ private:
 	bool bAwaitingResult = false;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	EDoEGoldenAgeChoice ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
+	int32 FreeActionValue = 0;
+	/** The Free Actions left as last seen, to tell when one was used or declined. */
+	int32 SeenFreeActions = 0;
+	/**
+	 * Whether the request awaited spends a Free Action. Its effect shows as a progress change even when the count stays
+	 * (a Free Action Build of a Settlement earns the next one), so any progress change is its result.
+	 */
+	bool bAwaitingFreeActionResult = false;
 	/** The Great People waiting as last seen, to tell when one was chosen for. */
 	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
