@@ -20,6 +20,11 @@ enum class EDoEComposerTask : uint8
 	None,
 	/** Act with one of the Player's Action Dice: choose a die, then an action and its targets, then confirm. */
 	ActionDie,
+	/**
+	 * Choose what to do with the Great Person earned by a City Completion (Gold, Population, Pantheon or Use Now), then
+	 * confirm. Comes before every other task; with several, one at a time in the order earned.
+	 */
+	GreatPerson,
 };
 
 /**
@@ -51,6 +56,8 @@ enum class EDoEComposerBlock : uint8
 	NoActionChosen,
 	/** A request was sent and its result has not come back yet. */
 	AwaitingResult,
+	/** Confirm needs one of the task's choices (such as a Great Person's) made first. */
+	NoChoiceMade,
 	/** Trade needs some Food, Materials or Luxuries held. */
 	NoGoodsToTrade,
 	/** Confirming an Acquire needs a Market tile chosen first. */
@@ -172,6 +179,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseAction(EDoEComposedAction Action);
 
+	/** Chooses what to do with the Great Person shown (GetGreatPersonToChoose); Confirm then sends it. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Great Person")
+	bool ChooseGreatPerson(EDoEGreatPersonChoice Choice);
+
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool IncreaseTradeGood(EDoETradeGood Good);
@@ -203,7 +214,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHex(int32 Q, int32 R);
 
-	/** Drops the last choice made: the hex, the Holding Area slot, the Market tile, the action, then the die. */
+	/** Drops the last choice made: the Great Person choice, the hex, the Holding Area slot, the Market tile, the action, then the die. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
@@ -268,6 +279,29 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<FIntPoint> GetHighlightedHexes() const;
+
+	/** The Great Person (tile id) the Player chooses for now: the first of those earned this turn; None when none waits. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
+	FName GetGreatPersonToChoose() const;
+
+	/** The name of GetGreatPersonToChoose, from its definition (its id if it has no display name); empty when none waits. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
+	FText GetGreatPersonName() const;
+
+	/** How many Great People earned this turn wait for a choice, the one shown now included. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
+	int32 GetGreatPeopleLeftToChoose() const;
+
+	/** The choice made for the Great Person shown; None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
+	EDoEGreatPersonChoice GetChosenGreatPersonChoice() const { return ChosenGreatPersonChoice; }
+
+	/**
+	 * Whether Choice can be made for the Great Person shown, and why not, by the same rule the server judges with
+	 * (Pantheon only for one with a Passive and while the Pantheon has room, Use Now only for one with a one-time effect).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
+	FDoEComposerOption GetGreatPersonOption(EDoEGreatPersonChoice Choice) const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -356,6 +390,9 @@ private:
 	ADoEPlayerState* GetPlayer() const;
 	ADoEGameState* GetGameState() const;
 
+	/** The definition of a Great Person: the server's own, else the one the Asset Manager has registered. */
+	const class UDoETileDefinition* FindGreatPersonDefinition(FName GreatPersonId) const;
+
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
@@ -404,6 +441,10 @@ private:
 
 	void HandleDieUsedChanged(const FGameplayTag Tag, int32 Count);
 
+	/** The progress changed: a Great Person chosen for (or newly earned) ends the choice made for the one shown before. */
+	UFUNCTION()
+	void HandleProgressChanged();
+
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerController> Controller;
 
@@ -423,6 +464,9 @@ private:
 	int32 ChosenHoldingAreaSlot = 0;
 	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
+	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	/** The Great People waiting as last seen, to tell when one was chosen for. */
+	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
 
 	/** Trade amounts by EDoETradeGood: Food, Materials, Luxuries. */

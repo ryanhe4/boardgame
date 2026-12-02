@@ -157,4 +157,5 @@ void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress, b
 	{
 		OnGameOver.Broadcast();
 	}
+	OnProgressChanged.Broadcast();
 }

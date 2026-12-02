@@ -4,6 +4,7 @@
 #include "Game/DoEPlayerState.h"
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
+#include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -22,6 +23,7 @@ ADoEPlayerController::ADoEPlayerController()
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
+	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -55,6 +57,13 @@ void ADoEPlayerController::ReceivedPlayer()
 		ActionDiceWidget->AddToViewport();
 		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
 		ActionDiceWidget->FollowRollGathering(BoardView);
+	}
+	if (GreatPersonChoiceClass)
+	{
+		// Shows itself only while a Great Person waits for the local Player's choice.
+		GreatPersonChoiceWidget = CreateWidget<UDoEGreatPersonChoiceWidget>(this, GreatPersonChoiceClass);
+		GreatPersonChoiceWidget->SetActionComposer(GetActionComposer());
+		GreatPersonChoiceWidget->AddToViewport();
 	}
 	if (HudClass)
 	{
@@ -130,6 +139,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (ActionDiceWidget)
 	{
 		ActionDiceWidget->RemoveFromParent();
+	}
+	if (GreatPersonChoiceWidget)
+	{
+		GreatPersonChoiceWidget->RemoveFromParent();
 	}
 	if (HudWidget)
 	{
