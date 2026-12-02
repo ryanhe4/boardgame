@@ -4,7 +4,7 @@ Some art comes from outside this project and its license does not let us publish
 
 ## Warrior character (#96)
 
-The Leader's look, `Content/Data/Leaders/DA_Leader_Warrior`, uses the hero character of the maintainer's Warrior project (UE 5.8). Copy these four folders from that project's `Content/Assets/` into this project's `Content/Assets/`, keeping the same paths, so the assets' references to each other still resolve:
+The Leader's look, `Content/Data/Leaders/DA_Leader_Warrior`, uses the hero character of the maintainer's Warrior project (UE 5.8). Copy these folders from that project's `Content/Assets/` into this project's `Content/Assets/`, keeping the same paths, so the assets' references to each other still resolve:
 
 | Folder | What it holds |
 |---|---|
@@ -12,13 +12,14 @@ The Leader's look, `Content/Data/Leaders/DA_Leader_Warrior`, uses the hero chara
 | `Weapons/Axe/` | `SM_DefaultAxe` and its material |
 | `MaterialFunctions/` | material functions the character materials use |
 | `Dice/` | `SM_Dice`, the die the Roll Gathering rolls, and its materials |
+| `Niagara/Impact/`, `Niagara/AxeHeavyAOE/`, `Niagara/GroundRocks/`, `Niagara/MasterMaterial/`, `Niagara/Projectiles/Impact/`, `Niagara/Rage/`, `Niagara/Refraction/` | `NS_TrollImpact`, the impact the dice strike montage plays, and the systems, meshes, materials and textures it uses |
 
 Copy them while the editor is closed:
 
 ```powershell
 $from = "<Warrior project>\Content\Assets"
 $to = "E:\project\boradgame\Content\Assets"
-foreach ($folder in "HeroCharacter", "Weapons\Axe", "MaterialFunctions", "Dice") { New-Item -ItemType Directory -Force "$to\$folder" | Out-Null; Copy-Item "$from\$folder\*" "$to\$folder" -Recurse -Force }
+foreach ($folder in "HeroCharacter", "Weapons\Axe", "MaterialFunctions", "Dice", "Niagara\Impact", "Niagara\AxeHeavyAOE", "Niagara\GroundRocks", "Niagara\MasterMaterial", "Niagara\Projectiles\Impact", "Niagara\Rage", "Niagara\Refraction") { New-Item -ItemType Directory -Force "$to\$folder" | Out-Null; Copy-Item "$from\$folder\*" "$to\$folder" -Recurse -Force }
 ```
 
 Ask the maintainer for the Warrior project if you do not have it.
@@ -37,7 +38,7 @@ These committed assets point into `/Game/Assets/`. Without the folders above the
 | `Content/Characters/Leader/Materials/M_Leader_Tinted` | `MaterialFunctions/MF_ComputeCombatHitDissolveFX` (the dissolve, #108) | No dissolve: the Leader vanishes and appears at once in the Roll Gathering. |
 | `Content/Characters/Leader/Materials/M_Leader_Weapon_Dissolve` | `Weapons/Axe/` textures (a copy of `M_Blade_Hatchet02`) and `MF_ComputeCombatHitDissolveFX` | The weapon override falls back to default textures and does not dissolve. |
 | `Content/Board/Dice/M_Dice_Dissolve` (and its child `MI_Dice_Pips_Dissolve`) | `MF_ComputeCombatHitDissolveFX` | The dice do not dissolve. |
-| `Content/Data/Leaders/AM_Hero_DiceStrike` | `HeroCharacter/Animations/Axe/Hero_Axe_JumpAttack`, `HeroCharacter/SK_Hero` | The Leader just stands at the Roll Gathering. |
+| `Content/Data/Leaders/AM_Hero_DiceStrike` | `HeroCharacter/Animations/Axe/Hero_Axe_JumpAttack`, `HeroCharacter/SK_Hero`, `Niagara/Impact/NS_TrollImpact` (its impact notify) | The Leader just stands at the Roll Gathering, with no impact effect. |
 | `Content/Board/BP_DoERollGatheringDie` | `Dice/SM_Dice` (its `DieMesh`, a soft reference) | The dice draw nothing but still roll. |
 
 `ALI_Leader`, `MasterAnimLayer_Leader`, `BP_DoELeaderView` and `NS_LeaderTeleport` reference nothing under `/Game/Assets/`.
