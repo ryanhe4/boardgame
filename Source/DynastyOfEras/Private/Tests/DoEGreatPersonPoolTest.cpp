@@ -16,6 +16,7 @@ namespace
 			FEraSpec& Era = Eras.AddDefaulted_GetRef();
 			Era.Era = static_cast<EEra>(Index);
 			Era.MarketTiles.Add({ FName(TEXT("Farm")), 40 });
+			Era.BlackMarketTiles.Add({ FName(TEXT("Farm")), 8 });
 		}
 		return Eras;
 	}

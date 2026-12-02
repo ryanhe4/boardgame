@@ -49,8 +49,9 @@ namespace DoE::Rules
 
 		/**
 		 * Starts a game: every Player stacked in random order on the first place of a Play Order Track of
-		 * PlayOrderTrackPlaces places, Ancient Era with its Market dealt, Round 1. Unset for a bad Player count, a track
-		 * without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * PlayOrderTrackPlaces places, Ancient Era with its Market and Black Market dealt, Round 1. Unset for a bad Player
+		 * count, a track without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to
+		 * fill the Market or fewer than BlackMarketSize Black Market tiles.
 		 * GreatPeople are the tile ids of the game's Great People, outside every Era's Market: one copy of each, however
 		 * often an id is listed.
 		 */
@@ -116,6 +117,13 @@ namespace DoE::Rules
 		 * Market is not refilled during the Era, and what is left is discarded when the Era ends.
 		 */
 		TConstArrayView<FName> GetMarketSector(int32 Sector) const;
+
+		/**
+		 * The tile ids in the Black Market; empty once the game is over. Each Era starts by dealing BlackMarketSize tiles
+		 * from its shuffled Black Market tiles, right after its Market and from the same stream, however many Players
+		 * there are; the Black Market is not refilled during the Era, and what is left is discarded when the Era ends.
+		 */
+		TConstArrayView<FName> GetBlackMarket() const { return BlackMarket; }
 
 		/**
 		 * Removes one copy of TileId from Market Sector 1 to 6, for an Acquire the action rules allowed.
@@ -212,6 +220,7 @@ namespace DoE::Rules
 		/** This Round's play order, read from Track when the Round starts. */
 		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
+		TArray<FName> BlackMarket;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;
 		/** Turns taken this Round, 0 to ActionDicePerPlayer * NumPlayers - 1. */

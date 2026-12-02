@@ -20,7 +20,7 @@ struct DYNASTYOFERAS_API FDoEEraMarketEntry
 	int32 Count = 1;
 };
 
-/** One Era, as content (ADR-0002): which Era it is and the tiles it brings to the Market. */
+/** One Era, as content (ADR-0002): which Era it is and the tiles it brings to the Market and the Black Market. */
 UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoEEraDefinition : public UDoEDefinitionAsset
 {
@@ -29,7 +29,11 @@ class DYNASTYOFERAS_API UDoEEraDefinition : public UDoEDefinitionAsset
 public:
 	UDoEEraDefinition();
 
-	/** The Era for the rule core. Unset if an entry has no tile or a count below 1, if two entries name the same tile, if a Wonder has more than one copy, if an entry's tile cannot be Acquired (DoE::Rules::IsAcquirable), or if an entry's tile is invalid (UDoETileDefinition::ToTileSpec). */
+	/**
+	 * The Era for the rule core. Unset if an entry of either list has no tile or a count below 1, if two entries of one list
+	 * name the same tile, if a Wonder has more than one copy in the Market or any in the Black Market, if an entry's tile
+	 * cannot be Acquired (DoE::Rules::IsAcquirable), or if an entry's tile is invalid (UDoETileDefinition::ToTileSpec).
+	 */
 	TOptional<DoE::Rules::FEraSpec> ToEraSpec() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
@@ -38,6 +42,13 @@ public:
 	/** One entry per tile type. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
 	TArray<FDoEEraMarketEntry> MarketTiles;
+
+	/**
+	 * The Era's own Black Market tiles, apart from MarketTiles (they may name the same tile types): BlackMarketSize of
+	 * them are dealt when the Era starts. One entry per tile type; no Wonder.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
+	TArray<FDoEEraMarketEntry> BlackMarketTiles;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era|Display")
 	FText DisplayName;

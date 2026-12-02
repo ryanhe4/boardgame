@@ -7,7 +7,10 @@ using namespace DoE::Rules;
 
 namespace
 {
-	/** Five Eras in order; each brings its own tile type, PoolSize copies, so Market contents name their Era. */
+	/**
+	 * Five Eras in order; each brings its own tile type, PoolSize copies, so Market contents name their Era, and its own
+	 * Black Market tile type, 9 copies (as most standard Eras), so Black Market contents name their Era too.
+	 */
 	TArray<FEraSpec> MakeEras(int32 PoolSize = 40)
 	{
 		const TCHAR* TileIds[] = { TEXT("AncientTile"), TEXT("ClassicalTile"), TEXT("MedievalTile"), TEXT("RenaissanceTile"), TEXT("IndustrialTile") };
@@ -17,6 +20,7 @@ namespace
 			FEraSpec& Era = Eras.AddDefaulted_GetRef();
 			Era.Era = static_cast<EEra>(Index);
 			Era.MarketTiles.Add({ FName(TileIds[Index]), PoolSize });
+			Era.BlackMarketTiles.Add({ FName(FString(TEXT("Black")) + TileIds[Index]), 9 });
 		}
 		return Eras;
 	}
@@ -325,6 +329,69 @@ bool FDoEGameFlowMarketDrawsFromPoolTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBlackMarketTest, "DynastyOfEras.Rules.GameFlow.BlackMarket.DealtEachEra",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBlackMarketTest::RunTest(const FString& Parameters)
+{
+	for (int32 NumPlayers = FGameFlow::MinPlayers; NumPlayers <= FGameFlow::MaxPlayers; ++NumPlayers)
+	{
+		FGameFlow Flow = FGameFlow::Start(NumPlayers, MakeEras(), 3, TrackPlaces).GetValue();
+		const TArray<FName> Dealt(Flow.GetBlackMarket());
+		TestEqual(FString::Printf(TEXT("%d Players: the Black Market holds 8 tiles"), NumPlayers), Dealt.Num(), 8);
+		for (const FName& Tile : Dealt)
+		{
+			TestEqual(TEXT("The Ancient Black Market holds only Ancient Black Market tiles"), Tile, FName(TEXT("BlackAncientTile")));
+		}
+
+		// Through every Round of the Era, nothing is added or replaced.
+		while (Flow.GetEra() == EEra::Ancient && Flow.GetRound() < FGameFlow::RoundsPerEra)
+		{
+			PlayTurn(Flow);
+		}
+		TestEqual(TEXT("The Black Market is not refilled or redealt during the Era"), TArray<FName>(Flow.GetBlackMarket()), Dealt);
+
+		PlayEra(Flow);
+		TestEqual(TEXT("A new Era deals a new Black Market of 8 tiles"), Flow.GetBlackMarket().Num(), 8);
+		for (const FName& Tile : Flow.GetBlackMarket())
+		{
+			TestEqual(TEXT("The old Era's Black Market tiles are discarded"), Tile, FName(TEXT("BlackClassicalTile")));
+		}
+
+		PlayToEnd(Flow);
+		TestEqual(TEXT("The Black Market is discarded when the game ends"), Flow.GetBlackMarket().Num(), 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowBlackMarketDrawsFromListTest, "DynastyOfEras.Rules.GameFlow.BlackMarket.DrawsFromItsList",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowBlackMarketDrawsFromListTest::RunTest(const FString& Parameters)
+{
+	// A list of exactly 8 is dealt out whole, whatever the shuffle; the Market's tiles never reach the Black Market.
+	TArray<FEraSpec> Eras = MakeEras();
+	Eras[0].BlackMarketTiles = { { TEXT("Farm"), 5 }, { TEXT("Shrine"), 3 } };
+	const FGameFlow Flow = FGameFlow::Start(4, Eras, 5, TrackPlaces).GetValue();
+	TMap<FName, int32> Counts;
+	for (const FName& Tile : Flow.GetBlackMarket())
+	{
+		++Counts.FindOrAdd(Tile);
+	}
+	TestEqual(TEXT("Every Farm is dealt"), Counts.FindRef(TEXT("Farm")), 5);
+	TestEqual(TEXT("Every Shrine is dealt"), Counts.FindRef(TEXT("Shrine")), 3);
+	TestEqual(TEXT("Nothing else is dealt"), Counts.Num(), 2);
+
+	TArray<FEraSpec> ShortList = MakeEras();
+	ShortList[3].BlackMarketTiles = { { TEXT("Bank"), 7 } };
+	for (int32 NumPlayers = FGameFlow::MinPlayers; NumPlayers <= FGameFlow::MaxPlayers; ++NumPlayers)
+	{
+		TestFalse(FString::Printf(TEXT("%d Players: an Era whose Black Market list has fewer than 8 tiles cannot start a game"), NumPlayers),
+			FGameFlow::Start(NumPlayers, ShortList, 5, TrackPlaces).IsSet());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowTimeoutDieTest, "DynastyOfEras.Rules.GameFlow.TimeoutDie",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -374,6 +441,8 @@ namespace
 		for (FEraSpec& Era : Eras)
 		{
 			Era.MarketTiles.Add({ FName(*FString::Printf(TEXT("Other%d"), static_cast<int32>(Era.Era))), 20 });
+			// And two Black Market tile types, so its shuffle shows in which places each lands.
+			Era.BlackMarketTiles.Add({ FName(*FString::Printf(TEXT("OtherBlack%d"), static_cast<int32>(Era.Era))), 5 });
 		}
 
 		FGameFlow Flow = FGameFlow::Start(NumPlayers, Eras, Seed, TrackPlaces).GetValue();

@@ -81,6 +81,10 @@ bool ADoEGameMode::StartDynastyGame()
 		{
 			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
 		}
+		for (const FDoEEraMarketEntry& Entry : Era->BlackMarketTiles)
+		{
+			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
+		}
 	}
 	TArray<FName> GreatPersonIds;
 	for (UDoETileDefinition* GreatPerson : GreatPeople)
@@ -403,7 +407,8 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	if (bWithMarket)
 	{
 		const TArray<FDoEMarketSector> Market = MakeMarket();
-		DoEGameState->SetProgress(Progress, &Market);
+		const TArray<FName> BlackMarket(Flow->GetBlackMarket());
+		DoEGameState->SetProgress(Progress, &Market, &BlackMarket);
 	}
 	else
 	{

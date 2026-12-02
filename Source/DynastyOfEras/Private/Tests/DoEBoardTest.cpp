@@ -141,40 +141,34 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardCompactTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInACompactGrid",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardELayoutTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInTheELayout",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
+bool FDoEMarketBoardELayoutTest::RunTest(const FString& Parameters)
 {
 	// Four Players: the most tiles a Sector holds (five).
 	FDoEGameTestWorld Test(4);
 	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->SetActorLocation(FVector(1000.0, -500.0, 20.0));
 	Test.StartGame();
 	Board->ShowMarketOf(Test.GameState);
 
-	// About as deep as it is wide, seen from above, so the table around it stays small from every Seat.
-	const FBox Box = Board->GetComponentsBoundingBox(true);
-	const FVector Size = Box.GetSize();
-	TestTrue(FString::Printf(TEXT("The Market is about square (%.0f x %.0f)"), Size.X, Size.Y),
-		FMath::Max(Size.X, Size.Y) < 1.25 * FMath::Min(Size.X, Size.Y));
-
-	// Read like a page by a viewer south of it (-X): Sectors 1 to 3 in the far row from left (-Y) to right, then 4 to 6.
+	// The E layout (#117 prototype), in Seat 0's board frame (X north, Y east), read like a page from the south: Sectors 1
+	// and 2 in the far row, 3, the Black Market and 4 in the middle row, 5 and 6 in the near row.
+	const FVector Expected[] = {
+		FVector(390.0, -150.0, 0.0), FVector(390.0, 150.0, 0.0),
+		FVector(0.0, -425.0, 0.0), FVector(0.0, 425.0, 0.0),
+		FVector(-390.0, -150.0, 0.0), FVector(-390.0, 150.0, 0.0),
+	};
 	for (int32 Sector = 1; Sector <= 6; ++Sector)
 	{
-		const FVector Here = Board->GetSectorWorldLocation(Sector);
-		const bool bFarRow = Sector <= 3;
-		TestTrue(FString::Printf(TEXT("Sector %d stands in the %s row"), Sector, bFarRow ? TEXT("far") : TEXT("near")),
-			bFarRow ? Here.X > Board->GetActorLocation().X : Here.X < Board->GetActorLocation().X);
-		if (Sector != 3 && Sector != 6)
-		{
-			const FVector Next = Board->GetSectorWorldLocation(Sector + 1);
-			TestTrue(FString::Printf(TEXT("Sector %d stands left of Sector %d, in the same row"), Sector, Sector + 1),
-				Here.Y < Next.Y && FMath::IsNearlyEqual(Here.X, Next.X));
-		}
+		const FVector Offset = Board->GetSectorWorldLocation(Sector) - Board->GetActorLocation();
+		TestTrue(FString::Printf(TEXT("Sector %d stands at %s (was %s)"), Sector, *Expected[Sector - 1].ToString(), *Offset.ToString()),
+			Offset.Equals(Expected[Sector - 1], 0.01));
 	}
-	TestTrue(TEXT("Sector 4 stands under Sector 1"), FMath::IsNearlyEqual(Board->GetSectorWorldLocation(1).Y, Board->GetSectorWorldLocation(4).Y));
+	TestTrue(TEXT("The Black Market stands in the middle"), Board->GetBlackMarketWorldLocation().Equals(Board->GetActorLocation(), 0.01));
 
-	// No two Sectors' plates, numbers or tiles overlap.
+	// No two Sectors' plates, numbers or tiles overlap, nor any of them the Black Market.
 	for (int32 A = 1; A <= 6; ++A)
 	{
 		for (int32 B = A + 1; B <= 6; ++B)
@@ -182,7 +176,47 @@ bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
 			TestFalse(FString::Printf(TEXT("Sectors %d and %d do not overlap"), A, B),
 				Board->GetSectorWorldBounds(A).Intersect(Board->GetSectorWorldBounds(B)));
 		}
+		TestFalse(FString::Printf(TEXT("Sector %d does not overlap the Black Market"), A),
+			Board->GetSectorWorldBounds(A).Intersect(Board->GetBlackMarketWorldBounds()));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardShowsBlackMarketTest, "DynastyOfEras.Presentation.MarketBoard.ShowsTheBlackMarket",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardShowsBlackMarketTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->ShowMarketOf(Test.GameState);
+	TestEqual(TEXT("The Black Market is drawn, empty, before the game starts"), Board->GetBlackMarketTilesShown().Num(), 0);
+	TestTrue(TEXT("Its price is shown"), Board->GetBlackMarketLabelText().ToString().Contains(TEXT("2 Gold")));
+
+	Test.StartGame();
+	TestEqual(TEXT("It shows the eight tiles dealt to it"), Board->GetBlackMarketTilesShown(), Test.GameState->GetBlackMarket());
+	TestEqual(TEXT("Eight tiles"), Board->GetBlackMarketTilesShown().Num(), 8);
+
+	// Eight tiles stand in a strip of four by two: two lines one behind the other (X), four side by side in each (Y).
+	TSet<int32> Lines;
+	TSet<int32> Columns;
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		const FVector Offset = Board->GetBlackMarketTileWorldLocation(Index) - Board->GetBlackMarketWorldLocation();
+		Lines.Add(FMath::RoundToInt32(Offset.X));
+		Columns.Add(FMath::RoundToInt32(Offset.Y));
+		TestTrue(FString::Printf(TEXT("Black Market tile %d stands inside the strip"), Index),
+			Board->GetBlackMarketWorldBounds().IsInsideXY(Board->GetBlackMarketTileWorldLocation(Index)));
+	}
+	TestEqual(TEXT("The tiles stand in two lines"), Lines.Num(), 2);
+	TestEqual(TEXT("Four tiles side by side in each line"), Columns.Num(), 4);
+
+	Test.GameState->SetBlackMarket({ TEXT("Shrine"), TEXT("Shrine") });
+	TestEqual(TEXT("A change shows at once"), Board->GetBlackMarketTilesShown(), TArray<FName>({ TEXT("Shrine"), TEXT("Shrine") }));
+
+	ADoEMarketBoard* LateBoard = Test.World->SpawnActor<ADoEMarketBoard>();
+	LateBoard->ShowMarketOf(Test.GameState);
+	TestEqual(TEXT("A board made later shows the Black Market as it is"), LateBoard->GetBlackMarketTilesShown().Num(), 2);
 	return true;
 }
 

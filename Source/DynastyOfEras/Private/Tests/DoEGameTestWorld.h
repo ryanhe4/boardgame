@@ -34,6 +34,8 @@ namespace DoE::Test
 	public:
 		/** Every Era brings this many copies of the Farm tile: enough to fill the Market for four Players. */
 		static constexpr int32 TilesPerEra = 30;
+		/** Every Era brings this many copies of the Shrine tile to its Black Market: one more than it deals. */
+		static constexpr int32 BlackMarketTilesPerEra = 9;
 
 		explicit FDoEGameTestWorld(int32 NumPlayers, int32 Seed = 7)
 		{
@@ -238,6 +240,9 @@ namespace DoE::Test
 			UDoETileDefinition* Farm = NewObject<UDoETileDefinition>(GameMode, TEXT("Farm"));
 			Farm->Category = EDoETileCategory::Development;
 			Farm->AllowedTerrain = { EDoETerrain::Plains };
+			UDoETileDefinition* Shrine = NewObject<UDoETileDefinition>(GameMode, TEXT("Shrine"));
+			Shrine->Category = EDoETileCategory::Building;
+			Shrine->AllowedTerrain = { EDoETerrain::Plains };
 
 			const EDoEEra AllEras[] = { EDoEEra::Ancient, EDoEEra::Classical, EDoEEra::Medieval, EDoEEra::Renaissance, EDoEEra::Industrial };
 			for (const EDoEEra Era : AllEras)
@@ -245,6 +250,7 @@ namespace DoE::Test
 				UDoEEraDefinition* Definition = NewObject<UDoEEraDefinition>(GameMode);
 				Definition->Era = Era;
 				Definition->MarketTiles.Add(FDoEEraMarketEntry{ Farm, TilesPerEra });
+				Definition->BlackMarketTiles.Add(FDoEEraMarketEntry{ Shrine, BlackMarketTilesPerEra });
 				GameMode->Eras.Add(Definition);
 			}
 

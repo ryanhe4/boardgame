@@ -18,11 +18,16 @@ public:
 		GameState = InGameState;
 		GameState->OnEraStarted.AddDynamic(this, &UDoETestGameEventRecorder::HandleEraStarted);
 		GameState->OnRoundRolled.AddDynamic(this, &UDoETestGameEventRecorder::HandleRoundRolled);
+		GameState->OnBlackMarketChanged.AddDynamic(this, &UDoETestGameEventRecorder::HandleBlackMarketChanged);
 	}
 
-	/** For each OnEraStarted: the Era it named and the Market Sector 1 tiles the GameState showed then. */
+	/** For each OnEraStarted: the Era it named and the Market Sector 1 tiles and Black Market the GameState showed then. */
 	TArray<EDoEEra> StartedEras;
 	TArray<TArray<FName>> MarketAtEraStart;
+	TArray<TArray<FName>> BlackMarketAtEraStart;
+
+	/** For each OnBlackMarketChanged: the Black Market the GameState showed then. */
+	TArray<TArray<FName>> BlackMarketChanges;
 
 	/** How many times OnRoundRolled fired. */
 	int32 RoundsRolled = 0;
@@ -36,7 +41,11 @@ private:
 	{
 		StartedEras.Add(Era);
 		MarketAtEraStart.Add(GameState->GetMarketSector(1));
+		BlackMarketAtEraStart.Add(GameState->GetBlackMarket());
 	}
+
+	UFUNCTION()
+	void HandleBlackMarketChanged() { BlackMarketChanges.Add(GameState->GetBlackMarket()); }
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;
