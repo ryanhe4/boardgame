@@ -10,6 +10,7 @@
 #include "GAS/DoEGameplayTags.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "GAS/DoEActionHost.h"
 #include "Presentation/DoEBoardLooks.h"
 #include "Rules/DoEActions.h"
 
@@ -191,8 +192,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		return Held.Food > 0 || Held.Materials > 0 || Held.Luxuries > 0 ? FDoEComposerOption::On()
 			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoGoodsToTrade);
 	}
+	case EDoEComposedAction::Build:
+		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
+		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
 	default:
-		// Build and Purchase are turned on by their own tickets (#132, #121).
+		// Purchase is turned on by its own ticket (#121).
 		return FDoEComposerOption::Off();
 	}
 }
@@ -241,6 +245,23 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		if (Rejection != EDoEActionRejection::None)
 		{
 			return FDoEComposerOption::Rejected(Rejection);
+		}
+	}
+	if (ChosenAction == EDoEComposedAction::Build)
+	{
+		if (ChosenHoldingAreaSlot == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+		}
+		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
+		if (Highlighted.IsEmpty())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildableHex);
+		}
+		// A hex chosen with another die value may no longer be buildable.
+		if (!ChosenHex.IsSet() || !Highlighted.Contains(ChosenHex.GetValue()))
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 		}
 	}
 	return Action;
@@ -459,7 +480,7 @@ bool UDoEActionComposer::ChooseMarketTile(int32 Sector, FName TileId)
 
 FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex) const
 {
-	if (ChosenAction != EDoEComposedAction::Acquire)
+	if (ChosenAction != EDoEComposedAction::Acquire && ChosenAction != EDoEComposedAction::Build)
 	{
 		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
 	}
@@ -468,16 +489,29 @@ FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex)
 	{
 		return Action;
 	}
-	if (ChosenMarketSector == 0)
+	switch (ChosenAction)
 	{
-		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+	case EDoEComposedAction::Acquire:
+		if (ChosenMarketSector == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+		}
+		// An Acquire discards only from a full Holding Area, and only a slot it has.
+		if (!IsHoldingAreaFull() || !DoE::Rules::FHoldingArea::IsValidSlot(SlotIndex, GetPlayer()->GetRuleModifiers().HoldingAreaSlots))
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDiscardSlot);
+		}
+		return FDoEComposerOption::On();
+	case EDoEComposedAction::Build:
+		// A Build takes the tile to Build from a slot that holds one.
+		if (GetPlayer()->GetHoldingArea().GetSlot(SlotIndex).IsNone())
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::EmptyHoldingAreaSlot);
+		}
+		return FDoEComposerOption::On();
+	default:
+		return FDoEComposerOption::Off();
 	}
-	// An Acquire discards only from a full Holding Area, and only a slot it has.
-	if (!IsHoldingAreaFull() || !DoE::Rules::FHoldingArea::IsValidSlot(SlotIndex, GetPlayer()->GetRuleModifiers().HoldingAreaSlots))
-	{
-		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDiscardSlot);
-	}
-	return FDoEComposerOption::On();
 }
 
 bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
@@ -486,14 +520,79 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	{
 		return false;
 	}
-	ChosenHoldingAreaSlot = SlotIndex;
+	if (ChosenHoldingAreaSlot != SlotIndex)
+	{
+		ChosenHoldingAreaSlot = SlotIndex;
+		// A new tile to Build drops the hex chosen for the last one.
+		ChosenHex.Reset();
+	}
 	NoteChoiceChanged();
 	return true;
 }
 
+bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
+{
+	if (GetTask() == EDoEComposerTask::None || ChosenAction != EDoEComposedAction::Build
+		|| !GetHighlightedHexes().Contains(FIntPoint(Q, R)))
+	{
+		return false;
+	}
+	ChosenHex = FIntPoint(Q, R);
+	NoteChoiceChanged();
+	return true;
+}
+
+TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
+{
+	TArray<FIntPoint> Hexes;
+	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenAction != EDoEComposedAction::Build || ChosenHoldingAreaSlot == 0 || !Player || !Player->GetTerritory())
+	{
+		return Hexes;
+	}
+	// The server's own game content first (a listen server, offline), else the tile's asset as a client finds it.
+	const FName TileId = Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot);
+	const IDoEActionHost* Host = Player->GetActionHost();
+	const UDoETileDefinition* Tile = Host ? Host->FindTileDefinition(TileId) : nullptr;
+	Tile = Tile ? Tile : DoE::Presentation::FindTileDefinition(Controller, TileId);
+	const TOptional<DoE::Rules::FTileSpec> Spec = Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	const int32 DieValue = GetChosenDieValue();
+	if (!Spec.IsSet() || DieValue == 0)
+	{
+		return Hexes;
+	}
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), DieValue, Player->GetRuleModifiers()))
+	{
+		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
+	}
+	return Hexes;
+}
+
+bool UDoEActionComposer::HasHoldingAreaTile() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Player)
+	{
+		return false;
+	}
+	const int32 NumSlots = Player->GetRuleModifiers().HoldingAreaSlots;
+	for (int32 SlotIndex = 1; SlotIndex <= NumSlots; ++SlotIndex)
+	{
+		if (!Player->GetHoldingArea().GetSlot(SlotIndex).IsNone())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void UDoEActionComposer::Back()
 {
-	if (ChosenHoldingAreaSlot != 0)
+	if (ChosenHex.IsSet())
+	{
+		ChosenHex.Reset();
+	}
+	else if (ChosenHoldingAreaSlot != 0)
 	{
 		ChosenHoldingAreaSlot = 0;
 	}
@@ -540,6 +639,14 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.MarketTile = ChosenMarketTile;
 		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
 	}
+	if (ChosenAction == EDoEComposedAction::Build)
+	{
+		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+		if (ChosenHex.IsSet())
+		{
+			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
+		}
+	}
 	return Request;
 }
 
@@ -571,6 +678,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenMarketSector = 0;
 	ChosenMarketTile = NAME_None;
 	ChosenHoldingAreaSlot = 0;
+	ChosenHex.Reset();
 	ClearTrade();
 }
 

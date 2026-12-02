@@ -8,13 +8,16 @@
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
+#include "Presentation/DoETerritoryBoard.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 
 ADoEPlayerController::ADoEPlayerController()
 {
 	// The board camera is the view target, whatever pawn the controller has.
 	bAutoManageActiveCameraTarget = false;
 	bShowMouseCursor = true;
-	// Board pieces (Market tiles, #131) take clicks under the cursor.
+	// The boards take mouse clicks: Market tiles (#131) and hexes (#132) go to the action composer.
 	bEnableClickEvents = true;
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
@@ -68,6 +71,7 @@ void ADoEPlayerController::ConnectActionComposer()
 	{
 		return;
 	}
+	// A Holding Area slot click picks the slot: a discard for an Acquire (#131), the tile to Build (#132).
 	if (HudWidget)
 	{
 		HudWidget->OnHoldingAreaSlotPicked.AddWeakLambda(Composer, [Composer](int32 SlotIndex) { Composer->ChooseHoldingAreaSlot(SlotIndex); });
@@ -80,11 +84,40 @@ void ADoEPlayerController::ConnectActionComposer()
 	RefreshBoardHighlight();
 }
 
+void ADoEPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	// Click events (the Market tiles' OnClicked, #131) are dispatched before input bindings; this binding also leaves
+	// the key to any other binding.
+	FInputKeyBinding& Binding = InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ADoEPlayerController::HandleBoardClicked);
+	Binding.bConsumeInput = false;
+}
+
+void ADoEPlayerController::HandleBoardClicked()
+{
+	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;
+	if (!Board || !ActionComposer)
+	{
+		return;
+	}
+	FVector Origin;
+	FVector Direction;
+	FIntPoint Hex;
+	if (DeprojectMousePositionToWorld(Origin, Direction) && Board->FindHexUnderRay(Origin, Direction, Hex))
+	{
+		ActionComposer->ChooseHex(Hex.X, Hex.Y);
+	}
+}
+
 void ADoEPlayerController::RefreshBoardHighlight()
 {
 	if (ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
 	{
 		MarketBoard->SetHighlightedSectors(ActionComposer ? ActionComposer->GetHighlightedMarketSectors() : TArray<int32>());
+	}
+	if (ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr)
+	{
+		Board->SetHighlightedHexes(ActionComposer ? ActionComposer->GetHighlightedHexes() : TArray<FIntPoint>());
 	}
 }
 

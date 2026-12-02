@@ -102,6 +102,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	bool IsUpgradeMarkShownAt(int32 Q, int32 R) const { return ShownUpgradeMarks.Contains(FIntPoint(Q, R)); }
 
+	/**
+	 * Highlights exactly these hexes (X = Q, Y = R), such as where the action composer's Build can go, replacing the last
+	 * list; an empty list clears it. A local look only: never replicated.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void SetHighlightedHexes(const TArray<FIntPoint>& Hexes);
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsHexHighlighted(int32 Q, int32 R) const { return HighlightedHexes.Contains(FIntPoint(Q, R)); }
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetNumHighlightedHexes() const { return HighlightedHexes.Num(); }
+
+	/**
+	 * The hex of the shown Territory a world-space ray (such as the mouse cursor's) meets on top of the board, as
+	 * OutHex (X = Q, Y = R). False when it meets the board's plane off the Territory, or not at all.
+	 */
+	bool FindHexUnderRay(const FVector& Origin, const FVector& Direction, FIntPoint& OutHex) const;
+
 	/** Distance from a hex's center to its corners, in world units. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float HexSize = 100.f;
@@ -124,6 +143,10 @@ public:
 	/** The highlight drawn on top of a hex with an Upgrade mark from a Wonder, under any tile Built there. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook UpgradeMarkLook;
+
+	/** The highlight drawn on top of each hex given to SetHighlightedHexes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook HighlightLook;
 
 	/** Seconds a newly drawn tile takes to grow to full size. 0 draws it at full size at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Animation", meta = (ClampMin = 0))
@@ -174,6 +197,13 @@ private:
 
 	/** The hexes UpgradeMarkComponent draws (X = Q, Y = R). */
 	TSet<FIntPoint> ShownUpgradeMarks;
+
+	/** Created on the first highlight drawn, with HighlightLook. */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HighlightComponent;
+
+	/** The hexes HighlightComponent draws (X = Q, Y = R). */
+	TSet<FIntPoint> HighlightedHexes;
 
 	/** Keyed by axial hex (X = Q, Y = R). */
 	UPROPERTY()

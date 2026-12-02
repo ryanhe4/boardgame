@@ -92,15 +92,20 @@ protected:
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	virtual void SetupInputComponent() override;
+
 	/** Tells the owning client the server refused its request for EventTag, and why. */
 	UFUNCTION(Client, Reliable)
 	void ClientActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
 
 private:
-	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the board. */
+	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the boards. */
 	void ConnectActionComposer();
 
-	/** Shows the action composer's highlights on the board: local only. */
+	/** A left click on the board: a hex of the viewer's own Territory under the cursor goes to the action composer. */
+	void HandleBoardClicked();
+
+	/** Shows the action composer's highlights on the boards (Market Sectors, the viewer's own Territory hexes): local only. */
 	UFUNCTION()
 	void RefreshBoardHighlight();
 

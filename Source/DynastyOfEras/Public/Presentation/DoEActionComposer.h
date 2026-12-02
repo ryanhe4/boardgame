@@ -57,6 +57,14 @@ enum class EDoEComposerBlock : uint8
 	NoMarketTileChosen,
 	/** The Holding Area is full: confirming an Acquire needs a slot chosen to discard. */
 	NoDiscardSlotChosen,
+	/** Build needs a tile in the Holding Area. */
+	HoldingAreaEmpty,
+	/** Build needs the Holding Area tile to Build chosen first. */
+	NoBuildTileChosen,
+	/** The chosen tile can be Built on no hex of the Territory with this die value. */
+	NoBuildableHex,
+	/** Build needs one of the highlighted hexes chosen. */
+	NoHexChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -184,13 +192,18 @@ public:
 	bool ChooseMarketTile(int32 Sector, FName TileId);
 
 	/**
-	 * Chooses Holding Area slot SlotIndex (from 1), as a click on the HUD's slot does: for an Acquire into a full
-	 * Holding Area, the slot whose tile is discarded.
+	 * Chooses Holding Area slot SlotIndex (from 1) for the chosen action, as a click on the HUD's slot does: for an
+	 * Acquire into a full Holding Area, the slot whose tile is discarded; for a Build, the tile to Build, which must be
+	 * there (a new tile drops the hex chosen for the last one).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHoldingAreaSlot(int32 SlotIndex);
 
-	/** Drops the last choice made: the Holding Area slot, the Market tile, the action, then the die. */
+	/** Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseHex(int32 Q, int32 R);
+
+	/** Drops the last choice made: the hex, the Holding Area slot, the Market tile, the action, then the die. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
@@ -241,6 +254,20 @@ public:
 	/** Whether the Market tile TileId in Sector can be chosen for the chosen Acquire, and why not. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetMarketTileOption(int32 Sector, FName TileId) const;
+
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	bool HasChosenHex() const { return ChosenHex.IsSet(); }
+
+	/** The chosen hex (X = Q, Y = R); (0, 0) while none is (see HasChosenHex). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FIntPoint GetChosenHex() const { return ChosenHex.Get(FIntPoint::ZeroValue); }
+
+	/**
+	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
+	 * tile can be Built on with the chosen die's value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	TArray<FIntPoint> GetHighlightedHexes() const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -350,7 +377,10 @@ private:
 	/** Whether the Player's Holding Area is full, so an Acquire must discard. */
 	bool IsHoldingAreaFull() const;
 
-	/** Drops the chosen action's targets: the Market tile, the discard slot and the Trade amounts. */
+	/** Whether the Player's Holding Area holds any tile. */
+	bool HasHoldingAreaTile() const;
+
+	/** Drops the chosen action's targets: the Market tile, the Holding Area slot, the hex and the Trade amounts. */
 	void ClearTargets();
 
 	/** Drops every choice and any reason shown, and the wait for a result. */
@@ -391,6 +421,7 @@ private:
 	int32 ChosenMarketSector = 0;
 	FName ChosenMarketTile;
 	int32 ChosenHoldingAreaSlot = 0;
+	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
 
