@@ -140,15 +140,27 @@ namespace
 		FVector Direction;
 	};
 
-	void TestLeadersGather(FAutomationTestBase& T, int32 NumPlayers, const TArray<FExpectedSide>& Expected)
+	/** The Roll Gathering as the Player in ViewerSeat sees it: each Seat in Expected gathers on that side of the Market. */
+	void TestLeadersGather(FAutomationTestBase& T, int32 NumPlayers, int32 ViewerSeat, const TArray<FExpectedSide>& Expected)
 	{
 		FDoEGameTestWorld Test(NumPlayers);
-		ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
-		TickScene(*View, 0.5f);
-		const FString Game = FString::Printf(TEXT("%d Players: "), NumPlayers);
-		T.TestFalse(*(Game + TEXT("No Roll Gathering plays before the game starts")), View->IsRollGatheringPlaying());
+		// One view per Player, made before the game starts so each plays the first Round's scene; Seats come with the start.
+		TArray<ADoEBoardView*> Views;
+		for (ADoEPlayerController* Controller : Test.Controllers)
+		{
+			Views.Add(SpawnViewFor(Test, Controller));
+		}
+		const FString Game = FString::Printf(TEXT("%d Players, seen from Seat %d: "), NumPlayers, ViewerSeat);
+		T.TestFalse(*(Game + TEXT("No Roll Gathering plays before the game starts")), Views[0]->IsRollGatheringPlaying());
 
 		Test.GameMode->StartDynastyGame();
+		ADoEBoardView* const* Found = Views.FindByPredicate([&Test, ViewerSeat](const ADoEBoardView* Each)
+			{ return Each->GetOwner() == Test.ControllerOf(PlayerInSeat(Test, ViewerSeat)); });
+		if (!T.TestNotNull(*(Game + TEXT("The viewer's Seat is taken")), Found))
+		{
+			return;
+		}
+		ADoEBoardView* View = *Found;
 		T.TestTrue(*(Game + TEXT("The first Round's progress starts the Roll Gathering")), View->IsRollGatheringPlaying());
 
 		TickScene(*View, View->GetRollGatheringSeconds() * 0.5f);
@@ -214,7 +226,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringFourTest, "DynastyOfEras.Prese
 
 bool FDoERollGatheringFourTest::RunTest(const FString& Parameters)
 {
-	TestLeadersGather(*this, 4, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestLeadersGather(*this, 4, 0, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestLeadersGather(*this, 4, 2, { { 2, South }, { 3, West }, { 0, North }, { 1, East } });
+	TestLeadersGather(*this, 4, 3, { { 3, South }, { 0, West }, { 1, North }, { 2, East } });
 	return true;
 }
 
@@ -223,7 +237,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringThreeTest, "DynastyOfEras.Pres
 
 bool FDoERollGatheringThreeTest::RunTest(const FString& Parameters)
 {
-	TestLeadersGather(*this, 3, { { 0, South }, { 1, West }, { 2, North } });
+	TestLeadersGather(*this, 3, 0, { { 0, South }, { 1, West }, { 2, North } });
+	TestLeadersGather(*this, 3, 1, { { 1, South }, { 2, West }, { 0, North } });
 	return true;
 }
 
@@ -232,7 +247,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringTwoTest, "DynastyOfEras.Presen
 
 bool FDoERollGatheringTwoTest::RunTest(const FString& Parameters)
 {
-	TestLeadersGather(*this, 2, { { 0, South }, { 1, North } });
+	TestLeadersGather(*this, 2, 0, { { 0, South }, { 1, North } });
+	TestLeadersGather(*this, 2, 1, { { 1, South }, { 0, North } });
 	return true;
 }
 
@@ -319,7 +335,6 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 
 	// Every pip from 1 to 6, and a pair (a Golden Age).
 	const TArray<TPair<int32, int32>> Values = { { 1, 2 }, { 3, 4 }, { 5, 6 }, { 6, 6 } };
-	const FVector Sides[] = { South, West, North, East };
 	for (int32 Seat = 0; Seat < 4; ++Seat)
 	{
 		SetDice(PlayerInSeat(Test, Seat), Values[Seat].Key, Values[Seat].Value);
@@ -392,7 +407,8 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 			const ADoERollGatheringDie* Die = Dice[Index];
 			const FVector Location = Die->GetActorLocation();
 			TestFalse(*(Who + TEXT("the landed dice are shown")), Die->IsHidden());
-			const double Ahead = FVector::DotProduct(Location - Leader, Sides[Seat]);
+			const FVector TowardsTerritory = (View->GetTerritoryBoardOf(Player)->GetActorLocation() - Leader).GetSafeNormal2D();
+			const double Ahead = FVector::DotProduct(Location - Leader, TowardsTerritory);
 			TestTrue(*(Who + TEXT("the dice lie in front of their Leader, towards its Territory")), Ahead > LeaderRadius + Die->DieSize * 0.5);
 			TestNearlyEqual(*(Who + TEXT("the dice lie on the table's floor")), LowestPointOf(*Die), TableHeight(*View), 0.5);
 			TestFalse(*(Who + TEXT("off the Market and every Territory")), StandsOnAnyBoard(*View, Location, Die->DieSize * UE_HALF_SQRT_2));

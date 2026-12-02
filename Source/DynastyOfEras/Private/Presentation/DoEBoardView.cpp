@@ -154,21 +154,24 @@ void ADoEBoardView::StandInSeat(ADoETerritoryBoard& Board, const ADoEPlayerState
 	Board.SetActorLocationAndRotation(GetBoardCenter() + Direction * TerritoryDistance, FRotator(0.f, (-Direction).Rotation().Yaw, 0.f));
 }
 
-FVector ADoEBoardView::GetSeatDirection(int32 Seat, int32 NumSeats)
+FVector ADoEBoardView::GetSeatDirection(int32 Seat, int32 NumSeats, int32 ViewerSeat)
 {
-	// Clockwise as seen from above, the camera of Seat 0 looking north (+X) with east (+Y) on its right.
+	// Clockwise as seen from above, from the viewer in the south, whose camera looks north (+X) with east (+Y) on its right.
 	static const FVector Sides[] = { FVector(-1.0, 0.0, 0.0), FVector(0.0, -1.0, 0.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0) };
-	if (Seat < 0)
+	if (Seat < 0 || NumSeats <= Seat)
 	{
 		return FVector::ZeroVector;
 	}
+	const int32 Viewer = ViewerSeat >= 0 && ViewerSeat < NumSeats ? ViewerSeat : 0;
+	const int32 Place = (Seat - Viewer + NumSeats) % NumSeats;
 	// Two Players sit across from each other.
-	return Sides[(NumSeats == 2 ? Seat * 2 : Seat) % UE_ARRAY_COUNT(Sides)];
+	return Sides[(NumSeats == 2 ? Place * 2 : Place) % UE_ARRAY_COUNT(Sides)];
 }
 
 FVector ADoEBoardView::GetSeatDirectionOf(const ADoEPlayerState* Player) const
 {
-	return GameState ? GetSeatDirection(GetSeatOrPlaceOf(Player), GameState->GetPlayOrder().Num()) : FVector::ZeroVector;
+	return GameState ? GetSeatDirection(GetSeatOrPlaceOf(Player), GameState->GetPlayOrder().Num(), GetSeatOrPlaceOf(GetViewerPlayer()))
+		: FVector::ZeroVector;
 }
 
 int32 ADoEBoardView::GetSeatOrPlaceOf(const ADoEPlayerState* Player) const
@@ -180,11 +183,6 @@ int32 ADoEBoardView::GetSeatOrPlaceOf(const ADoEPlayerState* Player) const
 	return Player->GetSeat() != INDEX_NONE ? Player->GetSeat() : GameState->GetPlayOrder().IndexOfByKey(Player);
 }
 
-FRotator ADoEBoardView::GetViewTurn() const
-{
-	const FVector Direction = GetSeatDirectionOf(GetViewerPlayer());
-	return Direction.IsZero() ? FRotator::ZeroRotator : FRotator(0.f, (-Direction).Rotation().Yaw, 0.f);
-}
 
 ADoEPlayerState* ADoEBoardView::GetViewerPlayer() const
 {
@@ -253,12 +251,12 @@ FVector ADoEBoardView::GetFocusPoint() const
 
 void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
 {
-	// The same turn whichever Territory is focused, and over the gathering: the camera only slides across the table.
-	const FRotator ViewTurn = GetViewTurn();
+	// Never turned: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
+	// gathering, and only slides across the table.
 	const bool bOnGathering = IsCameraOnGathering();
 	const FVector Center = bOnGathering ? GetRollGatheringPoint() : GetFocusPoint();
-	const FVector GoalLocation = Center + ViewTurn.RotateVector(bOnGathering ? RollGathering.CameraOffset : CameraOffset);
-	const FVector GoalLookAt = Center + ViewTurn.RotateVector(bOnGathering ? RollGathering.CameraLookAtOffset : CameraLookAtOffset);
+	const FVector GoalLocation = Center + (bOnGathering ? RollGathering.CameraOffset : CameraOffset);
+	const FVector GoalLookAt = Center + (bOnGathering ? RollGathering.CameraLookAtOffset : CameraLookAtOffset);
 	if (DeltaSeconds < 0.f)
 	{
 		CurrentCameraLocation = GoalLocation;

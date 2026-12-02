@@ -44,13 +44,13 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	float DiceSpacing = 130.f;
 
 	/**
-	 * Where the camera stands during the scene, from the middle of the table in the viewer's frame (+X towards the
-	 * center). Far enough to show every Leader and die around the Market, and no further.
+	 * Where the camera stands during the scene, from the middle of the table (+X north, away from the viewer in the
+	 * south). Far enough to show every Leader and die around the Market, and no further.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
 	FVector CameraOffset = FVector(-1450.0, 0.0, 1300.0);
 
-	/** The point the camera looks at during the scene, from the middle of the table in the viewer's frame. */
+	/** The point the camera looks at during the scene, from the middle of the table (+X north). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
 	FVector CameraLookAtOffset = FVector(-100.0, 0.0, 0.0);
 
@@ -117,14 +117,15 @@ struct DYNASTYOFERAS_API FDoERollGatheringDice
  * replicated: the ADoEMarketBoard fixed at the board center (this actor's location), one ADoETerritoryBoard per
  * Player around it on their Seat's side (#94), and the camera.
  *
- * Seats sit clockwise as seen from above: Seat 0 south (-X), Seat 1 west (-Y), Seat 2 north (+X), Seat 3 east (+Y);
- * with two Players, Seat 1 sits north, across from Seat 0. Each Territory board is turned so its +X faces the Market,
- * and the layout never follows the Play Order Track.
+ * Every board view seats its own viewer south (-X), in front of the Market, and the other Seats clockwise from there
+ * as seen from above (#118): the next Seat west (-Y), then north (+X), then east (+Y); with two Players the other
+ * sits north, across the Market. Without a viewer (a spectator, a test) Seat 0 sits south. Each Territory board is
+ * turned so its +X faces the Market, and the layout never follows the Play Order Track.
  *
- * The camera is turned once, from the viewer's Seat towards the center, and keeps that turn: it starts on the
- * viewer's own Territory (their Territory at the bottom of the screen, the Market above) and FocusTerritory only
- * slides it, unturned, to another Player's. Everything here reads replicated state and animates on its own Tick, so
- * no rule ever waits for it: the next turn can start while the camera or a new tile still moves.
+ * The camera is never turned: it looks north from the south, starting on the viewer's own Territory (their Territory
+ * at the bottom of the screen, the Market above), and FocusTerritory only slides it to another Player's. Everything
+ * here reads replicated state and animates on its own Tick, so no rule ever waits for it: the next turn can start
+ * while the camera or a new tile still moves.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEBoardView : public AActor
@@ -160,14 +161,16 @@ public:
 
 	/**
 	 * The horizontal unit vector from the board center towards the side of the table Seat sits on, in a game of
-	 * NumSeats Players: south (-X), west (-Y), north (+X) or east (+Y). Zero for a negative Seat.
+	 * NumSeats Players, as the Player in ViewerSeat sees it: ViewerSeat south (-X), then the next Seats clockwise, west
+	 * (-Y), north (+X) and east (+Y); with two Players the other Seat north. A ViewerSeat outside the game counts as
+	 * Seat 0. Zero for a Seat outside the game.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Board")
-	static FVector GetSeatDirection(int32 Seat, int32 NumSeats);
+	static FVector GetSeatDirection(int32 Seat, int32 NumSeats, int32 ViewerSeat);
 
 	/**
-	 * GetSeatDirection for Player in this game. A Player whose Seat has not arrived yet is placed by play order.
-	 * Zero for null or a Player not in the game.
+	 * GetSeatDirection for Player in this game, as this board view's viewer sees it. A Player whose Seat has not
+	 * arrived yet is placed by play order. Zero for null or a Player not in the game.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetSeatDirectionOf(const ADoEPlayerState* Player) const;
@@ -199,7 +202,7 @@ public:
 
 	/**
 	 * Where Player's Leader stands during the Roll Gathering: on the table (the board center's height), on its Seat's
-	 * side, RollGathering.MarketGap beyond the Market's edge.
+	 * side as this viewer sees it (GetSeatDirectionOf), RollGathering.MarketGap beyond the Market's edge.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
 	FVector GetRollGatheringSpotOf(const ADoEPlayerState* Player) const;
@@ -237,13 +240,13 @@ public:
 	float TerritoryDistance = 1300.f;
 
 	/**
-	 * Where the camera stands relative to the focused Territory's center, in the viewer's frame: +X points from the
-	 * viewer's Seat towards the Market, so -X is behind the viewer's own Territory.
+	 * Where the camera stands relative to the focused Territory's center: +X points north, from the viewer's own
+	 * Territory in the south towards the Market, so -X is behind it.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
 	FVector CameraOffset = FVector(-1300.0, 0.0, 2100.0);
 
-	/** The point the camera looks at, relative to the focused Territory's center in the viewer's frame: towards the Market. */
+	/** The point the camera looks at, relative to the focused Territory's center: +X, northwards, as the camera faces. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
 	FVector CameraLookAtOffset = FVector(550.0, 0.0, 0.0);
 
@@ -274,8 +277,6 @@ private:
 	/** Player's Seat, or their place in the play order while their Seat has not arrived; INDEX_NONE if not playing. */
 	int32 GetSeatOrPlaceOf(const ADoEPlayerState* Player) const;
 
-	/** The viewer's turn: from their Seat towards the center, or northwards (as Seat 0) without a viewer. */
-	FRotator GetViewTurn() const;
 
 	/** The viewer's own Player, from the owning PlayerController; null if it has none yet. */
 	ADoEPlayerState* GetViewerPlayer() const;
