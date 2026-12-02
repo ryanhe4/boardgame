@@ -1,0 +1,8 @@
+Key,SourceString,Comment
+Title,"위인 {Name}의 쓰임을 고르세요","Great Person choice panel title, {Name} is the Great Person's name"
+Left,"남은 위인 {Count}명","How many Great People wait for a choice, the one shown included"
+Choice.Gold,"금","Spend the Great Person for Gold"
+Choice.Population,"인구","Spend the Great Person for Population"
+Choice.Pantheon,"판테온","Keep the Great Person in the Pantheon"
+Choice.UseNow,"즉시 사용","Use the Great Person's one-time effect now"
+TimeoutNotice,"시간 안에 고르지 않으면 금으로 바뀝니다","A Great Person choice that runs out of time takes Gold"

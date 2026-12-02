@@ -13,6 +13,8 @@
 #include "GAS/DoEActionHost.h"
 #include "Presentation/DoEBoardLooks.h"
 #include "Rules/DoEActions.h"
+#include "Data/DoETileDefinition.h"
+#include "Rules/DoEGreatPeople.h"
 
 namespace
 {
@@ -69,6 +71,8 @@ bool UDoEActionComposer::TryBind()
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
+	GameState->OnProgressChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleProgressChanged);
+	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
 	OnChanged.Broadcast();
 	return true;
 }
@@ -97,6 +101,11 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	if (Progress.Phase != EDoEGamePhase::InProgress || Progress.ActivePlayer != Player)
 	{
 		return EDoEComposerTask::None;
+	}
+	// The first task that waits, by priority: Great Person > Golden Age > Free Action > Action Die (#126).
+	if (Progress.GreatPersonChoices.Num() > 0)
+	{
+		return EDoEComposerTask::GreatPerson;
 	}
 	return EDoEComposerTask::ActionDie;
 }
@@ -127,6 +136,15 @@ FGameplayTag UDoEActionComposer::GetEventTag(EDoEComposedAction Action)
 
 FDoEComposerOption UDoEActionComposer::GetDieOption(int32 DieIndex) const
 {
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	const FDoEComposerOption Pending = JudgePendingChoices();
+	if (!Pending.bEnabled)
+	{
+		return Pending;
+	}
 	if (GetTask() != EDoEComposerTask::ActionDie)
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
@@ -163,6 +181,12 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
 	}
+	// A choice the turn waits for comes before the die, which cannot be chosen meanwhile.
+	const FDoEComposerOption Pending = JudgePendingChoices();
+	if (!Pending.bEnabled)
+	{
+		return Pending;
+	}
 	if (SpendsActionDie(Action))
 	{
 		if (ChosenDie == 0)
@@ -174,11 +198,6 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		{
 			return Die;
 		}
-	}
-	const FDoEComposerOption Pending = JudgePendingChoices();
-	if (!Pending.bEnabled)
-	{
-		return Pending;
 	}
 	switch (Action)
 	{
@@ -216,6 +235,11 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	if (bAwaitingResult)
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	if (GetTask() == EDoEComposerTask::GreatPerson)
+	{
+		return ChosenGreatPersonChoice == EDoEGreatPersonChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
+			: GetGreatPersonOption(ChosenGreatPersonChoice);
 	}
 	if (ChosenAction == EDoEComposedAction::None)
 	{
@@ -685,7 +709,11 @@ bool UDoEActionComposer::HasHoldingAreaTile() const
 
 void UDoEActionComposer::Back()
 {
-	if (ChosenHex.IsSet())
+	if (ChosenGreatPersonChoice != EDoEGreatPersonChoice::None)
+	{
+		ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	}
+	else if (ChosenHex.IsSet())
 	{
 		ChosenHex.Reset();
 	}
@@ -720,6 +748,11 @@ void UDoEActionComposer::Cancel()
 FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 {
 	FDoEActionTargetData Request;
+	if (GetTask() == EDoEComposerTask::GreatPerson)
+	{
+		Request.GreatPersonChoice = ChosenGreatPersonChoice;
+		return Request;
+	}
 	if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
@@ -756,7 +789,8 @@ bool UDoEActionComposer::Confirm()
 	{
 		return false;
 	}
-	const FGameplayTag EventTag = GetEventTag(ChosenAction);
+	const FGameplayTag EventTag = GetTask() == EDoEComposerTask::GreatPerson ? DoE::Tags::Event_Action_ChooseGreatPerson
+		: GetEventTag(ChosenAction);
 	const FGameplayAbilityTargetDataHandle TargetData = MakeRequest().MakeHandle();
 	// Set before sending: on a listen server or offline, the result comes back before the send returns.
 	LastRejection = EDoEActionRejection::None;
@@ -787,6 +821,7 @@ void UDoEActionComposer::ClearSelection()
 	ChosenDie = 0;
 	DieSteps = 0;
 	ChosenAction = EDoEComposedAction::None;
+	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	ClearTargets();
 	bAwaitingResult = false;
 	LastRejection = EDoEActionRejection::None;
@@ -854,4 +889,95 @@ FText UDoEActionComposer::GetOptionReasonText(const FDoEComposerOption& Option)
 FText UDoEActionComposer::GetActionLabel(EDoEComposedAction Action)
 {
 	return Action == EDoEComposedAction::None ? FText::GetEmpty() : FromEnumKey(TEXT("Action"), Action);
+}
+
+const UDoETileDefinition* UDoEActionComposer::FindGreatPersonDefinition(FName GreatPersonId) const
+{
+	// The server's own rules host knows every Great Person of the game; a client finds it through the Asset Manager.
+	const ADoEPlayerState* Player = GetPlayer();
+	if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
+	{
+		if (const UDoETileDefinition* Definition = Host->FindTileDefinition(GreatPersonId))
+		{
+			return Definition;
+		}
+	}
+	return DoE::Presentation::FindTileDefinition(Controller, GreatPersonId);
+}
+
+FName UDoEActionComposer::GetGreatPersonToChoose() const
+{
+	const ADoEGameState* GameState = GetGameState();
+	if (GetTask() != EDoEComposerTask::GreatPerson || !GameState)
+	{
+		return NAME_None;
+	}
+	return GameState->GetProgress().GreatPersonChoices[0];
+}
+
+int32 UDoEActionComposer::GetGreatPeopleLeftToChoose() const
+{
+	return GetTask() == EDoEComposerTask::GreatPerson ? GetGameState()->GetProgress().GreatPersonChoices.Num() : 0;
+}
+
+FText UDoEActionComposer::GetGreatPersonName() const
+{
+	const FName GreatPersonId = GetGreatPersonToChoose();
+	if (GreatPersonId.IsNone())
+	{
+		return FText::GetEmpty();
+	}
+	const UDoETileDefinition* Definition = FindGreatPersonDefinition(GreatPersonId);
+	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(GreatPersonId);
+}
+
+FDoEComposerOption UDoEActionComposer::GetGreatPersonOption(EDoEGreatPersonChoice Choice) const
+{
+	if (GetTask() != EDoEComposerTask::GreatPerson)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	TOptional<DoE::Rules::EGreatPersonChoice> RulesChoice;
+	switch (Choice)
+	{
+	case EDoEGreatPersonChoice::Gold: RulesChoice = DoE::Rules::EGreatPersonChoice::Gold; break;
+	case EDoEGreatPersonChoice::Population: RulesChoice = DoE::Rules::EGreatPersonChoice::Population; break;
+	case EDoEGreatPersonChoice::Pantheon: RulesChoice = DoE::Rules::EGreatPersonChoice::Pantheon; break;
+	case EDoEGreatPersonChoice::UseNow: RulesChoice = DoE::Rules::EGreatPersonChoice::UseNow; break;
+	default: break;
+	}
+	const UDoETileDefinition* Definition = FindGreatPersonDefinition(GetGreatPersonToChoose());
+	const TOptional<DoE::Rules::FTileSpec> GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	if (!GreatPerson.IsSet())
+	{
+		// The server knows every Great Person; a client that cannot find this one leaves only what any Great Person allows.
+		const bool bAlwaysAllowed = Choice == EDoEGreatPersonChoice::Gold || Choice == EDoEGreatPersonChoice::Population;
+		return bAlwaysAllowed ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::UnknownTile);
+	}
+	const EDoEActionRejection Rejection = ToActionRejection(
+		DoE::Rules::CheckGreatPersonChoice(GreatPerson.GetPtrOrNull(), RulesChoice, GetPlayer()->GetPantheon()));
+	return Rejection == EDoEActionRejection::None ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(Rejection);
+}
+
+bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
+{
+	if (bAwaitingResult || !GetGreatPersonOption(Choice).bEnabled)
+	{
+		return false;
+	}
+	ChosenGreatPersonChoice = Choice;
+	NoteChoiceChanged();
+	return true;
+}
+
+void UDoEActionComposer::HandleProgressChanged()
+{
+	const TArray<FName>& Choices = GetGameState()->GetProgress().GreatPersonChoices;
+	if (Choices != SeenGreatPersonChoices)
+	{
+		// A Great Person was chosen for (the request went through) or a new one earned: what was chosen is done with.
+		SeenGreatPersonChoices = Choices;
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
 }

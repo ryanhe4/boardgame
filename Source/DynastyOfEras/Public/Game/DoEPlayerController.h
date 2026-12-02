@@ -10,6 +10,7 @@
 class ADoEBoardView;
 class UDoEActionComposer;
 class UDoEActionDiceWidget;
+class UDoEGreatPersonChoiceWidget;
 class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
@@ -53,6 +54,14 @@ public:
 	/** The local player's Action Dice panel; null on any other machine. Roll Gathering (#107) shows and hides it. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
+
+	/** The panel for choosing what to do with an earned Great Person (#130). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEGreatPersonChoiceWidget> GreatPersonChoiceClass;
+
+	/** The local player's Great Person choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
 
 	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -117,6 +126,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

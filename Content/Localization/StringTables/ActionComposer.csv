@@ -22,6 +22,7 @@ Block.NoInput,"지금은 행동할 수 없습니다","Another Player's turn, no 
 Block.NoDieChosen,"먼저 행동 주사위를 고르세요","An action needs an Action Die chosen first"
 Block.NoActionChosen,"먼저 행동을 고르세요","Confirm needs an action chosen first"
 Block.AwaitingResult,"서버의 결과를 기다리는 중입니다","A request is on its way"
+Block.NoChoiceMade,"먼저 선택지를 고르세요","Confirm needs one of the task's choices (such as a Great Person's) made first"
 Block.NoGoodsToTrade,"교역할 자원이 없습니다","Trade needs some Food, Materials or Luxuries held"
 Block.NoMarketTileChosen,"강조된 시장 구역에서 타일을 고르세요","Acquire needs a Market tile chosen first"
 Block.NoDiscardSlotChosen,"보관함이 가득 찼습니다. 버릴 칸을 고르세요","A full Holding Area needs a slot to discard"
