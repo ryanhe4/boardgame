@@ -379,7 +379,7 @@ bool FDoERollGatheringNoEffectsSceneTest::RunTest(const FString& Parameters)
 	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
 	{
 		const ADoELeaderView* Leader = Board->GetLeaderView();
-		TestTrue(TEXT("The Leader still teleports to the gathering"), FVector::Dist2D(Leader->GetActorLocation(), View->GetRollGatheringPoint()) < View->RollGathering.LeaderDistance + 1.0);
+		TestTrue(TEXT("The Leader still teleports to the gathering"), Leader->GetActorLocation().Equals(View->GetRollGatheringSpotOf(Board->GetShownPlayer()), 0.1));
 		TestTrue(TEXT("Its materials are left as they are"), HasOnlyItsOwnMaterials(*Leader->GetWeapon()));
 	}
 	TestEqual(TEXT("No effect plays"), Recorder->Played.Num(), 0);

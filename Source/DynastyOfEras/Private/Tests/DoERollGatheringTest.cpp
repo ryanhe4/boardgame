@@ -4,6 +4,7 @@
 
 #include "DoEGameTestWorld.h"
 #include "DoETestGameEventRecorder.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "GAS/DoEActionEffects.h"
 #include "Presentation/DoEActionDiceWidget.h"
@@ -74,11 +75,44 @@ namespace
 		return Board ? Board->GetLeaderView() : nullptr;
 	}
 
-	/** Whether the camera looks straight at Point. */
-	bool CameraLooksAt(const ADoEBoardView& View, const FVector& Point)
+	/**
+	 * Whether Point shows through the board view's camera, clear of the screen's edges, on a screen as narrow as 4:3. The
+	 * camera's field of view is the width of a 16:9 screen, and a narrower screen keeps its height (MaintainYFOV).
+	 */
+	bool CameraShows(const ADoEBoardView& View, const FVector& Point)
 	{
-		const FVector ToPoint = (Point - View.GetCameraLocation()).GetSafeNormal();
-		return FVector::DotProduct(View.GetCameraRotation().Vector(), ToPoint) > 0.995;
+		const UCameraComponent* Camera = View.FindComponentByClass<UCameraComponent>();
+		const FVector Local = View.GetCameraRotation().UnrotateVector(Point - View.GetCameraLocation());
+		const double HalfHeight = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5)) * 9.0 / 16.0 * 0.95;
+		const double HalfWidth = HalfHeight * 4.0 / 3.0;
+		return Local.X > 0.0 && FMath::Abs(Local.Y / Local.X) < HalfWidth && FMath::Abs(Local.Z / Local.X) < HalfHeight;
+	}
+
+	/** About how far a Leader reaches out from where it stands, seen from above. */
+	constexpr double LeaderRadius = 30.0;
+
+	/** Whether a circle of Radius around Location, seen from above, reaches onto Board's tiles or hexes. */
+	bool StandsOn(const AActor& Board, const FVector& Location, double Radius)
+	{
+		const FBox Box = Board.GetComponentsBoundingBox(true);
+		return FBox2D(FVector2D(Box.Min), FVector2D(Box.Max)).ExpandBy(Radius).IsInside(FVector2D(Location));
+	}
+
+	/** Whether a circle of Radius around Location, seen from above, reaches onto the Market or any Territory. */
+	bool StandsOnAnyBoard(const ADoEBoardView& View, const FVector& Location, double Radius)
+	{
+		bool bOnBoard = StandsOn(*View.GetMarketBoard(), Location, Radius);
+		for (const ADoETerritoryBoard* Board : View.GetTerritoryBoards())
+		{
+			bOnBoard |= StandsOn(*Board, Location, Radius);
+		}
+		return bOnBoard;
+	}
+
+	/** The height of the table the boards stand on. */
+	double TableHeight(const ADoEBoardView& View)
+	{
+		return View.GetBoardCenter().Z;
 	}
 
 	struct FExpectedSide
@@ -99,10 +133,9 @@ namespace
 		T.TestTrue(*(Game + TEXT("The first Round's progress starts the Roll Gathering")), View->IsRollGatheringPlaying());
 
 		TickScene(*View, View->GetRollGatheringSeconds() * 0.5f);
-		const FVector Point = View->GetRollGatheringPoint();
-		const FVector Market = View->GetMarketBoard()->GetActorLocation();
-		T.TestTrue(*(Game + TEXT("By default the Leaders gather over the Market")), FVector::Dist2D(Point, Market) < 1.0 && Point.Z > Market.Z);
-		T.TestTrue(*(Game + TEXT("Every Player's camera looks at the gathering")), CameraLooksAt(*View, Point));
+		const FVector Center = View->GetBoardCenter();
+		T.TestTrue(*(Game + TEXT("The gathering's middle is the middle of the table, on it")), View->GetRollGatheringPoint().Equals(Center, 1.0));
+		T.TestTrue(*(Game + TEXT("The camera shows it")), CameraShows(*View, Center));
 
 		TArray<FVector> LeaderSpots;
 		for (const FExpectedSide& Side : Expected)
@@ -114,14 +147,18 @@ namespace
 			{
 				continue;
 			}
-			const FVector Offset = Leader->GetActorLocation() - Point;
-			T.TestTrue(*(Seat + TEXT("its Leader stands on its Seat's side of the gathering")), Offset.GetSafeNormal2D().Equals(Side.Direction, 0.001));
-			T.TestNearlyEqual(*(Seat + TEXT("at the set distance from the gathering point")), Offset.Size2D(),
-				static_cast<double>(View->RollGathering.LeaderDistance), 1.0);
-			T.TestNearlyEqual(*(Seat + TEXT("at the gathering's height")), Leader->GetActorLocation().Z, Point.Z, 1.0);
+			const FVector Location = Leader->GetActorLocation();
+			const FVector Offset = Location - Center;
+			T.TestTrue(*(Seat + TEXT("its Leader stands on its Seat's side of the Market")), Offset.GetSafeNormal2D().Equals(Side.Direction, 0.001));
+			const double TerritoryAhead = FVector::DotProduct(View->GetTerritoryBoardOf(Player)->GetActorLocation() - Center, Side.Direction);
+			T.TestTrue(*(Seat + TEXT("between the Market and its Territory")), FVector::DotProduct(Offset, Side.Direction) < TerritoryAhead);
+			T.TestFalse(*(Seat + TEXT("on the table, off the Market and every Territory")), StandsOnAnyBoard(*View, Location, LeaderRadius));
+			T.TestNearlyEqual(*(Seat + TEXT("on the table's floor")), Location.Z, TableHeight(*View), 1.0);
+			T.TestTrue(*(Seat + TEXT("where its gathering spot is")), Location.Equals(View->GetRollGatheringSpotOf(Player), 0.1));
 			T.TestTrue(*(Seat + TEXT("facing its Seat's direction")), FVector::DotProduct(Leader->GetActorForwardVector(), Side.Direction) > 0.99);
+			T.TestTrue(*(Seat + TEXT("in the camera")), CameraShows(*View, Location));
 			T.TestFalse(*(Seat + TEXT("not walking")), Leader->IsWalking());
-			LeaderSpots.Add(Leader->GetActorLocation());
+			LeaderSpots.Add(Location);
 		}
 		for (int32 A = 0; A < LeaderSpots.Num(); ++A)
 		{
@@ -182,6 +219,14 @@ bool FDoERollGatheringTwoTest::RunTest(const FString& Parameters)
 
 namespace
 {
+	/** The height of the lowest corner of Die. */
+	double LowestPointOf(const ADoERollGatheringDie& Die)
+	{
+		const FQuat Rotation = Die.GetActorQuat();
+		const double Reach = FMath::Abs(Rotation.GetAxisX().Z) + FMath::Abs(Rotation.GetAxisY().Z) + FMath::Abs(Rotation.GetAxisZ().Z);
+		return Die.GetActorLocation().Z - Die.DieSize * 0.5 * Reach;
+	}
+
 	/** Seconds from the scene's start until its dice have come to rest. */
 	float SecondsUntilDiceLand(const FDoERollGatheringSettings& S)
 	{
@@ -262,26 +307,67 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 	}
 
 	const FDoERollGatheringSettings& Settings = View->RollGathering;
-	TickScene(*View, SecondsUntilDiceLand(Settings) + Settings.HoldSeconds * 0.3f);
-	const FVector Point = View->GetRollGatheringPoint();
+	const float RollStart = SecondsUntilDiceLand(Settings) - Settings.RollSeconds;
+	TickScene(*View, RollStart + FrameSeconds);
+	TArray<ADoERollGatheringDie*> AllDice;
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		AllDice.Append(View->GetRollGatheringDiceOf(PlayerInSeat(Test, Seat)));
+	}
+	// The roll, frame by frame: fast at first, and never through the table.
+	TArray<FVector> Starts;
+	for (const ADoERollGatheringDie* Die : AllDice)
+	{
+		Starts.Add(Die->GetActorLocation());
+	}
+	TickScene(*View, Settings.RollSeconds * 0.1f);
+	for (int32 Index = 0; Index < AllDice.Num(); ++Index)
+	{
+		TestTrue(TEXT("The dice set off fast"), FVector::Dist(AllDice[Index]->GetActorLocation(), Starts[Index]) > AllDice[Index]->DieSize * 0.5);
+	}
+	double Lowest = TNumericLimits<double>::Max();
+	double Closest = TNumericLimits<double>::Max();
+	for (float Rolled = Settings.RollSeconds * 0.1f; Rolled < Settings.RollSeconds; Rolled += FrameSeconds)
+	{
+		TickScene(*View, FrameSeconds);
+		for (const ADoERollGatheringDie* Die : AllDice)
+		{
+			Lowest = FMath::Min(Lowest, LowestPointOf(*Die) - TableHeight(*View));
+		}
+		// A Player's two dice, Action Die 1's and 2's, side by side.
+		for (int32 Index = 0; Index + 1 < AllDice.Num(); Index += 2)
+		{
+			Closest = FMath::Min(Closest, FVector::Dist(AllDice[Index]->GetActorLocation(), AllDice[Index + 1]->GetActorLocation()) / AllDice[Index]->DieSize);
+		}
+	}
+	TestTrue(FString::Printf(TEXT("No die sinks into the table as it rolls (lowest %.2f)"), Lowest), Lowest > -0.5);
+	// Further apart than a die's diagonal, so they cannot run into each other however they are turned.
+	TestTrue(FString::Printf(TEXT("A Player's two dice never run into each other as they roll (closest %.2f sizes)"), Closest), Closest > UE_SQRT_2);
+
+	TickScene(*View, Settings.HoldSeconds * 0.3f);
 	TArray<FVector> Landings;
 	TArray<FVector> Before;
 	for (int32 Seat = 0; Seat < 4; ++Seat)
 	{
-		const TArray<ADoERollGatheringDie*> Dice = View->GetRollGatheringDiceOf(PlayerInSeat(Test, Seat));
+		const ADoEPlayerState* Player = PlayerInSeat(Test, Seat);
+		const TArray<ADoERollGatheringDie*> Dice = View->GetRollGatheringDiceOf(Player);
 		const FString Who = FString::Printf(TEXT("Seat %d: "), Seat);
 		if (!TestEqual(*(Who + TEXT("each Player rolls two dice")), Dice.Num(), 2))
 		{
 			continue;
 		}
+		const FVector Leader = LeaderOf(*View, Player)->GetActorLocation();
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			const ADoERollGatheringDie* Die = Dice[Index];
+			const FVector Location = Die->GetActorLocation();
 			TestFalse(*(Who + TEXT("the landed dice are shown")), Die->IsHidden());
-			const double Ahead = FVector::DotProduct(Die->GetActorLocation() - Point, Sides[Seat]);
-			TestTrue(*(Who + TEXT("the dice lie in front of their Leader")), Ahead > Settings.LeaderDistance + Die->DieSize * 0.5);
-			TestTrue(*(Who + TEXT("the dice lie on the gathering")), Die->GetActorLocation().Z > Point.Z);
-			Landings.Add(Die->GetActorLocation());
+			const double Ahead = FVector::DotProduct(Location - Leader, Sides[Seat]);
+			TestTrue(*(Who + TEXT("the dice lie in front of their Leader, towards its Territory")), Ahead > LeaderRadius + Die->DieSize * 0.5);
+			TestNearlyEqual(*(Who + TEXT("the dice lie on the table's floor")), LowestPointOf(*Die), TableHeight(*View), 0.5);
+			TestFalse(*(Who + TEXT("off the Market and every Territory")), StandsOnAnyBoard(*View, Location, Die->DieSize * UE_HALF_SQRT_2));
+			TestTrue(*(Who + TEXT("in the camera")), CameraShows(*View, Location));
+			Landings.Add(Location);
 		}
 		TestEqual(*(Who + TEXT("Action Die 1's die shows its value")), Dice[0]->GetTopValue(), Values[Seat].Key);
 		TestEqual(*(Who + TEXT("Action Die 2's die shows its value")), Dice[1]->GetTopValue(), Values[Seat].Value);
@@ -321,6 +407,46 @@ bool FDoERollGatheringDiceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringFramingTest, "DynastyOfEras.Presentation.BoardView.RollGathering.EverySeatSeesEveryLeaderAndDie",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringFramingTest::RunTest(const FString& Parameters)
+{
+	// Each Player's own board view, turned from their Seat: the Market's long row runs across some screens and away on others.
+	FDoEGameTestWorld Test(4);
+	TArray<ADoEBoardView*> Views;
+	for (ADoEPlayerController* Controller : Test.Controllers)
+	{
+		Views.Add(SpawnViewFor(Test, Controller));
+	}
+	Test.GameMode->StartDynastyGame();
+	const FDoERollGatheringSettings& Settings = Views[0]->RollGathering;
+	const float Landed = SecondsUntilDiceLand(Settings) + Settings.HoldSeconds * 0.3f;
+	for (float Elapsed = 0.f; Elapsed < Landed; Elapsed += FrameSeconds)
+	{
+		for (ADoEBoardView* View : Views)
+		{
+			TickScene(*View, FrameSeconds);
+		}
+	}
+	for (const ADoEBoardView* View : Views)
+	{
+		const FString Viewer = FString::Printf(TEXT("Seat %d's view: "), View->GetOwner<ADoEPlayerController>()->GetPlayerState<ADoEPlayerState>()->GetSeat());
+		for (int32 Seat = 0; Seat < 4; ++Seat)
+		{
+			const ADoEPlayerState* Player = PlayerInSeat(Test, Seat);
+			const FVector Leader = LeaderOf(*View, Player)->GetActorLocation();
+			TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's Leader, feet and head"), Seat)),
+				CameraShows(*View, Leader) && CameraShows(*View, Leader + FVector(0.0, 0.0, 120.0)));
+			for (const ADoERollGatheringDie* Die : View->GetRollGatheringDiceOf(Player))
+			{
+				TestTrue(*(Viewer + FString::Printf(TEXT("shows Seat %d's dice"), Seat)), CameraShows(*View, Die->GetActorLocation()));
+			}
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringReturnTest, "DynastyOfEras.Presentation.BoardView.RollGathering.LeadersAndCameraGoBackWhenItEnds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -342,8 +468,7 @@ bool FDoERollGatheringReturnTest::RunTest(const FString& Parameters)
 	TickScene(*View, 0.5f);
 	const ADoELeaderView* MoverLeader = LeaderOf(*View, Mover);
 	TestFalse(TEXT("A Leader at the gathering does not walk to its new hex"), MoverLeader->IsWalking());
-	TestNearlyEqual(TEXT("It stays at the gathering"), FVector::Dist2D(MoverLeader->GetActorLocation(), View->GetRollGatheringPoint()),
-		static_cast<double>(View->RollGathering.LeaderDistance), 1.0);
+	TestTrue(TEXT("It stays at the gathering"), MoverLeader->GetActorLocation().Equals(View->GetRollGatheringSpotOf(Mover), 0.1));
 	TestEqual(TEXT("The end is not announced before the scene ends"), Recorder->Ended, 0);
 
 	TickToSceneEnd(*View);

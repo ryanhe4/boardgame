@@ -24,39 +24,41 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 {
 	GENERATED_BODY()
 
-	/** Where the Leaders gather, from the board center (the Market). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout")
-	FVector GatheringOffset = FVector(0.0, 0.0, 100.0);
-
-	/** How far each Leader stands from the gathering point, towards its Seat's side. */
+	/**
+	 * How far beyond the Market's edge each Leader stands, on the table between the Market and its own Territory, on its
+	 * Seat's side. Its dice roll on from there towards its Territory.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float LeaderDistance = 220.f;
+	float MarketGap = 50.f;
 
 	/** How far in front of its Leader each pair of dice comes to rest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceDistance = 130.f;
+	float DiceDistance = 200.f;
 
 	/** How far in front of its Leader each die appears, before it rolls out to DiceDistance. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceStartDistance = 50.f;
+	float DiceStartDistance = 40.f;
 
 	/** How far apart, side to side, a Leader's two dice are (center to center). Keep it above the dice's size. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
 	float DiceSpacing = 100.f;
 
-	/** Where the camera stands during the scene, from the gathering point in the viewer's frame (+X towards the center). */
+	/**
+	 * Where the camera stands during the scene, from the middle of the table in the viewer's frame (+X towards the
+	 * center). Far enough to show every Leader and die around the Market.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraOffset = FVector(-850.0, 0.0, 750.0);
+	FVector CameraOffset = FVector(-2200.0, 0.0, 1900.0);
 
-	/** The point the camera looks at during the scene, from the gathering point in the viewer's frame. */
+	/** The point the camera looks at during the scene, from the middle of the table in the viewer's frame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraLookAtOffset = FVector(-50.0, 0.0, 0.0);
+	FVector CameraLookAtOffset = FVector(-300.0, 0.0, 0.0);
 
 	/** 1. The Leaders vanish from their hexes (dissolve, #108). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float TeleportOutSeconds = 0.5f;
 
-	/** 2. The Leaders appear at the gathering and the camera moves there. */
+	/** 2. The Leaders appear around the Market and the camera moves back to show them all. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float ArriveSeconds = 0.5f;
 
@@ -68,9 +70,9 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float StrikeSeconds = 1.4f;
 
-	/** 5. The dice roll to their values. */
+	/** 5. The dice roll to their values: they tumble, balance on an edge, and tip over onto their faces. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float RollSeconds = 1.2f;
+	float RollSeconds = 2.2f;
 
 	/** 6. The dice lie still showing their values. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -184,9 +186,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
 	float GetRollGatheringSeconds() const { return RollGathering.GetTotalSeconds(); }
 
-	/** Where the Leaders gather: the board center moved by RollGathering.GatheringOffset. */
+	/**
+	 * The middle of the gathering, which the camera frames: the board center, on the table. The Leaders stand around the
+	 * Market, each on its Seat's side (GetRollGatheringSpotOf).
+	 */
 	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
-	FVector GetRollGatheringPoint() const { return GetBoardCenter() + RollGathering.GatheringOffset; }
+	FVector GetRollGatheringPoint() const { return GetBoardCenter(); }
+
+	/**
+	 * Where Player's Leader stands during the Roll Gathering: on the table (the board center's height), on its Seat's
+	 * side, RollGathering.MarketGap beyond the Market's edge.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	FVector GetRollGatheringSpotOf(const ADoEPlayerState* Player) const;
 
 	/**
 	 * Player's two dice from the latest Roll Gathering, Action Die 1's first; empty before they first appear. They stay,
@@ -215,10 +227,10 @@ public:
 
 	/**
 	 * Distance from the board center to each Territory's center. The Market's Sectors stand in a row along Y, so the
-	 * west and east Territories need room beyond its ends.
+	 * west and east Territories need room beyond its ends, and the Roll Gathering's Leaders and dice room in between.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	float TerritoryDistance = 1600.f;
+	float TerritoryDistance = 1900.f;
 
 	/**
 	 * Where the camera stands relative to the focused Territory's center, in the viewer's frame: +X points from the
@@ -312,6 +324,9 @@ private:
 
 	/** Where Player's Leader stands during the Roll Gathering, and the way it faces: its Seat's direction. */
 	FTransform GetGatheringTransformOf(const ADoEPlayerState* Player) const;
+
+	/** How far the Market reaches from the board center along the horizontal unit Direction; 0 without a Market drawn. */
+	double GetMarketReach(const FVector& Direction) const;
 
 	/** Spawns Player's two dice in front of their gathered Leader, at the start of their roll. */
 	void SpawnDiceOf(ADoEPlayerState* Player);

@@ -457,8 +457,33 @@ void ADoEBoardView::DestroyDice()
 
 FTransform ADoEBoardView::GetGatheringTransformOf(const ADoEPlayerState* Player) const
 {
+	// On the table between the Market and the Player's Territory: the Market's Sectors stand in a long row, so the
+	// west and east Leaders stand further out than the south and north ones.
 	const FVector Direction = GetSeatDirectionOf(Player);
-	return FTransform(FRotator(0.f, Direction.Rotation().Yaw, 0.f), GetRollGatheringPoint() + Direction * RollGathering.LeaderDistance);
+	const double Distance = GetMarketReach(Direction) + RollGathering.MarketGap;
+	return FTransform(FRotator(0.f, Direction.Rotation().Yaw, 0.f), GetBoardCenter() + Direction * Distance);
+}
+
+double ADoEBoardView::GetMarketReach(const FVector& Direction) const
+{
+	const FBox Box = MarketBoard ? MarketBoard->GetComponentsBoundingBox(true) : FBox(ForceInit);
+	if (!Box.IsValid)
+	{
+		return 0.0;
+	}
+	// The box's furthest corner along Direction.
+	const FVector Center = GetBoardCenter();
+	double Reach = 0.0;
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		Reach += Direction[Axis] > 0.0 ? Direction[Axis] * (Box.Max[Axis] - Center[Axis]) : Direction[Axis] * (Box.Min[Axis] - Center[Axis]);
+	}
+	return FMath::Max(Reach, 0.0);
+}
+
+FVector ADoEBoardView::GetRollGatheringSpotOf(const ADoEPlayerState* Player) const
+{
+	return GetGatheringTransformOf(Player).GetLocation();
 }
 
 void ADoEBoardView::SpawnDiceOf(ADoEPlayerState* Player)
@@ -477,7 +502,8 @@ void ADoEBoardView::SpawnDiceOf(ADoEPlayerState* Player)
 		Spawn.Owner = this;
 		ADoERollGatheringDie* Die = GetWorld()->SpawnActor<ADoERollGatheringDie>(
 			RollGathering.DieClass ? RollGathering.DieClass.Get() : ADoERollGatheringDie::StaticClass(), Spawn);
-		Die->SetRollPath(Spot + Forward * RollGathering.DiceStartDistance + Across, Spot + Forward * RollGathering.DiceDistance + Across);
+		// Each balances on its outer edge at the end, clear of the other, and tips over inwards onto its face.
+		Die->SetRollPath(Spot + Forward * RollGathering.DiceStartDistance + Across, Spot + Forward * RollGathering.DiceDistance + Across, -Side);
 		Entry.Dice.Add(Die);
 	}
 	RollGatheringDice.Add(Entry);
