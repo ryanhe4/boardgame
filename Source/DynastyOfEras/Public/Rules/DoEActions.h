@@ -39,7 +39,7 @@
 	/** No goods, or a negative amount of some good. */ X(NothingToTrade) \
 	/** More goods than the Action Die value. */ X(TradeExceedsActionDie) \
 	/* Action Die adjustment */ \
-	/** More than MaxDieSteps steps, or a Gold step count outside 0 to the number of steps. */ X(InvalidDieAdjustment) \
+	/** More than MaxDieSteps steps either way. */ X(InvalidDieAdjustment) \
 	/* Free Action */ \
 	/** A Free Action was requested without one left. */ X(NoFreeAction) \
 	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
@@ -60,9 +60,8 @@ namespace DoE::Rules
 
 	/** Population a Grow gains, whatever the Action Die value. */
 	inline constexpr int32 GrowPopulation = 2;
-	/** What one +-1 step of an Action Die costs, paid with Population or with Gold. */
+	/** What one +-1 step of an Action Die costs. Population is the only way to adjust an Action Die. */
 	inline constexpr int32 PopulationPerDieStep = 1;
-	inline constexpr int32 GoldPerDieStep = 2;
 	/** At most this many steps per adjustment: three steps either way reach every face. */
 	inline constexpr int32 MaxDieSteps = 3;
 	/** What one Food, Material or Luxury trades for. */
@@ -145,13 +144,12 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API FPlayerStock GrowGain();
 
 	/**
-	 * A change to an Action Die value before it pays for an action: Steps (+ up, - down, wrapping 6 and 1),
-	 * of which GoldSteps are paid with Gold and the rest with Population.
+	 * A change to an Action Die value before it pays for an action: Steps (+ up, - down, wrapping 6 and 1), each paid
+	 * with Population.
 	 */
 	struct FDieAdjustment
 	{
 		int32 Steps = 0;
-		int32 GoldSteps = 0;
 	};
 
 	DYNASTYOFERAS_API EActionRejection CheckDieAdjustment(const FDieAdjustment& Adjustment);
