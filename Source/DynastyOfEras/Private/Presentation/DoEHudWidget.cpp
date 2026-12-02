@@ -1,0 +1,312 @@
+#include "Presentation/DoEHudWidget.h"
+
+#include "AbilitySystemComponent.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/World.h"
+#include "Game/DoEGameState.h"
+#include "Game/DoEPlayerState.h"
+#include "GameFramework/PlayerController.h"
+#include "GAS/DoEAttributeSet.h"
+#include "Internationalization/StringTable.h"
+#include "Internationalization/StringTableRegistry.h"
+
+namespace
+{
+	constexpr EDoEHudStat AllStats[] = { EDoEHudStat::Food, EDoEHudStat::Materials, EDoEHudStat::Luxuries, EDoEHudStat::Gold,
+		EDoEHudStat::Population, EDoEHudStat::VictoryPoints };
+
+	const FLinearColor HoldingSlotColor(0.15f, 0.15f, 0.2f, 0.85f);
+}
+
+FText UDoEHudWidget::FromHudStringTable(const TCHAR* Key)
+{
+	static const FName HudStringTable(TEXT("DoEHud"));
+	if (!FStringTableRegistry::Get().FindStringTable(HudStringTable).IsValid())
+	{
+		LOCTABLE_FROMFILE_GAME("DoEHud", "DoEHud", "Localization/StringTables/Hud.csv");
+	}
+	return FText::FromStringTable(HudStringTable, Key);
+}
+
+void UDoEHoldingSlotButton::SetSlot(int32 InSlotIndex)
+{
+	SlotIndex = InSlotIndex;
+	OnClicked.AddUniqueDynamic(this, &UDoEHoldingSlotButton::HandleClicked);
+}
+
+void UDoEHoldingSlotButton::HandleClicked()
+{
+	OnSlotClicked.ExecuteIfBound(SlotIndex);
+}
+
+FGameplayAttribute UDoEHudWidget::GetStatAttribute(EDoEHudStat Stat)
+{
+	switch (Stat)
+	{
+	case EDoEHudStat::Food: return UDoEAttributeSet::GetFoodAttribute();
+	case EDoEHudStat::Materials: return UDoEAttributeSet::GetMaterialsAttribute();
+	case EDoEHudStat::Luxuries: return UDoEAttributeSet::GetLuxuriesAttribute();
+	case EDoEHudStat::Gold: return UDoEAttributeSet::GetGoldAttribute();
+	case EDoEHudStat::Population: return UDoEAttributeSet::GetPopulationAttribute();
+	case EDoEHudStat::VictoryPoints: return UDoEAttributeSet::GetVictoryPointsAttribute();
+	}
+	return FGameplayAttribute();
+}
+
+FText UDoEHudWidget::GetStatFormat(EDoEHudStat Stat)
+{
+	switch (Stat)
+	{
+	case EDoEHudStat::Food: return FromHudStringTable(TEXT("Stat.Food"));
+	case EDoEHudStat::Materials: return FromHudStringTable(TEXT("Stat.Materials"));
+	case EDoEHudStat::Luxuries: return FromHudStringTable(TEXT("Stat.Luxuries"));
+	case EDoEHudStat::Gold: return FromHudStringTable(TEXT("Stat.Gold"));
+	case EDoEHudStat::Population: return FromHudStringTable(TEXT("Stat.Population"));
+	case EDoEHudStat::VictoryPoints: return FromHudStringTable(TEXT("Stat.VictoryPoints"));
+	}
+	return FText::GetEmpty();
+}
+
+void UDoEHudWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	if (!TurnTimerText && !FoodText && !HoldingAreaBox && WidgetTree && !WidgetTree->RootWidget)
+	{
+		// No Widget Blueprint layout: a column at the top right of the screen, below the portrait bar.
+		UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
+		WidgetTree->RootWidget = Root;
+		const auto AddRow = [Root](UWidget* Row, float Top)
+		{
+			UVerticalBoxSlot* RowSlot = Root->AddChildToVerticalBox(Row);
+			RowSlot->SetHorizontalAlignment(HAlign_Right);
+			RowSlot->SetPadding(FMargin(24.f, Top, 24.f, 4.f));
+		};
+		TurnTimerText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TurnTimerText"));
+		AddRow(TurnTimerText, 64.f);
+		for (const EDoEHudStat Stat : AllStats)
+		{
+			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			switch (Stat)
+			{
+			case EDoEHudStat::Food: FoodText = Text; break;
+			case EDoEHudStat::Materials: MaterialsText = Text; break;
+			case EDoEHudStat::Luxuries: LuxuriesText = Text; break;
+			case EDoEHudStat::Gold: GoldText = Text; break;
+			case EDoEHudStat::Population: PopulationText = Text; break;
+			case EDoEHudStat::VictoryPoints: VictoryPointsText = Text; break;
+			}
+			AddRow(Text, 0.f);
+		}
+		HoldingAreaBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HoldingAreaBox"));
+		AddRow(HoldingAreaBox, 8.f);
+	}
+	// Bound here as well as in NativeConstruct, so the HUD reads the values even before it is drawn.
+	TryBindViewer();
+	RefreshTurnTimer();
+}
+
+void UDoEHudWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	TryBindViewer();
+}
+
+void UDoEHudWidget::NativeDestruct()
+{
+	UnbindViewer();
+	Super::NativeDestruct();
+}
+
+void UDoEHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!Viewer)
+	{
+		// On a client the viewer's PlayerState can arrive after the widget.
+		TryBindViewer();
+	}
+	RefreshTurnTimer();
+}
+
+bool UDoEHudWidget::TryBindViewer()
+{
+	if (Viewer)
+	{
+		return true;
+	}
+	const APlayerController* Controller = GetOwningPlayer();
+	ADoEPlayerState* Player = Controller ? Controller->GetPlayerState<ADoEPlayerState>() : nullptr;
+	UAbilitySystemComponent* Asc = Player ? Player->GetAbilitySystemComponent() : nullptr;
+	if (!Asc)
+	{
+		return false;
+	}
+	Viewer = Player;
+	for (const EDoEHudStat Stat : AllStats)
+	{
+		const FGameplayAttribute Attribute = GetStatAttribute(Stat);
+		StatHandles.Emplace(Attribute, Asc->GetGameplayAttributeValueChangeDelegate(Attribute).AddWeakLambda(this,
+			[this](const FOnAttributeChangeData&) { RefreshStats(); }));
+	}
+	Viewer->OnHoldingAreaChanged.AddDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
+	RefreshStats();
+	RefreshHoldingArea();
+	return true;
+}
+
+void UDoEHudWidget::UnbindViewer()
+{
+	if (UAbilitySystemComponent* Asc = Viewer ? Viewer->GetAbilitySystemComponent() : nullptr)
+	{
+		for (const TPair<FGameplayAttribute, FDelegateHandle>& Handle : StatHandles)
+		{
+			Asc->GetGameplayAttributeValueChangeDelegate(Handle.Key).Remove(Handle.Value);
+		}
+	}
+	if (Viewer)
+	{
+		Viewer->OnHoldingAreaChanged.RemoveDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
+	}
+	StatHandles.Reset();
+	// Cleared so a widget added again binds again.
+	Viewer = nullptr;
+}
+
+void UDoEHudWidget::RefreshStats()
+{
+	const UAbilitySystemComponent* Asc = Viewer ? Viewer->GetAbilitySystemComponent() : nullptr;
+	if (!Asc)
+	{
+		return;
+	}
+	for (const EDoEHudStat Stat : AllStats)
+	{
+		int32& Shown = ShownStats[static_cast<int32>(Stat)];
+		Shown = FMath::RoundToInt32(Asc->GetNumericAttribute(GetStatAttribute(Stat)));
+		if (UTextBlock* Text = GetStatTextBlock(Stat))
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Value"), Shown);
+			Text->SetText(FText::Format(GetStatFormat(Stat), Arguments));
+		}
+	}
+}
+
+void UDoEHudWidget::HandleHoldingAreaChanged(ADoEPlayerState* Player)
+{
+	RefreshHoldingArea();
+}
+
+void UDoEHudWidget::RefreshHoldingArea()
+{
+	if (!Viewer)
+	{
+		return;
+	}
+	ShownHoldingArea = Viewer->GetHoldingAreaSlots();
+	if (!HoldingAreaBox || !WidgetTree)
+	{
+		return;
+	}
+	if (HoldingSlotButtons.Num() != ShownHoldingArea.Num())
+	{
+		HoldingAreaBox->ClearChildren();
+		HoldingSlotButtons.Reset();
+		for (int32 SlotIndex = 1; SlotIndex <= ShownHoldingArea.Num(); ++SlotIndex)
+		{
+			UDoEHoldingSlotButton* Button = WidgetTree->ConstructWidget<UDoEHoldingSlotButton>(UDoEHoldingSlotButton::StaticClass());
+			Button->SetSlot(SlotIndex);
+			Button->OnSlotClicked.BindUObject(this, &UDoEHudWidget::ClickHoldingAreaSlot);
+			Button->SetBackgroundColor(HoldingSlotColor);
+			Button->AddChild(WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass()));
+			HoldingAreaBox->AddChildToHorizontalBox(Button)->SetPadding(FMargin(4.f, 0.f, 0.f, 0.f));
+			HoldingSlotButtons.Add(Button);
+		}
+	}
+	for (int32 SlotIndex = 1; SlotIndex <= ShownHoldingArea.Num(); ++SlotIndex)
+	{
+		if (UTextBlock* Text = Cast<UTextBlock>(HoldingSlotButtons[SlotIndex - 1]->GetChildAt(0)))
+		{
+			const FName Tile = ShownHoldingArea[SlotIndex - 1];
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Slot"), SlotIndex);
+			Arguments.Add(TEXT("Tile"), FText::FromName(Tile));
+			Text->SetText(FText::Format(FromHudStringTable(Tile.IsNone() ? TEXT("HoldingArea.Empty") : TEXT("HoldingArea.Slot")), Arguments));
+		}
+	}
+}
+
+UTextBlock* UDoEHudWidget::GetStatTextBlock(EDoEHudStat Stat) const
+{
+	switch (Stat)
+	{
+	case EDoEHudStat::Food: return FoodText;
+	case EDoEHudStat::Materials: return MaterialsText;
+	case EDoEHudStat::Luxuries: return LuxuriesText;
+	case EDoEHudStat::Gold: return GoldText;
+	case EDoEHudStat::Population: return PopulationText;
+	case EDoEHudStat::VictoryPoints: return VictoryPointsText;
+	}
+	return nullptr;
+}
+
+int32 UDoEHudWidget::GetShownStat(EDoEHudStat Stat) const
+{
+	const int32 Index = static_cast<int32>(Stat);
+	return Index >= 0 && Index < NumStats ? ShownStats[Index] : 0;
+}
+
+FText UDoEHudWidget::GetStatText(EDoEHudStat Stat) const
+{
+	const UTextBlock* Text = GetStatTextBlock(Stat);
+	return Text ? Text->GetText() : FText::GetEmpty();
+}
+
+FName UDoEHudWidget::GetShownHoldingAreaTile(int32 SlotIndex) const
+{
+	return ShownHoldingArea.IsValidIndex(SlotIndex - 1) ? ShownHoldingArea[SlotIndex - 1] : NAME_None;
+}
+
+FText UDoEHudWidget::GetHoldingAreaSlotText(int32 SlotIndex) const
+{
+	const UTextBlock* Text = HoldingSlotButtons.IsValidIndex(SlotIndex - 1) ? Cast<UTextBlock>(HoldingSlotButtons[SlotIndex - 1]->GetChildAt(0)) : nullptr;
+	return Text ? Text->GetText() : FText::GetEmpty();
+}
+
+void UDoEHudWidget::ClickHoldingAreaSlot(int32 SlotIndex)
+{
+	if (ShownHoldingArea.IsValidIndex(SlotIndex - 1))
+	{
+		OnHoldingAreaSlotPicked.Broadcast(SlotIndex);
+	}
+}
+
+int32 UDoEHudWidget::GetShownTurnSeconds() const
+{
+	const UWorld* World = GetWorld();
+	const ADoEGameState* GameState = World ? World->GetGameState<ADoEGameState>() : nullptr;
+	return GameState ? FMath::CeilToInt32(GameState->GetTurnSecondsRemaining()) : 0;
+}
+
+void UDoEHudWidget::RefreshTurnTimer()
+{
+	const int32 Seconds = GetShownTurnSeconds();
+	if (!TurnTimerText || Seconds == DrawnTurnSeconds)
+	{
+		return;
+	}
+	DrawnTurnSeconds = Seconds;
+	FFormatNamedArguments Arguments;
+	Arguments.Add(TEXT("Seconds"), Seconds);
+	TurnTimerText->SetText(FText::Format(FromHudStringTable(TEXT("TurnTimer")), Arguments));
+}
+
+FText UDoEHudWidget::GetTurnTimerText() const
+{
+	return TurnTimerText ? TurnTimerText->GetText() : FText::GetEmpty();
+}

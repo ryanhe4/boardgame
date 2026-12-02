@@ -10,6 +10,7 @@
 class ADoEBoardView;
 class UDoEActionComposer;
 class UDoEActionDiceWidget;
+class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -52,6 +53,14 @@ public:
 	/** The local player's Action Dice panel; null on any other machine. Roll Gathering (#107) shows and hides it. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
+
+	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEHudWidget> HudClass;
+
+	/** The local player's HUD; null on any other machine. Its Holding Area slot clicks go out on OnHoldingAreaSlotPicked. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEHudWidget* GetHudWidget() const { return HudWidget; }
 
 	/**
 	 * The local player's action composer (#126), made on first use; null on any other machine. The action widgets read
@@ -99,6 +108,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;
+
+	UPROPERTY()
+	TObjectPtr<UDoEHudWidget> HudWidget;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;

@@ -1,0 +1,175 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AttributeSet.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
+#include "DoEHudWidget.generated.h"
+
+class ADoEPlayerState;
+class UHorizontalBox;
+class UTextBlock;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FDoEOnHoldingAreaSlotPicked, int32 /*Slot*/);
+DECLARE_DELEGATE_OneParam(FDoEOnHoldingSlotButtonClicked, int32 /*Slot*/);
+
+/** One Holding Area slot in the UDoEHudWidget: a button that reports its slot number (from 1) when clicked. */
+UCLASS()
+class DYNASTYOFERAS_API UDoEHoldingSlotButton : public UButton
+{
+	GENERATED_BODY()
+
+public:
+	void SetSlot(int32 InSlotIndex);
+	int32 GetSlot() const { return SlotIndex; }
+
+	FDoEOnHoldingSlotButtonClicked OnSlotClicked;
+
+private:
+	UFUNCTION()
+	void HandleClicked();
+
+	int32 SlotIndex = 0;
+};
+
+/** A value of the viewer's own the HUD shows. */
+UENUM(BlueprintType)
+enum class EDoEHudStat : uint8
+{
+	Food,
+	Materials,
+	Luxuries,
+	Gold,
+	Population,
+	VictoryPoints,
+};
+
+/**
+ * The always-on HUD (#128): the seconds left in the current turn, whoever's it is, and the viewer's own Holding Area,
+ * resources, Gold, Population and Victory Points. The viewer is the owning player's ADoEPlayerState, never another
+ * Player's. A click on a Holding Area slot goes out on OnHoldingAreaSlotPicked for the action composer. It follows those values as they change and shows the current
+ * ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a plain C++
+ * widget; a Widget Blueprint child may lay it out itself with the BindWidgetOptional slots below.
+ */
+UCLASS(Blueprintable)
+class DYNASTYOFERAS_API UDoEHudWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** The value shown for Stat; 0 while there is no viewer. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownStat(EDoEHudStat Stat) const;
+
+	/**
+	 * Whole seconds left in the current turn, rounded up, from the turn deadline (ADoEGameState::GetTurnSecondsRemaining);
+	 * 0 when no turn is running. The same for every Player, whoever's turn it is.
+	 */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownTurnSeconds() const;
+
+	/** The text drawn for the turn timer. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetTurnTimerText() const;
+
+	/** The text drawn for Stat. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetStatText(EDoEHudStat Stat) const;
+
+	/** The attribute Stat shows. */
+	static FGameplayAttribute GetStatAttribute(EDoEHudStat Stat);
+
+	/** The Korean String Table format for Stat, with {Value}. */
+	static FText GetStatFormat(EDoEHudStat Stat);
+
+	/** The text for Key in the HUD's Korean String Table (Content/Localization/StringTables/Hud.csv). */
+	static FText FromHudStringTable(const TCHAR* Key);
+
+	/** How many Holding Area slots the HUD shows: the viewer's Holding Area size; 0 while there is no viewer. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownHoldingAreaSlotCount() const { return ShownHoldingArea.Num(); }
+
+	/** The tile id shown in Holding Area slot SlotIndex (from 1); None for an empty slot or one the Holding Area lacks. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FName GetShownHoldingAreaTile(int32 SlotIndex) const;
+
+	/** The text drawn on Holding Area slot SlotIndex (from 1); empty for a slot the HUD does not draw. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetHoldingAreaSlotText(int32 SlotIndex) const;
+
+	/** What a click on Holding Area slot SlotIndex (from 1) does: reports it on OnHoldingAreaSlotPicked. Ignores a slot the HUD does not show. */
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void ClickHoldingAreaSlot(int32 SlotIndex);
+
+	/** A Holding Area slot was clicked, with its number from 1. The action composer listens to pick the slot for a Build or a discard. */
+	FDoEOnHoldingAreaSlotPicked OnHoldingAreaSlotPicked;
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	/** Optional in a Widget Blueprint child; the C++ widget builds its own. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TurnTimerText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FoodText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MaterialsText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LuxuriesText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GoldText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PopulationText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> VictoryPointsText;
+
+	/** Optional in a Widget Blueprint child; the HUD fills it with one button per Holding Area slot. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> HoldingAreaBox;
+
+private:
+	UFUNCTION()
+	void HandleHoldingAreaChanged(ADoEPlayerState* Player);
+
+	/** Reads the viewer's Holding Area into the HUD, one button per slot. */
+	void RefreshHoldingArea();
+
+	static constexpr int32 NumStats = static_cast<int32>(EDoEHudStat::VictoryPoints) + 1;
+
+	/** Finds the viewer's Player and follows their values; true once following them. */
+	bool TryBindViewer();
+	void UnbindViewer();
+
+	/** Reads the viewer's values into the HUD. */
+	void RefreshStats();
+
+	/** Draws the seconds left in the turn; the HUD calls it every frame, since time passes without an event. */
+	void RefreshTurnTimer();
+
+	/** The seconds the timer text was last drawn with; INDEX_NONE before it is first drawn. */
+	int32 DrawnTurnSeconds = INDEX_NONE;
+
+	UTextBlock* GetStatTextBlock(EDoEHudStat Stat) const;
+
+	UPROPERTY()
+	TObjectPtr<ADoEPlayerState> Viewer;
+
+	int32 ShownStats[NumStats] = {};
+
+	/** The tile id in each shown Holding Area slot, slot 1 first. */
+	TArray<FName> ShownHoldingArea;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UDoEHoldingSlotButton>> HoldingSlotButtons;
+
+	TArray<TPair<FGameplayAttribute, FDelegateHandle>> StatHandles;
+};
