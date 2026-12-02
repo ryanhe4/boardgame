@@ -196,6 +196,8 @@ void ADoEGameMode::StartRound(bool bNewMarket)
 	{
 		Players[Index]->ApplyActionDiceRoll(Rolls[Index]);
 		Players[Index]->SetTurnActive(false);
+		// Every Player may Purchase once in the new Round.
+		Players[Index]->SetPurchasedThisRound(Flow->HasPurchasedThisRound(Index));
 	}
 
 	// The Roll Gathering (ADR-0008): the rolled Round goes out at once with nobody active, so clients can show the scene,
@@ -228,6 +230,11 @@ void ADoEGameMode::StartTurn()
 
 void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
 {
+	if (EventTag == DoE::Tags::Event_Action_Purchase)
+	{
+		// A Purchase keeps the turn and its timer: the Black Market and the Player's state it changed are already published.
+		return;
+	}
 	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
 		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer.
@@ -443,6 +450,29 @@ bool ADoEGameMode::TakeMarketTile(int32 Sector, FName TileId)
 		return false;
 	}
 	PublishMarket();
+	return true;
+}
+
+TConstArrayView<FName> ADoEGameMode::GetBlackMarket() const
+{
+	return Flow.IsSet() ? Flow->GetBlackMarket() : TConstArrayView<FName>();
+}
+
+bool ADoEGameMode::HasPurchasedThisRound(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->HasPurchasedThisRound(Index);
+}
+
+bool ADoEGameMode::TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index == INDEX_NONE || !Flow->Purchase(Index, TileId))
+	{
+		return false;
+	}
+	Players[Index]->SetPurchasedThisRound(true);
+	GetDoEGameState()->SetBlackMarket(TArray<FName>(Flow->GetBlackMarket()));
 	return true;
 }
 

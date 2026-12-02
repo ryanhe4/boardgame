@@ -32,6 +32,18 @@ public:
 	/** Removes one copy of TileId from the Sector. Returns false, changing nothing, if the Sector does not hold it. */
 	virtual bool TakeMarketTile(int32 Sector, FName TileId) = 0;
 
+	/** The tile ids in the Black Market. */
+	virtual TConstArrayView<FName> GetBlackMarket() const = 0;
+
+	/** Whether Player has Purchased from the Black Market this Round. */
+	virtual bool HasPurchasedThisRound(const ADoEPlayerState& Player) const = 0;
+
+	/**
+	 * Player, whose turn it is, Purchases TileId: one copy leaves the Black Market and they have Purchased this Round.
+	 * Returns false, changing nothing, if they already Purchased this Round or the Black Market does not hold the tile.
+	 */
+	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) = 0;
+
 	/** The definition of the tile type with this id, or null if there is none. */
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const = 0;
 

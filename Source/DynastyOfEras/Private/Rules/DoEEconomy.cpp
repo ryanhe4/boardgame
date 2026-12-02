@@ -19,6 +19,13 @@ namespace DoE::Rules
 		return Stock;
 	}
 
+	FPlayerStock PurchaseCost()
+	{
+		FPlayerStock Cost;
+		Cost.Resources.Gold = GoldPerPurchase;
+		return Cost;
+	}
+
 	FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup)
 	{
 		FResources Total;

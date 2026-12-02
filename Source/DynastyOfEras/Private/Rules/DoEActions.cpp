@@ -4,6 +4,33 @@
 
 namespace DoE::Rules
 {
+	namespace
+	{
+		/** A slot to discard is named exactly when the Holding Area is full, and then it is one of its slots. Shared by Acquire and Purchase. */
+		EActionRejection CheckDiscardSlot(int32 DiscardSlot, const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
+		{
+			if (!HoldingArea.IsFull(Modifiers.HoldingAreaSlots))
+			{
+				return DiscardSlot == 0 ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
+			}
+			if (DiscardSlot == 0)
+			{
+				return EActionRejection::HoldingAreaFull;
+			}
+			return FHoldingArea::IsValidSlot(DiscardSlot, Modifiers.HoldingAreaSlots) ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
+		}
+
+		/** Discards DiscardSlot (if not 0), then adds TileId; returns the slot it went into. */
+		int32 TakeIntoHoldingArea(FName TileId, int32 DiscardSlot, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
+		{
+			if (DiscardSlot != 0)
+			{
+				HoldingArea.Remove(DiscardSlot);
+			}
+			return HoldingArea.Add(TileId, Modifiers.HoldingAreaSlots).Get(0);
+		}
+	}
+
 	int32 DieValueDistance(int32 A, int32 B)
 	{
 		constexpr int32 Faces = ActionDieMax - ActionDieMin + 1;
@@ -35,24 +62,31 @@ namespace DoE::Rules
 		{
 			return EActionRejection::TileNotAcquirable;
 		}
-		if (!HoldingArea.IsFull(Modifiers.HoldingAreaSlots))
-		{
-			return Request.DiscardSlot == 0 ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
-		}
-		if (Request.DiscardSlot == 0)
-		{
-			return EActionRejection::HoldingAreaFull;
-		}
-		return FHoldingArea::IsValidSlot(Request.DiscardSlot, Modifiers.HoldingAreaSlots) ? EActionRejection::None : EActionRejection::InvalidDiscardSlot;
+		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
 	int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 	{
-		if (Request.DiscardSlot != 0)
+		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);
+	}
+
+	EActionRejection CheckPurchase(const FPurchaseRequest& Request, bool bPurchasedThisRound, TConstArrayView<FName> BlackMarket,
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
+	{
+		if (bPurchasedThisRound)
 		{
-			HoldingArea.Remove(Request.DiscardSlot);
+			return EActionRejection::AlreadyPurchasedThisRound;
 		}
-		return HoldingArea.Add(Request.TileId, Modifiers.HoldingAreaSlots).Get(0);
+		if (Request.TileId.IsNone() || !BlackMarket.Contains(Request.TileId))
+		{
+			return EActionRejection::TileNotInBlackMarket;
+		}
+		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
+	}
+
+	int32 ApplyPurchase(const FPurchaseRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
+	{
+		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
 	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,

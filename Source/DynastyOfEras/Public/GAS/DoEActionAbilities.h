@@ -128,8 +128,28 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Purchase (GLOSSARY): takes MarketTile from the Black Market into the Holding Area for GoldPerPurchase Gold, paid as the
+ * Ability Cost. Not an action: it spends no Action Die, cannot be a Free Action and does not end the turn. Once a Round
+ * per Player (AlreadyPurchasedThisRound); TileNotInBlackMarket when the Black Market does not hold the tile. When the
+ * Holding Area is full, HoldingAreaSlot names the tile to discard first, as for an Acquire.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEPurchaseAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEPurchaseAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the four actions, a Golden Age claim, declining a Free Action and a Great Person choice. */
+	/** Every action Ability a Player is granted: the four actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
 }

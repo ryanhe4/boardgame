@@ -7,6 +7,7 @@
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEGameplayCues.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEEconomy.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
 
@@ -29,6 +30,11 @@ namespace
 		case EDoEGreatPersonChoice::UseNow: return EGreatPersonChoice::UseNow;
 		default: return {};
 		}
+	}
+
+	FPurchaseRequest ToPurchaseRequest(const FDoEActionTargetData& Data)
+	{
+		return FPurchaseRequest{ Data.MarketTile, Data.HoldingAreaSlot };
 	}
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
@@ -330,9 +336,45 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
 }
 
+UDoEPurchaseAbility::UDoEPurchaseAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Purchase;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEPurchaseAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a Purchase that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	const EActionRejection Rejection = CheckPurchase(ToPurchaseRequest(Data), Host->HasPurchasedThisRound(Player), Host->GetBlackMarket(),
+		Player.GetHoldingArea(), Player.GetRuleModifiers());
+	if (Rejection == EActionRejection::None)
+	{
+		InOutCost = InOutCost + PurchaseCost();
+	}
+	return ToActionRejection(Rejection);
+}
+
+void UDoEPurchaseAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const FPurchaseRequest Request = ToPurchaseRequest(Data);
+	// CheckAction found the tile in the Black Market and no Purchase yet this Round, so taking it succeeds.
+	Player.GetActionHost()->TakeBlackMarketTile(Player, Request.TileId);
+	ApplyPurchase(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
+}
+
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass() };
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass() };
 }

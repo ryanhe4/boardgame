@@ -126,6 +126,19 @@ namespace DoE::Rules
 		TConstArrayView<FName> GetBlackMarket() const { return BlackMarket; }
 
 		/**
+		 * Whether Player 0..NumPlayers-1 has Purchased from the Black Market this Round: a Player Purchases at most once a
+		 * Round, in any of their turns (Lap 1, Lap 2 or the Bonus Lap). False for a Player out of range; cleared when a Round starts.
+		 */
+		bool HasPurchasedThisRound(int32 Player) const { return PurchasedThisRound.Contains(Player); }
+
+		/**
+		 * The active Player Purchases TileId: one copy leaves the Black Market and they have Purchased this Round. Returns
+		 * false, changing nothing, for any other Player, a Player who already Purchased this Round, a tile the Black Market
+		 * does not hold, or once the game is over. Judges neither Gold nor the Holding Area: the Purchase Ability does.
+		 */
+		bool Purchase(int32 Player, FName TileId);
+
+		/**
 		 * Removes one copy of TileId from Market Sector 1 to 6, for an Acquire the action rules allowed.
 		 * Returns false, changing nothing, if the Sector does not hold that tile or the game is over.
 		 */
@@ -221,6 +234,8 @@ namespace DoE::Rules
 		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
 		TArray<FName> BlackMarket;
+		/** The Players who Purchased this Round. */
+		TArray<int32> PurchasedThisRound;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;
 		/** Turns taken this Round, 0 to ActionDicePerPlayer * NumPlayers - 1. */
