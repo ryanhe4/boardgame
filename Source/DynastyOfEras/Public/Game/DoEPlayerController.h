@@ -9,6 +9,7 @@
 
 class ADoEBoardView;
 class UDoEActionDiceWidget;
+class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -52,6 +53,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
 
+	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEHudWidget> HudClass;
+
+	/** The local player's HUD; null on any other machine. Its Holding Area slot clicks go out on OnHoldingAreaSlotPicked. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEHudWidget* GetHudWidget() const { return HudWidget; }
+
 	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
 	 * controller's own PlayerState's ADoEPlayerState::HandleActionOnServer, so a client can
@@ -88,6 +97,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEHudWidget> HudWidget;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;
