@@ -338,9 +338,6 @@ private:
 	/** The arguments of the chosen request. */
 	FDoEActionTargetData MakeRequest() const;
 
-	/** The value the chosen Action Die pays with; 0 while none is chosen. */
-	int32 GetChosenDieValue() const;
-
 	/** The chosen Trade as the rules core takes it, with Delta more of Good. */
 	DoE::Rules::FTradeRequest MakeTradeRequest(EDoETradeGood Good = EDoETradeGood::Food, int32 Delta = 0) const;
 
