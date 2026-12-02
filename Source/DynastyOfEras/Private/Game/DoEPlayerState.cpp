@@ -231,6 +231,16 @@ bool ADoEPlayerState::IsGoldenAgePending() const
 	return AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending);
 }
 
+bool ADoEPlayerState::HasChosenBonusLap() const
+{
+	return AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_BonusLap);
+}
+
+bool ADoEPlayerState::IsBonusLapTurn() const
+{
+	return AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_BonusLap_Turn);
+}
+
 void ADoEPlayerState::ClearActionDiceUsed()
 {
 	SetStateTag(DoE::Tags::State_ActionDie_1_Used, false);
@@ -249,7 +259,20 @@ void ADoEPlayerState::ApplyActionDiceRoll(const DoE::Rules::FActionDiceRoll& Rol
 	}
 	ClearActionDiceUsed();
 	SetStateTag(DoE::Tags::State_GoldenAge_Pending, DoE::Rules::IsGoldenAge(Roll, GetRuleModifiers()));
-	SetStateTag(DoE::Tags::State_GoldenAge_BonusAction, false);
+	SetStateTag(DoE::Tags::State_GoldenAge_BonusLap, false);
+	SetStateTag(DoE::Tags::State_BonusLap_Turn, false);
+}
+
+void ADoEPlayerState::StartBonusLapTurn(int32 DieValue)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	DoE::GAS::SetActionDie(*AbilitySystemComponent, 1, DieValue);
+	SetStateTag(DoE::Tags::State_ActionDie_1_Used, false);
+	SetStateTag(DoE::Tags::State_ActionDie_2_Used, true);
+	SetStateTag(DoE::Tags::State_BonusLap_Turn, true);
 }
 
 bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)

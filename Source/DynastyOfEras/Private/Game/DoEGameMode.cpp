@@ -221,6 +221,14 @@ void ADoEGameMode::FinishRollGathering()
 void ADoEGameMode::StartTurn()
 {
 	const int32 Active = Flow->GetActivePlayer();
+	if (Flow->IsBonusLapTurn())
+	{
+		// The flow rolls each Bonus Lap turn's new Action Die once, from the game's seed; GAS keeps its value and Used mark.
+		if (const TOptional<int32> Die = Flow->RollBonusLapDie())
+		{
+			Players[Active]->StartBonusLapTurn(Die.GetValue());
+		}
+	}
 	for (int32 Index = 0; Index < Players.Num(); ++Index)
 	{
 		Players[Index]->SetTurnActive(Index == Active);
@@ -234,6 +242,15 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 	{
 		// Such as a Purchase: it keeps the turn and its timer, and already published the state it changed.
 		return;
+	}
+	if (EventTag == DoE::Tags::Event_Action_ClaimGoldenAge && Player.HasChosenBonusLap())
+	{
+		// The flow keeps who takes a Bonus Lap turn this Round, in play order, after Lap 2.
+		const int32 PlayerIndex = FindFlowPlayer(Player);
+		if (PlayerIndex != INDEX_NONE)
+		{
+			Flow->JoinBonusLap(PlayerIndex);
+		}
 	}
 	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
@@ -258,7 +275,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	switch (TurnEnd.GetValue())
 	{
 	case ETurnEnd::NextTurn:
-	// Nobody joins a Bonus Lap yet (#44); its turns' new Action Die comes with #42.
+	// A Bonus Lap turn's new Action Die is rolled as the turn starts.
 	case ETurnEnd::BonusLap:
 		StartTurn();
 		break;
