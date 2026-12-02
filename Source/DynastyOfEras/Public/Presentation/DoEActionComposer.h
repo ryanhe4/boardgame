@@ -25,6 +25,11 @@ enum class EDoEComposerTask : uint8
 	 * confirm. Comes before every other task; with several, one at a time in the order earned.
 	 */
 	GreatPerson,
+	/**
+	 * Use or decline one of the Free Actions the turn holds: choose a value 1-6 in place of an Action Die, then Acquire,
+	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
+	 */
+	FreeAction,
 };
 
 /**
@@ -72,6 +77,8 @@ enum class EDoEComposerBlock : uint8
 	NoBuildableHex,
 	/** Build needs one of the highlighted hexes chosen. */
 	NoHexChosen,
+	/** A Free Action needs its value (1-6) chosen first. */
+	NoValueChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -183,6 +190,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Great Person")
 	bool ChooseGreatPerson(EDoEGreatPersonChoice Choice);
 
+	/**
+	 * Free Action: chooses the value (1 to 6) to act with in place of an Action Die. A new value drops any action chosen
+	 * for the last one. Refused while GetFreeActionValueOption is off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
+	bool ChooseFreeActionValue(int32 Value);
+
+	/** Free Action: sends the request to decline one Free Action (Event.Action.DeclineFreeAction) at once. Refused while GetDeclineFreeActionOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
+	bool DeclineFreeAction();
+
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool IncreaseTradeGood(EDoETradeGood Good);
@@ -235,7 +253,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
 
-	/** The value of the chosen Action Die; 0 while none is. */
+	/** The value the chosen action is judged with: the chosen Action Die's, or during a Free Action the chosen value; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	int32 GetChosenDieValue() const;
 
@@ -302,6 +320,22 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
 	FDoEComposerOption GetGreatPersonOption(EDoEGreatPersonChoice Choice) const;
+
+	/** Free Action: how many Free Actions the local Player's turn has left; 0 outside a Free Action. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	int32 GetFreeActionsLeft() const;
+
+	/** Free Action: the chosen value, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	int32 GetFreeActionValue() const { return FreeActionValue; }
+
+	/** Free Action: whether Value can be chosen now, and why not (InvalidFreeActionValue outside 1-6). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	FDoEComposerOption GetFreeActionValueOption(int32 Value) const;
+
+	/** Free Action: whether one can be declined now, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
+	FDoEComposerOption GetDeclineFreeActionOption() const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -399,6 +433,9 @@ private:
 	/** The Event.Action.* tag that asks the server for Action. */
 	static FGameplayTag GetEventTag(EDoEComposedAction Action);
 
+	/** Sends a request the way requests leave (RequestSender, else ServerRequestAction), waiting for its result. */
+	void SendRequest(FGameplayTag EventTag, const FDoEActionTargetData& Request);
+
 	/** The arguments of the chosen request. */
 	FDoEActionTargetData MakeRequest() const;
 
@@ -465,6 +502,15 @@ private:
 	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
+	int32 FreeActionValue = 0;
+	/** The Free Actions left as last seen, to tell when one was used or declined. */
+	int32 SeenFreeActions = 0;
+	/**
+	 * Whether the request awaited spends a Free Action. Its effect shows as a progress change even when the count stays
+	 * (a Free Action Build of a Settlement earns the next one), so any progress change is its result.
+	 */
+	bool bAwaitingFreeActionResult = false;
 	/** The Great People waiting as last seen, to tell when one was chosen for. */
 	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;

@@ -11,6 +11,7 @@ class ADoEBoardView;
 class UDoEActionComposer;
 class UDoEActionDiceWidget;
 class UDoEGreatPersonChoiceWidget;
+class UDoEFreeActionWidget;
 class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
@@ -62,6 +63,14 @@ public:
 	/** The local player's Great Person choice panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
+
+	/** The panel for using or declining a Free Action (#135). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEFreeActionWidget> FreeActionClass;
+
+	/** The local player's Free Action panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
 
 	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -129,6 +138,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

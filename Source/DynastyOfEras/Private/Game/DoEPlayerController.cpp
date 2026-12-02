@@ -5,6 +5,7 @@
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
+#include "Presentation/DoEFreeActionWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -24,6 +25,7 @@ ADoEPlayerController::ADoEPlayerController()
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
+	FreeActionClass = UDoEFreeActionWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -64,6 +66,13 @@ void ADoEPlayerController::ReceivedPlayer()
 		GreatPersonChoiceWidget = CreateWidget<UDoEGreatPersonChoiceWidget>(this, GreatPersonChoiceClass);
 		GreatPersonChoiceWidget->SetActionComposer(GetActionComposer());
 		GreatPersonChoiceWidget->AddToViewport();
+	}
+	if (FreeActionClass)
+	{
+		// Shows itself only while the local Player has a Free Action to use or decline.
+		FreeActionWidget = CreateWidget<UDoEFreeActionWidget>(this, FreeActionClass);
+		FreeActionWidget->SetActionComposer(GetActionComposer());
+		FreeActionWidget->AddToViewport();
 	}
 	if (HudClass)
 	{
@@ -143,6 +152,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GreatPersonChoiceWidget)
 	{
 		GreatPersonChoiceWidget->RemoveFromParent();
+	}
+	if (FreeActionWidget)
+	{
+		FreeActionWidget->RemoveFromParent();
 	}
 	if (HudWidget)
 	{
