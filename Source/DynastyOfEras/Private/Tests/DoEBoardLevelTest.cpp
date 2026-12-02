@@ -84,4 +84,26 @@ bool FDoEBoardLevelTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * The server holds the first turn of a Round about as long as the board view's Roll Gathering lasts (ADR-0008), so the
+ * scene ends and the first turn starts within a second of each other (#110).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardLevelRollGatheringDelayTest, "DynastyOfEras.Content.BoardLevel.RollGatheringEndsAsTheFirstTurnStarts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardLevelRollGatheringDelayTest::RunTest(const FString& Parameters)
+{
+	const UClass* GameModeClass = LoadClass<ADoEGameMode>(nullptr, GameModeBlueprint);
+	const UClass* BoardViewClass = LoadClass<ADoEBoardView>(nullptr, BoardViewBlueprint);
+	if (!TestNotNull(TEXT("The GameMode Blueprint loads"), GameModeClass) || !TestNotNull(TEXT("The board view Blueprint loads"), BoardViewClass))
+	{
+		return false;
+	}
+	const float Delay = GetDefault<ADoEGameMode>(const_cast<UClass*>(GameModeClass))->RollGatheringDelaySeconds;
+	const float Scene = GetDefault<ADoEBoardView>(const_cast<UClass*>(BoardViewClass))->RollGathering.GetTotalSeconds();
+	TestTrue(FString::Printf(TEXT("The first turn starts within a second of the scene's end (scene %.2f s, delay %.2f s)"), Scene, Delay),
+		FMath::Abs(Scene - Delay) < 1.f);
+	return true;
+}
+
 #endif

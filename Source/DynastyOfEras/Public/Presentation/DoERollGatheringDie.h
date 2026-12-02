@@ -69,7 +69,7 @@ public:
 
 	/** The edge length of the die in world units, about a Hero's height; the mesh is scaled to it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", meta = (ClampMin = 1))
-	float DieSize = 100.f;
+	float DieSize = 60.f;
 
 	/**
 	 * Which way, in the mesh's own space, the face with each pip count points: entry 0 for 1 pip, up to entry 5 for 6

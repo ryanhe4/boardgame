@@ -30,27 +30,27 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/** How far each Leader stands from the gathering point, towards its Seat's side. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float LeaderDistance = 300.f;
+	float LeaderDistance = 220.f;
 
 	/** How far in front of its Leader each pair of dice comes to rest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceDistance = 180.f;
+	float DiceDistance = 130.f;
 
 	/** How far in front of its Leader each die appears, before it rolls out to DiceDistance. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceStartDistance = 70.f;
+	float DiceStartDistance = 50.f;
 
 	/** How far apart, side to side, a Leader's two dice are (center to center). Keep it above the dice's size. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
-	float DiceSpacing = 160.f;
+	float DiceSpacing = 100.f;
 
 	/** Where the camera stands during the scene, from the gathering point in the viewer's frame (+X towards the center). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraOffset = FVector(-1500.0, 0.0, 1700.0);
+	FVector CameraOffset = FVector(-850.0, 0.0, 750.0);
 
 	/** The point the camera looks at during the scene, from the gathering point in the viewer's frame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraLookAtOffset = FVector::ZeroVector;
+	FVector CameraLookAtOffset = FVector(-50.0, 0.0, 0.0);
 
 	/** 1. The Leaders vanish from their hexes (dissolve, #108). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -66,7 +66,7 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/** 4. From the start of the strike (the dice montage, #109) to the moment the fist hits: match the montage's hit frame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float StrikeSeconds = 0.7f;
+	float StrikeSeconds = 1.4f;
 
 	/** 5. The dice roll to their values. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -74,7 +74,7 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/** 6. The dice lie still showing their values. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float HoldSeconds = 1.5f;
+	float HoldSeconds = 1.8f;
 
 	/** 7. The dice vanish. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))

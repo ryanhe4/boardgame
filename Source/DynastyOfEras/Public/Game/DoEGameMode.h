@@ -103,7 +103,7 @@ public:
 	 * the first turn starts. Lap 2 has no such wait. Keep it about as long as the board view's Roll Gathering scene.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 0))
-	float RollGatheringDelaySeconds = 6.f;
+	float RollGatheringDelaySeconds = 7.f;
 
 	/** Seeds play order, Action Die rolls and Market shuffles; 0 picks a random seed per game. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game")
