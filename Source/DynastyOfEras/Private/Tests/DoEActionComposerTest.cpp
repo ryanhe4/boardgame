@@ -21,12 +21,12 @@ namespace
 		return Controller->GetActionComposer();
 	}
 
-	float PopulationOf(const ADoEPlayerState* Player)
+	float ComposerPopulationOf(const ADoEPlayerState* Player)
 	{
 		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
 	}
 
-	bool HasHangul(const FString& Text)
+	bool ComposerHasHangul(const FString& Text)
 	{
 		for (const TCHAR Character : Text)
 		{
@@ -134,7 +134,7 @@ bool FDoEActionComposerGrowTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(First));
-	const float PopulationBefore = PopulationOf(First);
+	const float PopulationBefore = ComposerPopulationOf(First);
 
 	TestEqual(TEXT("Confirm waits for an Action Die"), Composer->GetConfirmOption().Block, EDoEComposerBlock::NoDieChosen);
 	TestEqual(TEXT("Grow waits for an Action Die"), Composer->GetActionOption(EDoEComposedAction::Grow).Block, EDoEComposerBlock::NoDieChosen);
@@ -145,7 +145,7 @@ bool FDoEActionComposerGrowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Confirm is on"), Composer->GetConfirmOption().bEnabled);
 
 	TestTrue(TEXT("The request is sent"), Composer->Confirm());
-	TestEqual(TEXT("The server Grows the Player"), PopulationOf(First), PopulationBefore + DoE::Rules::GrowPopulation);
+	TestEqual(TEXT("The server Grows the Player"), ComposerPopulationOf(First), PopulationBefore + DoE::Rules::GrowPopulation);
 	TestTrue(TEXT("Action Die 1 is used"), FDoEGameTestWorld::HasTag(First, DoE::Tags::State_ActionDie_1_Used));
 	TestEqual(TEXT("The chosen die is cleared"), Composer->GetChosenDie(), 0);
 	TestEqual(TEXT("The chosen action is cleared"), Composer->GetChosenAction(), EDoEComposedAction::None);
@@ -225,24 +225,24 @@ bool FDoEActionComposerRejectedTest::RunTest(const FString& Parameters)
 	UAbilitySystemComponent* Asc = First->GetAbilitySystemComponent();
 	// The server no longer has the Grow Ability: a refusal the composer cannot foresee.
 	Asc->ClearAllAbilities();
-	const float PopulationBefore = PopulationOf(First);
+	const float PopulationBefore = ComposerPopulationOf(First);
 
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Grow);
 	TestTrue(TEXT("The request is sent"), Composer->Confirm());
 	TestEqual(TEXT("The server's reason is kept"), Composer->GetLastRejection(), EDoEActionRejection::NoAbilityActivated);
 	const FString Reason = Composer->GetLastRejectionText().ToString();
-	TestTrue(TEXT("The reason is written in Korean"), HasHangul(Reason));
+	TestTrue(TEXT("The reason is written in Korean"), ComposerHasHangul(Reason));
 	TestTrue(TEXT("The reason comes from a String Table"), IsFromStringTable(Composer->GetLastRejectionText()));
 	TestEqual(TEXT("The die stays chosen"), Composer->GetChosenDie(), 1);
 	TestEqual(TEXT("The action stays chosen"), Composer->GetChosenAction(), EDoEComposedAction::Grow);
 	TestFalse(TEXT("No request is in flight"), Composer->IsAwaitingResult());
 	TestTrue(TEXT("Confirm is on again"), Composer->GetConfirmOption().bEnabled);
-	TestEqual(TEXT("Nothing changed on the server"), PopulationOf(First), PopulationBefore);
+	TestEqual(TEXT("Nothing changed on the server"), ComposerPopulationOf(First), PopulationBefore);
 
 	Asc->GiveAbility(FGameplayAbilitySpec(UDoEGrowAbility::StaticClass(), 1, INDEX_NONE, First));
 	TestTrue(TEXT("The request is sent again"), Composer->Confirm());
-	TestEqual(TEXT("This time the server Grows the Player"), PopulationOf(First), PopulationBefore + DoE::Rules::GrowPopulation);
+	TestEqual(TEXT("This time the server Grows the Player"), ComposerPopulationOf(First), PopulationBefore + DoE::Rules::GrowPopulation);
 	TestEqual(TEXT("The reason is gone"), Composer->GetLastRejection(), EDoEActionRejection::None);
 	TestEqual(TEXT("The selection is cleared"), Composer->GetChosenDie(), 0);
 	return true;
@@ -282,7 +282,7 @@ bool FDoEActionComposerRejectionTextTest::RunTest(const FString& Parameters)
 		}
 		const FText Text = UDoEActionComposer::GetRejectionText(Rejection);
 		const FString Name = Rejections->GetNameStringByIndex(Index);
-		TestTrue(FString::Printf(TEXT("%s is written in Korean"), *Name), HasHangul(Text.ToString()));
+		TestTrue(FString::Printf(TEXT("%s is written in Korean"), *Name), ComposerHasHangul(Text.ToString()));
 		TestTrue(FString::Printf(TEXT("%s comes from a String Table"), *Name), IsFromStringTable(Text));
 		Texts.Add(Text.ToString());
 	}
@@ -295,7 +295,7 @@ bool FDoEActionComposerRejectionTextTest::RunTest(const FString& Parameters)
 		if (Block != EDoEComposerBlock::None)
 		{
 			TestTrue(FString::Printf(TEXT("%s is written in Korean"), *Blocks->GetNameStringByIndex(Index)),
-				HasHangul(UDoEActionComposer::GetBlockText(Block).ToString()));
+				ComposerHasHangul(UDoEActionComposer::GetBlockText(Block).ToString()));
 		}
 	}
 	return true;
