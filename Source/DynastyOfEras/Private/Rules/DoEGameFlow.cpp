@@ -221,6 +221,7 @@ namespace DoE::Rules
 		TurnIndex = 0;
 		BonusLap = {};
 		bRoundRolled = false;
+		PurchasedThisRound.Reset();
 		if (++RoundIndex < RoundsPerEra)
 		{
 			RoundOrder = Track.GetOrder();
@@ -256,6 +257,16 @@ namespace DoE::Rules
 			return false;
 		}
 		return Market[Sector - 1].RemoveSingle(TileId) == 1;
+	}
+
+	bool FGameFlow::Purchase(int32 Player, FName TileId)
+	{
+		if (bGameOver || Player != GetActivePlayer() || HasPurchasedThisRound(Player) || BlackMarket.RemoveSingle(TileId) != 1)
+		{
+			return false;
+		}
+		PurchasedThisRound.Add(Player);
+		return true;
 	}
 
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const

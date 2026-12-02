@@ -61,6 +61,8 @@ enum class EDoEActionRejection : uint8
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
 	GreatPersonChoicePending,
+	AlreadyPurchasedThisRound,
+	TileNotInBlackMarket,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -242,6 +244,16 @@ public:
 	 */
 	bool KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive = FDoEGreatPersonPassive());
 
+	/**
+	 * Whether this Player has Purchased from the Black Market this Round: at most once a Round. Replicated to every
+	 * client, so the UI can tell whether a Purchase is still open. The GameMode sets it, and clears it when a Round starts.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Black Market")
+	bool HasPurchasedThisRound() const { return bPurchasedThisRound; }
+
+	/** Sets HasPurchasedThisRound. Server only. */
+	void SetPurchasedThisRound(bool bPurchased);
+
 	/** This Player's Seat (GLOSSARY): 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
 	UFUNCTION(BlueprintPure, Category = "Seat")
 	int32 GetSeat() const { return SeatState.Seat; }
@@ -342,6 +354,9 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<FName> ReceivedGreatPeople;
+
+	UPROPERTY(Replicated)
+	bool bPurchasedThisRound = false;
 
 	bool bKeptOnDisconnect = false;
 

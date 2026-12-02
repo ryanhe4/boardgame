@@ -22,6 +22,21 @@ public:
 		return Sector >= 1 && Sector <= 6 && Market[Sector - 1].RemoveSingle(TileId) == 1;
 	}
 
+	virtual TConstArrayView<FName> GetBlackMarket() const override { return BlackMarket; }
+
+	/** One flag for whoever acts: the action tests have a single Player. */
+	virtual bool HasPurchasedThisRound(const ADoEPlayerState& Player) const override { return bPurchasedThisRound; }
+
+	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) override
+	{
+		if (bPurchasedThisRound || BlackMarket.RemoveSingle(TileId) != 1)
+		{
+			return false;
+		}
+		bPurchasedThisRound = true;
+		return true;
+	}
+
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override
 	{
 		const TObjectPtr<UDoETileDefinition>* Found = Tiles.Find(TileId);
@@ -99,6 +114,8 @@ public:
 	}
 
 	TArray<FName> Market[6];
+	TArray<FName> BlackMarket;
+	bool bPurchasedThisRound = false;
 	DoE::Rules::EEra Era = DoE::Rules::EEra::Ancient;
 	/** No scoring numbers by default, so a Build scores only its tile's own Victory Points. */
 	DoE::Rules::FScoringRules ScoringRules;

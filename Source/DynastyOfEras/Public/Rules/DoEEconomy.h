@@ -24,6 +24,9 @@ namespace DoE::Rules
 	/** Gold a Purchase from the Black Market costs, whichever tile it is. */
 	inline constexpr int32 GoldPerPurchase = 2;
 
+	/** What a Purchase pays: GoldPerPurchase Gold, whichever tile it is. */
+	DYNASTYOFERAS_API FPlayerStock PurchaseCost();
+
 	/**
 	 * What the Player at PlayOrderPosition (0 for the first to act) starts the game with: StartingGold, StartingGoods
 	 * goods each drawn at random from Random, and Population of PlayOrderPosition + 1, making up for acting later.

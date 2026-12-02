@@ -112,6 +112,9 @@ public:
 	// IDoEActionHost
 	virtual TConstArrayView<FName> GetMarketSector(int32 Sector) const override;
 	virtual bool TakeMarketTile(int32 Sector, FName TileId) override;
+	virtual TConstArrayView<FName> GetBlackMarket() const override;
+	virtual bool HasPurchasedThisRound(const ADoEPlayerState& Player) const override;
+	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) override;
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
 	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
 	virtual FRandomStream& GetGameRandom() override { return GameRandom; }
@@ -140,7 +143,10 @@ private:
 	/** Gives State.Turn.Active to the active Player only and publishes the turn. */
 	void StartTurn();
 
-	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
+	/**
+	 * After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn.
+	 * A Purchase is not an action: it neither ends the turn nor restarts its timer.
+	 */
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
 	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
 	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
