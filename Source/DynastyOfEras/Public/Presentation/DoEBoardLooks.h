@@ -67,6 +67,13 @@ namespace DoE::Presentation
 	/** Sets Look's material, tinted by Look.Tint, on every slot of Component. */
 	DYNASTYOFERAS_API void ApplyMaterial(UMeshComponent& Component, const FDoEMeshLook& Look);
 
+	/**
+	 * Sets the scalar Parameter to Value on every material of Component, through a dynamic instance of each (an existing
+	 * one is reused, as when it is tinted). A slot with no material draws the engine default, which has no such
+	 * parameter, and is skipped.
+	 */
+	DYNASTYOFERAS_API void SetScalarOnEveryMaterial(UMeshComponent& Component, FName Parameter, float Value);
+
 	/** Adds a registered, collision-free mesh drawn with Look under Owner's root, at Transform relative to it. */
 	DYNASTYOFERAS_API UStaticMeshComponent* AddMeshComponent(AActor& Owner, const FDoEMeshLook& Look, const FTransform& Transform);
 

@@ -2,7 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Presentation/DoEBoardLooks.h"
 
 ADoERollGatheringDie::ADoERollGatheringDie()
 {
@@ -15,15 +15,14 @@ ADoERollGatheringDie::ADoERollGatheringDie()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetCastShadow(true);
 
-	DieMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Assets/Dice/SM_Dice.SM_Dice")));
-	// SM_Dice's faces, read off the mesh in PIE with each axis turned up in turn.
+	// A plain die, 1 up and opposite faces adding up to 7. A Blueprint child names its own mesh's faces (ADR-0002).
 	FaceDirections = {
-		FVector(0.0, -1.0, 0.0),
-		FVector(-1.0, 0.0, 0.0),
-		FVector(0.0, 0.0, 1.0),
-		FVector(0.0, 0.0, -1.0),
-		FVector(1.0, 0.0, 0.0),
-		FVector(0.0, 1.0, 0.0),
+		FVector::ZAxisVector,
+		FVector::XAxisVector,
+		FVector::YAxisVector,
+		-FVector::YAxisVector,
+		-FVector::XAxisVector,
+		-FVector::ZAxisVector,
 	};
 }
 
@@ -121,12 +120,5 @@ void ADoERollGatheringDie::SetDissolve(float Amount)
 	{
 		return;
 	}
-	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
-	{
-		// A slot with no material draws the engine default, which has no dissolve.
-		if (UMaterialInstanceDynamic* Instance = Mesh->GetMaterial(Slot) ? Mesh->CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
-		{
-			Instance->SetScalarParameterValue(DissolveParameter, Dissolve);
-		}
-	}
+	DoE::Presentation::SetScalarOnEveryMaterial(*Mesh, DissolveParameter, Dissolve);
 }

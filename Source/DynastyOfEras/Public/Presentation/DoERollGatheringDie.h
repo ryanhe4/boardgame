@@ -11,7 +11,8 @@ class UStaticMeshComponent;
  * One die the Roll Gathering (#104) draws in front of a Leader: a Hero-sized SM_Dice. The board view places it and
  * moves it along its roll with SetRollAlpha; the roll is a fixed path, not physics, that always comes to rest with
  * the face of its value up, so the scene plays the same with or without rendering. It is never replicated and holds
- * no rule data: the value comes from the Player's Action Die. Blueprint children set the looks (ADR-0002).
+ * no rule data: the value comes from the Player's Action Die. Blueprint children set the looks (ADR-0002): the
+ * mesh, its faces and its dissolve parameter.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoERollGatheringDie : public AActor
@@ -54,16 +55,20 @@ public:
 	float GetDissolve() const { return Dissolve; }
 
 	/**
-	 * The scalar parameter of the die's materials that dissolves it (MF_ComputeCombatHitDissolveFX's DissolveAmount by
-	 * default). None leaves the materials as they are: the die then appears and vanishes at once.
+	 * The scalar parameter of the die's materials that dissolves it, set by a Blueprint child with its materials
+	 * (BP_DoERollGatheringDie: MF_ComputeCombatHitDissolveFX's DissolveAmount). None, the default, leaves the materials
+	 * as they are: the die then appears and vanishes at once.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display")
-	FName DissolveParameter = TEXT("DissolveAmount");
+	FName DissolveParameter;
 
 	UFUNCTION(BlueprintPure, Category = "Die")
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
 
-	/** The die's mesh; by default the third-party SM_Dice, which a clone without it lacks (the die then draws nothing). */
+	/**
+	 * The die's mesh, set by a Blueprint child (BP_DoERollGatheringDie: the third-party SM_Dice, which a clone without
+	 * it lacks). With none the die draws nothing but still rolls.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display")
 	TSoftObjectPtr<UStaticMesh> DieMesh;
 
@@ -73,7 +78,8 @@ public:
 
 	/**
 	 * Which way, in the mesh's own space, the face with each pip count points: entry 0 for 1 pip, up to entry 5 for 6
-	 * pips. Each a unit axis. The default matches SM_Dice, checked in PIE (#104): 1 -Y, 2 -X, 3 +Z, 4 -Z, 5 +X, 6 +Y.
+	 * pips. Each a unit axis. The default is a plain die (1 +Z, 2 +X, 3 +Y, 4 -Y, 5 -X, 6 -Z); a Blueprint child names
+	 * its own mesh's faces (BP_DoERollGatheringDie: SM_Dice's, checked in PIE, 1 -Y, 2 -X, 3 +Z, 4 -Z, 5 +X, 6 +Y).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", EditFixedSize)
 	TArray<FVector> FaceDirections;

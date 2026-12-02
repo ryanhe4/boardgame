@@ -76,6 +76,17 @@ namespace DoE::Presentation
 		}
 	}
 
+	void SetScalarOnEveryMaterial(UMeshComponent& Component, FName Parameter, float Value)
+	{
+		for (int32 Slot = 0; Slot < Component.GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* Instance = Component.GetMaterial(Slot) ? Component.CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
+			{
+				Instance->SetScalarParameterValue(Parameter, Value);
+			}
+		}
+	}
+
 	UStaticMeshComponent* AddMeshComponent(AActor& Owner, const FDoEMeshLook& Look, const FTransform& Transform)
 	{
 		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(&Owner);
