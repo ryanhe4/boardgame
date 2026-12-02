@@ -97,6 +97,13 @@ protected:
 	void ClientActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
 
 private:
+	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the board. */
+	void ConnectActionComposer();
+
+	/** Shows the action composer's highlights on the board: local only. */
+	UFUNCTION()
+	void RefreshBoardHighlight();
+
 	UPROPERTY()
 	TObjectPtr<ADoEBoardView> BoardView;
 
