@@ -13,6 +13,7 @@ class ADoEPlayerState;
 class UButton;
 class UTextBlock;
 class UVerticalBox;
+class UWidget;
 
 /**
  * The minimal Action Dice panel (#106): the viewer's own two Action Dice, each with its value (from the ActionDie1/2
@@ -75,6 +76,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetShownReason() const;
 
+	/** Whether the Trade choices (amounts, Gold or Victory Points, preview) are shown: only while Trade is the chosen action. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	bool AreTradeChoicesShown() const;
+
+	/** The amount line now drawn for Good. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	FText GetShownTradeAmountText(EDoETradeGood Good) const;
+
+	/** The Trade preview line now drawn: what the chosen goods gain. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	FText GetShownTradePreview() const;
+
 	/** The Korean String Table format for a free die, with {Index} and {Value}. */
 	static FText GetFreeDieFormat();
 
@@ -127,7 +140,90 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> ReasonText;
 
+	/**
+	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
+	 * "<Good>DecreaseButton", "<Good>AmountText" and "<Good>IncreaseButton" (Good: Food, Materials, Luxuries),
+	 * "TradeGoldButton", "TradeVictoryPointsButton" and "TradePreviewText".
+	 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> TradeChoices;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> FoodDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FoodAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> FoodIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MaterialsDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MaterialsAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MaterialsIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> LuxuriesDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LuxuriesAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> LuxuriesIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> TradeGoldButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> TradeVictoryPointsButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TradePreviewText;
+
 private:
+	/** The Trade widgets of one good. */
+	struct FTradeGoodWidgets
+	{
+		EDoETradeGood Good;
+		TObjectPtr<UButton> UDoEActionDiceWidget::* Decrease;
+		TObjectPtr<UTextBlock> UDoEActionDiceWidget::* Amount;
+		TObjectPtr<UButton> UDoEActionDiceWidget::* Increase;
+	};
+
+	static constexpr FTradeGoodWidgets TradeGoods[] = {
+		{ EDoETradeGood::Food, &UDoEActionDiceWidget::FoodDecreaseButton, &UDoEActionDiceWidget::FoodAmountText, &UDoEActionDiceWidget::FoodIncreaseButton },
+		{ EDoETradeGood::Materials, &UDoEActionDiceWidget::MaterialsDecreaseButton, &UDoEActionDiceWidget::MaterialsAmountText,
+			&UDoEActionDiceWidget::MaterialsIncreaseButton },
+		{ EDoETradeGood::Luxuries, &UDoEActionDiceWidget::LuxuriesDecreaseButton, &UDoEActionDiceWidget::LuxuriesAmountText,
+			&UDoEActionDiceWidget::LuxuriesIncreaseButton } };
+
+	/** Builds the C++ Trade choices into Root when no Widget Blueprint lays them out. */
+	void BuildDefaultTradeLayout(UVerticalBox& Root);
+
+	/** Reads the composer's Trade into the Trade choices. */
+	void RefreshTrade();
+
+	UFUNCTION()
+	void HandleFoodDecreaseClicked();
+	UFUNCTION()
+	void HandleFoodIncreaseClicked();
+	UFUNCTION()
+	void HandleMaterialsDecreaseClicked();
+	UFUNCTION()
+	void HandleMaterialsIncreaseClicked();
+	UFUNCTION()
+	void HandleLuxuriesDecreaseClicked();
+	UFUNCTION()
+	void HandleLuxuriesIncreaseClicked();
+	UFUNCTION()
+	void HandleTradeGoldClicked();
+	UFUNCTION()
+	void HandleTradeVictoryPointsClicked();
+
 	struct FShownDie
 	{
 		int32 Value = 0;
