@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
+#include "GAS/DoEActionEffects.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Internationalization/StringTable.h"
@@ -174,6 +175,12 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	case EDoEComposedAction::Grow:
 		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
+	case EDoEComposedAction::Trade:
+	{
+		const DoE::Rules::FResources Held = DoE::GAS::GetStock(*GetPlayer()->GetAbilitySystemComponent()).Resources;
+		return Held.Food > 0 || Held.Materials > 0 || Held.Luxuries > 0 ? FDoEComposerOption::On()
+			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoGoodsToTrade);
+	}
 	default:
 		// Acquire, Build, Trade and Purchase are turned on by their own tickets (#129, #131, #132, #121).
 		return FDoEComposerOption::Off();
@@ -195,7 +202,138 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
 	}
 	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
-	return GetActionOption(ChosenAction);
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenAction == EDoEComposedAction::Trade)
+	{
+		return JudgeTrade();
+	}
+	return Action;
+}
+
+int32 UDoEActionComposer::GetChosenDieValue() const
+{
+	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(ChosenDie);
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Die.IsSet() || !Player)
+	{
+		return 0;
+	}
+	return FMath::RoundToInt32(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
+}
+
+DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Good, int32 Delta) const
+{
+	int32 Amounts[UE_ARRAY_COUNT(TradeAmounts)];
+	FMemory::Memcpy(Amounts, TradeAmounts, sizeof(Amounts));
+	Amounts[static_cast<int32>(Good)] += Delta;
+	const DoE::Rules::ETradeFor For = TradeFor == EDoETradeFor::VictoryPoints ? DoE::Rules::ETradeFor::VictoryPoints : DoE::Rules::ETradeFor::Gold;
+	return DoE::Rules::FTradeRequest{ Amounts[0], Amounts[1], Amounts[2], For };
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeTrade(EDoETradeGood Good, int32 Delta) const
+{
+	const DoE::Rules::FTradeRequest Request = MakeTradeRequest(Good, Delta);
+	const DoE::Rules::EActionRejection Rejection = DoE::Rules::CheckTrade(Request, GetChosenDieValue());
+	if (Rejection != DoE::Rules::EActionRejection::None)
+	{
+		return FDoEComposerOption::Rejected(ToActionRejection(Rejection));
+	}
+	if (!DoE::GAS::GetStock(*GetPlayer()->GetAbilitySystemComponent()).Covers(DoE::Rules::TradeCost(Request)))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+	}
+	return FDoEComposerOption::On();
+}
+
+int32 UDoEActionComposer::GetTradeAmount(EDoETradeGood Good) const
+{
+	return TradeAmounts[static_cast<int32>(Good)];
+}
+
+FDoEComposerOption UDoEActionComposer::GetTradeIncreaseOption(EDoETradeGood Good) const
+{
+	if (ChosenAction != EDoEComposedAction::Trade)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	return JudgeTrade(Good, 1);
+}
+
+FDoEComposerOption UDoEActionComposer::GetTradeDecreaseOption(EDoETradeGood Good) const
+{
+	if (ChosenAction != EDoEComposedAction::Trade)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	return GetTradeAmount(Good) > 0 ? FDoEComposerOption::On() : FDoEComposerOption::Off();
+}
+
+bool UDoEActionComposer::IncreaseTradeGood(EDoETradeGood Good)
+{
+	if (!GetTradeIncreaseOption(Good).bEnabled)
+	{
+		return false;
+	}
+	++TradeAmounts[static_cast<int32>(Good)];
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::DecreaseTradeGood(EDoETradeGood Good)
+{
+	if (!GetTradeDecreaseOption(Good).bEnabled)
+	{
+		return false;
+	}
+	--TradeAmounts[static_cast<int32>(Good)];
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::ChooseTradeFor(EDoETradeFor For)
+{
+	if (ChosenAction != EDoEComposedAction::Trade || bAwaitingResult)
+	{
+		return false;
+	}
+	TradeFor = For;
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoETradePreview UDoEActionComposer::GetTradePreview() const
+{
+	const DoE::Rules::FPlayerStock Gain = DoE::Rules::TradeGain(MakeTradeRequest());
+	FDoETradePreview Preview;
+	Preview.Gold = Gain.Resources.Gold;
+	Preview.VictoryPoints = Gain.VictoryPoints;
+	return Preview;
+}
+
+void UDoEActionComposer::ClearTrade()
+{
+	for (int32& Amount : TradeAmounts)
+	{
+		Amount = 0;
+	}
+	TradeFor = EDoETradeFor::Gold;
+}
+
+FText UDoEActionComposer::GetTradeGoodLabel(EDoETradeGood Good)
+{
+	return FromEnumKey(TEXT("TradeGood"), Good);
 }
 
 bool UDoEActionComposer::ChooseDie(int32 DieIndex)
@@ -208,6 +346,7 @@ bool UDoEActionComposer::ChooseDie(int32 DieIndex)
 	{
 		ChosenDie = DieIndex;
 		ChosenAction = EDoEComposedAction::None;
+		ClearTrade();
 	}
 	NoteChoiceChanged();
 	return true;
@@ -219,6 +358,10 @@ bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
 	{
 		return false;
 	}
+	if (ChosenAction != Action)
+	{
+		ClearTrade();
+	}
 	ChosenAction = Action;
 	NoteChoiceChanged();
 	return true;
@@ -229,6 +372,7 @@ void UDoEActionComposer::Back()
 	if (ChosenAction != EDoEComposedAction::None)
 	{
 		ChosenAction = EDoEComposedAction::None;
+		ClearTrade();
 	}
 	else
 	{
@@ -249,6 +393,13 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 	if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
+	}
+	if (ChosenAction == EDoEComposedAction::Trade)
+	{
+		Request.TradeFood = static_cast<uint8>(GetTradeAmount(EDoETradeGood::Food));
+		Request.TradeMaterials = static_cast<uint8>(GetTradeAmount(EDoETradeGood::Materials));
+		Request.TradeLuxuries = static_cast<uint8>(GetTradeAmount(EDoETradeGood::Luxuries));
+		Request.TradeFor = TradeFor;
 	}
 	return Request;
 }
@@ -280,6 +431,7 @@ void UDoEActionComposer::ClearSelection()
 {
 	ChosenDie = 0;
 	ChosenAction = EDoEComposedAction::None;
+	ClearTrade();
 	bAwaitingResult = false;
 	LastRejection = EDoEActionRejection::None;
 }

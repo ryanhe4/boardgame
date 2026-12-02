@@ -96,10 +96,42 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	BackButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Back")));
 	CancelButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Cancel")));
 
+	BuildDefaultTradeLayout(*Root);
+
 	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	UVerticalBoxSlot* ReasonSlot = Root->AddChildToVerticalBox(ReasonText);
 	ReasonSlot->SetHorizontalAlignment(HAlign_Left);
 	ReasonSlot->SetPadding(RowPadding);
+}
+
+void UDoEActionDiceWidget::BuildDefaultTradeLayout(UVerticalBox& Root)
+{
+	const FMargin RowPadding(24.f, 0.f, 24.f, 12.f);
+	UVerticalBox* Choices = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Root.AddChildToVerticalBox(Choices)->SetPadding(RowPadding);
+	TradeChoices = Choices;
+
+	// One row per good: - amount +.
+	UHorizontalBox* GoodsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Choices->AddChildToVerticalBox(GoodsRow)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+	for (const FTradeGoodWidgets& Widgets : TradeGoods)
+	{
+		this->*Widgets.Decrease = AddTextButton(*WidgetTree, *GoodsRow, FText::FromString(TEXT("-")));
+		UTextBlock* Amount = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		UHorizontalBoxSlot* AmountSlot = GoodsRow->AddChildToHorizontalBox(Amount);
+		AmountSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		AmountSlot->SetVerticalAlignment(VAlign_Center);
+		this->*Widgets.Amount = Amount;
+		this->*Widgets.Increase = AddTextButton(*WidgetTree, *GoodsRow, FText::FromString(TEXT("+")));
+	}
+
+	UHorizontalBox* ForRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Choices->AddChildToVerticalBox(ForRow)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+	TradeGoldButton = AddTextButton(*WidgetTree, *ForRow, UDoEActionComposer::GetComposerText(TEXT("Trade.For.Gold")));
+	TradeVictoryPointsButton = AddTextButton(*WidgetTree, *ForRow, UDoEActionComposer::GetComposerText(TEXT("Trade.For.VictoryPoints")));
+	TradePreviewText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	UHorizontalBoxSlot* PreviewSlot = ForRow->AddChildToHorizontalBox(TradePreviewText);
+	PreviewSlot->SetVerticalAlignment(VAlign_Center);
 }
 
 void UDoEActionDiceWidget::BindButtons()
@@ -113,7 +145,15 @@ void UDoEActionDiceWidget::BindButtons()
 		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
-		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) } };
+		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
+		{ FoodDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodDecreaseClicked) },
+		{ FoodIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodIncreaseClicked) },
+		{ MaterialsDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsDecreaseClicked) },
+		{ MaterialsIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsIncreaseClicked) },
+		{ LuxuriesDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesDecreaseClicked) },
+		{ LuxuriesIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesIncreaseClicked) },
+		{ TradeGoldButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeGoldClicked) },
+		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) } };
 	for (const TPair<UButton*, FName>& Binding : Bindings)
 	{
 		if (Binding.Key)
@@ -363,6 +403,142 @@ void UDoEActionDiceWidget::RefreshComposer()
 			Reason = UDoEActionComposer::GetOptionReasonText(Confirm);
 		}
 		ReasonText->SetText(Reason);
+	}
+	RefreshTrade();
+}
+
+void UDoEActionDiceWidget::RefreshTrade()
+{
+	const UDoEActionComposer* Composer = ActionComposer;
+	const bool bTrading = Composer && Composer->GetChosenAction() == EDoEComposedAction::Trade;
+	if (TradeChoices)
+	{
+		TradeChoices->SetVisibility(bTrading ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	auto ShowOption = [](UButton* Button, const FDoEComposerOption& Option, bool bChosen)
+	{
+		if (Button)
+		{
+			Button->SetIsEnabled(Option.bEnabled);
+			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
+			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
+		}
+	};
+	const FDoEComposerOption Off = FDoEComposerOption::Off();
+	for (const FTradeGoodWidgets& Widgets : TradeGoods)
+	{
+		ShowOption(this->*Widgets.Decrease, Composer ? Composer->GetTradeDecreaseOption(Widgets.Good) : Off, false);
+		ShowOption(this->*Widgets.Increase, Composer ? Composer->GetTradeIncreaseOption(Widgets.Good) : Off, false);
+		if (UTextBlock* Amount = this->*Widgets.Amount)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Good"), UDoEActionComposer::GetTradeGoodLabel(Widgets.Good));
+			Arguments.Add(TEXT("Amount"), Composer ? Composer->GetTradeAmount(Widgets.Good) : 0);
+			Amount->SetText(FText::Format(UDoEActionComposer::GetComposerText(TEXT("Trade.Amount")), Arguments));
+		}
+	}
+	const FDoEComposerOption ForOption = bTrading && !Composer->IsAwaitingResult() ? FDoEComposerOption::On() : Off;
+	const EDoETradeFor For = Composer ? Composer->GetTradeFor() : EDoETradeFor::Gold;
+	ShowOption(TradeGoldButton, ForOption, bTrading && For == EDoETradeFor::Gold);
+	ShowOption(TradeVictoryPointsButton, ForOption, bTrading && For == EDoETradeFor::VictoryPoints);
+	if (TradePreviewText)
+	{
+		const FDoETradePreview Preview = Composer ? Composer->GetTradePreview() : FDoETradePreview();
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Amount"), For == EDoETradeFor::Gold ? Preview.Gold : Preview.VictoryPoints);
+		TradePreviewText->SetText(FText::Format(UDoEActionComposer::GetComposerText(
+			For == EDoETradeFor::Gold ? TEXT("Trade.Preview.Gold") : TEXT("Trade.Preview.VictoryPoints")), Arguments));
+	}
+}
+
+bool UDoEActionDiceWidget::AreTradeChoicesShown() const
+{
+	if (!TradeChoices)
+	{
+		return false;
+	}
+	const ESlateVisibility Shown = TradeChoices->GetVisibility();
+	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+}
+
+FText UDoEActionDiceWidget::GetShownTradeAmountText(EDoETradeGood Good) const
+{
+	for (const FTradeGoodWidgets& Widgets : TradeGoods)
+	{
+		if (Widgets.Good == Good && this->*Widgets.Amount)
+		{
+			return (this->*Widgets.Amount)->GetText();
+		}
+	}
+	return FText::GetEmpty();
+}
+
+FText UDoEActionDiceWidget::GetShownTradePreview() const
+{
+	return TradePreviewText ? TradePreviewText->GetText() : FText::GetEmpty();
+}
+
+void UDoEActionDiceWidget::HandleFoodDecreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->DecreaseTradeGood(EDoETradeGood::Food);
+	}
+}
+
+void UDoEActionDiceWidget::HandleFoodIncreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->IncreaseTradeGood(EDoETradeGood::Food);
+	}
+}
+
+void UDoEActionDiceWidget::HandleMaterialsDecreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->DecreaseTradeGood(EDoETradeGood::Materials);
+	}
+}
+
+void UDoEActionDiceWidget::HandleMaterialsIncreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->IncreaseTradeGood(EDoETradeGood::Materials);
+	}
+}
+
+void UDoEActionDiceWidget::HandleLuxuriesDecreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->DecreaseTradeGood(EDoETradeGood::Luxuries);
+	}
+}
+
+void UDoEActionDiceWidget::HandleLuxuriesIncreaseClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->IncreaseTradeGood(EDoETradeGood::Luxuries);
+	}
+}
+
+void UDoEActionDiceWidget::HandleTradeGoldClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseTradeFor(EDoETradeFor::Gold);
+	}
+}
+
+void UDoEActionDiceWidget::HandleTradeVictoryPointsClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseTradeFor(EDoETradeFor::VictoryPoints);
 	}
 }
 
