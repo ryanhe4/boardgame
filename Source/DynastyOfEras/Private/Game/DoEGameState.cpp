@@ -94,7 +94,8 @@ void ADoEGameState::PostNetInit()
 void ADoEGameState::OnRep_Progress(const FDoEGameProgress& OldProgress)
 {
 	// The net driver applies the first bunch, and calls its RepNotifies, before PostNetInit. A client that joined
-	// before the game started gets no Progress in it (still the default), so the game's start arrives after joining.
+	// before the game started gets no Progress in it (still the default), so the game's start arrives after joining;
+	// a client whose login started the game finds the first Round in it.
 	NotifyProgressChanged(OldProgress, /*bFoundOnJoining*/ !bJoined);
 }
 
@@ -115,8 +116,11 @@ void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress, b
 	{
 		OnEraStarted.Broadcast(Progress.Era);
 	}
-	// The Roll Gathering signal (#104): a new (Era, Round) published before its first turn starts.
-	if (!bFoundOnJoining && Progress.Phase == EDoEGamePhase::InProgress && !Progress.ActivePlayer
+	// The Roll Gathering signal (#104): a new (Era, Round) published before its first turn starts. Found on joining,
+	// only the game's first Round is new to the client: the last Player's login starts the game, so every client can
+	// find it in its first bunch. Any later Round was rolled before the client came back.
+	const bool bFirstRound = Progress.Era == EDoEEra::Ancient && Progress.Round == 1;
+	if ((!bFoundOnJoining || bFirstRound) && Progress.Phase == EDoEGamePhase::InProgress && !Progress.ActivePlayer
 		&& (bStarted || OldProgress.Era != Progress.Era || OldProgress.Round != Progress.Round))
 	{
 		OnRoundRolled.Broadcast();

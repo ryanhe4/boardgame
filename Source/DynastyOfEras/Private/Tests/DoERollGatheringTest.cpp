@@ -443,22 +443,32 @@ bool FDoERoundRolledNotOnJoiningTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->StartDynastyGame();
 	const FDoEGameProgress Rolled = Test.GameState->GetProgress();
-	if (!TestTrue(TEXT("The first Round is rolled and nobody is active yet"), Rolled.Phase == EDoEGamePhase::InProgress && !Rolled.ActivePlayer))
+	if (!TestTrue(TEXT("The game's first Round is rolled and nobody is active yet"), Rolled.Phase == EDoEGamePhase::InProgress
+		&& Rolled.Era == EDoEEra::Ancient && Rolled.Round == 1 && !Rolled.ActivePlayer))
 	{
 		return false;
 	}
-	FDoEGameProgress NextRound = Rolled;
-	NextRound.Round = Rolled.Round + 1;
+	FDoEGameProgress SecondRound = Rolled;
+	SecondRound.Round = Rolled.Round + 1;
+	FDoEGameProgress ThirdRound = Rolled;
+	ThirdRound.Round = Rolled.Round + 2;
 
-	// Joins while the Round's Roll Gathering plays on the others' screens: its first bunch already holds that Round.
+	// Rejoins while a later Round's Roll Gathering plays on the others' screens: its first bunch already holds that Round.
 	ADoEGameState* Late = SpawnClientGameState(Test);
 	UDoETestGameEventRecorder* LateEvents = NewObject<UDoETestGameEventRecorder>();
 	LateEvents->Listen(Late);
-	ReceiveProgress(*Late, Rolled);
+	ReceiveProgress(*Late, SecondRound);
 	TestEqual(TEXT("The progress a client finds on joining rolls no Round"), LateEvents->RoundsRolled, 0);
 	Late->PostNetInit();
-	ReceiveProgress(*Late, NextRound);
+	ReceiveProgress(*Late, ThirdRound);
 	TestEqual(TEXT("A Round rolled after it joined does"), LateEvents->RoundsRolled, 1);
+
+	// Joins as the game starts: the last Player's login starts it, so every client's first bunch can hold the first Round.
+	ADoEGameState* Starting = SpawnClientGameState(Test);
+	UDoETestGameEventRecorder* StartingEvents = NewObject<UDoETestGameEventRecorder>();
+	StartingEvents->Listen(Starting);
+	ReceiveProgress(*Starting, Rolled);
+	TestEqual(TEXT("The game's first Round, found on joining, is rolled"), StartingEvents->RoundsRolled, 1);
 
 	// Joined before the game started: its first bunch held no progress, so the game's start arrives after it joined.
 	ADoEGameState* Early = SpawnClientGameState(Test);
