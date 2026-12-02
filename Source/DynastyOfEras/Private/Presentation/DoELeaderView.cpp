@@ -229,15 +229,21 @@ void ADoELeaderView::ApplyDissolve()
 	DoE::Presentation::SetScalarOnEveryMaterial(*Weapon, AppliedDefinition->DissolveParameter, Dissolve);
 }
 
-void ADoELeaderView::BeginDiceStrike()
+void ADoELeaderView::BeginDiceStrike(float StartSeconds)
 {
 	DiceStrikeMontage = AppliedDefinition ? AppliedDefinition->DiceRollMontage.LoadSynchronous() : nullptr;
+	DiceStrikeStartSeconds = FMath::Max(StartSeconds, 0.f);
 	// Without a mesh (a clone without the third-party assets, or a test) there is no animation to play it on.
 	UAnimInstance* Anim = Mesh->GetAnimInstance();
 	if (DiceStrikeMontage && Anim)
 	{
-		Anim->Montage_Play(DiceStrikeMontage);
+		Anim->Montage_Play(DiceStrikeMontage, 1.f, EMontagePlayReturnType::MontageLength, DiceStrikeStartSeconds);
 	}
+}
+
+float ADoELeaderView::GetDiceStrikeHitSeconds() const
+{
+	return AppliedDefinition && !AppliedDefinition->DiceRollMontage.IsNull() ? AppliedDefinition->DiceStrikeHitSeconds : 0.f;
 }
 
 void ADoELeaderView::ReturnToLeaderHex()

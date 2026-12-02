@@ -66,9 +66,13 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float DiceAppearSeconds = 0.5f;
 
-	/** 4. From the start of the strike (the dice montage, #109) to the moment the fist hits: match the montage's hit frame. */
+	/**
+	 * 4. The Leaders strike (the dice montage, #109); the dice start rolling at its end. Each Leader starts its look's
+	 * montage so that the look's DiceStrikeHitSeconds comes at that moment, so keep it at least that long, or the
+	 * montage starts part way in.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float StrikeSeconds = 1.4f;
+	float StrikeSeconds = 1.8f;
 
 	/** 5. The dice roll to their values: they bounce and tumble, slow down, and tip over onto their faces. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
@@ -76,7 +80,7 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/** 6. The dice lie still showing their values. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
-	float HoldSeconds = 1.8f;
+	float HoldSeconds = 1.4f;
 
 	/** 7. The dice and the Leaders vanish from the gathering. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))

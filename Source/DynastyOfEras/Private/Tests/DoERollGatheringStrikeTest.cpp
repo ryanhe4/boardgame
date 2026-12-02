@@ -178,6 +178,8 @@ bool FDoERollGatheringStrikeMontageTest::RunTest(const FString& Parameters)
 	UDoELeaderDefinition* Look = LookWithMontage(Test.GameMode);
 	FScene Scene = StartWatchedGame(Test, Look);
 	const FDoERollGatheringSettings& S = Scene.View->RollGathering;
+	// A hit as late as the strike phase is long: the montage starts with the phase.
+	Look->DiceStrikeHitSeconds = S.StrikeSeconds;
 
 	Scene.TickUntil(StrikeStart(S) - FrameSeconds);
 	for (const ADoELeaderView* Leader : Scene.Leaders())
@@ -195,6 +197,46 @@ bool FDoERollGatheringStrikeMontageTest::RunTest(const FString& Parameters)
 	for (const ADoELeaderView* Leader : Scene.Leaders())
 	{
 		TestNull(TEXT("A Leader back on its hex strikes no more"), Leader->GetDiceStrikeMontage());
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringStrikeHitTest, "DynastyOfEras.Presentation.BoardView.RollGathering.TheFistHitsAsTheDiceStartRolling",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringStrikeHitTest::RunTest(const FString& Parameters)
+{
+	const float StrikeSeconds = GetDefault<ADoEBoardView>()->RollGathering.StrikeSeconds;
+	// A hit early in the montage (it starts late in the strike phase), and one later than the phase is long (it starts
+	// with the phase, part way into the montage). Worked out by hand.
+	struct FCase { float Hit; float MontageStartsAfterStrikeStart; float StartsAt; };
+	const FCase Cases[] = { { 0.5f, StrikeSeconds - 0.5f, 0.f }, { StrikeSeconds + 0.3f, 0.f, 0.3f } };
+	for (const FCase& Case : Cases)
+	{
+		FDoEGameTestWorld Test(2);
+		UDoELeaderDefinition* Look = LookWithMontage(Test.GameMode);
+		Look->DiceStrikeHitSeconds = Case.Hit;
+		FScene Scene = StartWatchedGame(Test, Look);
+		const FDoERollGatheringSettings& S = Scene.View->RollGathering;
+		const float RollStart = StrikeStart(S) + S.StrikeSeconds;
+		const float Begin = StrikeStart(S) + Case.MontageStartsAfterStrikeStart;
+
+		Scene.TickUntil(Begin - FrameSeconds * 0.5f);
+		for (const ADoELeaderView* Leader : Scene.Leaders())
+		{
+			TestNull(FString::Printf(TEXT("Hit %.2f s: the Leader has not started its montage half a frame early"), Case.Hit), Leader->GetDiceStrikeMontage());
+		}
+		// One frame that steps over Begin, so the montage started in this frame, at Scene.Elapsed.
+		Scene.TickUntil(Scene.Elapsed + FrameSeconds);
+		for (const ADoELeaderView* Leader : Scene.Leaders())
+		{
+			TestNotNull(FString::Printf(TEXT("Hit %.2f s: the Leader strikes"), Case.Hit), Leader->GetDiceStrikeMontage());
+			// Where the montage is when the dice start: from where it started, plus the time it has played until then.
+			const float AtRollStart = Leader->GetDiceStrikeStartSeconds() + (RollStart - Scene.Elapsed);
+			TestEqual(FString::Printf(TEXT("Hit %.2f s: the montage is at its hit as the dice start rolling"), Case.Hit), AtRollStart, Case.Hit, 0.001f);
+			TestTrue(FString::Printf(TEXT("Hit %.2f s: the montage starts from %.2f s, within a frame"), Case.Hit, Case.StartsAt),
+				FMath::Abs(Leader->GetDiceStrikeStartSeconds() - Case.StartsAt) <= FrameSeconds);
+		}
 	}
 	return true;
 }

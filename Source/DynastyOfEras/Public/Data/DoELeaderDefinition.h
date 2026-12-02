@@ -57,11 +57,18 @@ public:
 
 	/**
 	 * The montage the Leader plays at the Roll Gathering (#104) to strike its dice with its fist, its weapon put away.
-	 * The dice start rolling on the board view's RollGathering.StrikeSeconds, not on a notify in this montage, so set
-	 * that to the moment the fist hits here. None: the Leader just stands, and the dice roll at the same time.
+	 * The dice start rolling on the board view's settings, not on a notify in this montage: the Leader starts it so that
+	 * DiceStrikeHitSeconds comes as the dice start. None: the Leader just stands, and the dice roll at the same time.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display")
 	TSoftObjectPtr<UAnimMontage> DiceRollMontage;
+
+	/**
+	 * Seconds into DiceRollMontage at which the fist hits the table (its frame divided by its frame rate). Measure it from
+	 * the animation, such as the frame the hands are lowest, so the dice start rolling as the fist lands.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Display", meta = (ClampMin = 0, Units = "s"))
+	float DiceStrikeHitSeconds = 0.f;
 
 	/**
 	 * The scalar parameter of the Mesh's and the weapon's materials that dissolves them: 0 solid, 1 gone, such as

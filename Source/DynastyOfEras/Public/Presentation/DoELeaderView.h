@@ -86,15 +86,22 @@ public:
 	FDoEOnTeleportEffectPlayed OnTeleportEffectPlayed;
 
 	/**
-	 * The Leader strikes its dice: the board view calls it StrikeSeconds before the dice roll. It plays the look's
-	 * DiceRollMontage; a look without one just stands.
+	 * The Leader strikes its dice: it plays the look's DiceRollMontage from StartSeconds into it; a look without one
+	 * just stands. The board view picks the moment and StartSeconds so that the look's DiceStrikeHitSeconds comes as
+	 * the dice start rolling.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
-	void BeginDiceStrike();
+	void BeginDiceStrike(float StartSeconds = 0.f);
 
 	/** The dice montage the Leader has struck with since BeginDiceStrike, until ReturnToLeaderHex; null otherwise. */
 	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
 	UAnimMontage* GetDiceStrikeMontage() const { return DiceStrikeMontage; }
+
+	/** Where in the dice montage the last BeginDiceStrike started it, in seconds. */
+	float GetDiceStrikeStartSeconds() const { return DiceStrikeStartSeconds; }
+
+	/** Seconds into the look's DiceRollMontage at which the fist hits the dice; 0 for a look without one. */
+	float GetDiceStrikeHitSeconds() const;
 
 	/**
 	 * Ends the hold: the Leader stands at once on its latest Leader hex, facing its owner, holding the current Era's
@@ -207,6 +214,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> DiceStrikeMontage;
+
+	float DiceStrikeStartSeconds = 0.f;
 
 	/** Whether the weapon is put away for the Roll Gathering, from TeleportToGathering until ReturnToLeaderHex. */
 	bool bWeaponStowed = false;

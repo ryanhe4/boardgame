@@ -355,9 +355,12 @@ void ADoEBoardView::TickRollGathering(float DeltaSeconds)
 			}
 			// In as it arrives, and out again with the dice, so it is gone before it teleports back.
 			Leader->SetDissolve(Now < VanishStart ? 1.f - Fraction(Arrived, S.ArriveSeconds) : Fraction(VanishStart, S.DiceVanishSeconds));
-			if (Reached(StrikeStart))
+			// The montage starts so that its hit comes as the dice start rolling: later in the strike phase for an early
+			// hit, or with the phase but part way into the montage for a hit later than the phase is long.
+			const float Hit = Leader->GetDiceStrikeHitSeconds();
+			if (Reached(FMath::Max(StrikeStart, RollStart - Hit)))
 			{
-				Leader->BeginDiceStrike();
+				Leader->BeginDiceStrike(Hit - (RollStart - Now));
 			}
 		}
 	}
