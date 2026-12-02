@@ -1,6 +1,7 @@
 #include "Presentation/DoEActionComposer.h"
 
 #include "AbilitySystemComponent.h"
+#include "Data/DoETileDefinition.h"
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
@@ -9,6 +10,8 @@
 #include "GAS/DoEGameplayTags.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Presentation/DoEBoardLooks.h"
+#include "Rules/DoEActions.h"
 
 namespace
 {
@@ -172,6 +175,13 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	}
 	switch (Action)
 	{
+	case EDoEComposedAction::Acquire:
+		if (GetPlayer()->IsBonusLapTurn())
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NoAcquireInBonusLap);
+		}
+		// Its targets (a Market tile, maybe a slot to discard) are judged as they are chosen and at Confirm.
+		return FDoEComposerOption::On();
 	case EDoEComposedAction::Grow:
 		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
@@ -182,7 +192,7 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoGoodsToTrade);
 	}
 	default:
-		// Acquire, Build, Trade and Purchase are turned on by their own tickets (#129, #131, #132, #121).
+		// Build and Purchase are turned on by their own tickets (#132, #121).
 		return FDoEComposerOption::Off();
 	}
 }
@@ -201,15 +211,37 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	{
 		return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
 	}
-	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
 	const FDoEComposerOption Action = GetActionOption(ChosenAction);
 	if (!Action.bEnabled)
 	{
 		return Action;
 	}
+	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
 	if (ChosenAction == EDoEComposedAction::Trade)
 	{
 		return JudgeTrade();
+	}
+	if (ChosenAction == EDoEComposedAction::Acquire)
+	{
+		if (ChosenMarketSector == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+		}
+		if (ChosenHoldingAreaSlot == 0 && IsHoldingAreaFull())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDiscardSlotChosen);
+		}
+		const ADoEPlayerState* Player = GetPlayer();
+		const UDoETileDefinition* Tile = DoE::Presentation::FindTileDefinition(Player, ChosenMarketTile);
+		const TOptional<DoE::Rules::ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<DoE::Rules::ETileCategory>();
+		const DoE::Rules::FAcquireRequest Request{ ChosenMarketSector, ChosenMarketTile, ChosenHoldingAreaSlot };
+		const TArray<FName> SectorTiles = GetGameState()->GetMarketSector(ChosenMarketSector);
+		const EDoEActionRejection Rejection = ToActionRejection(DoE::Rules::CheckAcquire(Request, GetChosenDieValue(), SectorTiles,
+			Player->GetHoldingArea(), Player->GetRuleModifiers(), Category));
+		if (Rejection != EDoEActionRejection::None)
+		{
+			return FDoEComposerOption::Rejected(Rejection);
+		}
 	}
 	return Action;
 }
@@ -346,7 +378,7 @@ bool UDoEActionComposer::ChooseDie(int32 DieIndex)
 	{
 		ChosenDie = DieIndex;
 		ChosenAction = EDoEComposedAction::None;
-		ClearTrade();
+		ClearTargets();
 	}
 	NoteChoiceChanged();
 	return true;
@@ -360,19 +392,120 @@ bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
 	}
 	if (ChosenAction != Action)
 	{
-		ClearTrade();
+		ChosenAction = Action;
+		ClearTargets();
 	}
-	ChosenAction = Action;
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::IsHoldingAreaFull() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	return Player && Player->GetHoldingArea().IsFull(Player->GetRuleModifiers().HoldingAreaSlots);
+}
+
+TArray<int32> UDoEActionComposer::GetHighlightedMarketSectors() const
+{
+	TArray<int32> Sectors;
+	if (ChosenAction != EDoEComposedAction::Acquire || !GetActionOption(EDoEComposedAction::Acquire).bEnabled)
+	{
+		return Sectors;
+	}
+	const int32 DieValue = GetChosenDieValue();
+	const int32 Reach = GetPlayer()->GetRuleModifiers().AcquireSectorReach;
+	for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+	{
+		if (DoE::Rules::DieValueDistance(Sector, DieValue) <= Reach)
+		{
+			Sectors.Add(Sector);
+		}
+	}
+	return Sectors;
+}
+
+FDoEComposerOption UDoEActionComposer::GetMarketTileOption(int32 Sector, FName TileId) const
+{
+	if (ChosenAction != EDoEComposedAction::Acquire)
+	{
+		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Acquire);
+		return Action.bEnabled ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen) : Action;
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	// The tile alone: an empty Holding Area leaves out the discard, which is chosen after the tile.
+	const UDoETileDefinition* Tile = DoE::Presentation::FindTileDefinition(GetPlayer(), TileId);
+	const TOptional<DoE::Rules::ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<DoE::Rules::ETileCategory>();
+	const EDoEActionRejection Rejection = ToActionRejection(DoE::Rules::CheckAcquire(DoE::Rules::FAcquireRequest{ Sector, TileId, 0 },
+		GetChosenDieValue(), GetGameState()->GetMarketSector(Sector), DoE::Rules::FHoldingArea(), GetPlayer()->GetRuleModifiers(), Category));
+	return Rejection == EDoEActionRejection::None ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(Rejection);
+}
+
+bool UDoEActionComposer::ChooseMarketTile(int32 Sector, FName TileId)
+{
+	if (!GetMarketTileOption(Sector, TileId).bEnabled)
+	{
+		return false;
+	}
+	ChosenMarketSector = Sector;
+	ChosenMarketTile = TileId;
+	ChosenHoldingAreaSlot = 0;
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex) const
+{
+	if (ChosenAction != EDoEComposedAction::Acquire)
+	{
+		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenMarketSector == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+	}
+	// An Acquire discards only from a full Holding Area, and only a slot it has.
+	if (!IsHoldingAreaFull() || !DoE::Rules::FHoldingArea::IsValidSlot(SlotIndex, GetPlayer()->GetRuleModifiers().HoldingAreaSlots))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDiscardSlot);
+	}
+	return FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
+{
+	if (!GetHoldingAreaSlotOption(SlotIndex).bEnabled)
+	{
+		return false;
+	}
+	ChosenHoldingAreaSlot = SlotIndex;
 	NoteChoiceChanged();
 	return true;
 }
 
 void UDoEActionComposer::Back()
 {
-	if (ChosenAction != EDoEComposedAction::None)
+	if (ChosenHoldingAreaSlot != 0)
+	{
+		ChosenHoldingAreaSlot = 0;
+	}
+	else if (ChosenMarketSector != 0)
+	{
+		ChosenMarketSector = 0;
+		ChosenMarketTile = NAME_None;
+	}
+	else if (ChosenAction != EDoEComposedAction::None)
 	{
 		ChosenAction = EDoEComposedAction::None;
-		ClearTrade();
+		ClearTargets();
 	}
 	else
 	{
@@ -401,6 +534,12 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.TradeLuxuries = static_cast<uint8>(GetTradeAmount(EDoETradeGood::Luxuries));
 		Request.TradeFor = TradeFor;
 	}
+	if (ChosenAction == EDoEComposedAction::Acquire)
+	{
+		Request.MarketSector = static_cast<uint8>(ChosenMarketSector);
+		Request.MarketTile = ChosenMarketTile;
+		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+	}
 	return Request;
 }
 
@@ -427,11 +566,19 @@ bool UDoEActionComposer::Confirm()
 	return true;
 }
 
+void UDoEActionComposer::ClearTargets()
+{
+	ChosenMarketSector = 0;
+	ChosenMarketTile = NAME_None;
+	ChosenHoldingAreaSlot = 0;
+	ClearTrade();
+}
+
 void UDoEActionComposer::ClearSelection()
 {
 	ChosenDie = 0;
 	ChosenAction = EDoEComposedAction::None;
-	ClearTrade();
+	ClearTargets();
 	bAwaitingResult = false;
 	LastRejection = EDoEActionRejection::None;
 }

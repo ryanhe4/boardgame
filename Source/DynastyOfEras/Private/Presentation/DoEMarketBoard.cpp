@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/DoETileDefinition.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Game/DoEGameState.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGameFlow.h"
@@ -102,6 +103,64 @@ FVector ADoEMarketBoard::GetSectorWorldLocation(int32 Sector) const
 FBox ADoEMarketBoard::GetSectorWorldBounds(int32 Sector) const
 {
 	return Sectors.IsValidIndex(Sector - 1) ? VisualBounds(Sectors[Sector - 1]) : FBox(ForceInit);
+}
+
+void ADoEMarketBoard::SetHighlightedSectors(const TArray<int32>& InSectors)
+{
+	HighlightedSectors.Reset();
+	for (const int32 Sector : InSectors)
+	{
+		if (Sector >= 1 && Sector <= NumSectors)
+		{
+			HighlightedSectors.Add(Sector);
+		}
+	}
+	RefreshHighlight();
+}
+
+TArray<int32> ADoEMarketBoard::GetHighlightedSectors() const
+{
+	TArray<int32> Result = HighlightedSectors.Array();
+	Result.Sort();
+	return Result;
+}
+
+void ADoEMarketBoard::RefreshHighlight()
+{
+	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
+	{
+		UStaticMeshComponent* Base = Sectors[Sector - 1].Base;
+		if (!Base || !SectorLook.Material || Base->GetNumMaterials() == 0)
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Instance = Base->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Instance->SetVectorParameterValue(TEXT("Color"), IsSectorHighlighted(Sector) ? HighlightTint : SectorLook.Tint);
+		}
+	}
+}
+
+void ADoEMarketBoard::PickSectorTile(int32 Sector, int32 Index)
+{
+	const TArray<FName> Tiles = GetSectorTilesShown(Sector);
+	if (Tiles.IsValidIndex(Index))
+	{
+		OnMarketTilePicked.Broadcast(Sector, Tiles[Index]);
+	}
+}
+
+void ADoEMarketBoard::HandleTileClicked(UPrimitiveComponent* ClickedComponent, FKey ButtonPressed)
+{
+	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
+	{
+		const int32 Index = Sectors[Sector - 1].TileMeshes.IndexOfByKey(ClickedComponent);
+		if (Index != INDEX_NONE)
+		{
+			PickSectorTile(Sector, Index);
+			return;
+		}
+	}
 }
 
 FText ADoEMarketBoard::GetBlackMarketLabelText() const
@@ -231,7 +290,14 @@ void ADoEMarketBoard::Refresh()
 			const double Along = LabelTextSize * 0.6 + (Line - (NumLines - 1) / 2.0) * TileSpacing;
 			const double Across = (Index % PerLine - (InLine - 1) / 2.0) * TileSpacing;
 			const FVector Location = Center + FVector(Along, Across, DoE::Presentation::HalfHeight(SectorLook) + DoE::Presentation::HalfHeight(Look));
-			Visual.TileMeshes.Add(DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale)));
+			UStaticMeshComponent* Mesh = DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale));
+			// Clickable under the mouse cursor (#131): the controller's click trace uses the Visibility channel.
+			Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+			Mesh->OnClicked.AddDynamic(this, &ADoEMarketBoard::HandleTileClicked);
+			Visual.TileMeshes.Add(Mesh);
 		}
 	}
+	RefreshHighlight();
 }

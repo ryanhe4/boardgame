@@ -53,6 +53,10 @@ enum class EDoEComposerBlock : uint8
 	AwaitingResult,
 	/** Trade needs some Food, Materials or Luxuries held. */
 	NoGoodsToTrade,
+	/** Confirming an Acquire needs a Market tile chosen first. */
+	NoMarketTileChosen,
+	/** The Holding Area is full: confirming an Acquire needs a slot chosen to discard. */
+	NoDiscardSlotChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -172,7 +176,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool ChooseTradeFor(EDoETradeFor For);
 
-	/** Drops the last choice made: the action, then the die. */
+	/**
+	 * Chooses the Market tile TileId in Sector for the chosen Acquire. Only a tile of a highlighted Sector can be
+	 * chosen (GetMarketTileOption). Choosing a tile drops any slot chosen to discard.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseMarketTile(int32 Sector, FName TileId);
+
+	/**
+	 * Chooses Holding Area slot SlotIndex (from 1), as a click on the HUD's slot does: for an Acquire into a full
+	 * Holding Area, the slot whose tile is discarded.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseHoldingAreaSlot(int32 SlotIndex);
+
+	/** Drops the last choice made: the Holding Area slot, the Market tile, the action, then the die. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
@@ -192,6 +210,37 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
+
+	/** The value of the chosen Action Die; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	int32 GetChosenDieValue() const;
+
+	/** The Market Sector of the chosen tile, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	int32 GetChosenMarketSector() const { return ChosenMarketSector; }
+
+	/** The chosen Market tile's id; None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FName GetChosenMarketTile() const { return ChosenMarketTile; }
+
+	/** The chosen Holding Area slot, from 1; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	int32 GetChosenHoldingAreaSlot() const { return ChosenHoldingAreaSlot; }
+
+	/**
+	 * The Market Sectors to highlight, ascending: while an Acquire is chosen, every Sector it may take from with the
+	 * chosen die (the die value's, and its neighbors' with a Passive that reaches them); empty otherwise. Local only.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	TArray<int32> GetHighlightedMarketSectors() const;
+
+	/** Whether a Holding Area slot is needed and can be chosen now, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetHoldingAreaSlotOption(int32 SlotIndex) const;
+
+	/** Whether the Market tile TileId in Sector can be chosen for the chosen Acquire, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetMarketTileOption(int32 Sector, FName TileId) const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -301,6 +350,12 @@ private:
 	/** Drops the Trade amounts and what they convert into. */
 	void ClearTrade();
 
+	/** Whether the Player's Holding Area is full, so an Acquire must discard. */
+	bool IsHoldingAreaFull() const;
+
+	/** Drops the chosen action's targets: the Market tile, the discard slot and the Trade amounts. */
+	void ClearTargets();
+
 	/** Drops every choice and any reason shown, and the wait for a result. */
 	void ClearSelection();
 
@@ -336,6 +391,9 @@ private:
 
 	int32 ChosenDie = 0;
 	EDoEComposedAction ChosenAction = EDoEComposedAction::None;
+	int32 ChosenMarketSector = 0;
+	FName ChosenMarketTile;
+	int32 ChosenHoldingAreaSlot = 0;
 	bool bAwaitingResult = false;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
 

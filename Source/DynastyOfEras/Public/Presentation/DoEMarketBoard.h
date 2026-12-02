@@ -6,6 +6,7 @@
 #include "DoEMarketBoard.generated.h"
 
 class ADoEGameState;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 
@@ -29,10 +30,13 @@ struct FDoEMarketSectorVisual
 	TArray<TObjectPtr<UStaticMeshComponent>> TileMeshes;
 };
 
+DECLARE_MULTICAST_DELEGATE_TwoParams(FDoEOnMarketTilePicked, int32 /*Sector*/, FName /*TileId*/);
+
 /**
  * Draws the shared Market from the replicated ADoEGameState (#11): all six Market Sectors, always, each with its
  * number and the tiles it holds, and the Black Market in their middle with its price and tiles (#119), redrawn whenever
- * OnMarketChanged or OnBlackMarketChanged fires. Like ADoETerritoryBoard it only reads replicated state. Blueprint
+ * OnMarketChanged or OnBlackMarketChanged fires. The local Player's action UI (#131) highlights Sectors on it
+ * (SetHighlightedSectors, local only) and hears a clicked Sector tile on OnMarketTilePicked. Like ADoETerritoryBoard it only reads replicated state. Blueprint
  * children set the looks (ADR-0002).
  *
  * The board stands in the E layout, in Seat 0's frame (X north, Y east), read like a page from the south (-X): Sectors 1
@@ -64,6 +68,24 @@ public:
 
 	/** The box around everything drawn for Market Sector 1 to 6 (its plate, number and tiles) in the world; empty for any other. */
 	FBox GetSectorWorldBounds(int32 Sector) const;
+
+	/** Highlights exactly these Market Sectors (1 to 6) and no other, as the action composer asks. Local only, never replicated. */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void SetHighlightedSectors(const TArray<int32>& InSectors);
+
+	/** The highlighted Market Sectors, ascending. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	TArray<int32> GetHighlightedSectors() const;
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsSectorHighlighted(int32 Sector) const { return HighlightedSectors.Contains(Sector); }
+
+	/** What a click on the Index-th tile (from 0) drawn in Market Sector 1 to 6 does: reports it on OnMarketTilePicked. Ignores a tile not drawn. */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void PickSectorTile(int32 Sector, int32 Index);
+
+	/** A Market Sector tile was clicked, with its Sector and tile id. The local Player's controller passes it to the action composer. */
+	FDoEOnMarketTilePicked OnMarketTilePicked;
 
 	/** The tile ids drawn in the Black Market, in order. */
 	UFUNCTION(BlueprintPure, Category = "Board")
@@ -115,6 +137,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook BlackMarketLook;
 
+	/** The tint of a highlighted Sector's plate, set into its material's "Color" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FLinearColor HighlightTint = FLinearColor(0.9f, 0.8f, 0.3f);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
 
@@ -138,6 +164,16 @@ private:
 	FVector GetSectorLocalLocation(int32 Sector) const;
 	FDoEMarketSectorVisual& FindOrAddSector(int32 Sector);
 	void RefreshBlackMarket();
+
+	/** Tints each Sector's plate by whether it is highlighted. */
+	void RefreshHighlight();
+
+	/** A Sector tile mesh was clicked under the mouse cursor. */
+	UFUNCTION()
+	void HandleTileClicked(UPrimitiveComponent* ClickedComponent, FKey ButtonPressed);
+
+	/** The highlighted Sectors, as the action composer last asked. */
+	TSet<int32> HighlightedSectors;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> ShownGameState;
