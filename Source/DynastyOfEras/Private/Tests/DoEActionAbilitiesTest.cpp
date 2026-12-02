@@ -158,7 +158,7 @@ bool FDoEAcquireGreatPersonAbilityTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireAdjustedTest, "DynastyOfEras.GAS.Actions.Acquire.AdjustedDiePaysPopulationOrGold",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireAdjustedTest, "DynastyOfEras.GAS.Actions.Acquire.AdjustedDiePaysPopulation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEAcquireAdjustedTest::RunTest(const FString& Parameters)
@@ -168,7 +168,7 @@ bool FDoEAcquireAdjustedTest::RunTest(const FString& Parameters)
 	Test.Host->Market[1] = { TEXT("Farm") };
 	Test.Roll(6, 3);
 	Test.Set(UDoEAttributeSet::GetPopulationAttribute(), 1.f);
-	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 1.f);
+	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 5.f);
 
 	// 6 up one wraps to 1, paid with Population.
 	FDoEActionTargetData Request = Die(1);
@@ -179,16 +179,16 @@ bool FDoEAcquireAdjustedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The step costs 1 Population"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 0.f);
 	TestEqual(TEXT("Action Die 1 now shows 1"), Test.Get(UDoEAttributeSet::GetActionDie1Attribute()), 1.f);
 
-	// 3 down one to 2, paid with Gold: 2 Gold needed, only 1 held.
+	// 3 down one to 2: 1 Population needed, none left. Gold does not pay for a step.
 	FDoEActionTargetData Unaffordable = Die(2);
 	Unaffordable.DieSteps = -1;
-	Unaffordable.GoldDieSteps = 1;
 	Unaffordable.MarketSector = 2;
 	Unaffordable.MarketTile = TEXT("Farm");
 	TestEqual(TEXT("A step the Player cannot pay for is rejected"), Test.Act(DoE::Tags::Event_Action_Acquire, Unaffordable).Rejection,
 		EDoEActionRejection::CannotAfford);
 	TestEqual(TEXT("The rejected adjustment leaves the die"), Test.Get(UDoEAttributeSet::GetActionDie2Attribute()), 3.f);
-	TestEqual(TEXT("The rejected adjustment leaves the Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 1.f);
+	TestEqual(TEXT("The rejected adjustment leaves the Population"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 0.f);
+	TestEqual(TEXT("The rejected adjustment leaves the Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 5.f);
 	TestFalse(TEXT("The rejected adjustment spends no die"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
 	return true;
 }
