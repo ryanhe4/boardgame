@@ -40,14 +40,14 @@ public:
 
 	/** Puts the panel on screen. Roll Gathering (#107) calls this once its scene ends. */
 	UFUNCTION(BlueprintCallable, Category = "Action Dice")
-	void ShowDice();
+	void ShowActionDice();
 
 	/** Takes the panel off screen while it keeps following the dice. Roll Gathering (#107) calls this as its scene starts. */
 	UFUNCTION(BlueprintCallable, Category = "Action Dice")
-	void HideDice();
+	void HideActionDice();
 
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
-	bool IsDiceShown() const;
+	bool AreActionDiceShown() const;
 
 	/**
 	 * Hides the panel while View's Roll Gathering plays and shows it once the scene ends (#107). A panel that starts
@@ -90,6 +90,10 @@ private:
 	/** Reads the viewer's dice into the panel. */
 	void Refresh();
 
+	/** The Text Block of each Action Die, Action Die 1 first. */
+	static constexpr TObjectPtr<UTextBlock> UDoEActionDiceWidget::* DieTexts[DoE::Rules::ActionDicePerPlayer] = {
+		&UDoEActionDiceWidget::Die1Text, &UDoEActionDiceWidget::Die2Text };
+
 	const FShownDie* FindShownDie(int32 DieIndex) const;
 	UTextBlock* GetDieTextBlock(int32 DieIndex) const;
 
@@ -100,7 +104,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<ADoEBoardView> FollowedView;
 
-	FShownDie ShownDice[DoE::Rules::ActionDicePerPlayer];
+	FShownDie ShownActionDice[DoE::Rules::ActionDicePerPlayer];
 
 	TArray<TPair<FGameplayAttribute, FDelegateHandle>> ValueHandles;
 	TArray<TPair<FGameplayTag, FDelegateHandle>> UsedHandles;

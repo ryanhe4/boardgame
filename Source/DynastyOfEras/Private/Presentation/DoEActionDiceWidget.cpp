@@ -39,16 +39,16 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		// Fills the screen above the dice, pushing them to the bottom.
 		USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
 		Root->AddChildToVerticalBox(Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		for (TObjectPtr<UTextBlock>* DieText : { &Die1Text, &Die2Text })
+		for (TObjectPtr<UTextBlock> UDoEActionDiceWidget::* const DieText : DieTexts)
 		{
-			*DieText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-			UVerticalBoxSlot* TextSlot = Root->AddChildToVerticalBox(*DieText);
+			this->*DieText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			UVerticalBoxSlot* TextSlot = Root->AddChildToVerticalBox(this->*DieText);
 			TextSlot->SetHorizontalAlignment(HAlign_Left);
 			TextSlot->SetPadding(FMargin(24.f, 0.f, 24.f, 12.f));
 		}
 	}
 	// Shown from the start until Roll Gathering (#107) decides when it appears.
-	ShowDice();
+	ShowActionDice();
 	// Bound here as well as in NativeConstruct, so the panel reads the dice even before it is drawn.
 	TryBindViewer();
 }
@@ -130,7 +130,7 @@ void UDoEActionDiceWidget::Refresh()
 	for (int32 DieIndex = 1; DieIndex <= DoE::Rules::ActionDicePerPlayer; ++DieIndex)
 	{
 		const FDoEActionDie Die = UDoEAttributeSet::FindActionDie(DieIndex).GetValue();
-		FShownDie& Shown = ShownDice[DieIndex - 1];
+		FShownDie& Shown = ShownActionDice[DieIndex - 1];
 		Shown.Value = FMath::RoundToInt32(Asc->GetNumericAttribute(Die.Value));
 		Shown.bUsed = Asc->HasMatchingGameplayTag(Die.UsedTag);
 		if (UTextBlock* Text = GetDieTextBlock(DieIndex))
@@ -145,12 +145,12 @@ void UDoEActionDiceWidget::Refresh()
 
 const UDoEActionDiceWidget::FShownDie* UDoEActionDiceWidget::FindShownDie(int32 DieIndex) const
 {
-	return DieIndex >= 1 && DieIndex <= DoE::Rules::ActionDicePerPlayer ? &ShownDice[DieIndex - 1] : nullptr;
+	return DieIndex >= 1 && DieIndex <= DoE::Rules::ActionDicePerPlayer ? &ShownActionDice[DieIndex - 1] : nullptr;
 }
 
 UTextBlock* UDoEActionDiceWidget::GetDieTextBlock(int32 DieIndex) const
 {
-	return DieIndex == 1 ? Die1Text.Get() : DieIndex == 2 ? Die2Text.Get() : nullptr;
+	return FindShownDie(DieIndex) ? (this->*DieTexts[DieIndex - 1]).Get() : nullptr;
 }
 
 int32 UDoEActionDiceWidget::GetShownDieValue(int32 DieIndex) const
@@ -181,17 +181,17 @@ FText UDoEActionDiceWidget::GetDieText(int32 DieIndex) const
 	return Text ? Text->GetText() : FText::GetEmpty();
 }
 
-void UDoEActionDiceWidget::ShowDice()
+void UDoEActionDiceWidget::ShowActionDice()
 {
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 }
 
-void UDoEActionDiceWidget::HideDice()
+void UDoEActionDiceWidget::HideActionDice()
 {
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
-bool UDoEActionDiceWidget::IsDiceShown() const
+bool UDoEActionDiceWidget::AreActionDiceShown() const
 {
 	// Read from the property, not the Slate widget, which does not exist until the panel is drawn.
 	const ESlateVisibility Shown = GetVisibility();
@@ -202,18 +202,18 @@ void UDoEActionDiceWidget::FollowRollGathering(ADoEBoardView* View)
 {
 	if (FollowedView)
 	{
-		FollowedView->OnRollGatheringStarted.RemoveDynamic(this, &UDoEActionDiceWidget::HideDice);
-		FollowedView->OnRollGatheringEnded.RemoveDynamic(this, &UDoEActionDiceWidget::ShowDice);
+		FollowedView->OnRollGatheringStarted.RemoveDynamic(this, &UDoEActionDiceWidget::HideActionDice);
+		FollowedView->OnRollGatheringEnded.RemoveDynamic(this, &UDoEActionDiceWidget::ShowActionDice);
 	}
 	FollowedView = View;
 	if (!View)
 	{
 		return;
 	}
-	View->OnRollGatheringStarted.AddDynamic(this, &UDoEActionDiceWidget::HideDice);
-	View->OnRollGatheringEnded.AddDynamic(this, &UDoEActionDiceWidget::ShowDice);
+	View->OnRollGatheringStarted.AddDynamic(this, &UDoEActionDiceWidget::HideActionDice);
+	View->OnRollGatheringEnded.AddDynamic(this, &UDoEActionDiceWidget::ShowActionDice);
 	if (View->IsRollGatheringPlaying())
 	{
-		HideDice();
+		HideActionDice();
 	}
 }

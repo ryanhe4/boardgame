@@ -162,13 +162,13 @@ bool FDoEActionDiceWidgetShowHideTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Test.Controllers[0]);
 
-	TestTrue(TEXT("The panel shows from the start"), Widget->IsDiceShown());
-	Widget->HideDice();
-	TestFalse(TEXT("HideDice hides it"), Widget->IsDiceShown());
+	TestTrue(TEXT("The panel shows from the start"), Widget->AreActionDiceShown());
+	Widget->HideActionDice();
+	TestFalse(TEXT("HideActionDice hides it"), Widget->AreActionDiceShown());
 	SetDice(FDoEGameTestWorld::PlayerOf(Test.Controllers[0]), 4, 2);
 	TestEqual(TEXT("A hidden panel still follows the dice"), Widget->GetShownDieValue(1), 4);
-	Widget->ShowDice();
-	TestTrue(TEXT("ShowDice shows it again"), Widget->IsDiceShown());
+	Widget->ShowActionDice();
+	TestTrue(TEXT("ShowActionDice shows it again"), Widget->AreActionDiceShown());
 	return true;
 }
 

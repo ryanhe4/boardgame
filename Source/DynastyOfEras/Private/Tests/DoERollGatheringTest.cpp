@@ -131,6 +131,26 @@ namespace
 			}
 		}
 	}
+	/**
+	 * A GameState as a client's net driver makes it: not the authority. Its initial state is applied with
+	 * ReceiveProgress before FinishJoining, as the net driver applies the GameState's first bunch before PostNetInit.
+	 */
+	ADoEGameState* SpawnClientGameState(const FDoEGameTestWorld& Test)
+	{
+		ADoEGameState* Client = Test.World->SpawnActorDeferred<ADoEGameState>(ADoEGameState::StaticClass(), FTransform::Identity);
+		Client->SwapRoles();
+		Client->FinishSpawning(FTransform::Identity);
+		return Client;
+	}
+
+	/** Replicates Progress into Client as the net driver does: sets the property, then calls its RepNotify. */
+	void ReceiveProgress(ADoEGameState& Client, const FDoEGameProgress& Progress)
+	{
+		const FStructProperty* Property = FindFProperty<FStructProperty>(ADoEGameState::StaticClass(), TEXT("Progress"));
+		FDoEGameProgress Old = Client.GetProgress();
+		Property->CopyCompleteValue(Property->ContainerPtrToValuePtr<void>(&Client), &Progress);
+		Client.ProcessEvent(Client.FindFunctionChecked(TEXT("OnRep_Progress")), &Old);
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringFourTest, "DynastyOfEras.Presentation.BoardView.RollGathering.FourLeadersGatherBySeat",
@@ -395,14 +415,14 @@ bool FDoERollGatheringDicePanelTest::RunTest(const FString& Parameters)
 	ADoEBoardView* View = SpawnViewFor(Test, Test.Controllers[0]);
 	UDoEActionDiceWidget* Panel = MakeDiceWidgetFor(Test.Controllers[0]);
 	Panel->FollowRollGathering(View);
-	TestTrue(TEXT("The panel shows before any Round is rolled"), Panel->IsDiceShown());
+	TestTrue(TEXT("The panel shows before any Round is rolled"), Panel->AreActionDiceShown());
 
 	Test.GameMode->StartDynastyGame();
-	TestFalse(TEXT("The panel hides as the scene starts"), Panel->IsDiceShown());
+	TestFalse(TEXT("The panel hides as the scene starts"), Panel->AreActionDiceShown());
 	TickScene(*View, View->GetRollGatheringSeconds() - 0.2f);
-	TestFalse(TEXT("The panel stays hidden while the scene plays"), Panel->IsDiceShown());
+	TestFalse(TEXT("The panel stays hidden while the scene plays"), Panel->AreActionDiceShown());
 	TickToSceneEnd(*View);
-	TestTrue(TEXT("The panel shows once the scene ends"), Panel->IsDiceShown());
+	TestTrue(TEXT("The panel shows once the scene ends"), Panel->AreActionDiceShown());
 
 	PlayToRound(Test, 2);
 	TestTrue(TEXT("The next Round's scene plays"), View->IsRollGatheringPlaying());
@@ -411,7 +431,42 @@ bool FDoERollGatheringDicePanelTest::RunTest(const FString& Parameters)
 	UDoEActionDiceWidget* LatePanel = MakeDiceWidgetFor(Test.Controllers[1]);
 	LatePanel->FollowRollGathering(LateView);
 	TickScene(*LateView, 0.5f);
-	TestTrue(TEXT("A late joiner's panel shows at once"), LatePanel->IsDiceShown());
+	TestTrue(TEXT("A late joiner's panel shows at once"), LatePanel->AreActionDiceShown());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERoundRolledNotOnJoiningTest, "DynastyOfEras.Game.GameState.RoundRolledNotForTheProgressFoundOnJoining",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERoundRolledNotOnJoiningTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->StartDynastyGame();
+	const FDoEGameProgress Rolled = Test.GameState->GetProgress();
+	if (!TestTrue(TEXT("The first Round is rolled and nobody is active yet"), Rolled.Phase == EDoEGamePhase::InProgress && !Rolled.ActivePlayer))
+	{
+		return false;
+	}
+	FDoEGameProgress NextRound = Rolled;
+	NextRound.Round = Rolled.Round + 1;
+
+	// Joins while the Round's Roll Gathering plays on the others' screens: its first bunch already holds that Round.
+	ADoEGameState* Late = SpawnClientGameState(Test);
+	UDoETestGameEventRecorder* LateEvents = NewObject<UDoETestGameEventRecorder>();
+	LateEvents->Listen(Late);
+	ReceiveProgress(*Late, Rolled);
+	TestEqual(TEXT("The progress a client finds on joining rolls no Round"), LateEvents->RoundsRolled, 0);
+	Late->PostNetInit();
+	ReceiveProgress(*Late, NextRound);
+	TestEqual(TEXT("A Round rolled after it joined does"), LateEvents->RoundsRolled, 1);
+
+	// Joined before the game started: its first bunch held no progress, so the game's start arrives after it joined.
+	ADoEGameState* Early = SpawnClientGameState(Test);
+	UDoETestGameEventRecorder* EarlyEvents = NewObject<UDoETestGameEventRecorder>();
+	EarlyEvents->Listen(Early);
+	Early->PostNetInit();
+	ReceiveProgress(*Early, Rolled);
+	TestEqual(TEXT("The game's first Round, received after joining, is rolled"), EarlyEvents->RoundsRolled, 1);
 	return true;
 }
 

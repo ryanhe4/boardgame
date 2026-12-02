@@ -17,13 +17,20 @@ public:
 	{
 		GameState = InGameState;
 		GameState->OnEraStarted.AddDynamic(this, &UDoETestGameEventRecorder::HandleEraStarted);
+		GameState->OnRoundRolled.AddDynamic(this, &UDoETestGameEventRecorder::HandleRoundRolled);
 	}
 
 	/** For each OnEraStarted: the Era it named and the Market Sector 1 tiles the GameState showed then. */
 	TArray<EDoEEra> StartedEras;
 	TArray<TArray<FName>> MarketAtEraStart;
 
+	/** How many times OnRoundRolled fired. */
+	int32 RoundsRolled = 0;
+
 private:
+	UFUNCTION()
+	void HandleRoundRolled() { ++RoundsRolled; }
+
 	UFUNCTION()
 	void HandleEraStarted(EDoEEra Era)
 	{

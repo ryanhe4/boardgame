@@ -85,9 +85,17 @@ void ADoEGameState::SetWinners(const TArray<ADoEPlayerState*>& InWinners)
 	ForceNetUpdate();
 }
 
+void ADoEGameState::PostNetInit()
+{
+	Super::PostNetInit();
+	bJoined = true;
+}
+
 void ADoEGameState::OnRep_Progress(const FDoEGameProgress& OldProgress)
 {
-	NotifyProgressChanged(OldProgress);
+	// The net driver applies the first bunch, and calls its RepNotifies, before PostNetInit. A client that joined
+	// before the game started gets no Progress in it (still the default), so the game's start arrives after joining.
+	NotifyProgressChanged(OldProgress, /*bFoundOnJoining*/ !bJoined);
 }
 
 void ADoEGameState::OnRep_PlayOrder()
@@ -100,7 +108,7 @@ void ADoEGameState::OnRep_Market()
 	OnMarketChanged.Broadcast();
 }
 
-void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress)
+void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress, bool bFoundOnJoining)
 {
 	const bool bStarted = OldProgress.Phase != EDoEGamePhase::InProgress && Progress.Phase == EDoEGamePhase::InProgress;
 	if (Progress.Phase == EDoEGamePhase::InProgress && (bStarted || OldProgress.Era != Progress.Era))
@@ -108,7 +116,7 @@ void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress)
 		OnEraStarted.Broadcast(Progress.Era);
 	}
 	// The Roll Gathering signal (#104): a new (Era, Round) published before its first turn starts.
-	if (Progress.Phase == EDoEGamePhase::InProgress && !Progress.ActivePlayer
+	if (!bFoundOnJoining && Progress.Phase == EDoEGamePhase::InProgress && !Progress.ActivePlayer
 		&& (bStarted || OldProgress.Era != Progress.Era || OldProgress.Round != Progress.Round))
 	{
 		OnRoundRolled.Broadcast();
