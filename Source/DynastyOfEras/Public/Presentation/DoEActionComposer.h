@@ -50,6 +50,14 @@ enum class EDoEComposerBlock : uint8
 	NoActionChosen,
 	/** A request was sent and its result has not come back yet. */
 	AwaitingResult,
+	/** Build needs a tile in the Holding Area. */
+	HoldingAreaEmpty,
+	/** Build needs the Holding Area tile to Build chosen first. */
+	NoBuildTileChosen,
+	/** The chosen tile can be Built on no hex of the Territory with this die value. */
+	NoBuildableHex,
+	/** Build needs one of the highlighted hexes chosen. */
+	NoHexChosen,
 };
 
 /**
@@ -135,7 +143,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseAction(EDoEComposedAction Action);
 
-	/** Drops the last choice made: the action, then the die. */
+	/**
+	 * Chooses Holding Area slot SlotIndex (from 1) for the chosen action: for a Build, the tile to Build, which must be
+	 * there. A new tile drops the hex chosen for the last one. The HUD's slot clicks come here.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseHoldingAreaSlot(int32 SlotIndex);
+
+	/** Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseHex(int32 Q, int32 R);
+
+	/** Drops the last choice made: the hex, the Holding Area slot, the action, then the die. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
@@ -155,6 +174,24 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
+
+	/** The chosen Holding Area slot, from 1; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	int32 GetChosenHoldingAreaSlot() const { return ChosenHoldingAreaSlot; }
+
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	bool HasChosenHex() const { return ChosenHex.IsSet(); }
+
+	/** The chosen hex (X = Q, Y = R); (0, 0) while none is (see HasChosenHex). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FIntPoint GetChosenHex() const { return ChosenHex.Get(FIntPoint::ZeroValue); }
+
+	/**
+	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
+	 * tile can be Built on with the chosen die's value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	TArray<FIntPoint> GetHighlightedHexes() const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -226,6 +263,15 @@ private:
 	/** The arguments of the chosen request. */
 	FDoEActionTargetData MakeRequest() const;
 
+	/** The value the chosen action is judged with: the chosen Action Die's; 0 while none is chosen. */
+	int32 GetJudgedDieValue() const;
+
+	/** Whether the Player's Holding Area holds any tile. */
+	bool HasHoldingAreaTile() const;
+
+	/** Drops the action's targets: Holding Area slot and hex. */
+	void ClearTargets();
+
 	/** Drops every choice and any reason shown, and the wait for a result. */
 	void ClearSelection();
 
@@ -261,6 +307,8 @@ private:
 
 	int32 ChosenDie = 0;
 	EDoEComposedAction ChosenAction = EDoEComposedAction::None;
+	int32 ChosenHoldingAreaSlot = 0;
+	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
 };

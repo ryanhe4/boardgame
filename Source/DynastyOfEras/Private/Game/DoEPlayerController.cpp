@@ -7,12 +7,17 @@
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
+#include "Presentation/DoETerritoryBoard.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 
 ADoEPlayerController::ADoEPlayerController()
 {
 	// The board camera is the view target, whatever pawn the controller has.
 	bAutoManageActiveCameraTarget = false;
 	bShowMouseCursor = true;
+	// The boards take mouse clicks: hexes and Market tiles go to the action composer (#126).
+	bEnableClickEvents = true;
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
@@ -54,6 +59,48 @@ void ADoEPlayerController::ReceivedPlayer()
 	{
 		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
 		HudWidget->AddToViewport();
+		// A Holding Area slot click picks the slot in the action composer (#131, #132).
+		if (UDoEActionComposer* Composer = GetActionComposer())
+		{
+			HudWidget->OnHoldingAreaSlotPicked.AddWeakLambda(Composer, [Composer](int32 SlotIndex) { Composer->ChooseHoldingAreaSlot(SlotIndex); });
+		}
+	}
+	if (UDoEActionComposer* Composer = GetActionComposer())
+	{
+		// The composer's highlighted hexes are drawn on the viewer's own Territory board (#132).
+		Composer->OnChanged.AddUniqueDynamic(this, &ADoEPlayerController::ShowComposerHighlights);
+		ShowComposerHighlights();
+	}
+}
+
+void ADoEPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ADoEPlayerController::HandleBoardClicked);
+}
+
+void ADoEPlayerController::HandleBoardClicked()
+{
+	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;
+	if (!Board || !ActionComposer)
+	{
+		return;
+	}
+	FVector Origin;
+	FVector Direction;
+	FIntPoint Hex;
+	if (DeprojectMousePositionToWorld(Origin, Direction) && Board->FindHexUnderRay(Origin, Direction, Hex))
+	{
+		ActionComposer->ChooseHex(Hex.X, Hex.Y);
+	}
+}
+
+void ADoEPlayerController::ShowComposerHighlights()
+{
+	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;
+	if (Board && ActionComposer)
+	{
+		Board->SetHighlightedHexes(ActionComposer->GetHighlightedHexes());
 	}
 }
 

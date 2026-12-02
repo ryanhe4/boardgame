@@ -8,6 +8,10 @@
 #include "GAS/DoEGameplayTags.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Data/DoETileDefinition.h"
+#include "GAS/DoEActionHost.h"
+#include "Presentation/DoEBoardLooks.h"
+#include "Rules/DoEActions.h"
 
 namespace
 {
@@ -174,8 +178,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	case EDoEComposedAction::Grow:
 		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
+	case EDoEComposedAction::Build:
+		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
+		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
 	default:
-		// Acquire, Build, Trade and Purchase are turned on by their own tickets (#129, #131, #132, #121).
+		// Acquire, Trade and Purchase are turned on by their own tickets (#129, #131, #132, #121).
 		return FDoEComposerOption::Off();
 	}
 }
@@ -195,6 +202,23 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
 	}
 	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
+	if (ChosenAction == EDoEComposedAction::Build)
+	{
+		if (ChosenHoldingAreaSlot == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+		}
+		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
+		if (Highlighted.IsEmpty())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildableHex);
+		}
+		// A hex chosen with another die value may no longer be buildable.
+		if (!ChosenHex.IsSet() || !Highlighted.Contains(ChosenHex.GetValue()))
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
+		}
+	}
 	return GetActionOption(ChosenAction);
 }
 
@@ -208,6 +232,7 @@ bool UDoEActionComposer::ChooseDie(int32 DieIndex)
 	{
 		ChosenDie = DieIndex;
 		ChosenAction = EDoEComposedAction::None;
+		ClearTargets();
 	}
 	NoteChoiceChanged();
 	return true;
@@ -219,14 +244,124 @@ bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
 	{
 		return false;
 	}
-	ChosenAction = Action;
+	if (ChosenAction != Action)
+	{
+		ChosenAction = Action;
+		ClearTargets();
+	}
 	NoteChoiceChanged();
 	return true;
 }
 
+bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
+{
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return false;
+	}
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Build:
+		if (GetPlayer()->GetHoldingArea().GetSlot(SlotIndex).IsNone())
+		{
+			return false;
+		}
+		if (ChosenHoldingAreaSlot != SlotIndex)
+		{
+			ChosenHoldingAreaSlot = SlotIndex;
+			ChosenHex.Reset();
+		}
+		NoteChoiceChanged();
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
+{
+	if (GetTask() == EDoEComposerTask::None || ChosenAction != EDoEComposedAction::Build
+		|| !GetHighlightedHexes().Contains(FIntPoint(Q, R)))
+	{
+		return false;
+	}
+	ChosenHex = FIntPoint(Q, R);
+	NoteChoiceChanged();
+	return true;
+}
+
+TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
+{
+	TArray<FIntPoint> Hexes;
+	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenAction != EDoEComposedAction::Build || ChosenHoldingAreaSlot == 0 || !Player || !Player->GetTerritory())
+	{
+		return Hexes;
+	}
+	// The server's own game content first (a listen server, offline), else the tile's asset as a client finds it.
+	const FName TileId = Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot);
+	const IDoEActionHost* Host = Player->GetActionHost();
+	const UDoETileDefinition* Tile = Host ? Host->FindTileDefinition(TileId) : nullptr;
+	Tile = Tile ? Tile : DoE::Presentation::FindTileDefinition(Controller, TileId);
+	const TOptional<DoE::Rules::FTileSpec> Spec = Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	const int32 DieValue = GetJudgedDieValue();
+	if (!Spec.IsSet() || DieValue == 0)
+	{
+		return Hexes;
+	}
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), DieValue, Player->GetRuleModifiers()))
+	{
+		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
+	}
+	return Hexes;
+}
+
+int32 UDoEActionComposer::GetJudgedDieValue() const
+{
+	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(ChosenDie);
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Die.IsSet() || !Player)
+	{
+		return 0;
+	}
+	return FMath::RoundToInt(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
+}
+
+bool UDoEActionComposer::HasHoldingAreaTile() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Player)
+	{
+		return false;
+	}
+	const int32 NumSlots = Player->GetRuleModifiers().HoldingAreaSlots;
+	for (int32 SlotIndex = 1; SlotIndex <= NumSlots; ++SlotIndex)
+	{
+		if (!Player->GetHoldingArea().GetSlot(SlotIndex).IsNone())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UDoEActionComposer::ClearTargets()
+{
+	ChosenHoldingAreaSlot = 0;
+	ChosenHex.Reset();
+}
+
 void UDoEActionComposer::Back()
 {
-	if (ChosenAction != EDoEComposedAction::None)
+	if (ChosenHex.IsSet())
+	{
+		ChosenHex.Reset();
+	}
+	else if (ChosenHoldingAreaSlot != 0)
+	{
+		ChosenHoldingAreaSlot = 0;
+	}
+	else if (ChosenAction != EDoEComposedAction::None)
 	{
 		ChosenAction = EDoEComposedAction::None;
 	}
@@ -249,6 +384,11 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 	if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
+	}
+	Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+	if (ChosenHex.IsSet())
+	{
+		Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
 	}
 	return Request;
 }
@@ -280,6 +420,7 @@ void UDoEActionComposer::ClearSelection()
 {
 	ChosenDie = 0;
 	ChosenAction = EDoEComposedAction::None;
+	ClearTargets();
 	bAwaitingResult = false;
 	LastRejection = EDoEActionRejection::None;
 }
