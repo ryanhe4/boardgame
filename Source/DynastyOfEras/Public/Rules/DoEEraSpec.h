@@ -21,11 +21,13 @@ namespace DoE::Rules
 		int32 Count = 0;
 	};
 
-	/** The rules-relevant definition of an Era: which Era it is and the tiles it brings to the Market. */
+	/** The rules-relevant definition of an Era: which Era it is and the tiles it brings to the Market and the Black Market. */
 	struct FEraSpec
 	{
 		EEra Era = EEra::Ancient;
 		/** At most one entry per tile type. */
 		TArray<FMarketEntry> MarketTiles;
+		/** The Era's own Black Market tiles, apart from MarketTiles; at most one entry per tile type. */
+		TArray<FMarketEntry> BlackMarketTiles;
 	};
 }

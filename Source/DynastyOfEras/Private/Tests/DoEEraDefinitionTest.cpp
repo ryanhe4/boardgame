@@ -27,6 +27,11 @@ namespace
 			{ MakeTile(TEXT("Aqueduct")), 3 },
 			{ MakeTile(TEXT("Colosseum")), 1 },
 		};
+		// The Black Market list is apart from the Market's: it may name the same tile types, with its own counts.
+		Era->BlackMarketTiles = {
+			{ Era->MarketTiles[0].Tile, 2 },
+			{ MakeTile(TEXT("Forum")), 7 },
+		};
 		return Era;
 	}
 }
@@ -48,6 +53,13 @@ bool FDoEEraDefinitionToSpecTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("The first entry keeps its count"), Spec->MarketTiles[0].Count, 3);
 		TestEqual(TEXT("The second entry names its tile by asset name"), Spec->MarketTiles[1].TileId, FName(TEXT("Colosseum")));
 		TestEqual(TEXT("The second entry keeps its count"), Spec->MarketTiles[1].Count, 1);
+	}
+	if (TestEqual(TEXT("Both Black Market entries are carried, apart from the Market's"), Spec->BlackMarketTiles.Num(), 2))
+	{
+		TestEqual(TEXT("A Black Market entry may name a Market tile"), Spec->BlackMarketTiles[0].TileId, FName(TEXT("Aqueduct")));
+		TestEqual(TEXT("It keeps its own count"), Spec->BlackMarketTiles[0].Count, 2);
+		TestEqual(TEXT("The second Black Market entry names its tile"), Spec->BlackMarketTiles[1].TileId, FName(TEXT("Forum")));
+		TestEqual(TEXT("The second Black Market entry keeps its count"), Spec->BlackMarketTiles[1].Count, 7);
 	}
 	return true;
 }
@@ -105,6 +117,34 @@ bool FDoEEraDefinitionRejectsBadEntryTest::RunTest(const FString& Parameters)
 	UDoEEraDefinition* GreatPerson = MakeClassicalEra();
 	GreatPerson->MarketTiles[1].Tile->Category = EDoETileCategory::GreatPerson;
 	TestFalse(TEXT("A Great Person in the Market is rejected"), GreatPerson->ToEraSpec().IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEEraDefinitionRejectsBadBlackMarketEntryTest, "DynastyOfEras.Data.EraDefinition.RejectsBadBlackMarketEntry",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEEraDefinitionRejectsBadBlackMarketEntryTest::RunTest(const FString& Parameters)
+{
+	UDoEEraDefinition* NoTile = MakeClassicalEra();
+	NoTile->BlackMarketTiles[1].Tile = nullptr;
+	TestFalse(TEXT("A Black Market entry without a tile is rejected"), NoTile->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* ZeroCount = MakeClassicalEra();
+	ZeroCount->BlackMarketTiles[0].Count = 0;
+	TestFalse(TEXT("A Black Market entry with no copies is rejected"), ZeroCount->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* SameTileTwice = MakeClassicalEra();
+	SameTileTwice->BlackMarketTiles[1].Tile = SameTileTwice->BlackMarketTiles[0].Tile;
+	TestFalse(TEXT("Two Black Market entries for the same tile are rejected"), SameTileTwice->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* Wonder = MakeClassicalEra();
+	Wonder->BlackMarketTiles[1].Tile->Category = EDoETileCategory::Wonder;
+	Wonder->BlackMarketTiles[1].Count = 1;
+	TestFalse(TEXT("Even one Wonder in the Black Market is rejected"), Wonder->ToEraSpec().IsSet());
+
+	UDoEEraDefinition* GreatPerson = MakeClassicalEra();
+	GreatPerson->BlackMarketTiles[1].Tile->Category = EDoETileCategory::GreatPerson;
+	TestFalse(TEXT("A Great Person in the Black Market is rejected"), GreatPerson->ToEraSpec().IsSet());
 	return true;
 }
 

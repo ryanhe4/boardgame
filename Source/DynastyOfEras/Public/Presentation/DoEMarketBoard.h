@@ -31,8 +31,12 @@ struct FDoEMarketSectorVisual
 
 /**
  * Draws the shared Market from the replicated ADoEGameState (#11): all six Market Sectors, always, each with its
- * number and the tiles it holds, redrawn whenever OnMarketChanged fires. Like ADoETerritoryBoard it only reads
- * replicated state. Blueprint children set the looks (ADR-0002).
+ * number and the tiles it holds, and the Black Market in their middle with its price and tiles (#119), redrawn whenever
+ * OnMarketChanged or OnBlackMarketChanged fires. Like ADoETerritoryBoard it only reads replicated state. Blueprint
+ * children set the looks (ADR-0002).
+ *
+ * The board stands in the E layout, in Seat 0's frame (X north, Y east), read like a page from the south (-X): Sectors 1
+ * and 2 in the far row, Sector 3, the Black Market and Sector 4 in the middle row, Sectors 5 and 6 in the near row.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEMarketBoard : public AActor
@@ -61,20 +65,32 @@ public:
 	/** The box around everything drawn for Market Sector 1 to 6 (its plate, number and tiles) in the world; empty for any other. */
 	FBox GetSectorWorldBounds(int32 Sector) const;
 
-	/**
-	 * How many Sectors stand side by side in a row, along the board's Y axis. The rows stand one behind another along X,
-	 * read like a page from the south (-X): Sectors 1 to 3 in the far row from left to right, then 4 to 6.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	int32 SectorsPerRow = 3;
+	/** The tile ids drawn in the Black Market, in order. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	TArray<FName> GetBlackMarketTilesShown() const { return BlackMarket.TileIds; }
 
-	/** Distance between the centers of neighboring Sectors in a row. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	float SectorSpacing = 300.f;
+	/** The name and price drawn on the Black Market. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FText GetBlackMarketLabelText() const;
 
-	/** Distance between the centers of neighboring rows. */
+	/** Where the center of the Black Market is in the world: the board's center. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetBlackMarketWorldLocation() const;
+
+	/** Where the Index-th tile drawn in the Black Market stands in the world; the Black Market's center for any other Index. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetBlackMarketTileWorldLocation(int32 Index) const;
+
+	/** The box around everything drawn for the Black Market (its plate, label and tiles) in the world. */
+	FBox GetBlackMarketWorldBounds() const;
+
+	/** Distance between the centers of the two Sectors of the far (1, 2) or near (5, 6) row. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	float RowSpacing = 500.f;
+	float SectorPairSpacing = 300.f;
+
+	/** The gap between the Black Market's plate and the plates of the Sectors around it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 0))
+	float SectorGap = 40.f;
 
 	/**
 	 * Distance between neighboring tiles in a Sector. They stand in lines of TilesPerLine across the Sector (along Y),
@@ -87,9 +103,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	int32 TilesPerLine = 2;
 
-	/** The plate under each Sector. */
+	/** How many tiles stand side by side in a line of the Black Market: eight tiles make a strip of four by two. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
+	int32 BlackMarketTilesPerLine = 4;
+
+	/** The plate under each Sector. Its X and Y scale (x 100) set the plate's depth and width, and so the layout. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook SectorLook;
+
+	/** The plate under the Black Market, a strip across the middle row. Its X and Y scale (x 100) set its depth and width. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook BlackMarketLook;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
@@ -100,6 +124,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
 	float LabelTextSize = 80.f;
 
+	/** Size of the Black Market's name and price, at the near end of its strip. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
+	float BlackMarketLabelTextSize = 40.f;
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -109,6 +137,7 @@ private:
 
 	FVector GetSectorLocalLocation(int32 Sector) const;
 	FDoEMarketSectorVisual& FindOrAddSector(int32 Sector);
+	void RefreshBlackMarket();
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> ShownGameState;
@@ -116,4 +145,8 @@ private:
 	/** Sectors 1 to 6 at indices 0 to 5. */
 	UPROPERTY()
 	TArray<FDoEMarketSectorVisual> Sectors;
+
+	/** The Black Market, drawn like a Sector: its plate, its name and price label, and its tiles. */
+	UPROPERTY()
+	FDoEMarketSectorVisual BlackMarket;
 };

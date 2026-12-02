@@ -53,6 +53,20 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
+
+		// Burgundy's 44 black-backed tiles, 9 per Era and 8 in the last (docs/content/m1-draft-balance.md), and no Wonder.
+		int32 NumBlackMarketTiles = 0;
+		for (const FDoEEraMarketEntry& Entry : Era->BlackMarketTiles)
+		{
+			NumBlackMarketTiles += Entry.Count;
+			if (Entry.Tile)
+			{
+				TestNotEqual(FString::Printf(TEXT("%s is no Wonder in %s's Black Market"), *Entry.Tile->GetName(), Path), Entry.Tile->Category,
+					EDoETileCategory::Wonder);
+			}
+		}
+		TestEqual(FString::Printf(TEXT("%s brings its own Black Market tiles"), Path), NumBlackMarketTiles,
+			Era->Era == EDoEEra::Industrial ? 8 : 9);
 		Test.GameMode->Eras.Add(Era);
 	}
 	for (const TCHAR* Path : StandardGreatPeople)
@@ -89,6 +103,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Every Market Sector holds five tiles"), Test.GameState->GetMarketSector(Sector).Num(), 5);
 	}
+	TestEqual(TEXT("The Black Market holds eight tiles"), Test.GameState->GetBlackMarket().Num(), 8);
 
 	// 5 Eras x 3 Rounds x 2 Laps x 4 Players.
 	for (int32 Turn = 0; Turn < 120; ++Turn)

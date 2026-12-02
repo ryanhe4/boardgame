@@ -348,6 +348,84 @@ bool FDoEGameModeEraStartShowsNewMarketTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeBlackMarketPublishedTest, "DynastyOfEras.Game.GameMode.BlackMarketPublishedEachEra",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeBlackMarketPublishedTest::RunTest(const FString& Parameters)
+{
+	for (int32 NumPlayers = 2; NumPlayers <= 4; ++NumPlayers)
+	{
+		FDoEGameTestWorld Test(NumPlayers);
+		UDoETestGameEventRecorder* Recorder = NewObject<UDoETestGameEventRecorder>();
+		Recorder->AddToRoot();
+		Recorder->Listen(Test.GameState);
+		Test.StartGame();
+
+		const TArray<FName> Expected = { TEXT("Shrine"), TEXT("Shrine"), TEXT("Shrine"), TEXT("Shrine"), TEXT("Shrine"), TEXT("Shrine"),
+			TEXT("Shrine"), TEXT("Shrine") };
+		TestEqual(FString::Printf(TEXT("%d Players: the game starts with 8 Black Market tiles published"), NumPlayers),
+			Test.GameState->GetBlackMarket(), Expected);
+		if (TestEqual(TEXT("The start fires OnBlackMarketChanged once"), Recorder->BlackMarketChanges.Num(), 1))
+		{
+			TestEqual(TEXT("A listener sees the dealt Black Market"), Recorder->BlackMarketChanges[0].Num(), 8);
+		}
+
+		// Empty the published Black Market, so a listener still seeing the old one at the next Era would see nothing.
+		Test.GameState->SetBlackMarket({});
+		Recorder->BlackMarketChanges.Reset();
+		while (Test.GameState->GetProgress().Era == EDoEEra::Ancient)
+		{
+			Test.GrowActive();
+		}
+		// OnEraStarted fired for the Ancient Era at the start, then for the Classical Era.
+		if (TestEqual(TEXT("The server fires OnEraStarted once for the Classical Era"), Recorder->StartedEras.Num(), 2))
+		{
+			TestEqual(TEXT("A listener already sees the new Era's Black Market"), Recorder->BlackMarketAtEraStart[1].Num(), 8);
+		}
+		TestEqual(TEXT("The new Era's Black Market fires OnBlackMarketChanged once"), Recorder->BlackMarketChanges.Num(), 1);
+
+		Test.PlayToGameEnd();
+		TestEqual(TEXT("The Black Market is discarded when the game ends"), Test.GameState->GetBlackMarket().Num(), 0);
+		Recorder->RemoveFromRoot();
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeBlackMarketReplicatesTest, "DynastyOfEras.Game.GameMode.BlackMarketReplicatesToClients",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeBlackMarketReplicatesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+
+	const FArrayProperty* Property = FindFProperty<FArrayProperty>(ADoEGameState::StaticClass(), TEXT("BlackMarket"));
+	if (!TestNotNull(TEXT("The GameState holds the Black Market"), Property))
+	{
+		return false;
+	}
+	TestTrue(TEXT("It replicates"), Property->HasAnyPropertyFlags(CPF_Net));
+
+	// A client GameState receives it as the net driver delivers it: the property, then its RepNotify.
+	ADoEGameState* Client = Test.World->SpawnActorDeferred<ADoEGameState>(ADoEGameState::StaticClass(), FTransform::Identity);
+	Client->SwapRoles();
+	Client->FinishSpawning(FTransform::Identity);
+	UDoETestGameEventRecorder* Recorder = NewObject<UDoETestGameEventRecorder>();
+	Recorder->AddToRoot();
+	Recorder->Listen(Client);
+	const TArray<FName> Published = Test.GameState->GetBlackMarket();
+	Property->CopyCompleteValue(Property->ContainerPtrToValuePtr<void>(Client), &Published);
+	Client->ProcessEvent(Client->FindFunctionChecked(Property->RepNotifyFunc), nullptr);
+
+	TestEqual(TEXT("The client shows the server's Black Market"), Client->GetBlackMarket(), Published);
+	if (TestEqual(TEXT("The client fires OnBlackMarketChanged when it arrives"), Recorder->BlackMarketChanges.Num(), 1))
+	{
+		TestEqual(TEXT("A client listener sees the arrived Black Market"), Recorder->BlackMarketChanges[0], Published);
+	}
+	Recorder->RemoveFromRoot();
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutRepairsUsedDiceTest, "DynastyOfEras.Game.GameMode.TimeoutEndsTurnWithUnexpectedUsedDice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

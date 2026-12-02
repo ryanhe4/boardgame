@@ -48,11 +48,11 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	 * center). Far enough to show every Leader and die around the Market, and no further.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraOffset = FVector(-1450.0, 0.0, 1300.0);
+	FVector CameraOffset = FVector(-1550.0, 0.0, 1300.0);
 
 	/** The point the camera looks at during the scene, from the middle of the table in the viewer's frame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
-	FVector CameraLookAtOffset = FVector(-100.0, 0.0, 0.0);
+	FVector CameraLookAtOffset = FVector(-200.0, 0.0, 0.0);
 
 	/** 1. The Leaders vanish from their hexes (dissolve, #108). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
