@@ -1,0 +1,266 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
+#include "GameplayTagContainer.h"
+#include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionTargetData.h"
+#include "UObject/Object.h"
+#include "DoEActionComposer.generated.h"
+
+class ADoEGameState;
+class ADoEPlayerController;
+
+/** What the local Player has to do now, as the action composer judges it. */
+UENUM(BlueprintType)
+enum class EDoEComposerTask : uint8
+{
+	/** Nothing: another Player's turn, no game in progress, or a Roll Gathering playing. Every choice is off. */
+	None,
+	/** Act with one of the Player's Action Dice: choose a die, then an action and its targets, then confirm. */
+	ActionDie,
+};
+
+/**
+ * An action (or a choice that is not one) the composer can put together. Acquire, Build, Trade and Grow are paid by
+ * an Action Die; Purchase (#121) is the place for a choice that spends no die, offered in the same step.
+ */
+UENUM(BlueprintType)
+enum class EDoEComposedAction : uint8
+{
+	None,
+	Acquire,
+	Build,
+	Trade,
+	Grow,
+	/** A Black Market Purchase (#121): no Action Die pays for it. */
+	Purchase,
+};
+
+/** Why a choice is off for a reason of the UI's own, not one of the action rules (EDoEActionRejection). */
+UENUM(BlueprintType)
+enum class EDoEComposerBlock : uint8
+{
+	None,
+	/** The composer takes no input now (see EDoEComposerTask::None). */
+	NoInput,
+	/** The choice needs an Action Die chosen first. */
+	NoDieChosen,
+	/** Confirm needs an action chosen first. */
+	NoActionChosen,
+	/** A request was sent and its result has not come back yet. */
+	AwaitingResult,
+};
+
+/**
+ * Whether one choice in the composer (an Action Die, an action, Confirm, ...) is on, and if it is off, why: either a
+ * rule's reason (Rejection) or the UI's own (Block). A choice can be off with neither while its ticket has yet to
+ * turn it on.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEComposerOption
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	bool bEnabled = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	EDoEActionRejection Rejection = EDoEActionRejection::None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	EDoEComposerBlock Block = EDoEComposerBlock::None;
+
+	static FDoEComposerOption On()
+	{
+		FDoEComposerOption Option;
+		Option.bEnabled = true;
+		return Option;
+	}
+
+	static FDoEComposerOption Off() { return FDoEComposerOption(); }
+
+	static FDoEComposerOption Blocked(EDoEComposerBlock InBlock)
+	{
+		FDoEComposerOption Option;
+		Option.Block = InBlock;
+		return Option;
+	}
+
+	static FDoEComposerOption Rejected(EDoEActionRejection InRejection)
+	{
+		FDoEComposerOption Option;
+		Option.Rejection = InRejection;
+		return Option;
+	}
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDoEOnComposerChanged);
+
+/**
+ * The action composer (#126): the local Player's turn input, kept outside UMG. It judges what the Player has to do
+ * now, holds what they have chosen so far (Action Die, action, targets), says which choices are on and why the others
+ * are off, and sends the finished request through ADoEPlayerController::ServerRequestAction (ADR-0004). Widgets only
+ * read it and pass clicks to it; it fires OnChanged whenever they should redraw.
+ *
+ * It judges with the rules core and the replicated state only, so it works on a client; the server stays final. A
+ * refused request (OnActionRejected) keeps the selection and its reason; an accepted one shows only as a replicated
+ * change (the chosen die Used, the turn passing or restarting), which clears the selection. While a request is on its
+ * way, Confirm is off. The PlayerController makes one for its local player only (GetActionComposer).
+ */
+UCLASS(BlueprintType)
+class DYNASTYOFERAS_API UDoEActionComposer : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	/** Ties the composer to the local player's controller. Called once by the controller that makes it. */
+	void Init(ADoEPlayerController* InController);
+
+	/** Follows the Player and the game once both are there; on a client they can arrive after the controller. Cheap to call again. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool TryBind();
+
+	/** What the local Player has to do now. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	EDoEComposerTask GetTask() const;
+
+	// Choosing. Each returns whether the choice was taken; a choice that is off is refused and changes nothing.
+
+	/** Chooses Action Die DieIndex (1 or 2) to act with. Choosing a die drops any action chosen for the last one. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseDie(int32 DieIndex);
+
+	/** Chooses the action to take with the chosen die (or, for Purchase, without one). */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool ChooseAction(EDoEComposedAction Action);
+
+	/** Drops the last choice made: the action, then the die. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	void Back();
+
+	/** Drops every choice. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	void Cancel();
+
+	/** Sends the chosen request to the server. Refused while Confirm is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer")
+	bool Confirm();
+
+	// Reading.
+
+	/** The chosen Action Die, 1 or 2; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	int32 GetChosenDie() const { return ChosenDie; }
+
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
+
+	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	bool IsAwaitingResult() const { return bAwaitingResult; }
+
+	/** Whether Action Die DieIndex can be chosen, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetDieOption(int32 DieIndex) const;
+
+	/** Whether Action can be chosen now, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetActionOption(EDoEComposedAction Action) const;
+
+	/** Whether the request can be sent now, and why not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetConfirmOption() const;
+
+	/** Why the server refused the last request sent; None once the selection changes or is cleared. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	EDoEActionRejection GetLastRejection() const { return LastRejection; }
+
+	/** GetLastRejection in Korean; empty when there is none. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FText GetLastRejectionText() const;
+
+	/** The Korean text for a rule's reason, from the composer's String Table; empty for None. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	static FText GetRejectionText(EDoEActionRejection Rejection);
+
+	/** The Korean text for a UI reason, from the composer's String Table; empty for None. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	static FText GetBlockText(EDoEComposerBlock Block);
+
+	/** The Korean text for why Option is off: its rule's reason, else its UI reason; empty when it is on or gives none. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	static FText GetOptionReasonText(const FDoEComposerOption& Option);
+
+	/** The Korean label of an action's button. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	static FText GetActionLabel(EDoEComposedAction Action);
+
+	/** A Korean text of the composer's String Table by key, such as "Button.Confirm". */
+	static FText GetComposerText(const TCHAR* Key);
+
+	/** Fires whenever what the composer shows may have changed: a choice, a result, or the game moving on. */
+	UPROPERTY(BlueprintAssignable, Category = "Action Composer")
+	FDoEOnComposerChanged OnChanged;
+
+	/** How a request leaves the composer. */
+	using FRequestSender = TFunction<void(FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)>;
+
+	/**
+	 * Replaces how requests leave; by default they go to the controller's ServerRequestAction. Tests hold a request
+	 * here to see the composer while it is on its way.
+	 */
+	void SetRequestSender(FRequestSender Sender) { RequestSender = MoveTemp(Sender); }
+
+private:
+	/** The local Player, once the controller has one. */
+	ADoEPlayerState* GetPlayer() const;
+	ADoEGameState* GetGameState() const;
+
+	/** Whether the action is paid by an Action Die (all but Purchase). */
+	static bool SpendsActionDie(EDoEComposedAction Action);
+
+	/** The Event.Action.* tag that asks the server for Action. */
+	static FGameplayTag GetEventTag(EDoEComposedAction Action);
+
+	/** The arguments of the chosen request. */
+	FDoEActionTargetData MakeRequest() const;
+
+	/** Drops every choice and any reason shown, and the wait for a result. */
+	void ClearSelection();
+
+	/** A choice changed: drops the last refusal's reason, which was about the choices before. */
+	void NoteChoiceChanged();
+
+	/** Whether a choice the turn cannot go on without (a Great Person, a Golden Age) waits: every action is off until it is made. */
+	FDoEComposerOption JudgePendingChoices() const;
+
+	UFUNCTION()
+	void HandleActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
+
+	/** The turn passed, restarted after an action, a Round was rolled or the game ended: the selection is done with. */
+	UFUNCTION()
+	void HandleTurnStarted(ADoEPlayerState* ActivePlayer);
+
+	UFUNCTION()
+	void HandleGameMoved();
+
+	void HandleDieUsedChanged(const FGameplayTag Tag, int32 Count);
+
+	UPROPERTY()
+	TObjectPtr<ADoEPlayerController> Controller;
+
+	/** The Player and GameState followed, once bound. */
+	UPROPERTY()
+	TObjectPtr<ADoEPlayerState> BoundPlayer;
+
+	UPROPERTY()
+	TObjectPtr<ADoEGameState> BoundGameState;
+
+	FRequestSender RequestSender;
+
+	int32 ChosenDie = 0;
+	EDoEComposedAction ChosenAction = EDoEComposedAction::None;
+	bool bAwaitingResult = false;
+	EDoEActionRejection LastRejection = EDoEActionRejection::None;
+};

@@ -2,6 +2,7 @@
 
 #include "DynastyOfEras.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
@@ -42,6 +43,7 @@ void ADoEPlayerController::ReceivedPlayer()
 	if (ActionDiceClass)
 	{
 		ActionDiceWidget = CreateWidget<UDoEActionDiceWidget>(this, ActionDiceClass);
+		ActionDiceWidget->SetActionComposer(GetActionComposer());
 		ActionDiceWidget->AddToViewport();
 		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
 		ActionDiceWidget->FollowRollGathering(BoardView);
@@ -63,6 +65,16 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		BoardView->Destroy();
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+UDoEActionComposer* ADoEPlayerController::GetActionComposer()
+{
+	if (!ActionComposer && IsLocalController() && GetLocalPlayer())
+	{
+		ActionComposer = NewObject<UDoEActionComposer>(this);
+		ActionComposer->Init(this);
+	}
+	return ActionComposer;
 }
 
 void ADoEPlayerController::ViewTerritoryOf(ADoEPlayerState* ShownPlayer)
