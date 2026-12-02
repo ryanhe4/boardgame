@@ -34,8 +34,12 @@ _Avoid_: Round (when meaning a Lap), pass
 One of the six numbered divisions (1–6) of the **Market**. An **Acquire** action may take a tile only from the Sector matching its **Action Die** value.
 _Avoid_: Slot, column, depot
 
+**Black Market**:
+A small shared display of tiles, separate from the **Market Sectors** and set in the middle of the **Market**, from which a **Player** may **Purchase** a tile whatever their **Action Dice** show. When each **Era** begins, it is dealt anew with a fixed number of tiles drawn at random from that Era's own Black Market tiles, which are kept apart from the tiles the Era brings to the Market; it holds as many whatever the number of Players. It is not refilled during the Era, and what is left is discarded when the Era ends.
+_Avoid_: Shop, store, black depot
+
 **Holding Area**:
-A **Player**'s three slots for tiles that have been **Acquired** but not yet **Built**.
+A **Player**'s three slots for tiles that have been **Acquired** or **Purchased** but not yet **Built**.
 _Avoid_: Storage, hand, reserve
 
 ### Actions
@@ -43,6 +47,10 @@ _Avoid_: Storage, hand, reserve
 **Acquire**:
 An action that takes one tile from a **Market Sector** into the **Player**'s holding area.
 _Avoid_: Buy, take, draft (for tiles)
+
+**Purchase**:
+Taking one tile from the **Black Market** into the **Player**'s **Holding Area** for a fixed amount of **Gold**, without spending an **Action Die**. It is not an action, so a **Free Action** cannot Purchase. A Player may Purchase once per **Round**, in any one of their turns, a **Bonus Lap** turn included. Like an **Acquire**, it discards a tile from a full Holding Area first.
+_Avoid_: Buy, Acquire (for the Black Market)
 
 **Build**:
 An action that places a tile from the holding area onto the **Territory**, triggering its **Build Effect**. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values.
@@ -123,7 +131,7 @@ A **Player**'s character piece that stands on a hex of their **Territory**: the 
 _Avoid_: Avatar, pawn, little legend, mascot
 
 **Seat**:
-A **Player**'s place at the table, set by the play order at the start of the game and kept for the whole game, even as the **Play Order Track** changes. It decides their **Player Color** and on which side of the **Market** their **Territory** lies.
+A **Player**'s place at the table, set by the play order at the start of the game and kept for the whole game, even as the **Play Order Track** changes. It decides their **Player Color** and where the others see their **Territory**: every Player sees their own Territory on the near side of the **Market**, and the others' clockwise from it in Seat order.
 _Avoid_: Slot, position, player index
 
 **Player Color**:
@@ -169,13 +177,13 @@ The bonus a **Player** earns when both of their **Action Dice** show the same va
 _Avoid_: Doubles bonus, jackpot
 
 **Bonus Lap**:
-An extra **Lap** at the end of a **Round** in which only the **Players** who chose it as their **Golden Age** reward take a turn, in play order. Each rolls one fresh **Action Die** and takes one action with it, but may not **Acquire**, not even with a **Free Action**.
+An extra **Lap** at the end of a **Round** in which only the **Players** who chose it as their **Golden Age** reward take a turn, in play order. Each rolls one fresh **Action Die** and takes one action with it, but may not **Acquire**, not even with a **Free Action**. They may still **Purchase** if they have not yet done so in the Round.
 _Avoid_: Extra round, bonus round, bonus action
 
 ### Resources
 
 **Gold**:
-The general-purpose currency, spent to adjust **Action Die** values and to pay extra costs.
+The general-purpose currency, spent to adjust **Action Die** values, to **Purchase** and to pay extra costs.
 _Avoid_: Money, coins, silverlings
 
 **Food**, **Materials**, **Luxuries**:
