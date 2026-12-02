@@ -27,7 +27,8 @@ class UWidget;
  * reason for a refused request or why Confirm is off. Each button is on exactly when the composer says so, and an off
  * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
  * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "ConfirmButton", "BackButton",
- * "CancelButton" and a Text Block named "ReasonText".
+ * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
+ * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133).
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
@@ -84,6 +85,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
 	FText GetShownTradeAmountText(EDoETradeGood Good) const;
 
+	/** The die adjustment line now drawn: the chosen die's adjusted value and its Population cost; empty with no die chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Die Adjustment")
+	FText GetShownDieAdjustment() const;
+
 	/** The Trade preview line now drawn: what the chosen goods gain. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
 	FText GetShownTradePreview() const;
@@ -135,6 +140,18 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> CancelButton;
+
+	/** Optional in a Widget Blueprint child: adjusts the chosen die one step down. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> DieDownButton;
+
+	/** Optional in a Widget Blueprint child: the chosen die's adjusted value and the Population it costs. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> DieAdjustText;
+
+	/** Optional in a Widget Blueprint child: adjusts the chosen die one step up. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> DieUpButton;
 
 	/** Optional in a Widget Blueprint child: the reason a request was refused or Confirm is off. */
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -206,6 +223,14 @@ private:
 
 	/** Reads the composer's Trade into the Trade choices. */
 	void RefreshTrade();
+
+	/** Reads the composer's die adjustment into its buttons and line. */
+	void RefreshDieAdjustment();
+
+	UFUNCTION()
+	void HandleDieDownClicked();
+	UFUNCTION()
+	void HandleDieUpClicked();
 
 	UFUNCTION()
 	void HandleFoodDecreaseClicked();
