@@ -71,7 +71,7 @@ bool FDoEBoardViewLeaderWeaponFollowsEraTest::RunTest(const FString& Parameters)
 	Look->WeaponMeshByEra.Add(EDoEEra::Medieval, EngineMesh(ConePath));
 	Look->WeaponSocket = TEXT("hand_r");
 	Test.GameMode->LeaderDefinition = Look;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 
 	TArray<const ADoELeaderView*> Leaders;
 	for (const ADoEPlayerController* Controller : Test.Controllers)
@@ -116,7 +116,7 @@ bool FDoEBoardViewLeaderWithoutWeaponTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->LeaderDefinition = nullptr;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
 	Board->ShowTerritoryOf(Test.Active());
 	const ADoELeaderView* Leader = Board->GetLeaderView();

@@ -10,9 +10,13 @@ class ADoEGameState;
 class ADoEPlayerState;
 class ADoETerritoryBoard;
 class UAnimInstance;
+class UAnimMontage;
 class UDoELeaderDefinition;
+class UMaterialInterface;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnTeleportEffectPlayed, FVector, WorldLocation);
 
 /**
  * One Player's Leader on their Territory board (#12): a character standing on the Leader hex. Its ADoETerritoryBoard
@@ -44,6 +48,67 @@ public:
 	bool IsWalking() const { return !Waypoints.IsEmpty(); }
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/**
+	 * The Roll Gathering (#104) takes the Leader off its hex: it stops walking and turning, and stays wherever
+	 * TeleportToGathering puts it, while a new Leader hex is only remembered, until ReturnToLeaderHex.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void HoldForRollGathering();
+
+	/** Whether the Roll Gathering holds the Leader off its hex. */
+	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
+	bool IsHeldForRollGathering() const { return bHeldForRollGathering; }
+
+	/**
+	 * Moves the Leader at once to WorldLocation, facing WorldRotation, and puts its weapon away until ReturnToLeaderHex.
+	 * Plays the look's TeleportEffect where the Leader leaves and where it lands.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void TeleportToGathering(const FVector& WorldLocation, const FRotator& WorldRotation);
+
+	/**
+	 * How far the Leader, weapon included, has dissolved: 0 solid, 1 gone. The board view sets it every frame while
+	 * the Leader vanishes and appears. It goes into the look's DissolveParameter on every material of Mesh and Weapon;
+	 * a look without one leaves the materials as they are.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void SetDissolve(float Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
+	float GetDissolve() const { return Dissolve; }
+
+	/**
+	 * Fires each time the look's TeleportEffect is played, with where: once where the Leader leaves and once where it
+	 * lands. Never for a look without one. It fires even where nothing renders (a dedicated server, -nullrhi).
+	 */
+	UPROPERTY(BlueprintAssignable, Category = "Leader|Roll Gathering")
+	FDoEOnTeleportEffectPlayed OnTeleportEffectPlayed;
+
+	/**
+	 * The Leader strikes its dice: it plays the look's DiceRollMontage from StartSeconds into it; a look without one
+	 * just stands. The board view picks the moment and StartSeconds so that the look's DiceStrikeHitSeconds comes as
+	 * the dice start rolling.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void BeginDiceStrike(float StartSeconds = 0.f);
+
+	/** The dice montage the Leader has struck with since BeginDiceStrike, until ReturnToLeaderHex; null otherwise. */
+	UFUNCTION(BlueprintPure, Category = "Leader|Roll Gathering")
+	UAnimMontage* GetDiceStrikeMontage() const { return DiceStrikeMontage; }
+
+	/** Where in the dice montage the last BeginDiceStrike started it, in seconds. */
+	float GetDiceStrikeStartSeconds() const { return DiceStrikeStartSeconds; }
+
+	/** Seconds into the look's DiceRollMontage at which the fist hits the dice; 0 for a look without one. */
+	float GetDiceStrikeHitSeconds() const;
+
+	/**
+	 * Ends the hold: the Leader stands at once on its latest Leader hex, facing its owner, holding the current Era's
+	 * weapon again. Plays the look's TeleportEffect where the Leader leaves and where it lands.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
+	void ReturnToLeaderHex();
 
 	/** Seconds the Leader takes to walk from one hex to the next. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Leader|Movement", meta = (ClampMin = 0.01))
@@ -96,6 +161,12 @@ private:
 	/** Puts the current Era's weapon of the applied look in the Leader's hand (UDoELeaderDefinition::GetWeaponMeshFor). */
 	void UpdateWeapon();
 
+	/** Puts Dissolve into the applied look's DissolveParameter on every material of Mesh and Weapon. */
+	void ApplyDissolve();
+
+	/** Plays the applied look's TeleportEffect at WorldLocation, if it has one. */
+	void PlayTeleportEffect(const FVector& WorldLocation);
+
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;
 
@@ -138,4 +209,23 @@ private:
 	float SegmentAlpha = 0.f;
 
 	FLinearColor PlayerColor = FLinearColor::White;
+
+	bool bHeldForRollGathering = false;
+
+	UPROPERTY()
+	TObjectPtr<UAnimMontage> DiceStrikeMontage;
+
+	float DiceStrikeStartSeconds = 0.f;
+
+	/** Whether the weapon is put away for the Roll Gathering, from TeleportToGathering until ReturnToLeaderHex. */
+	bool bWeaponStowed = false;
+
+	float Dissolve = 0.f;
+
+	/**
+	 * The Weapon's own override material for each slot ApplyDissolve gave a dynamic instance, so a new weapon gets
+	 * its own materials back instead of the old weapon's dissolving ones.
+	 */
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UMaterialInterface>> WeaponMaterialsBeforeDissolve;
 };

@@ -22,7 +22,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReconnectRestoresPlayerTest, "DynastyOfEras
 bool FDoEReconnectRestoresPlayerTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Leaver = Test.Waiting();
 	const float StartingPopulation = Test.Attribute(Leaver, UDoEAttributeSet::GetPopulationAttribute());
 	Leaver->SetUniqueId(MakeNetId(TEXT("leaver")));
@@ -35,7 +35,7 @@ bool FDoEReconnectRestoresPlayerTest::RunTest(const FString& Parameters)
 	// The game goes on: the active Player acts, then the disconnected Player's turn times out.
 	Test.GrowActive();
 	TestTrue(TEXT("The disconnected Player's turn still comes"), Test.Active() == Leaver);
-	Test.GameMode->HandleTurnTimeout();
+	Test.TimeOutActive();
 	TestTrue(TEXT("Their turn passes by timeout"), Test.Active() != Leaver);
 
 	ADoEPlayerController* Stranger = Test.AddController();
@@ -81,7 +81,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEReconnectKeepsSeatTest, "DynastyOfEras.Game
 bool FDoEReconnectKeepsSeatTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Leaver = Test.GameState->GetPlayOrder()[2];
 	Leaver->SetUniqueId(MakeNetId(TEXT("leaver")));
 	Test.ControllerOf(Leaver)->Destroy();

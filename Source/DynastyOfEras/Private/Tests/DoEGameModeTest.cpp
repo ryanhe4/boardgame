@@ -32,7 +32,10 @@ bool FDoEGameModeStartTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Round 1"), Progress.Round, 1);
 	TestEqual(TEXT("Lap 1"), Progress.Lap, 1);
 	TestEqual(TEXT("Both Players are in the play order"), Test.GameState->GetPlayOrder().Num(), 2);
-	if (!TestNotNull(TEXT("Someone is active"), Test.Active()))
+	TestNull(TEXT("During the Roll Gathering nobody is active"), Test.Active());
+
+	Test.FinishRollGathering();
+	if (!TestNotNull(TEXT("After the Roll Gathering someone is active"), Test.Active()))
 	{
 		return false;
 	}
@@ -56,6 +59,108 @@ bool FDoEGameModeStartTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeRollGatheringDelaysFirstTurnTest, "DynastyOfEras.Game.GameMode.RollGatheringDelaysFirstTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeRollGatheringDelaysFirstTurnTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->RollGatheringDelaySeconds = 5.f;
+	if (!TestTrue(TEXT("Two Players can start a game"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+
+	TestEqual(TEXT("The new Round is already published: Round 1"), Progress.Round, 1);
+	TestEqual(TEXT("Lap 1"), Progress.Lap, 1);
+	TestNull(TEXT("Nobody is active during the Roll Gathering"), Progress.ActivePlayer.Get());
+	TestEqual(TEXT("No turn deadline during the Roll Gathering"), Progress.TurnDeadline, 0.0);
+	TestFalse(TEXT("The first Player's turn is not open yet"), Test.HasTag(First, DoE::Tags::State_Turn_Active));
+	TestFalse(TEXT("The first Player cannot act during the Roll Gathering"),
+		First->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Test.Die(1).MakeHandle()).IsActivated());
+	Test.GameMode->HandleTurnTimeout();
+	TestFalse(TEXT("A turn timeout during the Roll Gathering takes no action for the first Player"),
+		Test.HasTag(First, DoE::Tags::State_ActionDie_1_Used));
+
+	// A timer set this frame starts counting on the timer manager's next tick.
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(4.f);
+	TestNull(TEXT("Before the delay is over nobody is active"), Progress.ActivePlayer.Get());
+
+	Test.AdvanceTimers(2.f);
+	TestTrue(TEXT("Once the delay is over the first Player's turn starts"), Progress.ActivePlayer.Get() == First);
+	TestTrue(TEXT("Their turn is open"), Test.HasTag(First, DoE::Tags::State_Turn_Active));
+	TestTrue(TEXT("Their turn has a deadline"), Progress.TurnDeadline > 0.0);
+	TestTrue(TEXT("Their action is accepted"),
+		First->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Test.Die(1).MakeHandle()).IsActivated());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeRollGatheringRollsFirstTest, "DynastyOfEras.Game.GameMode.RollGatheringShowsAnAlreadyRolledRound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeRollGatheringRollsFirstTest::RunTest(const FString& Parameters)
+{
+	// Over enough seeds that some Player rolls doubles (a Golden Age) at the game's start.
+	int32 GoldenAges = 0;
+	for (int32 Seed = 1; Seed <= 30; ++Seed)
+	{
+		FDoEGameTestWorld Test(4, Seed);
+		Test.GameMode->StartDynastyGame();
+		TestNull(TEXT("The first turn has not started"), Test.Active());
+		for (const ADoEPlayerState* Player : Test.GameState->GetPlayOrder())
+		{
+			const int32 Die1 = FMath::RoundToInt32(Test.Attribute(Player, UDoEAttributeSet::GetActionDie1Attribute()));
+			const int32 Die2 = FMath::RoundToInt32(Test.Attribute(Player, UDoEAttributeSet::GetActionDie2Attribute()));
+			TestTrue(TEXT("Action Die 1 is already rolled"), Die1 >= 1 && Die1 <= 6);
+			TestTrue(TEXT("Action Die 2 is already rolled"), Die2 >= 1 && Die2 <= 6);
+			TestEqual(TEXT("A Golden Age is already judged: pending exactly on doubles"), Player->IsGoldenAgePending(), Die1 == Die2);
+			GoldenAges += Player->IsGoldenAgePending() ? 1 : 0;
+		}
+	}
+	TestTrue(TEXT("Some Player started in a Golden Age"), GoldenAges > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeRollGatheringEveryRoundTest, "DynastyOfEras.Game.GameMode.RollGatheringBeforeEveryRoundButNotLap2",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeRollGatheringEveryRoundTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
+	auto GrowNow = [&Test]()
+	{
+		ADoEPlayerState* Player = Test.Active();
+		const int32 DieIndex = Test.HasTag(Player, DoE::Tags::State_ActionDie_1_Used) ? 2 : 1;
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Test.Die(DieIndex).MakeHandle()).IsActivated();
+	};
+
+	// Three Rounds of the Ancient Era: each Round's two Laps of two turns.
+	for (int32 Round = 1; Round <= 3; ++Round)
+	{
+		GrowNow();
+		GrowNow();
+		TestEqual(FString::Printf(TEXT("Round %d's Lap 2 has started"), Round), Progress.Lap, 2);
+		TestNotNull(TEXT("Lap 2 starts its first turn at once"), Test.Active());
+		TestTrue(TEXT("with a deadline"), Progress.TurnDeadline > 0.0);
+		GrowNow();
+		GrowNow();
+		const bool bNewEra = Round == 3;
+		TestEqual(TEXT("The next Round is published"), Progress.Round, bNewEra ? 1 : Round + 1);
+		TestEqual(TEXT("in its Era"), Progress.Era, bNewEra ? EDoEEra::Classical : EDoEEra::Ancient);
+		TestNull(bNewEra ? TEXT("A new Era's first Round has a Roll Gathering too") : TEXT("A new Round has a Roll Gathering"),
+			Test.Active());
+		TestEqual(TEXT("with no deadline"), Progress.TurnDeadline, 0.0);
+		Test.FinishRollGathering();
+		TestNotNull(TEXT("Its first turn starts after the delay"), Test.Active());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModePlayOrderTrackTest, "DynastyOfEras.Game.GameMode.TurnsFollowPlayOrderTrack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -63,7 +168,7 @@ bool FDoEGameModePlayOrderTrackTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(3);
 	Test.GameMode->GameRules->PlayOrderTrackPlaces = 3;
-	if (!TestTrue(TEXT("Three Players can start a game"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("Three Players can start a game"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -90,6 +195,7 @@ bool FDoEGameModePlayOrderTrackTest::RunTest(const FString& Parameters)
 	const TArray<ADoEPlayerState*> Expected = { RoundOrder[0], RoundOrder[1], RoundOrder[2], RoundOrder[0], RoundOrder[1], RoundOrder[2] };
 	TestTrue(TEXT("Both Laps take turns in the Round's play order"), Turns == Expected);
 	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
+	Test.FinishRollGathering();
 	TestTrue(TEXT("Round 2 starts with the first Player on the track"), Test.Active() == RoundOrder[0]);
 	return true;
 }
@@ -100,7 +206,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTurnPassesTest, "DynastyOfEras.Game
 bool FDoEGameModeTurnPassesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerState* Second = Test.Waiting();
 	const float SecondPopulation = Test.Attribute(Second, UDoEAttributeSet::GetPopulationAttribute());
@@ -120,6 +226,7 @@ bool FDoEGameModeTurnPassesTest::RunTest(const FString& Parameters)
 	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
 	TestEqual(TEXT("Four turns end Round 1"), Progress.Round, 2);
 	TestEqual(TEXT("Round 2 starts in Lap 1"), Progress.Lap, 1);
+	Test.FinishRollGathering();
 	TestTrue(TEXT("The first Player starts every Round of the Era"), Test.Active() == First);
 	TestFalse(TEXT("The new Round frees Action Die 1"), Test.HasTag(First, DoE::Tags::State_ActionDie_1_Used));
 	TestFalse(TEXT("The new Round frees Action Die 2"), Test.HasTag(First, DoE::Tags::State_ActionDie_2_Used));
@@ -133,7 +240,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartingStockTest, "DynastyOfEras.G
 bool FDoEGameModeStartingStockTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	if (!TestTrue(TEXT("Four Players can start a game"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("Four Players can start a game"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -161,7 +268,7 @@ bool FDoEGameModeEraProductionTest::RunTest(const FString& Parameters)
 	UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
 	Farm->Production.Food = 2;
 	Farm->Production.Gold = 1;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 
 	ADoEPlayerState* Producer = Test.GameState->GetPlayOrder()[0];
 	ADoEPlayerState* Idle = Test.GameState->GetPlayOrder()[1];
@@ -196,7 +303,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraPassesTest, "DynastyOfEras.Game.
 bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* AncientStarter = Test.GameState->GetProgress().RoundOrder[0];
 	Test.GameState->SetMarket({});
 
@@ -208,8 +315,9 @@ bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)
 	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
 	TestEqual(TEXT("The Classical Era starts"), Progress.Era, EDoEEra::Classical);
 	TestEqual(TEXT("At Round 1"), Progress.Round, 1);
+	TestEqual(TEXT("The new Era's Market is dealt and published with its first Round"), Test.GameState->GetMarketSector(1).Num(), 3);
+	Test.FinishRollGathering();
 	TestTrue(TEXT("With nobody advanced on the Play Order Track, the same Player starts the new Era"), Test.Active() == AncientStarter);
-	TestEqual(TEXT("The new Era's Market is dealt and published"), Test.GameState->GetMarketSector(1).Num(), 3);
 	return true;
 }
 
@@ -219,7 +327,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraStartShowsNewMarketTest, "Dynast
 bool FDoEGameModeEraStartShowsNewMarketTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	UDoETestGameEventRecorder* Recorder = NewObject<UDoETestGameEventRecorder>();
 	Recorder->AddToRoot();
 	Recorder->Listen(Test.GameState);
@@ -246,13 +354,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutRepairsUsedDiceTest, "Dynast
 bool FDoEGameModeTimeoutRepairsUsedDiceTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	// Both Action Dice used in Lap 1: no turn can leave this state through an action.
 	Player->MarkActionDieUsed(1);
 	Player->MarkActionDieUsed(2);
 
-	Test.GameMode->HandleTurnTimeout();
+	Test.TimeOutActive();
 
 	TestFalse(TEXT("The timeout still ends the turn"), Test.Active() == Player);
 	TestEqual(TEXT("The game goes on in Lap 1"), Test.GameState->GetProgress().Lap, 1);
@@ -269,7 +377,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeAcquirePublishesMarketTest, "Dynast
 bool FDoEGameModeAcquirePublishesMarketTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const int32 DieValue = FMath::RoundToInt32(Test.Attribute(Player, UDoEAttributeSet::GetActionDie1Attribute()));
 
@@ -289,7 +397,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimerTest, "DynastyOfEras.Game.Game
 bool FDoEGameModeTimerTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const float PopulationBefore = Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
 
@@ -312,7 +420,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutGoldenAgeTest, "DynastyOfEra
 bool FDoEGameModeTimeoutGoldenAgeTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	DoE::Rules::FActionDiceRoll Doubles;
 	Doubles[0] = 4;
@@ -321,7 +429,7 @@ bool FDoEGameModeTimeoutGoldenAgeTest::RunTest(const FString& Parameters)
 	const float GoldBefore = Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
 	const float PopulationBefore = Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
 
-	Test.GameMode->HandleTurnTimeout();
+	Test.TimeOutActive();
 
 	TestFalse(TEXT("The Golden Age is no longer pending"), Test.HasTag(Player, DoE::Tags::State_GoldenAge_Pending));
 	TestEqual(TEXT("A Player who does not choose in time gets the Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
@@ -338,7 +446,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeGameOverTest, "DynastyOfEras.Game.G
 bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	TMap<const APlayerState*, float> StartingPopulation;
 	for (const APlayerState* Player : Test.GameState->PlayerArray)
 	{
@@ -348,7 +456,7 @@ bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
 	// 5 Eras x 3 Rounds x 2 Laps x 2 Players.
 	for (int32 Turn = 0; Turn < 60; ++Turn)
 	{
-		Test.GameMode->HandleTurnTimeout();
+		Test.TimeOutActive();
 	}
 
 	const FDoEGameProgress& Progress = Test.GameState->GetProgress();
@@ -364,7 +472,7 @@ bool FDoEGameModeGameOverTest::RunTest(const FString& Parameters)
 			StartingPopulation[Player] + 60.f);
 	}
 
-	Test.GameMode->HandleTurnTimeout();
+	Test.TimeOutActive();
 	TestEqual(TEXT("A timeout after the game changes nothing"), Progress.Phase, EDoEGamePhase::GameOver);
 	return true;
 }
@@ -375,7 +483,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeStartNeedsPlayersTest, "DynastyOfEr
 bool FDoEGameModeStartNeedsPlayersTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(1);
-	TestFalse(TEXT("One Player cannot start a game"), Test.GameMode->StartDynastyGame());
+	TestFalse(TEXT("One Player cannot start a game"), Test.StartGame());
 	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	return true;
 }
@@ -387,7 +495,7 @@ bool FDoEGameModeStartNeedsTrackPlacesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->GameRules->PlayOrderTrackPlaces = 0;
-	TestFalse(TEXT("The rules data's Play Order Track needs a place"), Test.GameMode->StartDynastyGame());
+	TestFalse(TEXT("The rules data's Play Order Track needs a place"), Test.StartGame());
 	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
 	return true;
 }
@@ -402,7 +510,7 @@ bool FDoEGameModeSeatsTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Before the start no Player has a Seat"), Cast<ADoEPlayerState>(Player)->GetSeat(), INDEX_NONE);
 	}
-	if (!TestTrue(TEXT("Four Players can start a game"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("Four Players can start a game"), Test.StartGame()))
 	{
 		return false;
 	}
@@ -430,7 +538,7 @@ bool FDoEGameModeSeatsWithoutPaletteTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->PlayerColors = nullptr;
-	if (!TestTrue(TEXT("A game starts without a palette"), Test.GameMode->StartDynastyGame()))
+	if (!TestTrue(TEXT("A game starts without a palette"), Test.StartGame()))
 	{
 		return false;
 	}

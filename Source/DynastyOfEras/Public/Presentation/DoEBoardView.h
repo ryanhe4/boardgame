@@ -7,17 +7,124 @@
 class ADoEGameState;
 class ADoEMarketBoard;
 class ADoEPlayerState;
+class ADoERollGatheringDie;
 class ADoETerritoryBoard;
 class UCameraComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnTerritoryFocused, ADoEPlayerState*, Player);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDoEOnRollGatheringChanged);
+
+/**
+ * Where and how long the Roll Gathering (#104) plays: the board view's settings. Distances are in world units, times in
+ * seconds. The phases play one after another; their sum is the scene's length, which the server's
+ * ADoEGameMode::RollGatheringDelaySeconds should match (ADR-0008).
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoERollGatheringSettings
+{
+	GENERATED_BODY()
+
+	/**
+	 * How far beyond the Market's edge each Leader stands, on the table between the Market and its own Territory, on its
+	 * Seat's side. Its dice roll on from there towards its Territory.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
+	float MarketGap = 40.f;
+
+	/** How far in front of its Leader each pair of dice comes to rest. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
+	float DiceDistance = 160.f;
+
+	/** How far in front of its Leader each die appears, before it rolls out to DiceDistance. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
+	float DiceStartDistance = 40.f;
+
+	/** How far apart, side to side, a Leader's two dice are (center to center). Keep it above the dice's size. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Layout", meta = (ClampMin = 0))
+	float DiceSpacing = 130.f;
+
+	/**
+	 * Where the camera stands during the scene, from the middle of the table in the viewer's frame (+X towards the
+	 * center). Far enough to show every Leader and die around the Market, and no further.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
+	FVector CameraOffset = FVector(-1450.0, 0.0, 1300.0);
+
+	/** The point the camera looks at during the scene, from the middle of the table in the viewer's frame. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
+	FVector CameraLookAtOffset = FVector(-100.0, 0.0, 0.0);
+
+	/** 1. The Leaders vanish from their hexes (dissolve, #108). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float TeleportOutSeconds = 0.5f;
+
+	/** 2. The Leaders appear around the Market and the camera moves back to show them all. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float ArriveSeconds = 0.5f;
+
+	/** 3. The dice appear in front of the Leaders. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float DiceAppearSeconds = 0.5f;
+
+	/**
+	 * 4. The Leaders strike (the dice montage, #109); the dice start rolling at its end. Each Leader starts its look's
+	 * montage so that the look's DiceStrikeHitSeconds comes at that moment, so keep it at least that long, or the
+	 * montage starts part way in.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float StrikeSeconds = 1.8f;
+
+	/** 5. The dice roll to their values: they bounce and tumble, slow down, and tip over onto their faces. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float RollSeconds = 1.8f;
+
+	/** 6. The dice lie still showing their values. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float HoldSeconds = 1.4f;
+
+	/** 7. The dice and the Leaders vanish from the gathering. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float DiceVanishSeconds = 0.5f;
+
+	/** 8. The Leaders appear back on their Leader hexes and the camera goes back to the Territory it was on; then the scene ends. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
+	float ReturnSeconds = 0.6f;
+
+	/** The die drawn in front of each Leader, two per Player. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Classes")
+	TSubclassOf<ADoERollGatheringDie> DieClass;
+
+	/** The whole scene's length: every phase added up. */
+	float GetTotalSeconds() const;
+};
+
+/** One Player's two dice in the Roll Gathering. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoERollGatheringDice
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Roll Gathering")
+	TObjectPtr<ADoEPlayerState> Player;
+
+	/** Action Die 1's die, then Action Die 2's. */
+	UPROPERTY(BlueprintReadOnly, Category = "Roll Gathering")
+	TArray<TObjectPtr<ADoERollGatheringDie>> Dice;
+};
 
 /**
  * The local presentation of the whole board (#11), one per viewing PlayerController (its Owner) and never
- * replicated: one ADoETerritoryBoard per Player, side by side in play order, the ADoEMarketBoard, and the camera.
- * The camera starts on the viewer's own Territory and glides to another Player's when FocusTerritory is called,
- * with the Market sliding along so it always stays in view. Everything here reads replicated state and animates on
- * its own Tick, so no rule ever waits for it: the next turn can start while the camera or a new tile still moves.
+ * replicated: the ADoEMarketBoard fixed at the board center (this actor's location), one ADoETerritoryBoard per
+ * Player around it on their Seat's side (#94), and the camera.
+ *
+ * Seats sit clockwise as seen from above: Seat 0 south (-X), Seat 1 west (-Y), Seat 2 north (+X), Seat 3 east (+Y);
+ * with two Players, Seat 1 sits north, across from Seat 0. Each Territory board is turned so its +X faces the Market,
+ * and the layout never follows the Play Order Track.
+ *
+ * The camera is turned once, from the viewer's Seat towards the center, and keeps that turn: it starts on the
+ * viewer's own Territory (their Territory at the bottom of the screen, the Market above) and FocusTerritory only
+ * slides it, unturned, to another Player's. Everything here reads replicated state and animates on its own Tick, so
+ * no rule ever waits for it: the next turn can start while the camera or a new tile still moves.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEBoardView : public AActor
@@ -37,7 +144,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	ADoEPlayerState* GetFocusedPlayer() const { return FocusedPlayer; }
 
-	/** The Territory boards in play order. */
+	/** The Territory boards in Seat order. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	TArray<ADoETerritoryBoard*> GetTerritoryBoards() const;
 
@@ -46,6 +153,24 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Board")
 	ADoEMarketBoard* GetMarketBoard() const { return MarketBoard; }
+
+	/** The middle of the table, where the Market stands and every Territory faces. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetBoardCenter() const { return GetActorLocation(); }
+
+	/**
+	 * The horizontal unit vector from the board center towards the side of the table Seat sits on, in a game of
+	 * NumSeats Players: south (-X), west (-Y), north (+X) or east (+Y). Zero for a negative Seat.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	static FVector GetSeatDirection(int32 Seat, int32 NumSeats);
+
+	/**
+	 * GetSeatDirection for Player in this game. A Player whose Seat has not arrived yet is placed by play order.
+	 * Zero for null or a Player not in the game.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FVector GetSeatDirectionOf(const ADoEPlayerState* Player) const;
 
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetCameraLocation() const;
@@ -57,29 +182,72 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Board")
 	FDoEOnTerritoryFocused OnTerritoryFocused;
 
+	/** Whether the Roll Gathering scene is playing. */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	bool IsRollGatheringPlaying() const { return bRollGatheringPlaying; }
+
+	/** The Roll Gathering's length in seconds: RollGathering's phases added up. */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	float GetRollGatheringSeconds() const { return RollGathering.GetTotalSeconds(); }
+
+	/**
+	 * The middle of the gathering, which the camera frames: the board center, on the table. The Leaders stand around the
+	 * Market, each on its Seat's side (GetRollGatheringSpotOf).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	FVector GetRollGatheringPoint() const { return GetBoardCenter(); }
+
+	/**
+	 * Where Player's Leader stands during the Roll Gathering: on the table (the board center's height), on its Seat's
+	 * side, RollGathering.MarketGap beyond the Market's edge.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	FVector GetRollGatheringSpotOf(const ADoEPlayerState* Player) const;
+
+	/**
+	 * Player's two dice from the latest Roll Gathering, Action Die 1's first; empty before they first appear. They stay,
+	 * hidden, after the scene until the next one starts.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Board|Roll Gathering")
+	TArray<ADoERollGatheringDie*> GetRollGatheringDiceOf(const ADoEPlayerState* Player) const;
+
+	/** Fires when a new Round's progress arrives with nobody active yet and the scene starts (not on a late join). */
+	UPROPERTY(BlueprintAssignable, Category = "Board|Roll Gathering")
+	FDoEOnRollGatheringChanged OnRollGatheringStarted;
+
+	/** Fires once when the scene has ended: the Leaders are back on their hexes. The Action Dice panel shows then. */
+	UPROPERTY(BlueprintAssignable, Category = "Board|Roll Gathering")
+	FDoEOnRollGatheringChanged OnRollGatheringEnded;
+
+	/** Where, how and for how long the Roll Gathering plays. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Roll Gathering")
+	FDoERollGatheringSettings RollGathering;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Classes")
 	TSubclassOf<ADoETerritoryBoard> TerritoryBoardClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Classes")
 	TSubclassOf<ADoEMarketBoard> MarketBoardClass;
 
-	/** Distance between the centers of neighboring Territories, which stand in a row along Y. */
+	/**
+	 * Distance from the board center to each Territory's center: room between the Market and each Territory for the
+	 * Roll Gathering's Leader and dice on that side.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
-	float TerritorySpacing = 1600.f;
+	float TerritoryDistance = 1300.f;
 
-	/** Where the Market stands relative to the focused Territory's center: beyond it, as seen from the camera. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout")
-	FVector MarketOffset = FVector(1000.0, 0.0, 0.0);
-
-	/** Where the camera stands relative to the focused Territory's center. */
+	/**
+	 * Where the camera stands relative to the focused Territory's center, in the viewer's frame: +X points from the
+	 * viewer's Seat towards the Market, so -X is behind the viewer's own Territory.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
-	FVector CameraOffset = FVector(-1300.0, 0.0, 1900.0);
+	FVector CameraOffset = FVector(-1300.0, 0.0, 2100.0);
 
-	/** The point the camera looks at, relative to the focused Territory's center: between it and the Market. */
+	/** The point the camera looks at, relative to the focused Territory's center in the viewer's frame: towards the Market. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
-	FVector CameraLookAtOffset = FVector(350.0, 0.0, 0.0);
+	FVector CameraLookAtOffset = FVector(550.0, 0.0, 0.0);
 
-	/** How quickly the camera and the Market glide to a newly focused Territory (FMath::VInterpTo speed). */
+	/** How quickly the camera glides to a newly focused Territory (FMath::VInterpTo speed). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 0.1))
 	float CameraMoveSpeed = 5.f;
 
@@ -94,8 +262,20 @@ private:
 	/** Finds the GameState and draws what it already holds; called from BeginPlay and again until it is found. */
 	bool TryBindGameState();
 
-	/** Makes one Territory board per Player in play order, reusing a Player's existing board. */
+	/** Makes one Territory board per Player in Seat order, reusing a Player's existing board. */
 	void RebuildTerritories();
+
+	/** Stands every Territory board on its Player's side of the table, facing the center. */
+	void LayOutTerritories();
+
+	/** Stands Board on Player's side of the table, facing the center. */
+	void StandInSeat(ADoETerritoryBoard& Board, const ADoEPlayerState* Player) const;
+
+	/** Player's Seat, or their place in the play order while their Seat has not arrived; INDEX_NONE if not playing. */
+	int32 GetSeatOrPlaceOf(const ADoEPlayerState* Player) const;
+
+	/** The viewer's turn: from their Seat towards the center, or northwards (as Seat 0) without a viewer. */
+	FRotator GetViewTurn() const;
 
 	/** The viewer's own Player, from the owning PlayerController; null if it has none yet. */
 	ADoEPlayerState* GetViewerPlayer() const;
@@ -105,7 +285,7 @@ private:
 
 	FVector GetFocusPoint() const;
 
-	/** Places the camera and the Market for the current focus, gliding by DeltaSeconds, or at once for a negative one. */
+	/** Places the camera for the current focus, gliding by DeltaSeconds, or at once for a negative one. */
 	void MoveTowardsFocus(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Board")
@@ -117,7 +297,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<ADoEMarketBoard> MarketBoard;
 
-	/** In play order. */
+	/** In Seat order. */
 	UPROPERTY()
 	TArray<TObjectPtr<ADoETerritoryBoard>> TerritoryBoards;
 
@@ -127,6 +307,45 @@ private:
 	/** Set once the viewer picks a Territory with FocusTerritory; until then the camera follows their own. */
 	bool bViewerChoseFocus = false;
 
-	/** Where the camera's focus point is now, gliding towards GetFocusPoint. */
-	FVector CurrentFocusPoint = FVector::ZeroVector;
+	/** Where the camera is now and the point it looks at, gliding towards where the focus or the Roll Gathering puts them. */
+	FVector CurrentCameraLocation = FVector::ZeroVector;
+	FVector CurrentLookAt = FVector::ZeroVector;
+
+	/** Starts the Roll Gathering from its first phase, ending any scene still playing first. Bound to OnRoundRolled. */
+	UFUNCTION()
+	void StartRollGathering();
+
+	/** Plays the Roll Gathering on by DeltaSeconds. */
+	void TickRollGathering(float DeltaSeconds);
+
+	/** Hides every die and sends every Leader the scene holds back to its Leader hex. */
+	void HideDiceAndReturnLeaders();
+
+	/** Puts every Leader back on its Leader hex, solid, hides the dice and ends the scene; Notify fires OnRollGatheringEnded. */
+	void EndRollGathering(bool bNotify);
+
+	void DestroyDice();
+
+	/** Where Player's Leader stands during the Roll Gathering, and the way it faces: its Seat's direction. */
+	FTransform GetGatheringTransformOf(const ADoEPlayerState* Player) const;
+
+	/** How far the Market reaches from the board center along the horizontal unit Direction; 0 without a Market drawn. */
+	double GetMarketReach(const FVector& Direction) const;
+
+	/** Spawns Player's two dice in front of their gathered Leader, at the start of their roll. */
+	void SpawnDiceOf(ADoEPlayerState* Player);
+
+	/** Places every die on its roll at Alpha (0 to 1) of the way, landing on the Player's current Action Die value. */
+	void PoseDice(float Alpha);
+
+	/** Whether the camera shows the gathering instead of the focused Territory. */
+	bool IsCameraOnGathering() const;
+
+	bool bRollGatheringPlaying = false;
+
+	/** Seconds since the Roll Gathering started. */
+	float RollGatheringElapsed = 0.f;
+
+	UPROPERTY()
+	TArray<FDoERollGatheringDice> RollGatheringDice;
 };

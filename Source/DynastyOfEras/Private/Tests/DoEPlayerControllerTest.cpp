@@ -12,7 +12,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPlayerControllerOffTurnTest, "DynastyOfEras
 bool FDoEPlayerControllerOffTurnTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Active = Test.Active();
 	ADoEPlayerState* Waiting = Test.Waiting();
 	ADoEPlayerController* WaitingController = Test.ControllerOf(Waiting);
@@ -35,7 +35,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPlayerControllerInvalidActionTest, "Dynasty
 bool FDoEPlayerControllerInvalidActionTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Active = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(Active);
 	const int32 DieValue = FMath::RoundToInt32(Test.Attribute(Active, UDoEAttributeSet::GetActionDie1Attribute()));

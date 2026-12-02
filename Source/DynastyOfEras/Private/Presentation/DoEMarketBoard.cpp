@@ -22,8 +22,8 @@ ADoEMarketBoard::ADoEMarketBoard()
 	// Engine basic shapes as placeholders until art exists (#11). Blueprint children replace them.
 	TileLooks = DoE::Presentation::MakePlaceholderTileLooks();
 	SectorLook = TileLooks.Default;
-	// Long enough for the number at the near end and up to five tiles beyond it.
-	SectorLook.Scale = FVector(6.5, 2.5, 0.1);
+	// Long enough for the number at the near end and up to five tiles beyond it, in lines of two.
+	SectorLook.Scale = FVector(4.4, 2.5, 0.1);
 	SectorLook.Tint = FLinearColor(0.25f, 0.2f, 0.15f);
 }
 
@@ -68,10 +68,37 @@ FVector ADoEMarketBoard::GetSectorWorldLocation(int32 Sector) const
 	return GetActorTransform().TransformPosition(GetSectorLocalLocation(Sector));
 }
 
+FBox ADoEMarketBoard::GetSectorWorldBounds(int32 Sector) const
+{
+	FBox Bounds(ForceInit);
+	if (!Sectors.IsValidIndex(Sector - 1))
+	{
+		return Bounds;
+	}
+	const FDoEMarketSectorVisual& Visual = Sectors[Sector - 1];
+	if (Visual.Base)
+	{
+		Bounds += Visual.Base->Bounds.GetBox();
+	}
+	if (Visual.Label)
+	{
+		Bounds += Visual.Label->Bounds.GetBox();
+	}
+	for (const UStaticMeshComponent* Tile : Visual.TileMeshes)
+	{
+		Bounds += Tile->Bounds.GetBox();
+	}
+	return Bounds;
+}
+
 FVector ADoEMarketBoard::GetSectorLocalLocation(int32 Sector) const
 {
-	// Centered on the board: Sector 1 on the left (-Y), Sector 6 on the right, for a camera south of it.
-	return FVector(0.0, (Sector - (NumSectors + 1) / 2.0) * SectorSpacing, 0.0);
+	// Centered on the board, read like a page by a camera south of it: the first row furthest (+X), left (-Y) to right.
+	const int32 PerRow = FMath::Max(SectorsPerRow, 1);
+	const int32 NumRows = FMath::DivideAndRoundUp(NumSectors, PerRow);
+	const int32 Row = (Sector - 1) / PerRow;
+	const int32 Column = (Sector - 1) % PerRow;
+	return FVector(((NumRows - 1) / 2.0 - Row) * RowSpacing, (Column - (PerRow - 1) / 2.0) * SectorSpacing, 0.0);
 }
 
 FDoEMarketSectorVisual& ADoEMarketBoard::FindOrAddSector(int32 Sector)
@@ -110,13 +137,18 @@ void ADoEMarketBoard::Refresh()
 		Visual.TileIds = Wanted;
 
 		const FVector Center = GetSectorLocalLocation(Sector);
+		const int32 PerLine = FMath::Max(TilesPerLine, 1);
+		const int32 NumLines = FMath::DivideAndRoundUp(Wanted.Num(), PerLine);
 		for (int32 Index = 0; Index < Wanted.Num(); ++Index)
 		{
 			const UDoETileDefinition* Definition = DoE::Presentation::FindTileDefinition(this, Wanted[Index]);
 			const FDoEMeshLook Look = TileLooks.Resolve(Definition, Definition ? Definition->Category : EDoETileCategory::Development);
-			// Centered a little beyond the plate's middle, clear of the number at the near end.
-			const double Offset = LabelTextSize * 0.6 + (Index - (Wanted.Num() - 1) / 2.0) * TileSpacing;
-			const FVector Location = Center + FVector(Offset, 0.0, DoE::Presentation::HalfHeight(SectorLook) + DoE::Presentation::HalfHeight(Look));
+			// In lines across the plate, centered a little beyond its middle, clear of the number at the near end.
+			const int32 Line = Index / PerLine;
+			const int32 InLine = FMath::Min(PerLine, Wanted.Num() - Line * PerLine);
+			const double Along = LabelTextSize * 0.6 + (Line - (NumLines - 1) / 2.0) * TileSpacing;
+			const double Across = (Index % PerLine - (InLine - 1) / 2.0) * TileSpacing;
+			const FVector Location = Center + FVector(Along, Across, DoE::Presentation::HalfHeight(SectorLook) + DoE::Presentation::HalfHeight(Look));
 			Visual.TileMeshes.Add(DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale)));
 		}
 	}

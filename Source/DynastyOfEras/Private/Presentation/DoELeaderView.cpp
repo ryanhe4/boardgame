@@ -10,6 +10,9 @@
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerState.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Presentation/DoEBoardLooks.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEHex.h"
 
@@ -79,6 +82,22 @@ void ADoELeaderView::ShowLeaderOf(ADoEPlayerState* Player, ADoETerritoryBoard* B
 	// default, so the first real one is stood on, not walked to.
 	const bool bHadLeaderHex = bHasLeaderHex;
 	bHasLeaderHex = !Territory.Terrain.IsEmpty();
+	if (!bSameLeader)
+	{
+		// Another Player's Leader is not the one the Roll Gathering took.
+		bHeldForRollGathering = false;
+		if (bWeaponStowed)
+		{
+			bWeaponStowed = false;
+			DiceStrikeMontage = nullptr;
+			UpdateWeapon();
+		}
+	}
+	if (bHeldForRollGathering)
+	{
+		// Away at the Roll Gathering: ReturnToLeaderHex stands it on the latest Leader hex.
+		return;
+	}
 	if (!bSameLeader || !bHadLeaderHex)
 	{
 		StandOnLeaderHex();
@@ -115,7 +134,7 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	USceneComponent* Root = GetRootComponent();
-	if (!ShownBoard)
+	if (!ShownBoard || bHeldForRollGathering)
 	{
 		SetActorTickEnabled(false);
 		return;
@@ -154,9 +173,106 @@ void ADoELeaderView::Tick(float DeltaSeconds)
 	Root->SetRelativeRotation(Rotation);
 }
 
+void ADoELeaderView::HoldForRollGathering()
+{
+	bHeldForRollGathering = true;
+	Waypoints.Reset();
+	SetActorTickEnabled(false);
+}
+
+void ADoELeaderView::TeleportToGathering(const FVector& WorldLocation, const FRotator& WorldRotation)
+{
+	PlayTeleportEffect(GetActorLocation());
+	SetActorLocationAndRotation(WorldLocation, WorldRotation);
+	// The Leader arrives at the gathering empty-handed, to strike with its fist; it is out of sight as it moves.
+	bWeaponStowed = true;
+	UpdateWeapon();
+	PlayTeleportEffect(GetActorLocation());
+}
+
+void ADoELeaderView::PlayTeleportEffect(const FVector& WorldLocation)
+{
+	// A look without an effect (or a clone without its asset) just moves the Leader.
+	UNiagaraSystem* Effect = AppliedDefinition ? AppliedDefinition->TeleportEffect.LoadSynchronous() : nullptr;
+	if (!Effect)
+	{
+		return;
+	}
+	// Spawns nothing where nothing renders.
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, WorldLocation, FRotator::ZeroRotator, FVector(1.f),
+		/*bAutoDestroy*/ true, /*bAutoActivate*/ true, ENCPoolMethod::None, /*bPreCullCheck*/ false);
+	OnTeleportEffectPlayed.Broadcast(WorldLocation);
+}
+
+void ADoELeaderView::SetDissolve(float Amount)
+{
+	Dissolve = FMath::Clamp(Amount, 0.f, 1.f);
+	ApplyDissolve();
+}
+
+void ADoELeaderView::ApplyDissolve()
+{
+	if (!AppliedDefinition || AppliedDefinition->DissolveParameter.IsNone())
+	{
+		return;
+	}
+	// Each slot's material as ApplyPlayerColor finds it: the dynamic instance it tints is reused, not replaced.
+	DoE::Presentation::SetScalarOnEveryMaterial(*Mesh, AppliedDefinition->DissolveParameter, Dissolve);
+	// The Weapon's own override materials, which UpdateWeapon puts back for a new weapon.
+	for (int32 Slot = 0; Slot < Weapon->GetNumMaterials(); ++Slot)
+	{
+		if (Weapon->GetMaterial(Slot) && !WeaponMaterialsBeforeDissolve.Contains(Slot))
+		{
+			WeaponMaterialsBeforeDissolve.Add(Slot, Weapon->OverrideMaterials.IsValidIndex(Slot) ? Weapon->OverrideMaterials[Slot] : nullptr);
+		}
+	}
+	DoE::Presentation::SetScalarOnEveryMaterial(*Weapon, AppliedDefinition->DissolveParameter, Dissolve);
+}
+
+void ADoELeaderView::BeginDiceStrike(float StartSeconds)
+{
+	DiceStrikeMontage = AppliedDefinition ? AppliedDefinition->DiceRollMontage.LoadSynchronous() : nullptr;
+	DiceStrikeStartSeconds = FMath::Max(StartSeconds, 0.f);
+	// Without a mesh (a clone without the third-party assets, or a test) there is no animation to play it on.
+	UAnimInstance* Anim = Mesh->GetAnimInstance();
+	if (DiceStrikeMontage && Anim)
+	{
+		Anim->Montage_Play(DiceStrikeMontage, 1.f, EMontagePlayReturnType::MontageLength, DiceStrikeStartSeconds);
+	}
+}
+
+float ADoELeaderView::GetDiceStrikeHitSeconds() const
+{
+	return AppliedDefinition && !AppliedDefinition->DiceRollMontage.IsNull() ? AppliedDefinition->DiceStrikeHitSeconds : 0.f;
+}
+
+void ADoELeaderView::ReturnToLeaderHex()
+{
+	const bool bWasAway = bHeldForRollGathering;
+	bHeldForRollGathering = false;
+	UAnimInstance* Anim = Mesh->GetAnimInstance();
+	if (DiceStrikeMontage && Anim)
+	{
+		Anim->Montage_Stop(0.f, DiceStrikeMontage);
+	}
+	DiceStrikeMontage = nullptr;
+	bWeaponStowed = false;
+	UpdateWeapon();
+	if (ShownBoard)
+	{
+		const FVector From = GetActorLocation();
+		StandOnLeaderHex();
+		if (bWasAway)
+		{
+			PlayTeleportEffect(From);
+			PlayTeleportEffect(GetActorLocation());
+		}
+	}
+}
+
 FRotator ADoELeaderView::GetRestRotation() const
 {
-	// Faces the board's camera side (-X) for every Seat for now: #94 turns it to the side of the Seat its owner sits in.
+	// Faces the board's -X: the board view turns each Territory's +X to the Market (#94), so this faces the owner's Seat.
 	return FRotator(0.f, 180.f, 0.f);
 }
 
@@ -235,8 +351,22 @@ void ADoELeaderView::UpdateWeapon()
 	UStaticMesh* WeaponMesh = AppliedDefinition && GameState
 		? AppliedDefinition->GetWeaponMeshFor(GameState->GetProgress().Era).LoadSynchronous()
 		: nullptr;
+	if (WeaponMesh != Weapon->GetStaticMesh())
+	{
+		// The dissolve's dynamic instances were made from the old weapon's materials.
+		for (const TPair<int32, TObjectPtr<UMaterialInterface>>& Before : WeaponMaterialsBeforeDissolve)
+		{
+			Weapon->SetMaterial(Before.Key, Before.Value);
+		}
+		WeaponMaterialsBeforeDissolve.Reset();
+	}
 	Weapon->SetStaticMesh(WeaponMesh);
-	Weapon->SetVisibility(WeaponMesh != nullptr);
+	if (Dissolve > 0.f)
+	{
+		// A new weapon in hand mid-fade fades with the Leader.
+		ApplyDissolve();
+	}
+	Weapon->SetVisibility(WeaponMesh != nullptr && !bWeaponStowed);
 	// Without the socket on Mesh (a clone without the third-party assets) the weapon sits at the mesh's origin.
 	Weapon->AttachToComponent(Mesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale,
 		AppliedDefinition ? AppliedDefinition->WeaponSocket : NAME_None);

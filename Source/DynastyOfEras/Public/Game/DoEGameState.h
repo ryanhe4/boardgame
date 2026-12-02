@@ -155,6 +155,16 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnTurnStarted OnTurnStarted;
 
+	/**
+	 * A new Round (the first one of an Era included) arrived with nobody active yet: its Action Dice are rolled and
+	 * its Roll Gathering plays before its first turn (ADR-0008). Not for a Lap 2 or a new turn, not for a Round
+	 * that arrives already under way, and not for the progress a client finds when it joins or rejoins (#104): that
+	 * Round was rolled before the client was there. The exception is the game's first Round, which the last Player's
+	 * login starts, so a client can find it on joining (a client rejoining within its Roll Gathering sees the scene).
+	 */
+	UPROPERTY(BlueprintAssignable, Category = "Game")
+	FDoEOnGameStateChanged OnRoundRolled;
+
 	/** A new Era started (also fires for the Ancient Era when the game starts). */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnEraStarted OnEraStarted;
@@ -174,6 +184,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnGameOver;
 
+	/** On a client, after the GameState's first bunch (the state it found on joining) is applied. */
+	virtual void PostNetInit() override;
+
 private:
 	UFUNCTION()
 	void OnRep_Progress(const FDoEGameProgress& OldProgress);
@@ -187,8 +200,17 @@ private:
 	UFUNCTION()
 	void OnRep_LeaderDefinition();
 
-	/** Fires the events for the change from OldProgress to the current Progress. */
-	void NotifyProgressChanged(const FDoEGameProgress& OldProgress);
+	/**
+	 * Fires the events for the change from OldProgress to the current Progress. bFoundOnJoining: the progress is what a
+	 * client found on joining, which rolls no Round but the game's first.
+	 */
+	void NotifyProgressChanged(const FDoEGameProgress& OldProgress, bool bFoundOnJoining = false);
+
+	/**
+	 * Whether this client applied the state it found on joining (PostNetInit). Until then a received Progress is that
+	 * state. Local, not replicated; the server never reads it.
+	 */
+	bool bJoined = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Progress)
 	FDoEGameProgress Progress;

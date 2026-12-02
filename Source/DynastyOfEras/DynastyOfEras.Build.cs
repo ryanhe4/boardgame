@@ -8,6 +8,6 @@ public class DynastyOfEras : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayAbilities", "GameplayTags", "GameplayTasks", "UMG" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "OnlineSubsystem", "OnlineSubsystemUtils", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "Niagara", "OnlineSubsystem", "OnlineSubsystemUtils", "Slate", "SlateCore" });
 	}
 }

@@ -97,6 +97,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
 	float ActionTimeLimitSeconds = 30.f;
 
+	/**
+	 * Seconds the server waits after rolling a Round, before its first turn starts, while clients show the Roll Gathering
+	 * (ADR-0008). The new Round is published at once, with nobody active and no turn deadline; no action is accepted until
+	 * the first turn starts. Lap 2 has no such wait. Keep it about as long as the board view's Roll Gathering scene.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 0))
+	float RollGatheringDelaySeconds = 7.6f;
+
 	/** Seeds play order, Action Die rolls and Market shuffles; 0 picks a random seed per game. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game")
 	int32 Seed = 0;
@@ -122,10 +130,15 @@ public:
 private:
 	ADoEGameState* GetDoEGameState() const;
 
-	/** Rolls every Player's Action Dice for a new Round and starts its first turn. bNewMarket: the Round opens an Era. */
+	/**
+	 * Rolls every Player's Action Dice for a new Round and publishes it (with the Market when bNewMarket: the Round opens
+	 * an Era) with nobody active, then starts its first turn after RollGatheringDelaySeconds.
+	 */
 	void StartRound(bool bNewMarket = false);
-	/** Gives State.Turn.Active to the active Player only and publishes the turn (with the Market when bNewMarket). */
-	void StartTurn(bool bNewMarket = false);
+	/** Ends the Roll Gathering's wait and starts the Round's first turn. The Roll Gathering timer calls it. */
+	void FinishRollGathering();
+	/** Gives State.Turn.Active to the active Player only and publishes the turn. */
+	void StartTurn();
 
 	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
@@ -153,6 +166,10 @@ private:
 	TArray<FDoEMarketSector> MakeMarket() const;
 
 	FTimerHandle TurnTimer;
+	FTimerHandle RollGatheringTimer;
+
+	/** Set from a Round's roll until its first turn starts: nobody is active and no action or timeout is taken. */
+	bool bInRollGathering = false;
 
 	TOptional<DoE::Rules::FGameFlow> Flow;
 

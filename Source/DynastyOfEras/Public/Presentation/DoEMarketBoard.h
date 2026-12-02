@@ -58,13 +58,34 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetSectorWorldLocation(int32 Sector) const;
 
-	/** Distance between the centers of neighboring Sectors, which stand in a row along the board's Y axis. */
+	/** The box around everything drawn for Market Sector 1 to 6 (its plate, number and tiles) in the world; empty for any other. */
+	FBox GetSectorWorldBounds(int32 Sector) const;
+
+	/**
+	 * How many Sectors stand side by side in a row, along the board's Y axis. The rows stand one behind another along X,
+	 * read like a page from the south (-X): Sectors 1 to 3 in the far row from left to right, then 4 to 6.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
+	int32 SectorsPerRow = 3;
+
+	/** Distance between the centers of neighboring Sectors in a row. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float SectorSpacing = 300.f;
 
-	/** Distance between tiles in a Sector, which stand in a line along the board's X axis. */
+	/** Distance between the centers of neighboring rows. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
+	float RowSpacing = 500.f;
+
+	/**
+	 * Distance between neighboring tiles in a Sector. They stand in lines of TilesPerLine across the Sector (along Y),
+	 * the lines one behind another beyond the Sector's number (along X).
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float TileSpacing = 110.f;
+
+	/** How many tiles stand side by side in a Sector's line. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
+	int32 TilesPerLine = 2;
 
 	/** The plate under each Sector. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")

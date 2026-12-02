@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Algo/Reverse.h"
 #include "DoEGameTestWorld.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Presentation/DoEBoardView.h"
@@ -18,7 +19,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsTerritoryTest, "DynastyO
 bool FDoETerritoryBoardShowsTerritoryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -54,7 +55,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsUpgradeMarksTest, "Dynas
 bool FDoETerritoryBoardShowsUpgradeMarksTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -83,7 +84,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardSwitchPlayerTest,"DynastyOfEr
 bool FDoETerritoryBoardSwitchPlayerTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Active = Test.Active();
 	ADoEPlayerState* Waiting = Test.Waiting();
 
@@ -116,7 +117,7 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("Sector %d is drawn, empty, before the game starts"), Sector), Board->GetSectorTilesShown(Sector).Num(), 0);
 	}
 
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	for (int32 Sector = 1; Sector <= 6; ++Sector)
 	{
 		TestEqual(FString::Printf(TEXT("Sector %d shows the three Farms dealt to it"), Sector), Board->GetSectorTilesShown(Sector),
@@ -137,6 +138,51 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 	ADoEMarketBoard* LateBoard = Test.World->SpawnActor<ADoEMarketBoard>();
 	LateBoard->ShowMarketOf(Test.GameState);
 	TestEqual(TEXT("A board made later shows the Market as it is"), LateBoard->GetSectorTilesShown(3), TArray<FName>({ TEXT("Farm") }));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardCompactTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInACompactGrid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
+{
+	// Four Players: the most tiles a Sector holds (five).
+	FDoEGameTestWorld Test(4);
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Test.StartGame();
+	Board->ShowMarketOf(Test.GameState);
+
+	// About as deep as it is wide, seen from above, so the table around it stays small from every Seat.
+	const FBox Box = Board->GetComponentsBoundingBox(true);
+	const FVector Size = Box.GetSize();
+	TestTrue(FString::Printf(TEXT("The Market is about square (%.0f x %.0f)"), Size.X, Size.Y),
+		FMath::Max(Size.X, Size.Y) < 1.25 * FMath::Min(Size.X, Size.Y));
+
+	// Read like a page by a viewer south of it (-X): Sectors 1 to 3 in the far row from left (-Y) to right, then 4 to 6.
+	for (int32 Sector = 1; Sector <= 6; ++Sector)
+	{
+		const FVector Here = Board->GetSectorWorldLocation(Sector);
+		const bool bFarRow = Sector <= 3;
+		TestTrue(FString::Printf(TEXT("Sector %d stands in the %s row"), Sector, bFarRow ? TEXT("far") : TEXT("near")),
+			bFarRow ? Here.X > Board->GetActorLocation().X : Here.X < Board->GetActorLocation().X);
+		if (Sector != 3 && Sector != 6)
+		{
+			const FVector Next = Board->GetSectorWorldLocation(Sector + 1);
+			TestTrue(FString::Printf(TEXT("Sector %d stands left of Sector %d, in the same row"), Sector, Sector + 1),
+				Here.Y < Next.Y && FMath::IsNearlyEqual(Here.X, Next.X));
+		}
+	}
+	TestTrue(TEXT("Sector 4 stands under Sector 1"), FMath::IsNearlyEqual(Board->GetSectorWorldLocation(1).Y, Board->GetSectorWorldLocation(4).Y));
+
+	// No two Sectors' plates, numbers or tiles overlap.
+	for (int32 A = 1; A <= 6; ++A)
+	{
+		for (int32 B = A + 1; B <= 6; ++B)
+		{
+			TestFalse(FString::Printf(TEXT("Sectors %d and %d do not overlap"), A, B),
+				Board->GetSectorWorldBounds(A).Intersect(Board->GetSectorWorldBounds(B)));
+		}
+	}
 	return true;
 }
 
@@ -169,6 +215,94 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Where a Seat's Territory lies from the Market, as seen from above: Seat 0 south (-X), then clockwise. */
+	struct FExpectedSide
+	{
+		int32 Seat;
+		FVector Direction;
+	};
+
+	const FVector South(-1.0, 0.0, 0.0);
+	const FVector West(0.0, -1.0, 0.0);
+	const FVector North(1.0, 0.0, 0.0);
+	const FVector East(0.0, 1.0, 0.0);
+
+	/** A radius-3 Territory spans 7 hexes. */
+	double TerritoryWidth(const ADoETerritoryBoard& Board)
+	{
+		return 7.0 * FMath::Sqrt(3.0) * Board.HexSize;
+	}
+
+	/** Whether the Leader faces its owner's side of the table: away from the Market, at the center. */
+	bool FacesOwner(const ADoEBoardView& View, const ADoETerritoryBoard& Board)
+	{
+		const FVector Outwards = (Board.GetActorLocation() - View.GetMarketBoard()->GetActorLocation()).GetSafeNormal2D();
+		return FVector::DotProduct(Board.GetLeaderView()->GetActorForwardVector(), Outwards) > 0.99;
+	}
+
+	ADoEPlayerController* ControllerInSeat(const FDoEGameTestWorld& Test, int32 Seat)
+	{
+		for (ADoEPlayerController* Controller : Test.Controllers)
+		{
+			if (FDoEGameTestWorld::PlayerOf(Controller)->GetSeat() == Seat)
+			{
+				return Controller;
+			}
+		}
+		return nullptr;
+	}
+
+	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, const TArray<FExpectedSide>& Expected)
+	{
+		FDoEGameTestWorld Test(NumPlayers);
+		Test.StartGame();
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = Test.Controllers[0];
+		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+		TickView(*View, 1.f);
+
+		const FString Game = FString::Printf(TEXT("%d Players: "), NumPlayers);
+		const FVector Market = View->GetMarketBoard()->GetActorLocation();
+		T.TestTrue(Game + TEXT("The Market stands at the board's center"), Market.Equals(View->GetBoardCenter(), 0.01));
+
+		const TArray<ADoETerritoryBoard*> Boards = View->GetTerritoryBoards();
+		if (!T.TestEqual(Game + TEXT("One Territory is drawn per Player"), Boards.Num(), NumPlayers))
+		{
+			return;
+		}
+		const double Distance = FVector::Dist2D(Boards[0]->GetActorLocation(), Market);
+		for (const FExpectedSide& Side : Expected)
+		{
+			ADoEPlayerController* Controller = ControllerInSeat(Test, Side.Seat);
+			if (!T.TestNotNull(*(Game + FString::Printf(TEXT("Seat %d is taken"), Side.Seat)), Controller))
+			{
+				continue;
+			}
+			const ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Controller);
+			const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Player);
+			const FVector Offset = Board->GetActorLocation() - Market;
+			const FString Seat = Game + FString::Printf(TEXT("Seat %d: "), Side.Seat);
+			T.TestTrue(Seat + TEXT("its Territory lies on its side of the Market"), Offset.GetSafeNormal2D().Equals(Side.Direction, 0.001));
+			T.TestTrue(Seat + TEXT("the board view knows that side"), View->GetSeatDirectionOf(Player).Equals(Side.Direction, 0.001));
+			T.TestNearlyEqual(*(Seat + TEXT("every Territory is as far from the Market")), Offset.Size2D(), Distance, 0.01);
+			T.TestTrue(Seat + TEXT("its Territory clears the Market"), Offset.Size2D() > TerritoryWidth(*Board));
+			T.TestTrue(Seat + TEXT("its Territory is turned to face the Market"),
+				FVector::DotProduct(Board->GetActorForwardVector(), -Side.Direction) > 0.999);
+			T.TestTrue(Seat + TEXT("its Leader faces its owner, away from the Market"), FacesOwner(*View, *Board));
+		}
+		for (int32 A = 0; A < Boards.Num(); ++A)
+		{
+			for (int32 B = A + 1; B < Boards.Num(); ++B)
+			{
+				T.TestTrue(Game + TEXT("Territories do not overlap"),
+					HorizontalDistance(Boards[A]->GetActorLocation(), Boards[B]->GetActorLocation()) > TerritoryWidth(*Boards[A]));
+			}
+		}
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewShowsEveryTerritoryTest, "DynastyOfEras.Presentation.BoardView.ShowsEveryTerritoryAndTheMarket",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -182,8 +316,7 @@ bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No Territory is drawn before the game starts"), View->GetTerritoryBoards().Num(), 0);
 	TestNotNull(TEXT("The Market is drawn from the start"), View->GetMarketBoard());
 
-	Test.GameMode->StartDynastyGame();
-	const TArray<ADoEPlayerState*>& PlayOrder = Test.GameState->GetPlayOrder();
+	Test.StartGame();
 	const TArray<ADoETerritoryBoard*> Boards = View->GetTerritoryBoards();
 	if (!TestEqual(TEXT("One Territory is drawn per Player"), Boards.Num(), 4))
 	{
@@ -191,22 +324,75 @@ bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 	}
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
-		TestTrue(FString::Printf(TEXT("Territory %d is the Player %d in play order"), Index + 1, Index + 1), Boards[Index]->GetShownPlayer() == PlayOrder[Index]);
-		TestTrue(TEXT("Each Player's Territory can be found"), View->GetTerritoryBoardOf(PlayOrder[Index]) == Boards[Index]);
+		const ADoEPlayerState* Player = Boards[Index]->GetShownPlayer();
+		TestTrue(FString::Printf(TEXT("Territory %d is the Player in Seat %d"), Index + 1, Index), Player && Player->GetSeat() == Index);
+		TestTrue(TEXT("Each Player's Territory can be found"), View->GetTerritoryBoardOf(Player) == Boards[Index]);
 		TestEqual(TEXT("Each Territory shows its 37 hexes"), Boards[Index]->GetNumHexesShown(), 37);
-	}
-	// A radius-3 Territory spans 7 hexes; the outer hexes of two neighbors must not touch.
-	const double TerritoryWidth = 7.0 * FMath::Sqrt(3.0) * Boards[0]->HexSize;
-	for (int32 A = 0; A < 4; ++A)
-	{
-		for (int32 B = A + 1; B < 4; ++B)
-		{
-			TestTrue(TEXT("Territories do not overlap"),
-				HorizontalDistance(Boards[A]->GetActorLocation(), Boards[B]->GetActorLocation()) > TerritoryWidth);
-		}
 	}
 	TestEqual(TEXT("The Market board shows the dealt Market"), View->GetMarketBoard()->GetSectorTilesShown(1).Num(),
 		Test.GameState->GetMarketSector(1).Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsFourTest, "DynastyOfEras.Presentation.BoardView.FourSeatsSitSouthWestNorthEast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewSeatsFourTest::RunTest(const FString& Parameters)
+{
+	TestSeatLayout(*this, 4, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsThreeTest, "DynastyOfEras.Presentation.BoardView.ThreeSeatsLeaveTheEastEmpty",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewSeatsThreeTest::RunTest(const FString& Parameters)
+{
+	TestSeatLayout(*this, 3, { { 0, South }, { 1, West }, { 2, North } });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsTwoTest, "DynastyOfEras.Presentation.BoardView.TwoSeatsFaceEachOther",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewSeatsTwoTest::RunTest(const FString& Parameters)
+{
+	TestSeatLayout(*this, 2, { { 0, South }, { 1, North } });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLayoutIgnoresPlayOrderTest, "DynastyOfEras.Presentation.BoardView.LayoutStaysWhenPlayOrderChanges",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewLayoutIgnoresPlayOrderTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.StartGame();
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 1.f);
+
+	TMap<const ADoEPlayerState*, FTransform> Before;
+	for (const ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		Before.Add(Board->GetShownPlayer(), Board->GetActorTransform());
+	}
+	const FVector CameraBefore = View->GetCameraLocation();
+	const FRotator CameraTurnBefore = View->GetCameraRotation();
+
+	TArray<ADoEPlayerState*> Reversed = Test.GameState->GetPlayOrder();
+	Algo::Reverse(Reversed);
+	Test.GameState->SetPlayOrder(Reversed);
+	TickView(*View, 1.f);
+
+	for (const ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		const FTransform* Was = Before.Find(Board->GetShownPlayer());
+		TestTrue(TEXT("Each Player's Territory stays where it was"), Was && Was->Equals(Board->GetActorTransform(), 0.01));
+	}
+	TestTrue(TEXT("The camera stays where it was"), View->GetCameraLocation().Equals(CameraBefore, 0.01));
+	TestTrue(TEXT("The camera keeps its turn"), View->GetCameraRotation().Equals(CameraTurnBefore, 0.01));
 	return true;
 }
 
@@ -216,38 +402,50 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewCameraTest, "DynastyOfEras.Present
 bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
-	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
-	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(Test.Controllers[2]);
+	Test.StartGame();
+	// I sit north, across from Seat 0, so my view is turned half around from the one a south viewer has.
+	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
+	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
+	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 1));
 
 	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
+	Spawn.Owner = MyController;
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
 	TickView(*View, 3.f);
 
 	const FVector MyBoard = View->GetTerritoryBoardOf(Me)->GetActorLocation();
 	const FVector OtherBoard = View->GetTerritoryBoardOf(Other)->GetActorLocation();
+	const FVector Market = View->GetMarketBoard()->GetActorLocation();
 	TestTrue(TEXT("The camera starts on my own Territory"), View->GetFocusedPlayer() == Me);
 	TestTrue(TEXT("The camera is over my Territory"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), OtherBoard));
-	const FVector MyViewLocation = View->GetCameraLocation();
 	TestTrue(TEXT("The camera looks down at the board"), View->GetCameraRotation().Pitch < -20.f);
+	TestTrue(TEXT("The camera looks from my side towards the Market: south, from where I sit north"),
+		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), South) > 0.999);
+	TestTrue(TEXT("My Territory is nearer the camera than the Market, so it is at the bottom of the screen"),
+		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), Market));
+	const FVector MyViewLocation = View->GetCameraLocation();
+	const FRotator MyViewTurn = View->GetCameraRotation();
 
 	View->FocusTerritory(Other);
 	TestTrue(TEXT("The chosen Player is focused at once"), View->GetFocusedPlayer() == Other);
-	TestTrue(TEXT("The camera does not jump: it is still near my Territory"),
-		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), OtherBoard));
+	TestTrue(TEXT("The camera does not jump"), View->GetCameraLocation().Equals(MyViewLocation, 1.0));
+
+	TickView(*View, 1.f / 30.f);
+	TestTrue(TEXT("The camera keeps its turn while it moves"), View->GetCameraRotation().Equals(MyViewTurn, 0.01));
 
 	TickView(*View, 3.f);
-	TestNearlyEqual(TEXT("The camera ends over the chosen Territory as it was over mine"),
-		HorizontalDistance(View->GetCameraLocation(), OtherBoard), HorizontalDistance(MyViewLocation, MyBoard), 1.0);
-	TestTrue(TEXT("The camera has left my Territory"),
-		HorizontalDistance(View->GetCameraLocation(), OtherBoard) < HorizontalDistance(View->GetCameraLocation(), MyBoard));
-	TestNearlyEqual(TEXT("The Market stays in view: it follows the chosen Territory across"),
-		View->GetMarketBoard()->GetActorLocation().Y, OtherBoard.Y, 1.0);
+	TestTrue(TEXT("The camera slides across, unturned, by as much as the two Territories lie apart"),
+		(View->GetCameraLocation() - MyViewLocation).Equals(OtherBoard - MyBoard, 1.0));
+	TestTrue(TEXT("The camera keeps its turn over the chosen Territory"), View->GetCameraRotation().Equals(MyViewTurn, 0.01));
+	TestTrue(TEXT("The Market stays at the center"), View->GetMarketBoard()->GetActorLocation().Equals(Market, 0.01));
 
 	View->FocusTerritory(nullptr);
 	TestTrue(TEXT("Focusing no Player keeps the current Territory"), View->GetFocusedPlayer() == Other);
+
+	View->FocusTerritory(Me);
+	TickView(*View, 3.f);
+	TestTrue(TEXT("Back on my Territory the camera is where it started"), View->GetCameraLocation().Equals(MyViewLocation, 1.0));
 	return true;
 }
 
@@ -257,7 +455,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderStandsOnLeaderHexTest, "Dyna
 bool FDoEBoardViewLeaderStandsOnLeaderHexTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -302,7 +500,7 @@ bool FDoELeaderViewWithoutLookTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->LeaderDefinition = nullptr;
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
 	Board->ShowTerritoryOf(Test.Active());
 
@@ -336,12 +534,6 @@ namespace
 	{
 		return HorizontalDistance(Board.GetLeaderView()->GetActorLocation(), Board.GetHexWorldLocation(Q, R));
 	}
-
-	/** Whether the Leader faces its owner's side: the board's camera side (-X of the board) until Seats (#94). */
-	bool FacesOwner(const ADoETerritoryBoard& Board)
-	{
-		return FVector::DotProduct(Board.GetLeaderView()->GetActorForwardVector(), -Board.GetActorForwardVector()) > 0.99;
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWalksTest, "DynastyOfEras.Presentation.BoardView.LeaderWalksAlongTheHexes",
@@ -350,7 +542,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderWalksTest, "DynastyOfEras.Pr
 bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -359,7 +551,7 @@ bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Builder);
 	const ADoELeaderView* Leader = Board->GetLeaderView();
-	TestTrue(TEXT("A Leader standing still faces its owner"), FacesOwner(*Board));
+	TestTrue(TEXT("A Leader standing still faces its owner"), FacesOwner(*View, *Board));
 
 	// Three hexes away, off the straight line's hexes' centers: the line of hexes runs (1, 0), (2, -1), (3, -1).
 	BuildAndMoveLeader(*Builder, 3, -1);
@@ -392,7 +584,7 @@ bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It stands on top of the Farm"), Leader->GetActorLocation().Z > Board->GetHexWorldLocation(3, -1).Z);
 
 	TickView(*View, 2.f);
-	TestTrue(TEXT("Having stopped, the Leader turns back to face its owner"), FacesOwner(*Board));
+	TestTrue(TEXT("Having stopped, the Leader turns back to face its owner"), FacesOwner(*View, *Board));
 	return true;
 }
 
@@ -402,7 +594,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderReroutesTest, "DynastyOfEras
 bool FDoEBoardViewLeaderReroutesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -432,7 +624,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsTest, "DynastyOfEras.Pr
 bool FDoEBoardViewLeaderSnapsTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	ADoEPlayerState* Mover = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	ADoEPlayerState* Stayer = FDoEGameTestWorld::PlayerOf(Test.Controllers[2]);
 	BuildAndMoveLeader(*Mover, 2, 0);
@@ -443,7 +635,7 @@ bool FDoEBoardViewLeaderSnapsTest::RunTest(const FString& Parameters)
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
 	ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Mover);
 	TestTrue(TEXT("A board made after the Build stands the Leader on its Leader hex at once"), LeaderDistanceTo(*Board, 2, 0) < 1.0);
-	TestTrue(TEXT("It faces its owner from the start"), FacesOwner(*Board));
+	TestTrue(TEXT("It faces its owner from the start"), FacesOwner(*View, *Board));
 	TestFalse(TEXT("It has nowhere to walk"), Board->GetLeaderView()->IsActorTickEnabled() && Board->GetLeaderView()->IsWalking());
 
 	ADoETerritoryBoard* OtherBoard = View->GetTerritoryBoardOf(Stayer);
@@ -461,7 +653,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderSnapsOnLateTerritoryTest, "D
 bool FDoEBoardViewLeaderSnapsOnLateTerritoryTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// As on a client that joins after a Build, whose board shows a Player before their Territory arrives.
 	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
@@ -493,7 +685,7 @@ bool FDoEBoardViewLeaderWearsPlayerColorTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(4);
 	// A material parameter to tint, on a Leader look with no mesh (as in a clone without the third-party assets).
 	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = Test.Controllers[0];
 	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
@@ -521,7 +713,7 @@ bool FDoELeaderViewLatePlayerColorTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
-	Test.GameMode->StartDynastyGame();
+	Test.StartGame();
 	// As on a client whose board shows a Player before their Seat arrives: a Player who has no Seat yet.
 	ADoEPlayerState* Player = FDoEGameTestWorld::PlayerOf(Test.AddController());
 	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
