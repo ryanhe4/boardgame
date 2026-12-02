@@ -81,6 +81,23 @@
 
 에셋에는 표의 Build Effect 자원과 게임 끝 점수 Passive(Wonder 5종, 수도원, 극장, 공장, 박물관)(#60), 그리고 Free Action(#59)이 있다. 나머지 Passive는 #63–#66에서 넣는다.
 
+## Black Market 타일
+
+Market 타일과 따로 둔 Black Market 전용 타일이다. 버건디의 성의 검은 뒷면 타일 44장을 따른다. Era가 시작할 때 그 Era의 전용 타일에서 무작위로 8장을 깔며, 인원수와 상관없다. Purchase는 2 Gold이고 Player마다 Round당 1회이다(GLOSSARY의 **Black Market**, **Purchase**). Wonder는 넣지 않는다. 타일 종류는 그 Era Market의 타일과 같고, 장수만 따로 센다.
+
+버건디의 성 분류 대응: 건물 16 + 지식 6 → Building 22, 동물 8 + 배 6 + 광산 4 → Development 18, 성 4 → Settlement 4.
+
+| Era | Settlement | Development | Building | 합 |
+|---|---|---|---|---|
+| 고대 | 마을 1 | 농장 1, 목초지 2, 채석장 1 | 사당 2, 교역소 2 | 9 |
+| 고전 | 도시 1 | 관개 농지 1, 광산 1, 포도원 2 | 원형극장 2, 도서관 2 | 9 |
+| 중세 | 성채 도시 1 | 장원 2, 공방 1 | 시장 2, 수도원 1, 대학 2 | 9 |
+| 르네상스 | 항구 도시 1 | 플랜테이션 2, 조선소 2 | 은행 2, 극장 1, 천문대 1 | 9 |
+| 산업 | - | 공장 1, 탄광 2 | 철도역 2, 박물관 2, 연구소 1 | 8 |
+| **합** | **4** | **18** | **22** | **44** |
+
+산업 Era에는 Settlement를 넣지 않는다. 마지막 Era에는 새 도시로 City Completion을 노릴 시간이 거의 없다.
+
 ## Great Person (Market 밖, City Completion 보상)
 
 | 에셋 | 이름 | Upgrade 가능 분류 |

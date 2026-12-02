@@ -49,8 +49,9 @@ namespace DoE::Rules
 
 		/**
 		 * Starts a game: every Player stacked in random order on the first place of a Play Order Track of
-		 * PlayOrderTrackPlaces places, Ancient Era with its Market dealt, Round 1. Unset for a bad Player count, a track
-		 * without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to fill the Market.
+		 * PlayOrderTrackPlaces places, Ancient Era with its Market and Black Market dealt, Round 1. Unset for a bad Player
+		 * count, a track without places, if Eras does not list the five Eras in order, or if an Era brings too few tiles to
+		 * fill the Market or fewer than BlackMarketSize Black Market tiles.
 		 * GreatPeople are the tile ids of the game's Great People, outside every Era's Market: one copy of each, however
 		 * often an id is listed.
 		 */
@@ -116,6 +117,26 @@ namespace DoE::Rules
 		 * Market is not refilled during the Era, and what is left is discarded when the Era ends.
 		 */
 		TConstArrayView<FName> GetMarketSector(int32 Sector) const;
+
+		/**
+		 * The tile ids in the Black Market; empty once the game is over. Each Era starts by dealing BlackMarketSize tiles
+		 * from its shuffled Black Market tiles, right after its Market and from the same stream, however many Players
+		 * there are; the Black Market is not refilled during the Era, and what is left is discarded when the Era ends.
+		 */
+		TConstArrayView<FName> GetBlackMarket() const { return BlackMarket; }
+
+		/**
+		 * Whether Player 0..NumPlayers-1 has Purchased from the Black Market this Round: a Player Purchases at most once a
+		 * Round, in any of their turns (Lap 1, Lap 2 or the Bonus Lap). False for a Player out of range; cleared when a Round starts.
+		 */
+		bool HasPurchasedThisRound(int32 Player) const { return PurchasedThisRound.Contains(Player); }
+
+		/**
+		 * The active Player Purchases TileId: one copy leaves the Black Market and they have Purchased this Round. Returns
+		 * false, changing nothing, for any other Player, a Player who already Purchased this Round, a tile the Black Market
+		 * does not hold, or once the game is over. Judges neither Gold nor the Holding Area: the Purchase Ability does.
+		 */
+		bool Purchase(int32 Player, FName TileId);
 
 		/**
 		 * Removes one copy of TileId from Market Sector 1 to 6, for an Acquire the action rules allowed.
@@ -212,6 +233,9 @@ namespace DoE::Rules
 		/** This Round's play order, read from Track when the Round starts. */
 		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
+		TArray<FName> BlackMarket;
+		/** The Players who Purchased this Round. */
+		TArray<int32> PurchasedThisRound;
 		int32 EraIndex = 0;
 		int32 RoundIndex = 0;
 		/** Turns taken this Round, 0 to ActionDicePerPlayer * NumPlayers - 1. */

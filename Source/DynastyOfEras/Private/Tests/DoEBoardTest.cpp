@@ -141,40 +141,34 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardCompactTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInACompactGrid",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardELayoutTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInTheELayout",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
+bool FDoEMarketBoardELayoutTest::RunTest(const FString& Parameters)
 {
 	// Four Players: the most tiles a Sector holds (five).
 	FDoEGameTestWorld Test(4);
 	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->SetActorLocation(FVector(1000.0, -500.0, 20.0));
 	Test.StartGame();
 	Board->ShowMarketOf(Test.GameState);
 
-	// About as deep as it is wide, seen from above, so the table around it stays small from every Seat.
-	const FBox Box = Board->GetComponentsBoundingBox(true);
-	const FVector Size = Box.GetSize();
-	TestTrue(FString::Printf(TEXT("The Market is about square (%.0f x %.0f)"), Size.X, Size.Y),
-		FMath::Max(Size.X, Size.Y) < 1.25 * FMath::Min(Size.X, Size.Y));
-
-	// Read like a page by a viewer south of it (-X): Sectors 1 to 3 in the far row from left (-Y) to right, then 4 to 6.
+	// The E layout (#117 prototype), in Seat 0's board frame (X north, Y east), read like a page from the south: Sectors 1
+	// and 2 in the far row, 3, the Black Market and 4 in the middle row, 5 and 6 in the near row.
+	const FVector Expected[] = {
+		FVector(390.0, -150.0, 0.0), FVector(390.0, 150.0, 0.0),
+		FVector(0.0, -425.0, 0.0), FVector(0.0, 425.0, 0.0),
+		FVector(-390.0, -150.0, 0.0), FVector(-390.0, 150.0, 0.0),
+	};
 	for (int32 Sector = 1; Sector <= 6; ++Sector)
 	{
-		const FVector Here = Board->GetSectorWorldLocation(Sector);
-		const bool bFarRow = Sector <= 3;
-		TestTrue(FString::Printf(TEXT("Sector %d stands in the %s row"), Sector, bFarRow ? TEXT("far") : TEXT("near")),
-			bFarRow ? Here.X > Board->GetActorLocation().X : Here.X < Board->GetActorLocation().X);
-		if (Sector != 3 && Sector != 6)
-		{
-			const FVector Next = Board->GetSectorWorldLocation(Sector + 1);
-			TestTrue(FString::Printf(TEXT("Sector %d stands left of Sector %d, in the same row"), Sector, Sector + 1),
-				Here.Y < Next.Y && FMath::IsNearlyEqual(Here.X, Next.X));
-		}
+		const FVector Offset = Board->GetSectorWorldLocation(Sector) - Board->GetActorLocation();
+		TestTrue(FString::Printf(TEXT("Sector %d stands at %s (was %s)"), Sector, *Expected[Sector - 1].ToString(), *Offset.ToString()),
+			Offset.Equals(Expected[Sector - 1], 0.01));
 	}
-	TestTrue(TEXT("Sector 4 stands under Sector 1"), FMath::IsNearlyEqual(Board->GetSectorWorldLocation(1).Y, Board->GetSectorWorldLocation(4).Y));
+	TestTrue(TEXT("The Black Market stands in the middle"), Board->GetBlackMarketWorldLocation().Equals(Board->GetActorLocation(), 0.01));
 
-	// No two Sectors' plates, numbers or tiles overlap.
+	// No two Sectors' plates, numbers or tiles overlap, nor any of them the Black Market.
 	for (int32 A = 1; A <= 6; ++A)
 	{
 		for (int32 B = A + 1; B <= 6; ++B)
@@ -182,7 +176,47 @@ bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
 			TestFalse(FString::Printf(TEXT("Sectors %d and %d do not overlap"), A, B),
 				Board->GetSectorWorldBounds(A).Intersect(Board->GetSectorWorldBounds(B)));
 		}
+		TestFalse(FString::Printf(TEXT("Sector %d does not overlap the Black Market"), A),
+			Board->GetSectorWorldBounds(A).Intersect(Board->GetBlackMarketWorldBounds()));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardShowsBlackMarketTest, "DynastyOfEras.Presentation.MarketBoard.ShowsTheBlackMarket",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardShowsBlackMarketTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->ShowMarketOf(Test.GameState);
+	TestEqual(TEXT("The Black Market is drawn, empty, before the game starts"), Board->GetBlackMarketTilesShown().Num(), 0);
+	TestTrue(TEXT("Its price is shown"), Board->GetBlackMarketLabelText().ToString().Contains(TEXT("2 Gold")));
+
+	Test.StartGame();
+	TestEqual(TEXT("It shows the eight tiles dealt to it"), Board->GetBlackMarketTilesShown(), Test.GameState->GetBlackMarket());
+	TestEqual(TEXT("Eight tiles"), Board->GetBlackMarketTilesShown().Num(), 8);
+
+	// Eight tiles stand in a strip of four by two: two lines one behind the other (X), four side by side in each (Y).
+	TSet<int32> Lines;
+	TSet<int32> Columns;
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		const FVector Offset = Board->GetBlackMarketTileWorldLocation(Index) - Board->GetBlackMarketWorldLocation();
+		Lines.Add(FMath::RoundToInt32(Offset.X));
+		Columns.Add(FMath::RoundToInt32(Offset.Y));
+		TestTrue(FString::Printf(TEXT("Black Market tile %d stands inside the strip"), Index),
+			Board->GetBlackMarketWorldBounds().IsInsideXY(Board->GetBlackMarketTileWorldLocation(Index)));
+	}
+	TestEqual(TEXT("The tiles stand in two lines"), Lines.Num(), 2);
+	TestEqual(TEXT("Four tiles side by side in each line"), Columns.Num(), 4);
+
+	Test.GameState->SetBlackMarket({ TEXT("Shrine"), TEXT("Shrine") });
+	TestEqual(TEXT("A change shows at once"), Board->GetBlackMarketTilesShown(), TArray<FName>({ TEXT("Shrine"), TEXT("Shrine") }));
+
+	ADoEMarketBoard* LateBoard = Test.World->SpawnActor<ADoEMarketBoard>();
+	LateBoard->ShowMarketOf(Test.GameState);
+	TestEqual(TEXT("A board made later shows the Black Market as it is"), LateBoard->GetBlackMarketTilesShown().Num(), 2);
 	return true;
 }
 
@@ -217,7 +251,7 @@ namespace
 
 namespace
 {
-	/** Where a Seat's Territory lies from the Market, as seen from above: Seat 0 south (-X), then clockwise. */
+	/** Where a Seat's Territory lies from the Market, as seen from above: the viewer's Seat south (-X), then clockwise. */
 	struct FExpectedSide
 	{
 		int32 Seat;
@@ -254,16 +288,28 @@ namespace
 		return nullptr;
 	}
 
-	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, const TArray<FExpectedSide>& Expected)
+	/** No viewer: a board view with no PlayerController, as a spectator's or a test's. */
+	constexpr int32 NoViewer = INDEX_NONE;
+
+	/**
+	 * The board as the Player in ViewerSeat sees it (or nobody, for NoViewer): each Seat in Expected has its Territory on
+	 * that side of the Market.
+	 */
+	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, int32 ViewerSeat, const TArray<FExpectedSide>& Expected)
 	{
 		FDoEGameTestWorld Test(NumPlayers);
 		Test.StartGame();
 		FActorSpawnParameters Spawn;
-		Spawn.Owner = Test.Controllers[0];
+		Spawn.Owner = ViewerSeat == NoViewer ? nullptr : ControllerInSeat(Test, ViewerSeat);
+		if (ViewerSeat != NoViewer && !T.TestNotNull(TEXT("The viewer's Seat is taken"), Spawn.Owner))
+		{
+			return;
+		}
 		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
 		TickView(*View, 1.f);
 
-		const FString Game = FString::Printf(TEXT("%d Players: "), NumPlayers);
+		const FString Game = ViewerSeat == NoViewer ? FString::Printf(TEXT("%d Players, no viewer: "), NumPlayers)
+			: FString::Printf(TEXT("%d Players, seen from Seat %d: "), NumPlayers, ViewerSeat);
 		const FVector Market = View->GetMarketBoard()->GetActorLocation();
 		T.TestTrue(Game + TEXT("The Market stands at the board's center"), Market.Equals(View->GetBoardCenter(), 0.01));
 
@@ -334,12 +380,15 @@ bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsFourTest, "DynastyOfEras.Presentation.BoardView.FourSeatsSitSouthWestNorthEast",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsFourTest, "DynastyOfEras.Presentation.BoardView.FourSeatsSitClockwiseFromTheViewerInTheSouth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEBoardViewSeatsFourTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 4, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 4, 0, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 4, 1, { { 1, South }, { 2, West }, { 3, North }, { 0, East } });
+	TestSeatLayout(*this, 4, 2, { { 2, South }, { 3, West }, { 0, North }, { 1, East } });
+	TestSeatLayout(*this, 4, 3, { { 3, South }, { 0, West }, { 1, North }, { 2, East } });
 	return true;
 }
 
@@ -348,7 +397,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsThreeTest, "DynastyOfEras.Pre
 
 bool FDoEBoardViewSeatsThreeTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 3, { { 0, South }, { 1, West }, { 2, North } });
+	TestSeatLayout(*this, 3, 0, { { 0, South }, { 1, West }, { 2, North } });
+	TestSeatLayout(*this, 3, 1, { { 1, South }, { 2, West }, { 0, North } });
+	TestSeatLayout(*this, 3, 2, { { 2, South }, { 0, West }, { 1, North } });
 	return true;
 }
 
@@ -357,7 +408,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsTwoTest, "DynastyOfEras.Prese
 
 bool FDoEBoardViewSeatsTwoTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 2, { { 0, South }, { 1, North } });
+	TestSeatLayout(*this, 2, 0, { { 0, South }, { 1, North } });
+	TestSeatLayout(*this, 2, 1, { { 1, South }, { 0, North } });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsNoViewerTest, "DynastyOfEras.Presentation.BoardView.WithoutAViewerSeatZeroSitsSouth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewSeatsNoViewerTest::RunTest(const FString& Parameters)
+{
+	TestSeatLayout(*this, 4, NoViewer, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 2, NoViewer, { { 0, South }, { 1, North } });
 	return true;
 }
 
@@ -403,7 +465,7 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	// I sit north, across from Seat 0, so my view is turned half around from the one a south viewer has.
+	// I sit in Seat 2, yet my own board view, as every viewer's, puts me in the south.
 	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
 	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
 	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 1));
@@ -420,8 +482,9 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The camera is over my Territory"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), OtherBoard));
 	TestTrue(TEXT("The camera looks down at the board"), View->GetCameraRotation().Pitch < -20.f);
-	TestTrue(TEXT("The camera looks from my side towards the Market: south, from where I sit north"),
-		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), South) > 0.999);
+	TestTrue(TEXT("My Territory lies south of the Market"), (MyBoard - Market).GetSafeNormal2D().Equals(South, 0.001));
+	TestTrue(TEXT("The camera looks unturned from my side towards the Market: north"),
+		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), North) > 0.999);
 	TestTrue(TEXT("My Territory is nearer the camera than the Market, so it is at the bottom of the screen"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), Market));
 	const FVector MyViewLocation = View->GetCameraLocation();

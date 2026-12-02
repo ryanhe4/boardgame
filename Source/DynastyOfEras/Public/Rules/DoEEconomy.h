@@ -19,6 +19,13 @@ namespace DoE::Rules
 	inline constexpr int32 StartingGold = 1;
 	/** Goods (Food, Materials or Luxuries, drawn at random) every Player starts with. */
 	inline constexpr int32 StartingGoods = 3;
+	/** Tiles dealt into the Black Market when each Era starts, however many Players there are. */
+	inline constexpr int32 BlackMarketSize = 8;
+	/** Gold a Purchase from the Black Market costs, whichever tile it is. */
+	inline constexpr int32 GoldPerPurchase = 2;
+
+	/** What a Purchase pays: GoldPerPurchase Gold, whichever tile it is. */
+	DYNASTYOFERAS_API FPlayerStock PurchaseCost();
 
 	/**
 	 * What the Player at PlayOrderPosition (0 for the first to act) starts the game with: StartingGold, StartingGoods

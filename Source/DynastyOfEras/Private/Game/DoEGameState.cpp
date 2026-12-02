@@ -17,6 +17,7 @@ void ADoEGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ADoEGameState, PlayOrder);
 	DOREPLIFETIME(ADoEGameState, Winners);
 	DOREPLIFETIME(ADoEGameState, Market);
+	DOREPLIFETIME(ADoEGameState, BlackMarket);
 	DOREPLIFETIME(ADoEGameState, LeaderDefinition);
 }
 
@@ -55,7 +56,8 @@ void ADoEGameState::OnRep_LeaderDefinition()
 	OnLeaderDefinitionChanged.Broadcast();
 }
 
-void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket)
+void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket,
+	const TArray<FName>* NewBlackMarket)
 {
 	const FDoEGameProgress OldProgress = Progress;
 	Progress = InProgress;
@@ -63,11 +65,19 @@ void ADoEGameState::SetProgress(const FDoEGameProgress& InProgress, const TArray
 	{
 		Market = *NewMarket;
 	}
+	if (NewBlackMarket)
+	{
+		BlackMarket = *NewBlackMarket;
+	}
 	ForceNetUpdate();
-	// The listen server's own player gets no OnRep, so the server fires the events itself, once both are set.
+	// The listen server's own player gets no OnRep, so the server fires the events itself, once all are set.
 	if (NewMarket)
 	{
 		OnMarketChanged.Broadcast();
+	}
+	if (NewBlackMarket)
+	{
+		OnBlackMarketChanged.Broadcast();
 	}
 	NotifyProgressChanged(OldProgress);
 }
@@ -77,6 +87,13 @@ void ADoEGameState::SetMarket(const TArray<FDoEMarketSector>& InMarket)
 	Market = InMarket;
 	ForceNetUpdate();
 	OnMarketChanged.Broadcast();
+}
+
+void ADoEGameState::SetBlackMarket(const TArray<FName>& InBlackMarket)
+{
+	BlackMarket = InBlackMarket;
+	ForceNetUpdate();
+	OnBlackMarketChanged.Broadcast();
 }
 
 void ADoEGameState::SetWinners(const TArray<ADoEPlayerState*>& InWinners)
@@ -107,6 +124,11 @@ void ADoEGameState::OnRep_PlayOrder()
 void ADoEGameState::OnRep_Market()
 {
 	OnMarketChanged.Broadcast();
+}
+
+void ADoEGameState::OnRep_BlackMarket()
+{
+	OnBlackMarketChanged.Broadcast();
 }
 
 void ADoEGameState::NotifyProgressChanged(const FDoEGameProgress& OldProgress, bool bFoundOnJoining)

@@ -81,6 +81,10 @@ bool ADoEGameMode::StartDynastyGame()
 		{
 			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
 		}
+		for (const FDoEEraMarketEntry& Entry : Era->BlackMarketTiles)
+		{
+			Tiles.Add(Entry.Tile->GetTileId(), Entry.Tile);
+		}
 	}
 	TArray<FName> GreatPersonIds;
 	for (UDoETileDefinition* GreatPerson : GreatPeople)
@@ -192,6 +196,8 @@ void ADoEGameMode::StartRound(bool bNewMarket)
 	{
 		Players[Index]->ApplyActionDiceRoll(Rolls[Index]);
 		Players[Index]->SetTurnActive(false);
+		// Every Player may Purchase once in the new Round.
+		Players[Index]->SetPurchasedThisRound(Flow->HasPurchasedThisRound(Index));
 	}
 
 	// The Roll Gathering (ADR-0008): the rolled Round goes out at once with nobody active, so clients can show the scene,
@@ -222,8 +228,13 @@ void ADoEGameMode::StartTurn()
 	PublishProgress();
 }
 
-void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag)
+void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag, bool bAffectsTurn)
 {
+	if (!bAffectsTurn)
+	{
+		// Such as a Purchase: it keeps the turn and its timer, and already published the state it changed.
+		return;
+	}
 	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
 		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer.
@@ -403,7 +414,8 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	if (bWithMarket)
 	{
 		const TArray<FDoEMarketSector> Market = MakeMarket();
-		DoEGameState->SetProgress(Progress, &Market);
+		const TArray<FName> BlackMarket = MakeBlackMarket();
+		DoEGameState->SetProgress(Progress, &Market, &BlackMarket);
 	}
 	else
 	{
@@ -426,6 +438,11 @@ TArray<FDoEMarketSector> ADoEGameMode::MakeMarket() const
 	return Market;
 }
 
+TArray<FName> ADoEGameMode::MakeBlackMarket() const
+{
+	return TArray<FName>(Flow->GetBlackMarket());
+}
+
 TConstArrayView<FName> ADoEGameMode::GetMarketSector(int32 Sector) const
 {
 	return Flow.IsSet() ? Flow->GetMarketSector(Sector) : TConstArrayView<FName>();
@@ -438,6 +455,29 @@ bool ADoEGameMode::TakeMarketTile(int32 Sector, FName TileId)
 		return false;
 	}
 	PublishMarket();
+	return true;
+}
+
+TConstArrayView<FName> ADoEGameMode::GetBlackMarket() const
+{
+	return Flow.IsSet() ? Flow->GetBlackMarket() : TConstArrayView<FName>();
+}
+
+bool ADoEGameMode::HasPurchasedThisRound(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->HasPurchasedThisRound(Index);
+}
+
+bool ADoEGameMode::TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index == INDEX_NONE || !Flow->Purchase(Index, TileId))
+	{
+		return false;
+	}
+	Players[Index]->SetPurchasedThisRound(true);
+	GetDoEGameState()->SetBlackMarket(MakeBlackMarket());
 	return true;
 }
 

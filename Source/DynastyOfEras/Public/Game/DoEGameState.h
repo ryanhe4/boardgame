@@ -135,6 +135,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Market")
 	TArray<FName> GetMarketSector(int32 Sector) const;
 
+	/** The tile ids in the Black Market, dealt when each Era starts; empty before the game starts and once it is over. */
+	UFUNCTION(BlueprintPure, Category = "Market")
+	const TArray<FName>& GetBlackMarket() const { return BlackMarket; }
+
 	/** The Leader look every Player's Leader is drawn with; null before the game starts or if the GameMode sets none. */
 	UFUNCTION(BlueprintPure, Category = "Game")
 	UDoELeaderDefinition* GetLeaderDefinition() const { return LeaderDefinition; }
@@ -146,9 +150,14 @@ public:
 	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
 	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
 	void SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition);
-	/** With NewMarket, the Market changes in the same step, before any event fires (as when a new Era starts). */
-	void SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket = nullptr);
+	/**
+	 * With NewMarket and NewBlackMarket, the Market and the Black Market change in the same step, before any event fires
+	 * (as when a new Era starts).
+	 */
+	void SetProgress(const FDoEGameProgress& InProgress, const TArray<FDoEMarketSector>* NewMarket = nullptr,
+		const TArray<FName>* NewBlackMarket = nullptr);
 	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
+	void SetBlackMarket(const TArray<FName>& InBlackMarket);
 	void SetWinners(const TArray<ADoEPlayerState*>& InWinners);
 
 	/** A new turn started, or the active Player's turn restarted its timer after an action that did not end it. */
@@ -172,6 +181,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Market")
 	FDoEOnGameStateChanged OnMarketChanged;
 
+	/** The Black Market changed: dealt for a new Era, a tile taken by a Purchase, or discarded when the game ends. */
+	UPROPERTY(BlueprintAssignable, Category = "Market")
+	FDoEOnGameStateChanged OnBlackMarketChanged;
+
 	/** The play order was set: once when the game starts, or when it arrives on a client. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnPlayOrderChanged;
@@ -193,6 +206,9 @@ private:
 
 	UFUNCTION()
 	void OnRep_Market();
+
+	UFUNCTION()
+	void OnRep_BlackMarket();
 
 	UFUNCTION()
 	void OnRep_PlayOrder();
@@ -227,4 +243,7 @@ private:
 	/** Sectors 1 to 6 at indices 0 to 5. */
 	UPROPERTY(ReplicatedUsing = OnRep_Market)
 	TArray<FDoEMarketSector> Market;
+
+	UPROPERTY(ReplicatedUsing = OnRep_BlackMarket)
+	TArray<FName> BlackMarket;
 };

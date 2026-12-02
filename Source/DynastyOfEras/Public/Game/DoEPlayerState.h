@@ -61,6 +61,8 @@ enum class EDoEActionRejection : uint8
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
 	GreatPersonChoicePending,
+	AlreadyPurchasedThisRound,
+	TileNotInBlackMarket,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -119,8 +121,12 @@ struct FDoEPlayerSeat
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
 
-/** Fired on the server after an action Ability carried out an action: the acting Player and the action's event tag. */
-DECLARE_MULTICAST_DELEGATE_TwoParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/);
+/**
+ * Fired on the server after an action Ability carried out an action: the acting Player, the action's event tag, and
+ * whether the action can end the turn or restart its timer (UDoEActionAbility::AffectsTurn).
+ */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FDoEOnActionActivated, ADoEPlayerState& /*Player*/, const FGameplayTag& /*EventTag*/,
+	bool /*bAffectsTurn*/);
 
 /**
  * PlayerState C++ base (ADR-0004). Owns the Player's AbilitySystemComponent;
@@ -242,6 +248,16 @@ public:
 	 */
 	bool KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive = FDoEGreatPersonPassive());
 
+	/**
+	 * Whether this Player has Purchased from the Black Market this Round: at most once a Round. Replicated to every
+	 * client, so the UI can tell whether a Purchase is still open. The GameMode sets it, and clears it when a Round starts.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Black Market")
+	bool HasPurchasedThisRound() const { return bPurchasedThisRound; }
+
+	/** Sets HasPurchasedThisRound. Server only. */
+	void SetPurchasedThisRound(bool bPurchased);
+
 	/** This Player's Seat (GLOSSARY): 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
 	UFUNCTION(BlueprintPure, Category = "Seat")
 	int32 GetSeat() const { return SeatState.Seat; }
@@ -296,6 +312,8 @@ public:
 
 	/** Called by an action Ability that refuses the action it was triggered for, so the entry point can report why. */
 	void RejectCurrentAction(EDoEActionRejection Rejection) { CurrentActionRejection = Rejection; }
+	/** Called by an action Ability that carried out the action it was triggered for, with its AffectsTurn. */
+	void CompleteCurrentAction(bool bAffectsTurn) { bCurrentActionAffectsTurn = bAffectsTurn; }
 
 	/** Action Abilities granted to this Player when it begins play on the server. By default every C++ action Ability. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Action")
@@ -343,8 +361,14 @@ private:
 	UPROPERTY(Replicated)
 	TArray<FName> ReceivedGreatPeople;
 
+	UPROPERTY(Replicated)
+	bool bPurchasedThisRound = false;
+
 	bool bKeptOnDisconnect = false;
 
 	/** The refusal an action Ability reported while HandleActionOnServer dispatched the current action. */
 	TOptional<EDoEActionRejection> CurrentActionRejection;
+
+	/** The AffectsTurn the action Ability reported while HandleActionOnServer dispatched the current action. */
+	bool bCurrentActionAffectsTurn = true;
 };

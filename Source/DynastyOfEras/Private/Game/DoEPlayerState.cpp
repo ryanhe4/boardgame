@@ -43,6 +43,17 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, ReceivedGreatPeople);
 	// Seats and Player Colors tell every client whose Leader is whose (#12).
 	DOREPLIFETIME(ADoEPlayerState, SeatState);
+	// Whether a Player can still Purchase this Round is public too, and a reconnecting client needs it (#117).
+	DOREPLIFETIME(ADoEPlayerState, bPurchasedThisRound);
+}
+
+void ADoEPlayerState::SetPurchasedThisRound(bool bPurchased)
+{
+	if (HasAuthority() && bPurchasedThisRound != bPurchased)
+	{
+		bPurchasedThisRound = bPurchased;
+		ForceNetUpdate();
+	}
 }
 
 bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive)
@@ -171,6 +182,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	}
 
 	CurrentActionRejection.Reset();
+	bCurrentActionAffectsTurn = true;
 	const int32 NumActivated = AbilitySystemComponent->HandleGameplayEvent(EventTag, &Payload);
 	if (CurrentActionRejection.IsSet())
 	{
@@ -180,7 +192,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	else if (NumActivated > 0)
 	{
 		PublishTerritoryAndHoldingArea();
-		OnActionActivated.Broadcast(*this, EventTag);
+		OnActionActivated.Broadcast(*this, EventTag, bCurrentActionAffectsTurn);
 	}
 	else
 	{

@@ -1,5 +1,7 @@
 #include "Rules/DoEGameFlow.h"
 
+#include "Rules/DoEEconomy.h"
+
 namespace DoE::Rules
 {
 	namespace
@@ -12,6 +14,20 @@ namespace DoE::Rules
 			{
 				Items.Swap(Last, Random.RandRange(0, Last));
 			}
+		}
+
+		/** Every copy of every entry, in the entries' order. */
+		TArray<FName> ExpandTiles(const TArray<FMarketEntry>& Entries)
+		{
+			TArray<FName> Tiles;
+			for (const FMarketEntry& Entry : Entries)
+			{
+				for (int32 Copy = 0; Copy < Entry.Count; ++Copy)
+				{
+					Tiles.Add(Entry.TileId);
+				}
+			}
+			return Tiles;
 		}
 	}
 
@@ -29,12 +45,8 @@ namespace DoE::Rules
 			{
 				return {};
 			}
-			int32 PoolSize = 0;
-			for (const FMarketEntry& Entry : Eras[Index].MarketTiles)
-			{
-				PoolSize += Entry.Count;
-			}
-			if (PoolSize < MarketSize)
+			if (ExpandTiles(Eras[Index].MarketTiles).Num() < MarketSize
+				|| ExpandTiles(Eras[Index].BlackMarketTiles).Num() < BlackMarketSize)
 			{
 				return {};
 			}
@@ -209,6 +221,7 @@ namespace DoE::Rules
 		TurnIndex = 0;
 		BonusLap = {};
 		bRoundRolled = false;
+		PurchasedThisRound.Reset();
 		if (++RoundIndex < RoundsPerEra)
 		{
 			RoundOrder = Track.GetOrder();
@@ -244,6 +257,16 @@ namespace DoE::Rules
 			return false;
 		}
 		return Market[Sector - 1].RemoveSingle(TileId) == 1;
+	}
+
+	bool FGameFlow::Purchase(int32 Player, FName TileId)
+	{
+		if (bGameOver || Player != GetActivePlayer() || HasPurchasedThisRound(Player) || BlackMarket.RemoveSingle(TileId) != 1)
+		{
+			return false;
+		}
+		PurchasedThisRound.Add(Player);
+		return true;
 	}
 
 	TOptional<int32> FGameFlow::GetTimeoutDie(const FUsedActionDice& UsedDice) const
@@ -315,14 +338,7 @@ namespace DoE::Rules
 
 	void FGameFlow::DealMarket()
 	{
-		TArray<FName> Pool;
-		for (const FMarketEntry& Entry : Eras[EraIndex].MarketTiles)
-		{
-			for (int32 Copy = 0; Copy < Entry.Count; ++Copy)
-			{
-				Pool.Add(Entry.TileId);
-			}
-		}
+		TArray<FName> Pool = ExpandTiles(Eras[EraIndex].MarketTiles);
 		Shuffle(Pool, Random);
 
 		// Whatever the previous Era left in the Market is discarded; so are the tiles not dealt now.
@@ -336,6 +352,11 @@ namespace DoE::Rules
 				Sector.Add(Pool[Next++]);
 			}
 		}
+
+		// The Black Market is dealt right after the Market, from the same stream; Start guarantees its list fills it.
+		TArray<FName> BlackMarketPool = ExpandTiles(Eras[EraIndex].BlackMarketTiles);
+		Shuffle(BlackMarketPool, Random);
+		BlackMarket = TArray<FName>(BlackMarketPool.GetData(), BlackMarketSize);
 	}
 
 	void FGameFlow::DiscardMarket()
@@ -344,5 +365,6 @@ namespace DoE::Rules
 		{
 			Sector.Reset();
 		}
+		BlackMarket.Reset();
 	}
 }

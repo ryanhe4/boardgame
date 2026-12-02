@@ -47,7 +47,10 @@
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
 	/** The Pantheon already holds as many Great People as it can (PantheonSize). */ X(PantheonFull) \
-	/** A Great Person waits for the Player's choice: every other action waits until it is made. */ X(GreatPersonChoicePending)
+	/** A Great Person waits for the Player's choice: every other action waits until it is made. */ X(GreatPersonChoicePending) \
+	/* Purchase */ \
+	/** The Player already Purchased once this Round. */ X(AlreadyPurchasedThisRound) \
+	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket)
 
 namespace DoE::Rules
 {
@@ -258,6 +261,28 @@ namespace DoE::Rules
 
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
 	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
+
+	/**
+	 * A Purchase request (GLOSSARY): take TileId from the Black Market, first discarding DiscardSlot (0 for none) when the
+	 * Holding Area is full. A Purchase is not an action: no Action Die or Free Action pays for it, only Gold
+	 * (DoE::Rules::PurchaseCost), and it does not end the turn.
+	 */
+	struct FPurchaseRequest
+	{
+		FName TileId;
+		int32 DiscardSlot = 0;
+	};
+
+	/**
+	 * Whether a Purchase is allowed, judging all but its Gold: the Player has not Purchased this Round yet
+	 * (bPurchasedThisRound), BlackMarket (its current tiles) holds the tile, and a slot to discard is named exactly when
+	 * the Holding Area's Modifiers.HoldingAreaSlots are full, as for an Acquire.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckPurchase(const FPurchaseRequest& Request, bool bPurchasedThisRound, TConstArrayView<FName> BlackMarket,
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
+
+	/** Applies a Purchase that CheckPurchase allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
+	DYNASTYOFERAS_API int32 ApplyPurchase(const FPurchaseRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
 
 	/**
 	 * Whether a tile may be Built on Hex with the given Action Die value, judging placement only (not

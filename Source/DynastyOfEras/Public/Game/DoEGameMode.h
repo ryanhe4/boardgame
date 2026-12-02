@@ -112,6 +112,9 @@ public:
 	// IDoEActionHost
 	virtual TConstArrayView<FName> GetMarketSector(int32 Sector) const override;
 	virtual bool TakeMarketTile(int32 Sector, FName TileId) override;
+	virtual TConstArrayView<FName> GetBlackMarket() const override;
+	virtual bool HasPurchasedThisRound(const ADoEPlayerState& Player) const override;
+	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) override;
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
 	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
 	virtual FRandomStream& GetGameRandom() override { return GameRandom; }
@@ -140,8 +143,11 @@ private:
 	/** Gives State.Turn.Active to the active Player only and publishes the turn. */
 	void StartTurn();
 
-	/** After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn. */
-	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag);
+	/**
+	 * After any action: ends the active Player's turn once they spent the Action Die of this Lap, else restarts the turn.
+	 * Leaves the turn and its timer alone after an Ability that does not affect the turn (a Purchase is not an action).
+	 */
+	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag, bool bAffectsTurn);
 	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
 	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
 
@@ -164,6 +170,8 @@ private:
 	/** Publishes the Market alone, after an Acquire. */
 	void PublishMarket();
 	TArray<FDoEMarketSector> MakeMarket() const;
+	/** The game's Black Market as the GameState publishes it. */
+	TArray<FName> MakeBlackMarket() const;
 
 	FTimerHandle TurnTimer;
 	FTimerHandle RollGatheringTimer;
