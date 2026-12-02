@@ -114,6 +114,14 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("It is the chosen value"), Composer->GetFreeActionValue(), 4);
 	TestEqual(TEXT("The action is judged with it"), Composer->GetChosenDieValue(), 4);
 	TestFalse(TEXT("Purchase is no Free Action"), Composer->GetActionOption(EDoEComposedAction::Purchase).bEnabled);
+	FreeActionComposerSetFood(Player, 5);
+	TestTrue(TEXT("Trade, which uses the value, is chosen"), Composer->ChooseAction(EDoEComposedAction::Trade));
+	const FDoEComposerOption Adjust = Composer->GetDieAdjustOption(1);
+	TestFalse(TEXT("Die adjustment is off during a Free Action"), Adjust.bEnabled);
+	TestEqual(TEXT("Because a Free Action's value is chosen"), Adjust.Rejection, EDoEActionRejection::FreeActionAdjusted);
+	TestFalse(TEXT("Adjusting up is refused"), Composer->AdjustDie(1));
+	TestFalse(TEXT("Adjusting down is refused"), Composer->AdjustDie(-1));
+	TestEqual(TEXT("The value stays as chosen"), Composer->GetChosenDieValue(), 4);
 
 	const float PopulationBefore = FreeActionComposerPopulationOf(Player);
 	TestTrue(TEXT("Grow is chosen"), Composer->ChooseAction(EDoEComposedAction::Grow));

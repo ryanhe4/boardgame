@@ -96,6 +96,16 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	BackButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Back")));
 	CancelButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Cancel")));
 
+	// - value (cost) +: adjusting the chosen die with Population.
+	UHorizontalBox* AdjustRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root->AddChildToVerticalBox(AdjustRow)->SetPadding(RowPadding);
+	DieDownButton = AddTextButton(*WidgetTree, *AdjustRow, UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Down")));
+	DieAdjustText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	UHorizontalBoxSlot* AdjustTextSlot = AdjustRow->AddChildToHorizontalBox(DieAdjustText);
+	AdjustTextSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	AdjustTextSlot->SetVerticalAlignment(VAlign_Center);
+	DieUpButton = AddTextButton(*WidgetTree, *AdjustRow, UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Up")));
+
 	BuildDefaultTradeLayout(*Root);
 
 	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -146,6 +156,8 @@ void UDoEActionDiceWidget::BindButtons()
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
 		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
+		{ DieDownButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieDownClicked) },
+		{ DieUpButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieUpClicked) },
 		{ FoodDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodDecreaseClicked) },
 		{ FoodIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodIncreaseClicked) },
 		{ MaterialsDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsDecreaseClicked) },
@@ -405,6 +417,56 @@ void UDoEActionDiceWidget::RefreshComposer()
 		ReasonText->SetText(Reason);
 	}
 	RefreshTrade();
+	RefreshDieAdjustment();
+}
+
+void UDoEActionDiceWidget::RefreshDieAdjustment()
+{
+	const UDoEActionComposer* Composer = ActionComposer;
+	const FDoEComposerOption Off = FDoEComposerOption::Off();
+	const TPair<UButton*, int32> Steps[] = { { DieDownButton, -1 }, { DieUpButton, 1 } };
+	for (const TPair<UButton*, int32>& Step : Steps)
+	{
+		if (Step.Key)
+		{
+			const FDoEComposerOption Option = Composer ? Composer->GetDieAdjustOption(Step.Value) : Off;
+			Step.Key->SetIsEnabled(Option.bEnabled);
+			Step.Key->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
+		}
+	}
+	if (DieAdjustText)
+	{
+		FText Shown;
+		if (Composer && Composer->GetChosenDieValue() != 0)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Value"), Composer->GetChosenDieValue());
+			Arguments.Add(TEXT("Cost"), Composer->GetDieAdjustmentCost());
+			Shown = FText::Format(UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Value")), Arguments);
+		}
+		DieAdjustText->SetText(Shown);
+	}
+}
+
+FText UDoEActionDiceWidget::GetShownDieAdjustment() const
+{
+	return DieAdjustText ? DieAdjustText->GetText() : FText::GetEmpty();
+}
+
+void UDoEActionDiceWidget::HandleDieDownClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->AdjustDie(-1);
+	}
+}
+
+void UDoEActionDiceWidget::HandleDieUpClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->AdjustDie(1);
+	}
 }
 
 void UDoEActionDiceWidget::RefreshTrade()
