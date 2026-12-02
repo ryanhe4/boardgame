@@ -4,20 +4,21 @@ Some art comes from outside this project and its license does not let us publish
 
 ## Warrior character (#96)
 
-The Leader's look, `Content/Data/Leaders/DA_Leader_Warrior`, uses the hero character of the maintainer's Warrior project (UE 5.8). Copy these three folders from that project's `Content/Assets/` into this project's `Content/Assets/`, keeping the same paths, so the assets' references to each other still resolve:
+The Leader's look, `Content/Data/Leaders/DA_Leader_Warrior`, uses the hero character of the maintainer's Warrior project (UE 5.8). Copy these four folders from that project's `Content/Assets/` into this project's `Content/Assets/`, keeping the same paths, so the assets' references to each other still resolve:
 
 | Folder | What it holds |
 |---|---|
 | `HeroCharacter/` | `SK_CharM_Warrior`, the `SK_Hero` skeleton, its animations and materials |
 | `Weapons/Axe/` | `SM_DefaultAxe` and its material |
 | `MaterialFunctions/` | material functions the character materials use |
+| `Dice/` | `SM_Dice`, the die the Roll Gathering rolls, and its materials |
 
 Copy them while the editor is closed:
 
 ```powershell
 $from = "<Warrior project>\Content\Assets"
 $to = "E:\project\boradgame\Content\Assets"
-foreach ($folder in "HeroCharacter", "Weapons\Axe", "MaterialFunctions") { New-Item -ItemType Directory -Force "$to\$folder" | Out-Null; Copy-Item "$from\$folder\*" "$to\$folder" -Recurse -Force }
+foreach ($folder in "HeroCharacter", "Weapons\Axe", "MaterialFunctions", "Dice") { New-Item -ItemType Directory -Force "$to\$folder" | Out-Null; Copy-Item "$from\$folder\*" "$to\$folder" -Recurse -Force }
 ```
 
 Ask the maintainer for the Warrior project if you do not have it.
@@ -33,14 +34,12 @@ These committed assets point into `/Game/Assets/`. Without the folders above the
 | `Content/Characters/Leader/Animation/BS_Leader_Warrior` | `HeroCharacter/SK_Hero`, and the `Hero_Idle_Axe`, `Hero_Axe_Walk_Fwd` and `Hero_Axe_JogFwd_Loop` animations | The idle and walk blend space is empty. |
 | `Content/Characters/Leader/Animation/AnimLayer_Leader_Warrior` | the `Hero_Idle_AxeRelax` animation (its Relax sequence) | No Relax animation plays. |
 | `Content/Characters/Leader/Materials/MI_Leader_Warrior_Tinted` | the `CharM_Warrior` textures (`T_CharM_WarriorB_D`, `T_CharM_WarriorB_Mask`, `T_CharM_Warrior_JewelMask`, `T_CharM_Warrior_N`) | The tint material falls back to its parent's default textures. The Player Color is still set on it. |
-
 | `Content/Characters/Leader/Materials/M_Leader_Tinted` | `MaterialFunctions/MF_ComputeCombatHitDissolveFX` (the dissolve, #108) | No dissolve: the Leader vanishes and appears at once in the Roll Gathering. |
 | `Content/Characters/Leader/Materials/M_Leader_Weapon_Dissolve` | `Weapons/Axe/` textures (a copy of `M_Blade_Hatchet02`) and `MF_ComputeCombatHitDissolveFX` | The weapon override falls back to default textures and does not dissolve. |
 | `Content/Board/Dice/M_Dice_Dissolve` (and its child `MI_Dice_Pips_Dissolve`) | `MF_ComputeCombatHitDissolveFX` | The dice do not dissolve. |
 | `Content/Data/Leaders/AM_Hero_DiceStrike` | `HeroCharacter/Animations/Axe/Hero_Axe_JumpAttack`, `HeroCharacter/SK_Hero` | The Leader just stands at the Roll Gathering. |
+| `Content/Board/BP_DoERollGatheringDie` | `Dice/SM_Dice` (its `DieMesh`, a soft reference) | The dice draw nothing but still roll. |
 
-`BP_DoERollGatheringDie` draws `Content/Assets/Dice/SM_Dice` through the C++ default `DieMesh` (a soft reference, so the asset itself references nothing there). Without the `Dice/` folder the dice draw nothing but still roll.
-
-`ALI_Leader`, `MasterAnimLayer_Leader`, `BP_DoELeaderView`, `BP_DoERollGatheringDie` and `NS_LeaderTeleport` reference nothing under `/Game/Assets/`.
+`ALI_Leader`, `MasterAnimLayer_Leader`, `BP_DoELeaderView` and `NS_LeaderTeleport` reference nothing under `/Game/Assets/`.
 
 The Paladin RPG Set from Fab was considered and dropped: it supports UE 5.7 only.
