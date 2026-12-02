@@ -10,6 +10,7 @@
 class ADoEBoardView;
 class UDoEActionComposer;
 class UDoEActionDiceWidget;
+class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
 class UDoEFreeActionWidget;
 class UDoEHudWidget;
@@ -63,6 +64,14 @@ public:
 	/** The local player's Great Person choice panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
+
+	/** The panel for choosing the reward of a rolled Golden Age, Gold or a Bonus Lap turn (#134). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceClass;
+
+	/** The local player's Golden Age choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEGoldenAgeChoiceWidget* GetGoldenAgeChoiceWidget() const { return GoldenAgeChoiceWidget; }
 
 	/** The panel for using or declining a Free Action (#135). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -138,6 +147,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;

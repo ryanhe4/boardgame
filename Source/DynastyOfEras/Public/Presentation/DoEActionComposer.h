@@ -26,6 +26,11 @@ enum class EDoEComposerTask : uint8
 	 */
 	GreatPerson,
 	/**
+	 * Choose the reward of the Golden Age the Player rolled, 2 Gold or a Bonus Lap turn, then confirm. Comes before every
+	 * task but a Great Person choice; a choice not made in time takes the Gold.
+	 */
+	GoldenAge,
+	/**
 	 * Use or decline one of the Free Actions the turn holds: choose a value 1-6 in place of an Action Die, then Acquire,
 	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
 	 */
@@ -190,6 +195,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Great Person")
 	bool ChooseGreatPerson(EDoEGreatPersonChoice Choice);
 
+	/** Chooses the reward of the Golden Age the Player rolled (Gold or a Bonus Lap turn); Confirm then sends it. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Golden Age")
+	bool ChooseGoldenAge(EDoEGoldenAgeChoice Choice);
+
 	/**
 	 * Free Action: chooses the value (1 to 6) to act with in place of an Action Die. A new value drops any action chosen
 	 * for the last one. Refused while GetFreeActionValueOption is off.
@@ -241,7 +250,7 @@ public:
 	bool AdjustDie(int32 Delta);
 
 	/**
-	 * Drops the last choice made: the Great Person choice, the hex, the Holding Area slot, the Market tile, the action,
+	 * Drops the last choice made: the Great Person or Golden Age choice, the hex, the Holding Area slot, the Market tile, the action,
 	 * then the die (and its adjustment).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -356,6 +365,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
 	FDoEComposerOption GetGreatPersonOption(EDoEGreatPersonChoice Choice) const;
+
+	/** The reward chosen for the Golden Age; None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
+	EDoEGoldenAgeChoice GetChosenGoldenAgeChoice() const { return ChosenGoldenAgeChoice; }
+
+	/** Whether Choice can be chosen as the Golden Age's reward: Gold and a Bonus Lap while a Golden Age waits (GetTask). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
+	FDoEComposerOption GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const;
 
 	/** Free Action: how many Free Actions the local Player's turn has left; 0 outside a Free Action. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
@@ -520,6 +537,9 @@ private:
 
 	void HandleDieUsedChanged(const FGameplayTag Tag, int32 Count);
 
+	/** The Golden Age was claimed (the request went through, or the turn timed out): the choice made for it is done with. */
+	void HandleGoldenAgePendingChanged(const FGameplayTag Tag, int32 Count);
+
 	/** The progress changed: a Great Person chosen for (or newly earned) ends the choice made for the one shown before. */
 	UFUNCTION()
 	void HandleProgressChanged();
@@ -546,6 +566,7 @@ private:
 	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	EDoEGoldenAgeChoice ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
 	int32 FreeActionValue = 0;
 	/** The Free Actions left as last seen, to tell when one was used or declined. */
