@@ -81,7 +81,7 @@ An action a **Build Effect** grants, taken at once without spending an **Action 
 _Avoid_: Bonus action, extra action, free build
 
 **Population**:
-Tokens a **Player** spends to adjust an **Action Die** value by ±1.
+Tokens a **Player** spends to adjust an **Action Die** value by ±1, one per step; the only way to adjust an Action Die. A **Grow** gains them.
 _Avoid_: Workers, citizens, people
 
 ### Tiles
@@ -183,7 +183,7 @@ _Avoid_: Extra round, bonus round, bonus action
 ### Resources
 
 **Gold**:
-The general-purpose currency, spent to adjust **Action Die** values, to **Purchase** and to pay extra costs.
+The currency spent on a **Build**'s extra costs and on a **Purchase**, and counted in end-of-game scoring. It never adjusts an **Action Die**.
 _Avoid_: Money, coins, silverlings
 
 **Food**, **Materials**, **Luxuries**:

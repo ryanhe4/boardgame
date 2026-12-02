@@ -12,14 +12,13 @@ using DoE::Test::FDoEActionTestWorld;
 
 namespace
 {
-	/** Every field set: die 2 adjusted down two (one step paid with Gold), Market Sector 6
+	/** Every field set: die 2 adjusted down two, Market Sector 6
 	 * and its tile, Holding Area slot 3, a hex with negative coordinates, a Trade for Victory Points, a Golden Age choice and a Free Action valued 5. */
 	FDoEActionTargetData MakeFullTargetData()
 	{
 		FDoEActionTargetData Data;
 		Data.ActionDie = 2;
 		Data.DieSteps = -2;
-		Data.GoldDieSteps = 1;
 		Data.MarketSector = 6;
 		Data.MarketTile = TEXT("Mine");
 		Data.HoldingAreaSlot = 3;
@@ -60,7 +59,6 @@ namespace
 			Test.TestTrue(Where + TEXT(": target hex is (-2, 5)"), Hex.GetValue() == FHex(-2, 5));
 		}
 		Test.TestEqual(Where + TEXT(": die steps"), Data->DieSteps, -2);
-		Test.TestEqual(Where + TEXT(": Gold die steps"), Data->GoldDieSteps, uint8(1));
 		Test.TestEqual(Where + TEXT(": Market tile"), Data->MarketTile, FName(TEXT("Mine")));
 		Test.TestEqual(Where + TEXT(": Trade Food"), Data->TradeFood, uint8(1));
 		Test.TestEqual(Where + TEXT(": Trade Materials"), Data->TradeMaterials, uint8(2));
@@ -83,7 +81,6 @@ namespace
 		Test.TestFalse(Where + TEXT(": no Holding Area slot"), Data->HasHoldingAreaSlot());
 		Test.TestFalse(Where + TEXT(": no target hex"), Data->GetTargetHex().IsSet());
 		Test.TestEqual(Where + TEXT(": no die steps"), Data->DieSteps, 0);
-		Test.TestEqual(Where + TEXT(": no Gold die steps"), Data->GoldDieSteps, uint8(0));
 		Test.TestTrue(Where + TEXT(": no Market tile"), Data->MarketTile.IsNone());
 		Test.TestEqual(Where + TEXT(": no Trade goods"), Data->TradeFood + Data->TradeMaterials + Data->TradeLuxuries, 0);
 		Test.TestTrue(Where + TEXT(": Trade for Gold by default"), Data->TradeFor == EDoETradeFor::Gold);

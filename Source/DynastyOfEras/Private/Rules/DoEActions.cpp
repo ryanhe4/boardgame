@@ -175,16 +175,13 @@ namespace DoE::Rules
 
 	EActionRejection CheckDieAdjustment(const FDieAdjustment& Adjustment)
 	{
-		const int32 NumSteps = FMath::Abs(Adjustment.Steps);
-		const bool bValid = NumSteps <= MaxDieSteps && Adjustment.GoldSteps >= 0 && Adjustment.GoldSteps <= NumSteps;
-		return bValid ? EActionRejection::None : EActionRejection::InvalidDieAdjustment;
+		return FMath::Abs(Adjustment.Steps) <= MaxDieSteps ? EActionRejection::None : EActionRejection::InvalidDieAdjustment;
 	}
 
 	FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment)
 	{
 		FPlayerStock Cost;
-		Cost.Resources.Gold = Adjustment.GoldSteps * GoldPerDieStep;
-		Cost.Population = (FMath::Abs(Adjustment.Steps) - Adjustment.GoldSteps) * PopulationPerDieStep;
+		Cost.Population = FMath::Abs(Adjustment.Steps) * PopulationPerDieStep;
 		return Cost;
 	}
 
@@ -203,7 +200,7 @@ namespace DoE::Rules
 		{
 			return EActionRejection::InvalidFreeActionValue;
 		}
-		return Adjustment.Steps != 0 || Adjustment.GoldSteps != 0 ? EActionRejection::FreeActionAdjusted : EActionRejection::None;
+		return Adjustment.Steps != 0 ? EActionRejection::FreeActionAdjusted : EActionRejection::None;
 	}
 
 	bool IsGoldenAge(const FActionDiceRoll& Roll, const FRuleModifiers& Modifiers)

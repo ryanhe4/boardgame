@@ -152,7 +152,7 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 			return EDoEActionRejection::GameNotReady;
 		}
 		const EActionRejection FreeActionRejection = CheckFreeAction(Host->GetFreeActions(Player), Data.FreeActionValue,
-			FDieAdjustment{ Data.DieSteps, Data.GoldDieSteps });
+			FDieAdjustment{ Data.DieSteps });
 		if (FreeActionRejection != EActionRejection::None)
 		{
 			return ToActionRejection(FreeActionRejection);
@@ -171,7 +171,7 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 			return EDoEActionRejection::ActionDieUsed;
 		}
 
-		const FDieAdjustment Adjustment{ Data.DieSteps, Data.GoldDieSteps };
+		const FDieAdjustment Adjustment{ Data.DieSteps };
 		const EActionRejection AdjustmentRejection = CheckDieAdjustment(Adjustment);
 		if (AdjustmentRejection != EActionRejection::None)
 		{
