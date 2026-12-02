@@ -73,8 +73,7 @@ public:
 
 	/**
 	 * Which way, in the mesh's own space, the face with each pip count points: entry 0 for 1 pip, up to entry 5 for 6
-	 * pips. Each a unit axis. The default is a guess for SM_Dice (1 up, 6 down, 2 and 5 on X, 3 and 4 on Y); check it
-	 * in the editor.
+	 * pips. Each a unit axis. The default matches SM_Dice, checked in PIE (#104): 1 -Y, 2 -X, 3 +Z, 4 -Z, 5 +X, 6 +Y.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Die|Display", EditFixedSize)
 	TArray<FVector> FaceDirections;

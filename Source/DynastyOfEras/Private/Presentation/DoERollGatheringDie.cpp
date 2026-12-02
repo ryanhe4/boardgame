@@ -16,14 +16,14 @@ ADoERollGatheringDie::ADoERollGatheringDie()
 	Mesh->SetCastShadow(true);
 
 	DieMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Assets/Dice/SM_Dice.SM_Dice")));
-	// Unverified guess for SM_Dice; see FaceDirections.
+	// SM_Dice's faces, read off the mesh in PIE with each axis turned up in turn.
 	FaceDirections = {
-		FVector(0.0, 0.0, 1.0),
-		FVector(1.0, 0.0, 0.0),
-		FVector(0.0, 1.0, 0.0),
 		FVector(0.0, -1.0, 0.0),
 		FVector(-1.0, 0.0, 0.0),
+		FVector(0.0, 0.0, 1.0),
 		FVector(0.0, 0.0, -1.0),
+		FVector(1.0, 0.0, 0.0),
+		FVector(0.0, 1.0, 0.0),
 	};
 }
 
