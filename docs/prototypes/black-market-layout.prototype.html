@@ -1,0 +1,225 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. 질문: Black Market(암시장)을 Market 가운데에 둘 때 6개 Market Sector를 어떻게 놓을까? (grilling Q10)
+  세 가지 배치를 ?variant=A|B|C 로 바꿔 본다. 위에서 내려다본 테이블, 단위는 언리얼 cm.
+  A: 지금의 3×2 격자(#104, ADoEMarketBoard 기본값) — 비교용, Black Market 없음
+  B: 6 Sector 육각 고리 + 가운데 Black Market
+  C: 3×2 두 줄을 벌리고 그 사이 가운데에 Black Market
+  Territory 위치는 ADoEBoardView (Seat 0 남, 1 서, 2 북, 3 동; TerritoryDistance 1300)를 따랐고 크기는 어림값이다.
+  점선 사각형은 Seat 0 카메라가 자기 Territory와 Market을 함께 담는 16:9 프레임(#50)이다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Black Market 배치</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161a; color: #e6e6e6; font: 14px/1.4 system-ui, "Malgun Gothic", sans-serif; display: flex; height: 100vh; }
+  #stage { flex: 1; position: relative; }
+  svg { width: 100%; height: 100%; display: block; }
+  #panel { width: 300px; padding: 16px; background: #1c1f25; border-left: 1px solid #2c313a; overflow: auto; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 16px 0 6px; color: #9aa4b2; font-weight: 600; }
+  .proto { display: inline-block; font-size: 11px; background: #7a2e2e; color: #fff; padding: 1px 6px; border-radius: 4px; margin-bottom: 8px; }
+  label { display: block; margin: 8px 0 2px; color: #c4cad3; }
+  input[type=range] { width: 100%; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; border-bottom: 1px solid #2a2e36; }
+  td:last-child { text-align: right; color: #fff; }
+  .note { color: #9aa4b2; font-size: 12px; }
+  .seg button { background: #2a2f38; color: #ddd; border: 1px solid #3a404b; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+  .seg button.on { background: #3d6bd6; border-color: #3d6bd6; color: #fff; }
+  #switcher { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+    background: #fff; color: #111; padding: 6px 10px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.5); font-weight: 600; z-index: 10; }
+  #switcher button { border: 0; background: #111; color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg"></svg></div>
+<div id="panel">
+  <span class="proto">PROTOTYPE · 버릴 코드</span>
+  <h1 id="title"></h1>
+  <div class="note" id="desc"></div>
+
+  <h2>인원</h2>
+  <div class="seg"><button data-n="2">2인</button> <button data-n="3">3인</button> <button data-n="4" class="on">4인</button></div>
+
+  <h2>조절</h2>
+  <label>Sector 간격 / 고리 반지름 <span id="spV"></span></label>
+  <input id="sp" type="range" min="200" max="800" step="10">
+  <label>TerritoryDistance <span id="tdV"></span></label>
+  <input id="td" type="range" min="900" max="2000" step="10" value="1300">
+  <label><input id="cam" type="checkbox" checked> Seat 0 카메라 프레임(16:9, Seat 0으로 볼 때만)</label>
+
+  <h2>보는 Seat (그 Seat의 화면)</h2>
+  <div class="seg" id="viewers"></div>
+  <label><input id="relative" type="checkbox" checked> 보는 사람을 늘 남쪽(Seat 0 자리)에 앉힘 — 나머지는 Seat 순서대로 시계방향</label>
+  <label><input id="follow" type="checkbox" checked> (끈 경우) Market을 보는 사람 쪽으로 돌림</label>
+
+  <h2>상태</h2>
+  <table id="state"></table>
+  <p class="note">카메라 프레임 폭이 작을수록 같은 화면에서 타일이 크게 보인다. "겹침"은 Market 묶음과 Territory 어림 경계가 겹치는지이다.</p>
+</div>
+<div id="switcher"><button id="prev">◀</button><span id="vlabel"></span><button id="next">▶</button></div>
+
+<script>
+const VARIANTS = {
+  A: { name: '지금 3×2 (비교용)', desc: '#104의 ADoEMarketBoard 기본값: SectorSpacing 300, RowSpacing 500. Black Market 자리가 없다.', defaultSp: 300 },
+  B: { name: '육각 고리 + 가운데', desc: '6 Sector가 Black Market을 시계방향으로 둘러싼다(1이 북쪽). Sector 판은 가운데를 향해 돈다.', defaultSp: 520 },
+  C: { name: '3×2 벌림 + 가운데 띠', desc: '1–3 줄과 4–6 줄 사이를 벌려 Black Market 8장을 가로 띠로 둔다. 남쪽(Seat 0)에서 읽는 순서는 지금과 같다.', defaultSp: 300 },
+  D: { name: '위 2 · 옆 1·1 · 아래 2 (시계방향)', desc: '위에 1·2, 오른쪽 3, 아래 4·5(오른쪽에서 왼쪽), 왼쪽 6. 번호가 Black Market을 시계방향으로 돈다. 슬라이더는 위아래 짝의 간격.', defaultSp: 300 },
+  E: { name: '위 2 · 옆 1·1 · 아래 2 (읽는 순서)', desc: '위에 1·2, 가운데 줄 왼쪽 3·오른쪽 4, 아래 5·6. 남쪽(Seat 0)에서 책 읽듯 읽힌다. 슬라이더는 위아래 짝의 간격.', defaultSp: 300 },
+};
+const KEYS = Object.keys(VARIANTS);
+const params = new URLSearchParams(location.search);
+let variant = KEYS.includes(params.get('variant')) ? params.get('variant') : 'E';
+let players = 4; let viewer = 0;
+const follow = document.getElementById('follow'), relative = document.getElementById('relative'); const sp = document.getElementById('sp'), td = document.getElementById('td'), cam = document.getElementById('cam');
+sp.value = VARIANTS[variant].defaultSp;
+
+// 크기 어림값 (cm)
+const SECTOR_W = 250, SECTOR_D = 400;   // 판: 폭(Y) × 깊이(X), 타일 2열 × 3줄 + 번호
+const TILE = 110;                       // TileSpacing
+const BM_TILES = 8;
+const TERR_HEX = 62, TERR_RADIUS = 4;   // Territory: 반지름 4 육각 격자 어림
+const SEAT_DIRS = { 4: [[-1,0],[0,-1],[1,0],[0,1]], 3: [[-1,0],[0,-1],[0,1]], 2: [[-1,0],[1,0]] }; // [X,Y]
+const SEAT_COLORS = ['#e0574f', '#4f8fe0', '#e3c04a', '#5fc27a'];
+
+// 월드(X 북, Y 동) → 화면(x 오른쪽, y 아래)
+const S = (X, Y) => [Y, -X];
+
+function hexPts(cx, cy, r, rot = 0) {
+  return Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i + rot); return `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`; }).join(' ');
+}
+
+function layout() {
+  const s = +sp.value; const items = []; // {kind, X, Y, w, d, rot, label}
+  if (variant === 'A') {
+    for (let i = 0; i < 6; i++) { const row = Math.floor(i / 3), col = i % 3; items.push({ kind: 'sector', n: i + 1, X: (0.5 - row) * 500, Y: (col - 1) * s, rot: 0 }); }
+  } else if (variant === 'B') {
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i); items.push({ kind: 'sector', n: i + 1, X: Math.cos(a) * s, Y: Math.sin(a) * s, rot: 60 * i }); }
+    items.push({ kind: 'bm', X: 0, Y: 0, shape: 'hex' });
+  } else if (variant === 'D' || variant === 'E') {
+    // Black Market 띠(깊이 300, 폭 520)를 가운데 두고, 위아래 짝은 띠 너머, 양옆 하나씩은 띠 옆에 둔다.
+    const GAP = 40, topX = 150 + SECTOR_D / 2 + GAP, sideY = 260 + SECTOR_W / 2 + GAP, half = s / 2;
+    const spots = variant === 'D'
+      ? [[topX, -half], [topX, half], [0, sideY], [-topX, half], [-topX, -half], [0, -sideY]]
+      : [[topX, -half], [topX, half], [0, -sideY], [0, sideY], [-topX, -half], [-topX, half]];
+    spots.forEach(([X, Y], i) => items.push({ kind: 'sector', n: i + 1, X, Y, rot: 0 }));
+    items.push({ kind: 'bm', X: 0, Y: 0, shape: 'strip' });
+  } else {
+    const gap = 330; // Black Market 띠 깊이만큼 줄을 벌림
+    for (let i = 0; i < 6; i++) { const row = Math.floor(i / 3), col = i % 3; items.push({ kind: 'sector', n: i + 1, X: (row === 0 ? 1 : -1) * (500 / 2 + gap / 2 + SECTOR_D / 2 - 200 + 0), Y: (col - 1) * s, rot: 0 }); }
+    items.push({ kind: 'bm', X: 0, Y: 0, shape: 'strip' });
+  }
+  return items;
+}
+
+function sectorCorners(it) {
+  const r = it.rot * Math.PI / 180, hw = SECTOR_W / 2, hd = SECTOR_D / 2;
+  return [[hd, hw], [hd, -hw], [-hd, -hw], [-hd, hw]].map(([x, y]) => [it.X + x * Math.cos(r) - y * Math.sin(r), it.Y + x * Math.sin(r) + y * Math.cos(r)]);
+}
+function bmExtent(it) { return it.shape === 'hex' ? { hx: 230, hy: 230 } : { hx: 150, hy: 260 }; }
+
+function territoryHexes(seat) {
+  const n = SEAT_DIRS[players].length, place = relative.checked ? (seat - viewer + n) % n : seat;
+  const dir = SEAT_DIRS[players][place], dist = +td.value; const cx = dir[0] * dist, cy = dir[1] * dist; const out = [];
+  for (let q = -TERR_RADIUS; q <= TERR_RADIUS; q++) for (let r = -TERR_RADIUS; r <= TERR_RADIUS; r++) {
+    if (Math.abs(q + r) > TERR_RADIUS) continue;
+    const x = TERR_HEX * 1.5 * q, y = TERR_HEX * Math.sqrt(3) * (r + q / 2);
+    out.push([cx + x, cy + y]);
+  }
+  return { cx, cy, hexes: out };
+}
+
+function render() {
+  const items = layout(); const svg = document.getElementById('svg');
+  let pts = []; let g = '';
+  // Territories
+  const terrs = SEAT_DIRS[players].map((_, seat) => territoryHexes(seat));
+  terrs.forEach((t, seat) => {
+    for (const [X, Y] of t.hexes) { const [x, y] = S(X, Y); g += `<polygon points="${hexPts(x, y, TERR_HEX - 3)}" fill="${SEAT_COLORS[seat]}22" stroke="${SEAT_COLORS[seat]}66"/>`; pts.push([X, Y]); }
+    const [x, y] = S(t.cx, t.cy); g += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="70" fill="${SEAT_COLORS[seat]}" font-weight="700">Seat ${seat}${seat === viewer ? ' (나)' : ''}</text>`;
+  });
+  const tEnd = g.length;
+  // Market items
+  const mkPts = [];
+  for (const it of items) {
+    if (it.kind === 'sector') {
+      const c = sectorCorners(it); c.forEach(p => mkPts.push(p));
+      g += `<polygon points="${c.map(p => S(...p).join(',')).join(' ')}" fill="#2b3340" stroke="#5c6b80" stroke-width="4"/>`;
+      // tiles: 2 × 3 lines (5장) in local frame, number at near end
+      const r = it.rot * Math.PI / 180; const loc = (x, y) => S(it.X + x * Math.cos(r) - y * Math.sin(r), it.Y + x * Math.sin(r) + y * Math.cos(r));
+      let k = 0; for (let line = 0; line < 3; line++) for (let c2 = 0; c2 < 2 && k < 5; c2++, k++) { const [x, y] = loc(110 - line * TILE, (c2 - 0.5) * TILE); g += `<polygon points="${hexPts(x, y, 46, 30)}" fill="#8b98ab" stroke="#1b2028" stroke-width="3"/>`; }
+      const [lx, ly] = loc(-150, 0); g += `<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" font-size="72" font-weight="800" fill="#fff">${it.n}</text>`;
+    } else {
+      const e = bmExtent(it); const [x, y] = S(it.X, it.Y);
+      if (it.shape === 'hex') {
+        g += `<polygon points="${hexPts(x, y, 250, 0)}" fill="#3a2430" stroke="#c06a8f" stroke-width="5"/>`;
+        for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i + 30); mkPts.push([it.X - Math.sin(a) * 250, it.Y + Math.cos(a) * 250]); }
+        const rows = [3, 2, 3]; let k = 0; rows.forEach((n, ri) => { for (let j = 0; j < n; j++, k++) { const tx = x + (j - (n - 1) / 2) * TILE, ty = y + (ri - 1) * TILE * 0.9 - 20; g += `<polygon points="${hexPts(tx, ty, 46, 30)}" fill="#d6a3b9" stroke="#1b2028" stroke-width="3"/>`; } });
+        g += `<text x="${x}" y="${y + 185}" text-anchor="middle" font-size="44" font-weight="700" fill="#f0c4d6">Black Market · 2 Gold</text>`;
+      } else {
+        g += `<rect x="${x - e.hy}" y="${y - e.hx}" width="${e.hy * 2}" height="${e.hx * 2}" rx="20" fill="#3a2430" stroke="#c06a8f" stroke-width="5"/>`;
+        mkPts.push([it.X + e.hx, it.Y - e.hy], [it.X - e.hx, it.Y + e.hy]);
+        for (let k = 0; k < BM_TILES; k++) { const col = k % 4, row = Math.floor(k / 4); g += `<polygon points="${hexPts(x + (col - 1.5) * TILE, y + (row - 0.5) * TILE - 25, 46, 30)}" fill="#d6a3b9" stroke="#1b2028" stroke-width="3"/>`; }
+        g += `<text x="${x}" y="${y + 118}" text-anchor="middle" font-size="40" font-weight="700" fill="#f0c4d6">Black Market · 2 Gold</text>`;
+      }
+    }
+  }
+  const mEnd = g.length;
+  pts = pts.concat(mkPts);
+  // Market extent & overlap with territories (어림: Territory 육각 반지름)
+  const mkMaxX = Math.max(...mkPts.map(p => p[0])), mkMinX = Math.min(...mkPts.map(p => p[0]));
+  const mkMaxY = Math.max(...mkPts.map(p => p[1])), mkMinY = Math.min(...mkPts.map(p => p[1]));
+  const terrHalf = TERR_HEX * (1.5 * TERR_RADIUS + 1);
+  const overlap = SEAT_DIRS[players].some(([dx, dy]) => {
+    const edge = +td.value - terrHalf;
+    return dx ? (dx > 0 ? mkMaxX > edge : -mkMinX > edge) : (dy > 0 ? mkMaxY > edge : -mkMinY > edge);
+  });
+  // Seat 0 camera frame: Market + Seat 0 Territory, 16:9 (화면 가로 = 월드 Y)
+  const t0 = terrs[relative.checked ? viewer : 0].hexes; const fx = [...mkPts, ...t0];
+  let minY = Math.min(...fx.map(p => p[1])) - 80, maxY = Math.max(...fx.map(p => p[1])) + 80;
+  let minX = Math.min(...fx.map(p => p[0])) - 80, maxX = Math.max(...fx.map(p => p[0])) + 80;
+  let w = maxY - minY, h = maxX - minX; if (w / h < 16 / 9) { const nw = h * 16 / 9; minY -= (nw - w) / 2; w = nw; } else { const nh = w * 9 / 16; minX -= (nh - h) / 2; h = nh; }
+  if (cam.checked && (viewer === 0 || relative.checked)) { const [x, y] = S(minX + h, minY); g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="30 20" opacity=".7"/>`; }
+  g += `<text x="0" y="${-(+td.value) - terrHalf - 60}" text-anchor="middle" font-size="44" fill="#9aa4b2">북 (+X)</text>`;
+  // viewBox
+  // 보는 Seat의 카메라처럼 그 Seat가 화면 아래에 오게 돌린다. "Market을 보는 사람 쪽으로"면 Market만 거꾸로 돌려 번호가 늘 바로 읽힌다.
+  const dir = SEAT_DIRS[players][viewer] || SEAT_DIRS[players][0];
+  const phi = relative.checked ? 0 : dir[0] === -1 ? 0 : dir[0] === 1 ? 180 : dir[1] === -1 ? -90 : 90;
+  const R = Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) + 260;
+  svg.setAttribute('viewBox', [-R, -R, 2 * R, 2 * R].join(' '));
+  svg.innerHTML = `<g transform="rotate(${phi})">${g.slice(0, tEnd)}<g transform="rotate(${follow.checked ? -phi : 0})">${g.slice(tEnd, mEnd)}</g>${g.slice(mEnd)}</g>`;
+
+  document.getElementById('title').textContent = `${variant} · ${VARIANTS[variant].name}`;
+  document.getElementById('desc').textContent = VARIANTS[variant].desc;
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant].name})`;
+  document.getElementById('spV').textContent = sp.value; document.getElementById('tdV').textContent = td.value;
+  const rows = [
+    ['배치', VARIANTS[variant].name], ['인원', players + '인'],
+    ['Market 묶음 폭(Y)', Math.round(mkMaxY - mkMinY) + ' cm'], ['Market 묶음 깊이(X)', Math.round(mkMaxX - mkMinX) + ' cm'],
+    ['Seat 0 카메라 프레임 폭', Math.round(w) + ' cm'], ['Territory와 겹침', overlap ? '겹침 ⚠' : '없음'],
+    ['Black Market', variant === 'A' ? '없음' : BM_TILES + '장, 2 Gold'],
+  ];
+  document.getElementById('state').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+
+function setVariant(v) { variant = v; sp.value = VARIANTS[v].defaultSp; const u = new URL(location); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
+function step(d) { setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length]); }
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+addEventListener('keydown', e => { if (e.target.matches('input,textarea,[contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+document.querySelectorAll('.seg button[data-n]').forEach(b => b.onclick = () => { players = +b.dataset.n; document.querySelectorAll('.seg button[data-n]').forEach(x => x.classList.toggle('on', x === b)); drawViewers(); render(); });
+[sp, td, cam, follow, relative].forEach(el => el.oninput = render);
+function drawViewers() {
+  const box = document.getElementById('viewers'); if (viewer >= players) viewer = 0;
+  box.innerHTML = SEAT_DIRS[players].map((_, i) => `<button data-v="${i}" class="${i === viewer ? 'on' : ''}" style="border-color:${SEAT_COLORS[i]}">Seat ${i}</button>`).join(' ');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { viewer = +b.dataset.v; drawViewers(); render(); });
+}
+drawViewers();
+render();
+</script>
+</body>
+</html>
