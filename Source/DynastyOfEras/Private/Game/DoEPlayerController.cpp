@@ -5,6 +5,7 @@
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
 
 ADoEPlayerController::ADoEPlayerController()
@@ -15,6 +16,7 @@ ADoEPlayerController::ADoEPlayerController()
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
+	HudClass = UDoEHudWidget::StaticClass();
 }
 
 void ADoEPlayerController::ReceivedPlayer()
@@ -48,6 +50,11 @@ void ADoEPlayerController::ReceivedPlayer()
 		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
 		ActionDiceWidget->FollowRollGathering(BoardView);
 	}
+	if (HudClass)
+	{
+		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
+		HudWidget->AddToViewport();
+	}
 }
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -59,6 +66,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (ActionDiceWidget)
 	{
 		ActionDiceWidget->RemoveFromParent();
+	}
+	if (HudWidget)
+	{
+		HudWidget->RemoveFromParent();
 	}
 	if (BoardView)
 	{
