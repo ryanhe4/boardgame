@@ -51,7 +51,7 @@ public:
 
 	/**
 	 * The Roll Gathering (#104) takes the Leader off its hex: it stops walking and turning, and stays wherever
-	 * TeleportTo puts it, while a new Leader hex is only remembered, until ReturnToLeaderHex.
+	 * TeleportToGathering puts it, while a new Leader hex is only remembered, until ReturnToLeaderHex.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
 	void HoldForRollGathering();
@@ -65,7 +65,7 @@ public:
 	 * Plays the look's TeleportEffect where the Leader leaves and where it lands.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Leader|Roll Gathering")
-	void TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation);
+	void TeleportToGathering(const FVector& WorldLocation, const FRotator& WorldRotation);
 
 	/**
 	 * How far the Leader, weapon included, has dissolved: 0 solid, 1 gone. The board view sets it every frame while
@@ -208,7 +208,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAnimMontage> DiceStrikeMontage;
 
-	/** Whether the weapon is put away for the Roll Gathering, from TeleportTo until ReturnToLeaderHex. */
+	/** Whether the weapon is put away for the Roll Gathering, from TeleportToGathering until ReturnToLeaderHex. */
 	bool bWeaponStowed = false;
 
 	float Dissolve = 0.f;

@@ -76,11 +76,11 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float HoldSeconds = 1.8f;
 
-	/** 7. The dice vanish. */
+	/** 7. The dice and the Leaders vanish from the gathering. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float DiceVanishSeconds = 0.5f;
 
-	/** 8. The Leaders go back to their Leader hexes and the camera back to the Territory it was on; then the scene ends. */
+	/** 8. The Leaders appear back on their Leader hexes and the camera goes back to the Territory it was on; then the scene ends. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Timing", meta = (ClampMin = 0))
 	float ReturnSeconds = 0.6f;
 
@@ -295,16 +295,17 @@ private:
 	FVector CurrentCameraLocation = FVector::ZeroVector;
 	FVector CurrentLookAt = FVector::ZeroVector;
 
+	/** Starts the Roll Gathering from its first phase, ending any scene still playing first. Bound to OnRoundRolled. */
 	UFUNCTION()
-	void HandleRoundRolled();
-
-	/** Starts the Roll Gathering from its first phase, ending any scene still playing first. */
 	void StartRollGathering();
 
 	/** Plays the Roll Gathering on by DeltaSeconds. */
 	void TickRollGathering(float DeltaSeconds);
 
-	/** Puts every Leader back on its Leader hex, hides the dice and ends the scene; Notify fires OnRollGatheringEnded. */
+	/** Hides every die and sends every Leader the scene holds back to its Leader hex. */
+	void HideDiceAndReturnLeaders();
+
+	/** Puts every Leader back on its Leader hex, solid, hides the dice and ends the scene; Notify fires OnRollGatheringEnded. */
 	void EndRollGathering(bool bNotify);
 
 	void DestroyDice();

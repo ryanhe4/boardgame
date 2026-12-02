@@ -12,6 +12,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Presentation/DoEBoardLooks.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEHex.h"
 
@@ -179,7 +180,7 @@ void ADoELeaderView::HoldForRollGathering()
 	SetActorTickEnabled(false);
 }
 
-void ADoELeaderView::TeleportTo(const FVector& WorldLocation, const FRotator& WorldRotation)
+void ADoELeaderView::TeleportToGathering(const FVector& WorldLocation, const FRotator& WorldRotation)
 {
 	PlayTeleportEffect(GetActorLocation());
 	SetActorLocationAndRotation(WorldLocation, WorldRotation);
@@ -215,30 +216,17 @@ void ADoELeaderView::ApplyDissolve()
 	{
 		return;
 	}
-	// Each slot's material as ApplyPlayerColor finds it: the dynamic instance it tints is reused, not replaced. A slot
-	// with no material draws the engine default, which has no dissolve.
-	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
-	{
-		if (UMaterialInstanceDynamic* Instance = Mesh->GetMaterial(Slot) ? Mesh->CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
-		{
-			Instance->SetScalarParameterValue(AppliedDefinition->DissolveParameter, Dissolve);
-		}
-	}
+	// Each slot's material as ApplyPlayerColor finds it: the dynamic instance it tints is reused, not replaced.
+	DoE::Presentation::SetScalarOnEveryMaterial(*Mesh, AppliedDefinition->DissolveParameter, Dissolve);
+	// The Weapon's own override materials, which UpdateWeapon puts back for a new weapon.
 	for (int32 Slot = 0; Slot < Weapon->GetNumMaterials(); ++Slot)
 	{
-		if (!Weapon->GetMaterial(Slot))
-		{
-			continue;
-		}
-		if (!WeaponMaterialsBeforeDissolve.Contains(Slot))
+		if (Weapon->GetMaterial(Slot) && !WeaponMaterialsBeforeDissolve.Contains(Slot))
 		{
 			WeaponMaterialsBeforeDissolve.Add(Slot, Weapon->OverrideMaterials.IsValidIndex(Slot) ? Weapon->OverrideMaterials[Slot] : nullptr);
 		}
-		if (UMaterialInstanceDynamic* Instance = Weapon->CreateAndSetMaterialInstanceDynamic(Slot))
-		{
-			Instance->SetScalarParameterValue(AppliedDefinition->DissolveParameter, Dissolve);
-		}
 	}
+	DoE::Presentation::SetScalarOnEveryMaterial(*Weapon, AppliedDefinition->DissolveParameter, Dissolve);
 }
 
 void ADoELeaderView::BeginDiceStrike()

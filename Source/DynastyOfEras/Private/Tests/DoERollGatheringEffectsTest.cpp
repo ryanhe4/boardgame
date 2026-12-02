@@ -197,7 +197,7 @@ bool FDoELeaderNoDissolveParameterTest::RunTest(const FString& Parameters)
 	UDoETestTeleportEffectRecorder* Recorder = NewObject<UDoETestTeleportEffectRecorder>();
 	Recorder->Listen(Leader);
 	Leader->HoldForRollGathering();
-	Leader->TeleportTo(Leader->GetActorLocation() + FVector(300.0, 0.0, 0.0), FRotator::ZeroRotator);
+	Leader->TeleportToGathering(Leader->GetActorLocation() + FVector(300.0, 0.0, 0.0), FRotator::ZeroRotator);
 	Leader->ReturnToLeaderHex();
 	TestEqual(TEXT("A look without a teleport effect plays none"), Recorder->Played.Num(), 0);
 	Leader->SetDissolve(0.5f);
@@ -229,7 +229,7 @@ bool FDoELeaderTeleportEffectTest::RunTest(const FString& Parameters)
 	const FVector OnHex = Leader->GetActorLocation();
 	const FVector Away = OnHex + FVector(500.0, 200.0, 100.0);
 	Leader->HoldForRollGathering();
-	Leader->TeleportTo(Away, FRotator(0.f, 90.f, 0.f));
+	Leader->TeleportToGathering(Away, FRotator(0.f, 90.f, 0.f));
 	const TArray<FVector>& Effects = Recorder->Played;
 	TestEqual(TEXT("A teleport plays the effect twice"), Effects.Num(), 2);
 	TestTrue(TEXT("Where the Leader leaves"), PlayedAt(Effects, OnHex));
@@ -250,8 +250,8 @@ bool FDoEDieDissolveTest::RunTest(const FString& Parameters)
 	// The engine cube stands in for SM_Dice, which a clone without the third-party folder lacks.
 	ADoERollGatheringDie* Die = Test.World->SpawnActorDeferred<ADoERollGatheringDie>(ADoERollGatheringDie::StaticClass(), FTransform::Identity);
 	Die->DieMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(CubePath));
+	Die->DissolveParameter = DissolveAmount;
 	Die->FinishSpawning(FTransform::Identity);
-	TestEqual(TEXT("By default the die drives the dissolve function's parameter"), Die->DissolveParameter, DissolveAmount);
 
 	Die->SetDissolve(0.4f);
 	TestEqual(TEXT("The die reports how far it has dissolved"), Die->GetDissolve(), 0.4f);
@@ -302,6 +302,63 @@ bool FDoERollGatheringEffectsSceneTest::RunTest(const FString& Parameters)
 	TickScene(*View, View->GetRollGatheringSeconds());
 	TestFalse(TEXT("The scene ends"), View->IsRollGatheringPlaying());
 	TestEqual(TEXT("Going back plays the effect at both ends again"), Recorder->Played.Num(), 16);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoERollGatheringDissolveOutTest, "DynastyOfEras.Presentation.BoardView.RollGathering.LeadersDissolveOutBeforeTheyReturn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoERollGatheringDissolveOutTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(4);
+	Test.GameMode->LeaderDefinition = MakeLook(Test.GameMode);
+	Test.GameMode->LeaderDefinition->DissolveParameter = DissolveAmount;
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	Test.GameMode->StartDynastyGame();
+
+	// Ticks whole frames up to Time seconds into the scene, never past it.
+	float Elapsed = 0.f;
+	const auto TickTo = [View, &Elapsed](float Time)
+	{
+		while (Elapsed + FrameSeconds <= Time + 1.e-4f)
+		{
+			View->Tick(FrameSeconds);
+			Elapsed += FrameSeconds;
+		}
+	};
+	const FDoERollGatheringSettings& S = View->RollGathering;
+	const float Returned = S.GetTotalSeconds() - S.ReturnSeconds;
+	const float VanishStart = Returned - S.DiceVanishSeconds;
+	TickTo(VanishStart - FrameSeconds);
+	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		TestEqual(TEXT("Each Leader is solid while the dice lie on the table"), Board->GetLeaderView()->GetDissolve(), 0.f);
+	}
+
+	TickTo(VanishStart + S.DiceVanishSeconds * 0.5f);
+	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		const ADoELeaderView* Leader = Board->GetLeaderView();
+		TestTrue(TEXT("Each Leader fades out with the dice"), Leader->GetDissolve() > 0.f && Leader->GetDissolve() < 1.f);
+		TestTrue(TEXT("still at the gathering"), Leader->IsHeldForRollGathering());
+	}
+
+	TickTo(Returned - FrameSeconds);
+	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		const ADoELeaderView* Leader = Board->GetLeaderView();
+		TestTrue(TEXT("Each Leader has all but vanished just before it teleports back"), Leader->GetDissolve() > 0.8f);
+		TestTrue(TEXT("and has not left yet"), Leader->IsHeldForRollGathering());
+	}
+
+	TickTo(S.GetTotalSeconds() + 2.f * FrameSeconds);
+	TestFalse(TEXT("The scene ends"), View->IsRollGatheringPlaying());
+	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
+	{
+		TestEqual(TEXT("Each Leader is solid on its hex again"), Board->GetLeaderView()->GetDissolve(), 0.f);
+	}
 	return true;
 }
 

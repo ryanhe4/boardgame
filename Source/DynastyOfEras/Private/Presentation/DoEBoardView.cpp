@@ -39,7 +39,7 @@ void ADoEBoardView::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GameState)
 	{
 		GameState->OnPlayOrderChanged.RemoveDynamic(this, &ADoEBoardView::HandlePlayOrderChanged);
-		GameState->OnRoundRolled.RemoveDynamic(this, &ADoEBoardView::HandleRoundRolled);
+		GameState->OnRoundRolled.RemoveDynamic(this, &ADoEBoardView::StartRollGathering);
 	}
 	DestroyDice();
 	for (ADoETerritoryBoard* Board : TerritoryBoards)
@@ -68,9 +68,9 @@ bool ADoEBoardView::TryBindGameState()
 		return false;
 	}
 	GameState->OnPlayOrderChanged.AddDynamic(this, &ADoEBoardView::HandlePlayOrderChanged);
-	// Bound only from now on: a board view made in the middle of a game (a late join) plays no Roll Gathering for the
-	// Round already rolled.
-	GameState->OnRoundRolled.AddDynamic(this, &ADoEBoardView::HandleRoundRolled);
+	// Bound only from now on, so a board view made in the middle of a game plays no Roll Gathering for the Round already
+	// rolled. A client's GameState never rolls the Round it found on joining either (ADoEGameState::OnRoundRolled).
+	GameState->OnRoundRolled.AddDynamic(this, &ADoEBoardView::StartRollGathering);
 
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = this;
@@ -291,11 +291,6 @@ TArray<ADoERollGatheringDie*> ADoEBoardView::GetRollGatheringDiceOf(const ADoEPl
 	return Entry ? TArray<ADoERollGatheringDie*>(Entry->Dice) : TArray<ADoERollGatheringDie*>();
 }
 
-void ADoEBoardView::HandleRoundRolled()
-{
-	StartRollGathering();
-}
-
 void ADoEBoardView::StartRollGathering()
 {
 	if (bRollGatheringPlaying)
@@ -356,9 +351,10 @@ void ADoEBoardView::TickRollGathering(float DeltaSeconds)
 			const FTransform Spot = GetGatheringTransformOf(Leader->GetShownPlayer());
 			if (!Leader->GetActorLocation().Equals(Spot.GetLocation(), 0.1) || !Leader->GetActorQuat().Equals(Spot.GetRotation(), 1.e-4))
 			{
-				Leader->TeleportTo(Spot.GetLocation(), Spot.Rotator());
+				Leader->TeleportToGathering(Spot.GetLocation(), Spot.Rotator());
 			}
-			Leader->SetDissolve(1.f - Fraction(Arrived, S.ArriveSeconds));
+			// In as it arrives, and out again with the dice, so it is gone before it teleports back.
+			Leader->SetDissolve(Now < VanishStart ? 1.f - Fraction(Arrived, S.ArriveSeconds) : Fraction(VanishStart, S.DiceVanishSeconds));
 			if (Reached(StrikeStart))
 			{
 				Leader->BeginDiceStrike();
@@ -390,21 +386,7 @@ void ADoEBoardView::TickRollGathering(float DeltaSeconds)
 
 	if (Reached(Returned))
 	{
-		for (const FDoERollGatheringDice& Entry : RollGatheringDice)
-		{
-			for (ADoERollGatheringDie* Die : Entry.Dice)
-			{
-				Die->SetActorHiddenInGame(true);
-			}
-		}
-		for (ADoETerritoryBoard* Board : TerritoryBoards)
-		{
-			ADoELeaderView* Leader = Board ? Board->GetLeaderView() : nullptr;
-			if (Leader && Leader->IsHeldForRollGathering())
-			{
-				Leader->ReturnToLeaderHex();
-			}
-		}
+		HideDiceAndReturnLeaders();
 	}
 	if (Now >= Returned)
 	{
@@ -422,9 +404,8 @@ void ADoEBoardView::TickRollGathering(float DeltaSeconds)
 	}
 }
 
-void ADoEBoardView::EndRollGathering(bool bNotify)
+void ADoEBoardView::HideDiceAndReturnLeaders()
 {
-	bRollGatheringPlaying = false;
 	for (const FDoERollGatheringDice& Entry : RollGatheringDice)
 	{
 		for (ADoERollGatheringDie* Die : Entry.Dice)
@@ -435,15 +416,23 @@ void ADoEBoardView::EndRollGathering(bool bNotify)
 	for (ADoETerritoryBoard* Board : TerritoryBoards)
 	{
 		ADoELeaderView* Leader = Board ? Board->GetLeaderView() : nullptr;
-		if (!Leader)
-		{
-			continue;
-		}
-		if (Leader->IsHeldForRollGathering())
+		if (Leader && Leader->IsHeldForRollGathering())
 		{
 			Leader->ReturnToLeaderHex();
 		}
-		Leader->SetDissolve(0.f);
+	}
+}
+
+void ADoEBoardView::EndRollGathering(bool bNotify)
+{
+	bRollGatheringPlaying = false;
+	HideDiceAndReturnLeaders();
+	for (ADoETerritoryBoard* Board : TerritoryBoards)
+	{
+		if (ADoELeaderView* Leader = Board ? Board->GetLeaderView() : nullptr)
+		{
+			Leader->SetDissolve(0.f);
+		}
 	}
 	if (bNotify)
 	{
