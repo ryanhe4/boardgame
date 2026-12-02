@@ -214,7 +214,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHex(int32 Q, int32 R);
 
-	/** Drops the last choice made: the Great Person choice, the hex, the Holding Area slot, the Market tile, the action, then the die. */
+	/**
+	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
+	 * steps either way, wrapping between 6 and 1. Refused while GetDieAdjustOption(Delta) is off. A Market tile or hex
+	 * the adjusted value no longer reaches is dropped.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Die Adjustment")
+	bool AdjustDie(int32 Delta);
+
+	/**
+	 * Drops the last choice made: the Great Person choice, the hex, the Holding Area slot, the Market tile, the action,
+	 * then the die (and its adjustment).
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
@@ -235,9 +246,33 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	EDoEComposedAction GetChosenAction() const { return ChosenAction; }
 
-	/** The value of the chosen Action Die; 0 while none is. */
+	/**
+	 * The value the chosen Action Die acts with: its rolled value after the adjustment (GetDieSteps); 0 while none is
+	 * chosen. Every highlight and limit (Market Sectors, hexes, Trade) follows this value.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	int32 GetChosenDieValue() const;
+
+	/** The rolled value of the chosen Action Die, before any adjustment; 0 while none is chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
+	int32 GetChosenDieRolledValue() const;
+
+	/** The steps the chosen Action Die is adjusted by: + up, - down; 0 while it is not. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
+	int32 GetDieSteps() const { return DieSteps; }
+
+	/** The Population the adjustment costs (DoE::Rules::DieAdjustmentCost), paid when the request goes through. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
+	int32 GetDieAdjustmentCost() const;
+
+	/**
+	 * Whether the chosen Action Die can be adjusted by Delta (+1 or -1) more, and why not: no die chosen, past
+	 * MaxDieSteps (InvalidDieAdjustment), not enough Population (CannotAfford), or an action that ignores the die
+	 * value (Grow, Purchase: InvalidDieAdjustment). Only an Action Die is adjusted: for any task but ActionDie (a Free
+	 * Action's chosen value, a Great Person or Golden Age choice) it is off.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
+	FDoEComposerOption GetDieAdjustOption(int32 Delta) const;
 
 	/** The Market Sector of the chosen tile, 1 to 6; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -396,6 +431,12 @@ private:
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
+	/** Whether the action's outcome depends on the die value, so adjusting the die means something (not Grow nor Purchase). */
+	static bool UsesDieValue(EDoEComposedAction Action);
+
+	/** After an adjustment: drops the Market tile (and discard slot) and the hex the new value no longer reaches. */
+	void DropTargetsOutOfReach();
+
 	/** The Event.Action.* tag that asks the server for Action. */
 	static FGameplayTag GetEventTag(EDoEComposedAction Action);
 
@@ -458,6 +499,8 @@ private:
 	FRequestSender RequestSender;
 
 	int32 ChosenDie = 0;
+	/** Steps the chosen Action Die is adjusted by; cleared with the die. */
+	int32 DieSteps = 0;
 	EDoEComposedAction ChosenAction = EDoEComposedAction::None;
 	int32 ChosenMarketSector = 0;
 	FName ChosenMarketTile;

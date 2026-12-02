@@ -115,6 +115,12 @@ bool UDoEActionComposer::SpendsActionDie(EDoEComposedAction Action)
 	return Action != EDoEComposedAction::None && Action != EDoEComposedAction::Purchase;
 }
 
+bool UDoEActionComposer::UsesDieValue(EDoEComposedAction Action)
+{
+	// None too: a die adjusted before its action is chosen keeps its steps until an action that ignores them.
+	return Action != EDoEComposedAction::Grow && Action != EDoEComposedAction::Purchase;
+}
+
 FGameplayTag UDoEActionComposer::GetEventTag(EDoEComposedAction Action)
 {
 	switch (Action)
@@ -244,6 +250,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	{
 		return Action;
 	}
+	if (DieSteps != 0 && !DoE::GAS::GetStock(*GetPlayer()->GetAbilitySystemComponent()).Covers(DoE::Rules::DieAdjustmentCost({ DieSteps })))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+	}
 	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
 	if (ChosenAction == EDoEComposedAction::Trade)
 	{
@@ -292,6 +302,87 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 }
 
 int32 UDoEActionComposer::GetChosenDieValue() const
+{
+	const int32 Rolled = GetChosenDieRolledValue();
+	return Rolled == 0 ? 0 : DoE::Rules::ApplyDieAdjustment(Rolled, { DieSteps });
+}
+
+int32 UDoEActionComposer::GetDieAdjustmentCost() const
+{
+	return DoE::Rules::DieAdjustmentCost({ DieSteps }).Population;
+}
+
+FDoEComposerOption UDoEActionComposer::GetDieAdjustOption(int32 Delta) const
+{
+	switch (GetTask())
+	{
+	case EDoEComposerTask::None:
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	case EDoEComposerTask::ActionDie:
+		break;
+	default:
+		// Only a rolled Action Die is adjusted: a Free Action's value is chosen outright (CheckFreeAction).
+		return FDoEComposerOption::Off();
+	}
+	if (ChosenDie == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDieChosen);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	if (Delta != 1 && Delta != -1)
+	{
+		return FDoEComposerOption::Off();
+	}
+	if (!UsesDieValue(ChosenAction))
+	{
+		// The server refuses paying to adjust a value the action ignores.
+		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDieAdjustment);
+	}
+	const DoE::Rules::FDieAdjustment Next{ DieSteps + Delta };
+	const DoE::Rules::EActionRejection Rejection = DoE::Rules::CheckDieAdjustment(Next);
+	if (Rejection != DoE::Rules::EActionRejection::None)
+	{
+		return FDoEComposerOption::Rejected(ToActionRejection(Rejection));
+	}
+	// A step back toward the rolled value only lowers the cost.
+	if (FMath::Abs(Next.Steps) > FMath::Abs(DieSteps)
+		&& !DoE::GAS::GetStock(*GetPlayer()->GetAbilitySystemComponent()).Covers(DoE::Rules::DieAdjustmentCost(Next)))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+	}
+	return FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::AdjustDie(int32 Delta)
+{
+	if (!GetDieAdjustOption(Delta).bEnabled)
+	{
+		return false;
+	}
+	DieSteps += Delta;
+	DropTargetsOutOfReach();
+	NoteChoiceChanged();
+	return true;
+}
+
+void UDoEActionComposer::DropTargetsOutOfReach()
+{
+	if (ChosenMarketSector != 0 && !GetHighlightedMarketSectors().Contains(ChosenMarketSector))
+	{
+		ChosenMarketSector = 0;
+		ChosenMarketTile = NAME_None;
+		ChosenHoldingAreaSlot = 0;
+	}
+	if (ChosenHex.IsSet() && !GetHighlightedHexes().Contains(ChosenHex.GetValue()))
+	{
+		ChosenHex.Reset();
+	}
+}
+
+int32 UDoEActionComposer::GetChosenDieRolledValue() const
 {
 	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(ChosenDie);
 	const ADoEPlayerState* Player = GetPlayer();
@@ -422,6 +513,7 @@ bool UDoEActionComposer::ChooseDie(int32 DieIndex)
 	if (ChosenDie != DieIndex)
 	{
 		ChosenDie = DieIndex;
+		DieSteps = 0;
 		ChosenAction = EDoEComposedAction::None;
 		ClearTargets();
 	}
@@ -439,6 +531,11 @@ bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
 	{
 		ChosenAction = Action;
 		ClearTargets();
+		if (!UsesDieValue(Action))
+		{
+			// The server refuses an adjustment the action ignores, and it would cost Population for nothing.
+			DieSteps = 0;
+		}
 	}
 	NoteChoiceChanged();
 	return true;
@@ -637,6 +734,7 @@ void UDoEActionComposer::Back()
 	else
 	{
 		ChosenDie = 0;
+		DieSteps = 0;
 	}
 	NoteChoiceChanged();
 }
@@ -658,6 +756,8 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 	if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
+		// Population pays for the adjustment; Gold no longer adjusts dice (#125).
+		Request.DieSteps = DieSteps;
 	}
 	if (ChosenAction == EDoEComposedAction::Trade)
 	{
@@ -719,6 +819,7 @@ void UDoEActionComposer::ClearTargets()
 void UDoEActionComposer::ClearSelection()
 {
 	ChosenDie = 0;
+	DieSteps = 0;
 	ChosenAction = EDoEComposedAction::None;
 	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	ClearTargets();
