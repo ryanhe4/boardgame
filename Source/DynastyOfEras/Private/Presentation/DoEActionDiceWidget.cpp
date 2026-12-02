@@ -2,6 +2,9 @@
 
 #include "AbilitySystemComponent.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -33,24 +36,93 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	if (!Die1Text && !Die2Text && WidgetTree && !WidgetTree->RootWidget)
 	{
-		// No Widget Blueprint layout: a column at the bottom left of the screen.
-		UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
-		WidgetTree->RootWidget = Root;
-		// Fills the screen above the dice, pushing them to the bottom.
-		USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
-		Root->AddChildToVerticalBox(Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		for (TObjectPtr<UTextBlock> UDoEActionDiceWidget::* const DieText : DieTexts)
-		{
-			this->*DieText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-			UVerticalBoxSlot* TextSlot = Root->AddChildToVerticalBox(this->*DieText);
-			TextSlot->SetHorizontalAlignment(HAlign_Left);
-			TextSlot->SetPadding(FMargin(24.f, 0.f, 24.f, 12.f));
-		}
+		BuildDefaultLayout();
 	}
+	BindButtons();
 	// Shown from the start until Roll Gathering (#107) decides when it appears.
 	ShowActionDice();
 	// Bound here as well as in NativeConstruct, so the panel reads the dice even before it is drawn.
 	TryBindViewer();
+	RefreshComposer();
+}
+
+namespace
+{
+	/** A button holding a text, added to Box. */
+	UButton* AddTextButton(UWidgetTree& Tree, UHorizontalBox& Box, const FText& Label)
+	{
+		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass());
+		UTextBlock* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Text->SetText(Label);
+		Button->AddChild(Text);
+		Box.AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		return Button;
+	}
+}
+
+void UDoEActionDiceWidget::BuildDefaultLayout()
+{
+	// No Widget Blueprint layout: a column at the bottom left of the screen.
+	UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
+	WidgetTree->RootWidget = Root;
+	// Fills the screen above the panel, pushing it to the bottom.
+	USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
+	Root->AddChildToVerticalBox(Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	const FMargin RowPadding(24.f, 0.f, 24.f, 12.f);
+
+	// Each die is a button around its text.
+	UHorizontalBox* DiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root->AddChildToVerticalBox(DiceRow)->SetPadding(RowPadding);
+	for (int32 Index = 0; Index < DoE::Rules::ActionDicePerPlayer; ++Index)
+	{
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+		Button->AddChild(Text);
+		DiceRow->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		this->*DieTexts[Index] = Text;
+		this->*DieButtons[Index] = Button;
+	}
+
+	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root->AddChildToVerticalBox(ActionRow)->SetPadding(RowPadding);
+	AcquireButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Acquire));
+	BuildButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Build));
+	TradeButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Trade));
+	GrowButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Grow));
+
+	UHorizontalBox* ConfirmRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root->AddChildToVerticalBox(ConfirmRow)->SetPadding(RowPadding);
+	ConfirmButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Confirm")));
+	BackButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Back")));
+	CancelButton = AddTextButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Cancel")));
+
+	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	UVerticalBoxSlot* ReasonSlot = Root->AddChildToVerticalBox(ReasonText);
+	ReasonSlot->SetHorizontalAlignment(HAlign_Left);
+	ReasonSlot->SetPadding(RowPadding);
+}
+
+void UDoEActionDiceWidget::BindButtons()
+{
+	const TPair<UButton*, FName> Bindings[] = {
+		{ Die1Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie1Clicked) },
+		{ Die2Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie2Clicked) },
+		{ AcquireButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleAcquireClicked) },
+		{ BuildButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBuildClicked) },
+		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
+		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
+		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
+		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
+		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) } };
+	for (const TPair<UButton*, FName>& Binding : Bindings)
+	{
+		if (Binding.Key)
+		{
+			FScriptDelegate Delegate;
+			Delegate.BindUFunction(this, Binding.Value);
+			Binding.Key->OnClicked.AddUnique(Delegate);
+		}
+	}
 }
 
 void UDoEActionDiceWidget::NativeConstruct()
@@ -72,6 +144,11 @@ void UDoEActionDiceWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	{
 		// On a client the viewer's PlayerState can arrive after the widget.
 		TryBindViewer();
+	}
+	if (ActionComposer)
+	{
+		// Likewise for the composer, which fires OnChanged once it binds.
+		ActionComposer->TryBind();
 	}
 }
 
@@ -215,5 +292,144 @@ void UDoEActionDiceWidget::FollowRollGathering(ADoEBoardView* View)
 	if (View->IsRollGatheringPlaying())
 	{
 		HideActionDice();
+	}
+}
+
+void UDoEActionDiceWidget::SetActionComposer(UDoEActionComposer* Composer)
+{
+	if (ActionComposer)
+	{
+		ActionComposer->OnChanged.RemoveDynamic(this, &UDoEActionDiceWidget::RefreshComposer);
+	}
+	ActionComposer = Composer;
+	if (ActionComposer)
+	{
+		ActionComposer->OnChanged.AddUniqueDynamic(this, &UDoEActionDiceWidget::RefreshComposer);
+	}
+	RefreshComposer();
+}
+
+FText UDoEActionDiceWidget::GetShownReason() const
+{
+	return ReasonText ? ReasonText->GetText() : FText::GetEmpty();
+}
+
+void UDoEActionDiceWidget::RefreshComposer()
+{
+	auto Show = [](UButton* Button, const FDoEComposerOption& Option, bool bChosen)
+	{
+		if (Button)
+		{
+			Button->SetIsEnabled(Option.bEnabled);
+			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
+			// The chosen die and action stand out.
+			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
+		}
+	};
+	const UDoEActionComposer* Composer = ActionComposer;
+	const FDoEComposerOption Off = FDoEComposerOption::Off();
+	for (int32 DieIndex = 1; DieIndex <= DoE::Rules::ActionDicePerPlayer; ++DieIndex)
+	{
+		Show(this->*DieButtons[DieIndex - 1], Composer ? Composer->GetDieOption(DieIndex) : Off, Composer && Composer->GetChosenDie() == DieIndex);
+	}
+	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
+		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow } };
+	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
+	{
+		Show(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
+	}
+	const FDoEComposerOption Confirm = Composer ? Composer->GetConfirmOption() : Off;
+	Show(ConfirmButton, Confirm, false);
+	const bool bHasInput = Composer && Composer->GetTask() != EDoEComposerTask::None;
+	const bool bHasChoice = bHasInput && (Composer->GetChosenDie() != 0 || Composer->GetChosenAction() != EDoEComposedAction::None);
+	if (BackButton)
+	{
+		BackButton->SetIsEnabled(bHasChoice);
+	}
+	if (CancelButton)
+	{
+		CancelButton->SetIsEnabled(bHasChoice);
+	}
+	if (ReasonText)
+	{
+		// Off turn the whole panel is off, so the line stays quiet.
+		FText Reason;
+		if (Composer && Composer->GetLastRejection() != EDoEActionRejection::None)
+		{
+			Reason = Composer->GetLastRejectionText();
+		}
+		else if (bHasInput)
+		{
+			Reason = UDoEActionComposer::GetOptionReasonText(Confirm);
+		}
+		ReasonText->SetText(Reason);
+	}
+}
+
+void UDoEActionDiceWidget::HandleDie1Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseDie(1);
+	}
+}
+
+void UDoEActionDiceWidget::HandleDie2Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseDie(2);
+	}
+}
+
+void UDoEActionDiceWidget::HandleActionClicked(EDoEComposedAction Action)
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseAction(Action);
+	}
+}
+
+void UDoEActionDiceWidget::HandleAcquireClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Acquire);
+}
+
+void UDoEActionDiceWidget::HandleBuildClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Build);
+}
+
+void UDoEActionDiceWidget::HandleTradeClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Trade);
+}
+
+void UDoEActionDiceWidget::HandleGrowClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Grow);
+}
+
+void UDoEActionDiceWidget::HandleConfirmClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->Confirm();
+	}
+}
+
+void UDoEActionDiceWidget::HandleBackClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->Back();
+	}
+}
+
+void UDoEActionDiceWidget::HandleCancelClicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->Cancel();
 	}
 }

@@ -1,0 +1,349 @@
+#include "Presentation/DoEActionComposer.h"
+
+#include "AbilitySystemComponent.h"
+#include "Engine/World.h"
+#include "Game/DoEGameState.h"
+#include "Game/DoEPlayerController.h"
+#include "GAS/DoEAttributeSet.h"
+#include "GAS/DoEGameplayTags.h"
+#include "Internationalization/StringTable.h"
+#include "Internationalization/StringTableRegistry.h"
+
+namespace
+{
+	/** The Korean String Table of the action UI, read from a CSV in Content so it needs no asset. */
+	const FName ComposerStringTable(TEXT("DoEActionComposer"));
+
+	template<typename EnumType>
+	FText FromEnumKey(const TCHAR* Prefix, EnumType Value)
+	{
+		const FString Name = StaticEnum<EnumType>()->GetNameStringByValue(static_cast<int64>(Value));
+		return UDoEActionComposer::GetComposerText(*FString::Printf(TEXT("%s.%s"), Prefix, *Name));
+	}
+}
+
+FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
+{
+	if (!FStringTableRegistry::Get().FindStringTable(ComposerStringTable).IsValid())
+	{
+		LOCTABLE_FROMFILE_GAME("DoEActionComposer", "DoEActionComposer", "Localization/StringTables/ActionComposer.csv");
+	}
+	return FText::FromStringTable(ComposerStringTable, Key);
+}
+
+void UDoEActionComposer::Init(ADoEPlayerController* InController)
+{
+	Controller = InController;
+	if (Controller)
+	{
+		Controller->OnActionRejected.AddUniqueDynamic(this, &UDoEActionComposer::HandleActionRejected);
+	}
+	TryBind();
+}
+
+bool UDoEActionComposer::TryBind()
+{
+	if (BoundPlayer && BoundGameState)
+	{
+		return true;
+	}
+	ADoEPlayerState* Player = Controller ? Controller->GetPlayerState<ADoEPlayerState>() : nullptr;
+	UAbilitySystemComponent* Asc = Player ? Player->GetAbilitySystemComponent() : nullptr;
+	ADoEGameState* GameState = GetGameState();
+	if (!Asc || !GameState)
+	{
+		return false;
+	}
+	BoundPlayer = Player;
+	BoundGameState = GameState;
+	for (int32 DieIndex = 1; DieIndex <= DoE::Rules::ActionDicePerPlayer; ++DieIndex)
+	{
+		Asc->RegisterGameplayTagEvent(UDoEAttributeSet::FindActionDie(DieIndex)->UsedTag, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &UDoEActionComposer::HandleDieUsedChanged);
+	}
+	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
+	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
+	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
+	OnChanged.Broadcast();
+	return true;
+}
+
+ADoEPlayerState* UDoEActionComposer::GetPlayer() const
+{
+	return Controller ? Controller->GetPlayerState<ADoEPlayerState>() : nullptr;
+}
+
+ADoEGameState* UDoEActionComposer::GetGameState() const
+{
+	const UWorld* World = Controller ? Controller->GetWorld() : nullptr;
+	return World ? World->GetGameState<ADoEGameState>() : nullptr;
+}
+
+EDoEComposerTask UDoEActionComposer::GetTask() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	const ADoEGameState* GameState = GetGameState();
+	if (!Player || !GameState)
+	{
+		return EDoEComposerTask::None;
+	}
+	const FDoEGameProgress& Progress = GameState->GetProgress();
+	// Nobody is active during a Roll Gathering (ADR-0008), so it needs no check of its own.
+	if (Progress.Phase != EDoEGamePhase::InProgress || Progress.ActivePlayer != Player)
+	{
+		return EDoEComposerTask::None;
+	}
+	return EDoEComposerTask::ActionDie;
+}
+
+bool UDoEActionComposer::SpendsActionDie(EDoEComposedAction Action)
+{
+	return Action != EDoEComposedAction::None && Action != EDoEComposedAction::Purchase;
+}
+
+FGameplayTag UDoEActionComposer::GetEventTag(EDoEComposedAction Action)
+{
+	switch (Action)
+	{
+	case EDoEComposedAction::Acquire: return DoE::Tags::Event_Action_Acquire;
+	case EDoEComposedAction::Build: return DoE::Tags::Event_Action_Build;
+	case EDoEComposedAction::Trade: return DoE::Tags::Event_Action_Trade;
+	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
+	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
+	default: return FGameplayTag();
+	}
+}
+
+FDoEComposerOption UDoEActionComposer::GetDieOption(int32 DieIndex) const
+{
+	if (GetTask() != EDoEComposerTask::ActionDie)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(DieIndex);
+	if (!Die.IsSet())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidActionDie);
+	}
+	if (GetPlayer()->GetAbilitySystemComponent()->HasMatchingGameplayTag(Die->UsedTag))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::ActionDieUsed);
+	}
+	return FDoEComposerOption::On();
+}
+
+FDoEComposerOption UDoEActionComposer::JudgePendingChoices() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (GetGameState()->GetProgress().GreatPersonChoices.Num() > 0)
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::GreatPersonChoicePending);
+	}
+	if (Player->IsGoldenAgePending())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::GoldenAgeChoicePending);
+	}
+	return FDoEComposerOption::On();
+}
+
+FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action) const
+{
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	if (SpendsActionDie(Action))
+	{
+		if (ChosenDie == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDieChosen);
+		}
+		const FDoEComposerOption Die = GetDieOption(ChosenDie);
+		if (!Die.bEnabled)
+		{
+			return Die;
+		}
+	}
+	const FDoEComposerOption Pending = JudgePendingChoices();
+	if (!Pending.bEnabled)
+	{
+		return Pending;
+	}
+	switch (Action)
+	{
+	case EDoEComposedAction::Grow:
+		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
+		return FDoEComposerOption::On();
+	default:
+		// Acquire, Build, Trade and Purchase are turned on by their own tickets (#129, #131, #132, #121).
+		return FDoEComposerOption::Off();
+	}
+}
+
+FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
+{
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	if (ChosenAction == EDoEComposedAction::None)
+	{
+		return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
+	}
+	// Grow needs nothing more than its action; an action with targets adds its own check of them here.
+	return GetActionOption(ChosenAction);
+}
+
+bool UDoEActionComposer::ChooseDie(int32 DieIndex)
+{
+	if (!GetDieOption(DieIndex).bEnabled)
+	{
+		return false;
+	}
+	if (ChosenDie != DieIndex)
+	{
+		ChosenDie = DieIndex;
+		ChosenAction = EDoEComposedAction::None;
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
+{
+	if (Action == EDoEComposedAction::None || !GetActionOption(Action).bEnabled)
+	{
+		return false;
+	}
+	ChosenAction = Action;
+	NoteChoiceChanged();
+	return true;
+}
+
+void UDoEActionComposer::Back()
+{
+	if (ChosenAction != EDoEComposedAction::None)
+	{
+		ChosenAction = EDoEComposedAction::None;
+	}
+	else
+	{
+		ChosenDie = 0;
+	}
+	NoteChoiceChanged();
+}
+
+void UDoEActionComposer::Cancel()
+{
+	ClearSelection();
+	OnChanged.Broadcast();
+}
+
+FDoEActionTargetData UDoEActionComposer::MakeRequest() const
+{
+	FDoEActionTargetData Request;
+	if (SpendsActionDie(ChosenAction))
+	{
+		Request.ActionDie = static_cast<uint8>(ChosenDie);
+	}
+	return Request;
+}
+
+bool UDoEActionComposer::Confirm()
+{
+	if (!GetConfirmOption().bEnabled)
+	{
+		return false;
+	}
+	const FGameplayTag EventTag = GetEventTag(ChosenAction);
+	const FGameplayAbilityTargetDataHandle TargetData = MakeRequest().MakeHandle();
+	// Set before sending: on a listen server or offline, the result comes back before the send returns.
+	LastRejection = EDoEActionRejection::None;
+	bAwaitingResult = true;
+	OnChanged.Broadcast();
+	if (RequestSender)
+	{
+		RequestSender(EventTag, TargetData);
+	}
+	else
+	{
+		Controller->ServerRequestAction(EventTag, TargetData);
+	}
+	return true;
+}
+
+void UDoEActionComposer::ClearSelection()
+{
+	ChosenDie = 0;
+	ChosenAction = EDoEComposedAction::None;
+	bAwaitingResult = false;
+	LastRejection = EDoEActionRejection::None;
+}
+
+void UDoEActionComposer::NoteChoiceChanged()
+{
+	LastRejection = EDoEActionRejection::None;
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection)
+{
+	bAwaitingResult = false;
+	LastRejection = Rejection;
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleTurnStarted(ADoEPlayerState* ActivePlayer)
+{
+	HandleGameMoved();
+}
+
+void UDoEActionComposer::HandleGameMoved()
+{
+	ClearSelection();
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleDieUsedChanged(const FGameplayTag Tag, int32 Count)
+{
+	const TOptional<FDoEActionDie> Chosen = UDoEAttributeSet::FindActionDie(ChosenDie);
+	if (Chosen.IsSet() && Chosen->UsedTag == Tag && Count > 0)
+	{
+		// The chosen die paid for an action: the request went through.
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
+FText UDoEActionComposer::GetLastRejectionText() const
+{
+	return GetRejectionText(LastRejection);
+}
+
+FText UDoEActionComposer::GetRejectionText(EDoEActionRejection Rejection)
+{
+	return Rejection == EDoEActionRejection::None ? FText::GetEmpty() : FromEnumKey(TEXT("Rejection"), Rejection);
+}
+
+FText UDoEActionComposer::GetBlockText(EDoEComposerBlock Block)
+{
+	return Block == EDoEComposerBlock::None ? FText::GetEmpty() : FromEnumKey(TEXT("Block"), Block);
+}
+
+FText UDoEActionComposer::GetOptionReasonText(const FDoEComposerOption& Option)
+{
+	if (Option.bEnabled)
+	{
+		return FText::GetEmpty();
+	}
+	return Option.Rejection != EDoEActionRejection::None ? GetRejectionText(Option.Rejection) : GetBlockText(Option.Block);
+}
+
+FText UDoEActionComposer::GetActionLabel(EDoEComposedAction Action)
+{
+	return Action == EDoEComposedAction::None ? FText::GetEmpty() : FromEnumKey(TEXT("Action"), Action);
+}

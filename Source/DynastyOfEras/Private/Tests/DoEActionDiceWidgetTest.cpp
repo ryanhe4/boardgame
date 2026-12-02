@@ -153,6 +153,37 @@ bool FDoEActionDiceWidgetKoreanTextTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetReasonTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsWhyTheComposerRefuses",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetReasonTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerController* Controller = Test.ControllerOf(Test.Active());
+	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Controller);
+	UDoEActionComposer* Composer = Controller->GetActionComposer();
+	Widget->SetActionComposer(Composer);
+
+	TestEqual(TEXT("Before any choice the panel says a die comes first"), Widget->GetShownReason().ToString(),
+		UDoEActionComposer::GetBlockText(EDoEComposerBlock::NoDieChosen).ToString());
+
+	// The server no longer has the Grow Ability, so it refuses.
+	Test.Active()->GetAbilitySystemComponent()->ClearAllAbilities();
+	Composer->ChooseDie(1);
+	Composer->ChooseAction(EDoEComposedAction::Grow);
+	Composer->Confirm();
+	TestEqual(TEXT("The panel shows the server's reason"), Widget->GetShownReason().ToString(),
+		UDoEActionComposer::GetRejectionText(EDoEActionRejection::NoAbilityActivated).ToString());
+
+	ADoEPlayerController* WaitingController = Test.ControllerOf(Test.Waiting());
+	UDoEActionDiceWidget* Waiting = MakeDiceWidgetFor(WaitingController);
+	Waiting->SetActionComposer(WaitingController->GetActionComposer());
+	TestNotNull(TEXT("The waiting Player has a composer"), Waiting->GetActionComposer());
+	TestTrue(TEXT("Off turn the reason line stays empty"), Waiting->GetShownReason().IsEmpty());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetShowHideTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsAndHidesOnRequest",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

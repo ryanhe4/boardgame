@@ -8,6 +8,7 @@
 #include "DoEPlayerController.generated.h"
 
 class ADoEBoardView;
+class UDoEActionComposer;
 class UDoEActionDiceWidget;
 class UDoEPlayerPortraitBar;
 
@@ -53,6 +54,13 @@ public:
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
 
 	/**
+	 * The local player's action composer (#126), made on first use; null on any other machine. The action widgets read
+	 * it and pass clicks to it.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action")
+	UDoEActionComposer* GetActionComposer();
+
+	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
 	 * controller's own PlayerState's ADoEPlayerState::HandleActionOnServer, so a client can
 	 * never act for another Player. TargetData normally holds one FDoEActionTargetData.
@@ -88,6 +96,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEActionComposer> ActionComposer;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;
