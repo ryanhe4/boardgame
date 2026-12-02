@@ -68,6 +68,8 @@ bool UDoEActionComposer::TryBind()
 		Asc->RegisterGameplayTagEvent(UDoEAttributeSet::FindActionDie(DieIndex)->UsedTag, EGameplayTagEventType::NewOrRemoved)
 			.AddUObject(this, &UDoEActionComposer::HandleDieUsedChanged);
 	}
+	Asc->RegisterGameplayTagEvent(DoE::Tags::State_GoldenAge_Pending, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &UDoEActionComposer::HandleGoldenAgePendingChanged);
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
@@ -106,6 +108,10 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	if (Progress.GreatPersonChoices.Num() > 0)
 	{
 		return EDoEComposerTask::GreatPerson;
+	}
+	if (Player->IsGoldenAgePending())
+	{
+		return EDoEComposerTask::GoldenAge;
 	}
 	return EDoEComposerTask::ActionDie;
 }
@@ -234,6 +240,11 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	{
 		return ChosenGreatPersonChoice == EDoEGreatPersonChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
 			: GetGreatPersonOption(ChosenGreatPersonChoice);
+	}
+	if (GetTask() == EDoEComposerTask::GoldenAge)
+	{
+		return ChosenGoldenAgeChoice == EDoEGoldenAgeChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
+			: GetGoldenAgeOption(ChosenGoldenAgeChoice);
 	}
 	if (ChosenAction == EDoEComposedAction::None)
 	{
@@ -616,6 +627,10 @@ void UDoEActionComposer::Back()
 	{
 		ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	}
+	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
+	{
+		ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	}
 	else if (ChosenHex.IsSet())
 	{
 		ChosenHex.Reset();
@@ -655,6 +670,11 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.GreatPersonChoice = ChosenGreatPersonChoice;
 		return Request;
 	}
+	if (GetTask() == EDoEComposerTask::GoldenAge)
+	{
+		Request.GoldenAgeChoice = ChosenGoldenAgeChoice;
+		return Request;
+	}
 	if (SpendsActionDie(ChosenAction))
 	{
 		Request.ActionDie = static_cast<uint8>(ChosenDie);
@@ -689,7 +709,9 @@ bool UDoEActionComposer::Confirm()
 	{
 		return false;
 	}
-	const FGameplayTag EventTag = GetTask() == EDoEComposerTask::GreatPerson ? DoE::Tags::Event_Action_ChooseGreatPerson
+	const EDoEComposerTask Task = GetTask();
+	const FGameplayTag EventTag = Task == EDoEComposerTask::GreatPerson ? DoE::Tags::Event_Action_ChooseGreatPerson
+		: Task == EDoEComposerTask::GoldenAge ? DoE::Tags::Event_Action_ClaimGoldenAge
 		: GetEventTag(ChosenAction);
 	const FGameplayAbilityTargetDataHandle TargetData = MakeRequest().MakeHandle();
 	// Set before sending: on a listen server or offline, the result comes back before the send returns.
@@ -721,6 +743,7 @@ void UDoEActionComposer::ClearSelection()
 	ChosenDie = 0;
 	ChosenAction = EDoEComposedAction::None;
 	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
 	ClearTargets();
 	bAwaitingResult = false;
 	LastRejection = EDoEActionRejection::None;
@@ -759,6 +782,38 @@ void UDoEActionComposer::HandleDieUsedChanged(const FGameplayTag Tag, int32 Coun
 		ClearSelection();
 	}
 	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleGoldenAgePendingChanged(const FGameplayTag Tag, int32 Count)
+{
+	if (Count == 0)
+	{
+		// The Golden Age was claimed, by the request sent or by the turn's timeout.
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
+FDoEComposerOption UDoEActionComposer::GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const
+{
+	if (GetTask() != EDoEComposerTask::GoldenAge)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	// The server takes either reward for any Golden Age (UDoEClaimGoldenAgeAbility).
+	const bool bValidChoice = Choice == EDoEGoldenAgeChoice::Gold || Choice == EDoEGoldenAgeChoice::BonusLap;
+	return bValidChoice ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::InvalidGoldenAgeChoice);
+}
+
+bool UDoEActionComposer::ChooseGoldenAge(EDoEGoldenAgeChoice Choice)
+{
+	if (bAwaitingResult || !GetGoldenAgeOption(Choice).bEnabled)
+	{
+		return false;
+	}
+	ChosenGoldenAgeChoice = Choice;
+	NoteChoiceChanged();
+	return true;
 }
 
 FText UDoEActionComposer::GetLastRejectionText() const

@@ -4,6 +4,7 @@
 #include "Game/DoEPlayerState.h"
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
+#include "Presentation/DoEGoldenAgeChoiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
@@ -24,6 +25,7 @@ ADoEPlayerController::ADoEPlayerController()
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
+	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -64,6 +66,13 @@ void ADoEPlayerController::ReceivedPlayer()
 		GreatPersonChoiceWidget = CreateWidget<UDoEGreatPersonChoiceWidget>(this, GreatPersonChoiceClass);
 		GreatPersonChoiceWidget->SetActionComposer(GetActionComposer());
 		GreatPersonChoiceWidget->AddToViewport();
+	}
+	if (GoldenAgeChoiceClass)
+	{
+		// Shows itself only while a Golden Age waits for the local Player's choice of reward.
+		GoldenAgeChoiceWidget = CreateWidget<UDoEGoldenAgeChoiceWidget>(this, GoldenAgeChoiceClass);
+		GoldenAgeChoiceWidget->SetActionComposer(GetActionComposer());
+		GoldenAgeChoiceWidget->AddToViewport();
 	}
 	if (HudClass)
 	{
@@ -143,6 +152,10 @@ void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (GreatPersonChoiceWidget)
 	{
 		GreatPersonChoiceWidget->RemoveFromParent();
+	}
+	if (GoldenAgeChoiceWidget)
+	{
+		GoldenAgeChoiceWidget->RemoveFromParent();
 	}
 	if (HudWidget)
 	{
