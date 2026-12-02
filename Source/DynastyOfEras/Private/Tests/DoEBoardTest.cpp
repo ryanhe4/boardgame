@@ -141,6 +141,51 @@ bool FDoEMarketBoardShowsSectorsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardCompactTest, "DynastyOfEras.Presentation.MarketBoard.SectorsStandInACompactGrid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardCompactTest::RunTest(const FString& Parameters)
+{
+	// Four Players: the most tiles a Sector holds (five).
+	FDoEGameTestWorld Test(4);
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Test.StartGame();
+	Board->ShowMarketOf(Test.GameState);
+
+	// About as deep as it is wide, seen from above, so the table around it stays small from every Seat.
+	const FBox Box = Board->GetComponentsBoundingBox(true);
+	const FVector Size = Box.GetSize();
+	TestTrue(FString::Printf(TEXT("The Market is about square (%.0f x %.0f)"), Size.X, Size.Y),
+		FMath::Max(Size.X, Size.Y) < 1.25 * FMath::Min(Size.X, Size.Y));
+
+	// Read like a page by a viewer south of it (-X): Sectors 1 to 3 in the far row from left (-Y) to right, then 4 to 6.
+	for (int32 Sector = 1; Sector <= 6; ++Sector)
+	{
+		const FVector Here = Board->GetSectorWorldLocation(Sector);
+		const bool bFarRow = Sector <= 3;
+		TestTrue(FString::Printf(TEXT("Sector %d stands in the %s row"), Sector, bFarRow ? TEXT("far") : TEXT("near")),
+			bFarRow ? Here.X > Board->GetActorLocation().X : Here.X < Board->GetActorLocation().X);
+		if (Sector != 3 && Sector != 6)
+		{
+			const FVector Next = Board->GetSectorWorldLocation(Sector + 1);
+			TestTrue(FString::Printf(TEXT("Sector %d stands left of Sector %d, in the same row"), Sector, Sector + 1),
+				Here.Y < Next.Y && FMath::IsNearlyEqual(Here.X, Next.X));
+		}
+	}
+	TestTrue(TEXT("Sector 4 stands under Sector 1"), FMath::IsNearlyEqual(Board->GetSectorWorldLocation(1).Y, Board->GetSectorWorldLocation(4).Y));
+
+	// No two Sectors' plates, numbers or tiles overlap.
+	for (int32 A = 1; A <= 6; ++A)
+	{
+		for (int32 B = A + 1; B <= 6; ++B)
+		{
+			TestFalse(FString::Printf(TEXT("Sectors %d and %d do not overlap"), A, B),
+				Board->GetSectorWorldBounds(A).Intersect(Board->GetSectorWorldBounds(B)));
+		}
+	}
+	return true;
+}
+
 namespace
 {
 	/** Ticks the view, its boards and their Leaders as a running game would, for Seconds in 30 fps frames. */
