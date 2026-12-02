@@ -131,7 +131,7 @@ The color that tells one **Player** apart from the others, drawn from a fixed pa
 _Avoid_: Team color, faction color
 
 **Roll Gathering**:
-The scene at the start of each **Round** in which every **Player**'s **Leader** comes to one place at the table, strikes both of its Player's **Action Dice** rolling at the same time as the others, and goes back to its hex. The dice land on the values the Round's roll gave. It is only shown, never part of the rules.
+The scene at the start of each **Round** in which every **Player**'s **Leader** comes out onto the table beside the Market, on its own side, strikes both of its Player's **Action Dice** rolling across the table at the same time as the others, and goes back to its hex. The dice land on the values the Round's roll gave. It is only shown, never part of the rules.
 _Avoid_: Dice ceremony, roll event
 
 ### Board and scoring
