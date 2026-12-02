@@ -292,25 +292,25 @@ bool FDoEGrowTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEDieAdjustmentTest, "DynastyOfEras.Rules.Actions.DieAdjustment.PaidPerStep",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEDieAdjustmentTest, "DynastyOfEras.Rules.Actions.DieAdjustment.PaidWithPopulationPerStep",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEDieAdjustmentTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("No adjustment is valid"), CheckDieAdjustment({ 0, 0 }), EActionRejection::None);
-	TestEqual(TEXT("Up two, one paid with Gold, is valid"), CheckDieAdjustment({ 2, 1 }), EActionRejection::None);
-	TestEqual(TEXT("Down three is valid"), CheckDieAdjustment({ -3, 0 }), EActionRejection::None);
-	TestEqual(TEXT("More Gold steps than steps is invalid"), CheckDieAdjustment({ 1, 2 }), EActionRejection::InvalidDieAdjustment);
-	TestEqual(TEXT("Negative Gold steps are invalid"), CheckDieAdjustment({ 1, -1 }), EActionRejection::InvalidDieAdjustment);
-	TestEqual(TEXT("Four steps are invalid: three reach every face"), CheckDieAdjustment({ 4, 0 }), EActionRejection::InvalidDieAdjustment);
+	TestEqual(TEXT("No adjustment is valid"), CheckDieAdjustment({ 0 }), EActionRejection::None);
+	TestEqual(TEXT("Up two is valid"), CheckDieAdjustment({ 2 }), EActionRejection::None);
+	TestEqual(TEXT("Down three is valid"), CheckDieAdjustment({ -3 }), EActionRejection::None);
+	TestEqual(TEXT("Up four is invalid: three reach every face"), CheckDieAdjustment({ 4 }), EActionRejection::InvalidDieAdjustment);
+	TestEqual(TEXT("Down four is invalid"), CheckDieAdjustment({ -4 }), EActionRejection::InvalidDieAdjustment);
 
-	const FPlayerStock UpTwoOneGold = DieAdjustmentCost({ 2, 1 });
-	TestEqual(TEXT("A Population step costs 1 Population"), UpTwoOneGold.Population, 1);
-	TestEqual(TEXT("A Gold step costs 2 Gold"), UpTwoOneGold.Resources.Gold, 2);
-	TestEqual(TEXT("Down two with Population costs 2 Population"), DieAdjustmentCost({ -2, 0 }).Population, 2);
+	const FPlayerStock UpTwo = DieAdjustmentCost({ 2 });
+	TestEqual(TEXT("Up two costs 2 Population"), UpTwo.Population, 2);
+	TestEqual(TEXT("A step costs no Gold"), UpTwo.Resources.Gold, 0);
+	TestEqual(TEXT("Down three costs 3 Population"), DieAdjustmentCost({ -3 }).Population, 3);
+	TestEqual(TEXT("No adjustment costs nothing"), DieAdjustmentCost({ 0 }).Population, 0);
 
-	TestEqual(TEXT("6 up one wraps to 1"), ApplyDieAdjustment(6, { 1, 0 }), 1);
-	TestEqual(TEXT("1 down two wraps to 5"), ApplyDieAdjustment(1, { -2, 1 }), 5);
+	TestEqual(TEXT("6 up one wraps to 1"), ApplyDieAdjustment(6, { 1 }), 1);
+	TestEqual(TEXT("1 down two wraps to 5"), ApplyDieAdjustment(1, { -2 }), 5);
 	return true;
 }
 

@@ -75,7 +75,6 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 		// Steps beyond what fits in a byte are invalid anyway; the rules reject anything past 3.
 		int8 Steps = static_cast<int8>(FMath::Clamp(DieSteps, -128, 127));
 		Ar << Steps;
-		Ar << GoldDieSteps;
 		DieSteps = Steps;
 	}
 	if (bHasSector)
@@ -124,7 +123,7 @@ FString FDoEActionTargetData::ToString() const
 	FString Result = FString::Printf(TEXT("ActionDie=%d"), ActionDie);
 	if (HasDieAdjustment())
 	{
-		Result += FString::Printf(TEXT(" DieSteps=%d GoldDieSteps=%d"), DieSteps, GoldDieSteps);
+		Result += FString::Printf(TEXT(" DieSteps=%d"), DieSteps);
 	}
 	if (bFreeAction)
 	{
