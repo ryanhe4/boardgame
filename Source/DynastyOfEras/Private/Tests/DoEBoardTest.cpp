@@ -251,7 +251,7 @@ namespace
 
 namespace
 {
-	/** Where a Seat's Territory lies from the Market, as seen from above: Seat 0 south (-X), then clockwise. */
+	/** Where a Seat's Territory lies from the Market, as seen from above: the viewer's Seat south (-X), then clockwise. */
 	struct FExpectedSide
 	{
 		int32 Seat;
@@ -288,16 +288,28 @@ namespace
 		return nullptr;
 	}
 
-	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, const TArray<FExpectedSide>& Expected)
+	/** No viewer: a board view with no PlayerController, as a spectator's or a test's. */
+	constexpr int32 NoViewer = INDEX_NONE;
+
+	/**
+	 * The board as the Player in ViewerSeat sees it (or nobody, for NoViewer): each Seat in Expected has its Territory on
+	 * that side of the Market.
+	 */
+	void TestSeatLayout(FAutomationTestBase& T, int32 NumPlayers, int32 ViewerSeat, const TArray<FExpectedSide>& Expected)
 	{
 		FDoEGameTestWorld Test(NumPlayers);
 		Test.StartGame();
 		FActorSpawnParameters Spawn;
-		Spawn.Owner = Test.Controllers[0];
+		Spawn.Owner = ViewerSeat == NoViewer ? nullptr : ControllerInSeat(Test, ViewerSeat);
+		if (ViewerSeat != NoViewer && !T.TestNotNull(TEXT("The viewer's Seat is taken"), Spawn.Owner))
+		{
+			return;
+		}
 		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
 		TickView(*View, 1.f);
 
-		const FString Game = FString::Printf(TEXT("%d Players: "), NumPlayers);
+		const FString Game = ViewerSeat == NoViewer ? FString::Printf(TEXT("%d Players, no viewer: "), NumPlayers)
+			: FString::Printf(TEXT("%d Players, seen from Seat %d: "), NumPlayers, ViewerSeat);
 		const FVector Market = View->GetMarketBoard()->GetActorLocation();
 		T.TestTrue(Game + TEXT("The Market stands at the board's center"), Market.Equals(View->GetBoardCenter(), 0.01));
 
@@ -368,12 +380,15 @@ bool FDoEBoardViewShowsEveryTerritoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsFourTest, "DynastyOfEras.Presentation.BoardView.FourSeatsSitSouthWestNorthEast",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsFourTest, "DynastyOfEras.Presentation.BoardView.FourSeatsSitClockwiseFromTheViewerInTheSouth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEBoardViewSeatsFourTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 4, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 4, 0, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 4, 1, { { 1, South }, { 2, West }, { 3, North }, { 0, East } });
+	TestSeatLayout(*this, 4, 2, { { 2, South }, { 3, West }, { 0, North }, { 1, East } });
+	TestSeatLayout(*this, 4, 3, { { 3, South }, { 0, West }, { 1, North }, { 2, East } });
 	return true;
 }
 
@@ -382,7 +397,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsThreeTest, "DynastyOfEras.Pre
 
 bool FDoEBoardViewSeatsThreeTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 3, { { 0, South }, { 1, West }, { 2, North } });
+	TestSeatLayout(*this, 3, 0, { { 0, South }, { 1, West }, { 2, North } });
+	TestSeatLayout(*this, 3, 1, { { 1, South }, { 2, West }, { 0, North } });
+	TestSeatLayout(*this, 3, 2, { { 2, South }, { 0, West }, { 1, North } });
 	return true;
 }
 
@@ -391,7 +408,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsTwoTest, "DynastyOfEras.Prese
 
 bool FDoEBoardViewSeatsTwoTest::RunTest(const FString& Parameters)
 {
-	TestSeatLayout(*this, 2, { { 0, South }, { 1, North } });
+	TestSeatLayout(*this, 2, 0, { { 0, South }, { 1, North } });
+	TestSeatLayout(*this, 2, 1, { { 1, South }, { 0, North } });
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewSeatsNoViewerTest, "DynastyOfEras.Presentation.BoardView.WithoutAViewerSeatZeroSitsSouth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewSeatsNoViewerTest::RunTest(const FString& Parameters)
+{
+	TestSeatLayout(*this, 4, NoViewer, { { 0, South }, { 1, West }, { 2, North }, { 3, East } });
+	TestSeatLayout(*this, 2, NoViewer, { { 0, South }, { 1, North } });
 	return true;
 }
 
@@ -437,7 +465,7 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	// I sit north, across from Seat 0, so my view is turned half around from the one a south viewer has.
+	// I sit in Seat 2, yet my own board view, as every viewer's, puts me in the south.
 	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
 	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
 	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 1));
@@ -454,8 +482,9 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The camera is over my Territory"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), OtherBoard));
 	TestTrue(TEXT("The camera looks down at the board"), View->GetCameraRotation().Pitch < -20.f);
-	TestTrue(TEXT("The camera looks from my side towards the Market: south, from where I sit north"),
-		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), South) > 0.999);
+	TestTrue(TEXT("My Territory lies south of the Market"), (MyBoard - Market).GetSafeNormal2D().Equals(South, 0.001));
+	TestTrue(TEXT("The camera looks unturned from my side towards the Market: north"),
+		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), North) > 0.999);
 	TestTrue(TEXT("My Territory is nearer the camera than the Market, so it is at the bottom of the screen"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), Market));
 	const FVector MyViewLocation = View->GetCameraLocation();
