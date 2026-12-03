@@ -34,7 +34,7 @@ struct FDoEMarketSectorVisual
  * Draws the shared Market from the replicated ADoEGameState (#11): all six Market Sectors, always, each with its
  * number and the tiles it holds, and the Black Market in their middle with its price and tiles (#119), redrawn whenever
  * OnMarketChanged or OnBlackMarketChanged fires. The local Player's action UI (#131) highlights Sectors on it and
- * raises the tile it has chosen (SetHighlightedSectors, SetChosenTile, local only); its controller finds the Sector tile
+ * outlines the tile it has chosen (SetHighlightedSectors, SetChosenTile, local only); its controller finds the Sector tile
  * under the cursor with FindTileOfComponent. Like ADoETerritoryBoard it only reads replicated state. Blueprint children
  * set the looks (ADR-0002).
  *
@@ -80,16 +80,22 @@ public:
 	bool IsSectorHighlighted(int32 Sector) const { return HighlightedSectors.Contains(Sector); }
 
 	/**
-	 * Raises the first tile TileId drawn in Market Sector 1 to 6 by ChosenTileLift, as the action composer's chosen tile,
-	 * and lowers the one raised before. Sector 0 or a tile the Sector does not show raises none. Local only, never
-	 * replicated; it follows the Sector when the Market is redrawn.
+	 * Outlines the first tile TileId drawn in Market Sector 1 to 6, as the action composer's chosen tile, in place of the
+	 * one outlined before. Sector 0 or a tile the Sector does not show outlines none. Local only, never replicated; it
+	 * follows the Sector when the Market is redrawn.
+	 *
+	 * The outline is a cartoon rim: a copy of the tile's mesh in ChosenOutlineColor, ChosenOutlineThickness wider on
+	 * every side and just lower than the tile's top, so it shows around the tile from any angle the camera looks from.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Board")
 	void SetChosenTile(int32 Sector, FName TileId);
 
-	/** The index (from 0) of the raised tile among those drawn in Sector; INDEX_NONE when none of its tiles is raised. */
+	/** The index (from 0) of the outlined tile among those drawn in Sector; INDEX_NONE when none of its tiles is outlined. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetChosenTileIndex(int32 Sector) const;
+
+	/** The rim drawn around the chosen tile; null before a tile is first chosen, hidden while none is. */
+	const UStaticMeshComponent* GetChosenTileOutline() const { return ChosenTileOutline; }
 
 	/**
 	 * Which Market Sector tile Component draws: its Sector (1 to 6) and tile id. False for anything else, such as a
@@ -151,9 +157,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FLinearColor HighlightTint = FLinearColor(0.9f, 0.8f, 0.3f);
 
-	/** How far the chosen tile (SetChosenTile) is raised above the others, in world units. */
+	/** How far the chosen tile's outline (SetChosenTile) stands out beyond its sides, in world units. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 0))
-	float ChosenTileLift = 40.f;
+	float ChosenOutlineThickness = 7.f;
+
+	/** The color of the chosen tile's outline, set into its material's "Color" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FLinearColor ChosenOutlineColor = FLinearColor::Black;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
@@ -182,7 +192,7 @@ private:
 	/** Tints each Sector's plate by whether it is highlighted. */
 	void RefreshHighlight();
 
-	/** Lowers the raised tile, if any, and raises the chosen one, if it is drawn. */
+	/** Draws the outline around the chosen tile, if it is drawn, and hides it otherwise. */
 	void RefreshChosenTile();
 
 	/** The highlighted Sectors, as the action composer last asked. */
@@ -192,9 +202,13 @@ private:
 	int32 ChosenSector = 0;
 	FName ChosenTileId;
 
-	/** The tile mesh raised by ChosenTileLift; null when none is. */
+	/** The tile mesh ChosenTileOutline is drawn around; null when none is. */
 	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> RaisedTileMesh;
+	TObjectPtr<UStaticMeshComponent> OutlinedTileMesh;
+
+	/** Created on the first tile chosen. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> ChosenTileOutline;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> ShownGameState;
