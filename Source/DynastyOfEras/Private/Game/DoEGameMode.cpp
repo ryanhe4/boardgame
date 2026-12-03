@@ -442,10 +442,12 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		FDoEStorehouseSector& Mirror = Progress.Storehouse.AddDefaulted_GetRef();
 		for (const FWare& Ware : Flow->GetStorehouseSector(Sector))
 		{
-			Mirror.Wares.Add(FDoEWare{ Ware.Type, Ware.Number });
+			Mirror.Wares.Add(FDoEWare::FromRules(Ware));
 		}
 	}
 	Progress.StorehousePlacedSector = Flow->GetStorehousePlacedSector();
+	const int32 PlacedBy = Flow->GetStorehousePlacedBy();
+	Progress.StorehousePlacedBy = Players.IsValidIndex(PlacedBy) ? Players[PlacedBy].Get() : nullptr;
 	Progress.SellVictoryPointsPerWare = GetSellVictoryPointsPerWare();
 
 	FTimerManager& Timers = GetWorldTimerManager();
@@ -536,6 +538,19 @@ TArray<FWare> ADoEGameMode::TakeStorehouseSector(int32 Sector)
 {
 	// The Storehouse mirror is published with the progress, which every action goes on to publish.
 	return Flow.IsSet() ? Flow->TakeStorehouseSector(Sector) : TArray<FWare>();
+}
+
+const UDoEWareDefinition* ADoEGameMode::FindWareDefinition(FName WareId) const
+{
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	for (const UDoEWareDefinition* Ware : RulesData->WareTypes)
+	{
+		if (Ware && Ware->GetWareId() == WareId)
+		{
+			return Ware;
+		}
+	}
+	return nullptr;
 }
 
 const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const

@@ -6,6 +6,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Presentation/DoEBoardLooks.h"
+#include "Presentation/DoEHudWidget.h"
 
 void UDoEWareKeepButton::SetWareType(FName InWareType)
 {
@@ -57,15 +58,11 @@ void UDoEWareKeepWidget::RefreshPanel(bool bShown)
 
 	if (DroppedText)
 	{
-		const TArray<FDoEStockpileSlot> Dropped = bShown ? ActionComposer->GetDroppedWares() : TArray<FDoEStockpileSlot>();
+		const TArray<FDoEWareCount> Dropped = bShown ? ActionComposer->GetDroppedWares() : TArray<FDoEWareCount>();
 		TArray<FText> Parts;
-		for (const FDoEStockpileSlot& Ware : Dropped)
+		for (const FDoEWareCount& Wares : Dropped)
 		{
-			FFormatNamedArguments Arguments;
-			Arguments.Add(TEXT("Ware"), DoE::Presentation::GetWareDisplayName(this, Ware.WareType));
-			Arguments.Add(TEXT("Number"), Ware.Number);
-			Arguments.Add(TEXT("Count"), Ware.Count);
-			Parts.Add(FText::Format(UDoEActionComposer::GetComposerText(TEXT("WareKeep.DroppedWare")), Arguments));
+			Parts.Add(UDoEHudWidget::FormatWare(this, Wares.WareType, Wares.Number, Wares.Count));
 		}
 		FText Line;
 		if (!Parts.IsEmpty())
@@ -111,8 +108,7 @@ void UDoEWareKeepWidget::RefreshChoices(const TArray<FDoEWareKeepChoice>& Choice
 	{
 		const FDoEWareKeepChoice& Choice = Choices[Index];
 		FFormatNamedArguments Arguments;
-		Arguments.Add(TEXT("Ware"), DoE::Presentation::GetWareDisplayName(this, Choice.WareType));
-		Arguments.Add(TEXT("Number"), Choice.Number);
+		Arguments.Add(TEXT("Ware"), UDoEHudWidget::FormatWare(this, Choice.WareType, Choice.Number));
 		Arguments.Add(TEXT("Held"), Choice.HeldCount);
 		Arguments.Add(TEXT("Incoming"), Choice.IncomingCount);
 		const TCHAR* Key = Choice.HeldCount > 0 && Choice.IncomingCount > 0 ? TEXT("WareKeep.Choice.Both")

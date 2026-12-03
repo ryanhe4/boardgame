@@ -279,7 +279,7 @@ namespace
 	{
 		Player.GetMutableTerritory()->PlaceTile(DoE::Rules::FHex(Q, R), DoE::Rules::FPlacedTile(TEXT("Farm"), DoE::Rules::ETileCategory::Development, 3));
 		Player.GetMutableTerritory()->MoveLeader(DoE::Rules::FHex(Q, R));
-		Player.PublishTerritoryAndHoldingArea();
+		Player.PublishPlayerMirrors();
 	}
 
 	double LeaderDistanceTo(const ADoEBoardView& View, const ADoEPlayerState* Player, int32 Q, int32 R)

@@ -246,6 +246,7 @@ namespace DoE::Rules
 		RoundIndex = 0;
 		// The Era's placed Sector is shown until the Era ends.
 		StorehousePlacedSector = 0;
+		StorehousePlacedBy = INDEX_NONE;
 		if (++EraIndex < NumEras)
 		{
 			RoundOrder = Track.GetOrder();
@@ -270,7 +271,7 @@ namespace DoE::Rules
 
 	TConstArrayView<FWare> FGameFlow::GetStorehouseSector(int32 Sector) const
 	{
-		if (Sector < 1 || Sector > NumStorehouseSectors)
+		if (!IsStorehouseSector(Sector))
 		{
 			return {};
 		}
@@ -279,7 +280,7 @@ namespace DoE::Rules
 
 	TArray<FWare> FGameFlow::TakeStorehouseSector(int32 Sector)
 	{
-		if (bGameOver || Sector < 1 || Sector > NumStorehouseSectors)
+		if (bGameOver || !IsStorehouseSector(Sector))
 		{
 			return {};
 		}
@@ -293,6 +294,8 @@ namespace DoE::Rules
 			return;
 		}
 		// The Sector is rolled first, then the Ware drawn: a fixed order, so a seed replays the same Storehouse.
+		// The Era's first Round's first Player rolls, in their name.
+		StorehousePlacedBy = RoundOrder[0];
 		StorehousePlacedSector = StorehouseRandom.RandRange(1, NumStorehouseSectors);
 		Storehouse[StorehousePlacedSector - 1].Add(WarePile.Pop());
 	}

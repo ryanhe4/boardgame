@@ -133,6 +133,23 @@ struct DYNASTYOFERAS_API FDoESellPreview
 	int32 VictoryPoints = 0;
 };
 
+/** Some Wares of one kind: the kind, its die number and how many. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEWareCount
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	FName WareType;
+
+	/** The kind's die number, 1 to 6. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Number = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Count = 0;
+};
+
 /**
  * One Ware kind a Player can keep when a Ship's Sector overflows the Stockpile (GLOSSARY: Stockpile): a kind held, one
  * arriving, or both, with how many of each.
@@ -351,7 +368,7 @@ public:
 	 * Empty until exactly three kinds are kept, and when no keep step is asked.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
-	TArray<FDoEStockpileSlot> GetDroppedWares() const;
+	TArray<FDoEWareCount> GetDroppedWares() const;
 
 	/**
 	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
@@ -665,6 +682,9 @@ private:
 
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
+
+	/** The Event.Action.* tag of the action Ability that carries out Action; empty for None. */
+	static FGameplayTag GetActionEventTag(EDoEComposedAction Action);
 
 	/** Whether the action's outcome depends on the die value, so adjusting the die means something (not Grow nor Purchase). */
 	static bool UsesDieValue(EDoEComposedAction Action);

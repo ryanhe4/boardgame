@@ -262,10 +262,21 @@ FText UDoEHudWidget::FormatStockpileSlot(const UObject* WorldContext, int32 Slot
 	{
 		return FText::Format(FromHudStringTable(TEXT("Stockpile.Empty")), Arguments);
 	}
-	Arguments.Add(TEXT("Ware"), DoE::Presentation::GetWareDisplayName(WorldContext, Slot.WareType));
-	Arguments.Add(TEXT("Number"), Slot.Number);
-	Arguments.Add(TEXT("Count"), Slot.Count);
+	Arguments.Add(TEXT("Ware"), FormatWare(WorldContext, Slot.WareType, Slot.Number, Slot.Count));
 	return FText::Format(FromHudStringTable(TEXT("Stockpile.Slot")), Arguments);
+}
+
+FText UDoEHudWidget::FormatWare(const UObject* WorldContext, FName WareType, int32 Number, int32 Count)
+{
+	FFormatNamedArguments Arguments;
+	Arguments.Add(TEXT("Ware"), DoE::Presentation::GetWareDisplayName(WorldContext, WareType));
+	Arguments.Add(TEXT("Number"), Number);
+	if (Count <= 0)
+	{
+		return FText::Format(FromHudStringTable(TEXT("Ware.Name")), Arguments);
+	}
+	Arguments.Add(TEXT("Count"), Count);
+	return FText::Format(FromHudStringTable(TEXT("Ware.Count")), Arguments);
 }
 
 void UDoEHudWidget::RefreshHoldingArea()

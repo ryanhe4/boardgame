@@ -149,7 +149,7 @@ bool FDoEDieAdjustComposerBuildTest::RunTest(const FString& Parameters)
 	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 	// A Farm of Tile Value 1 at (2, 0): with a 4 only the Capital's neighbors connect, with a 1 the Farm's do too.
 	FDoEGameTestWorld::Place(Player, Farm, DoE::Rules::FHex(2, 0));
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	DieAdjustSetUp(Player, 1, 4, 5);
 	auto BuildableWith = [&](int32 DieValue)
 	{

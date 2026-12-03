@@ -25,7 +25,7 @@ namespace
 		TArray<DoE::Rules::FWare> Wares;
 		Wares.Init({ FName(WareType), Number }, Count);
 		Player->GetMutableStockpile().Take(Wares);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 	}
 
 	bool StockpileHudHasHangul(const FString& Text)

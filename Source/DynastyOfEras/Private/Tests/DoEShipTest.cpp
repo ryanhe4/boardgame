@@ -238,7 +238,7 @@ bool FDoEShipRefusedTest::RunTest(const FString& Parameters)
 
 	const TArray<FWare> Others = ThreeOtherWares(Ware);
 	Player->GetMutableStockpile().Take(Others);
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
 	TestEqual(TEXT("A Ship that would bring a fourth type is refused"), BuildShip(Player, Ship, RiverHex, Sector, FDoEGameTestWorld::Die(1)).Rejection,
 		EDoEActionRejection::InvalidKeptWareTypes);
@@ -317,7 +317,7 @@ bool FDoEShipWrongKeptTypesTest::RunTest(const FString& Parameters)
 	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Sector)[0];
 	const TArray<FWare> Others = ThreeOtherWares(Ware);
 	Player->GetMutableStockpile().Take(Others);
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
 	const int32 PlaceBefore = PlaceOf(Test, Player);
 	// A type of a number none of the four have: neither held nor in the Sector.

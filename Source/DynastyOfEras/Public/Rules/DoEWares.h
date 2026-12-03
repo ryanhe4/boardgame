@@ -9,6 +9,12 @@ namespace DoE::Rules
 	/** Each die number, 1 to 6, belongs to exactly this many Ware kinds. */
 	constexpr int32 WareTypesPerNumber = 2;
 
+	/** The Storehouse has this many Storehouse Sectors, numbered 1 to 6 like the Action Die faces (GLOSSARY: Storehouse Sector). */
+	constexpr int32 NumStorehouseSectors = 6;
+
+	/** Whether Sector names a Storehouse Sector, 1 to NumStorehouseSectors. */
+	constexpr bool IsStorehouseSector(int32 Sector) { return Sector >= 1 && Sector <= NumStorehouseSectors; }
+
 	/** One Ware: its kind and the die number it is Sold with, fixed by its kind. */
 	struct FWare
 	{
@@ -82,6 +88,9 @@ namespace DoE::Rules
 		 * nothing, unless Kept is valid (IsValidKept).
 		 */
 		bool Take(TConstArrayView<FWare> Incoming, TConstArrayView<FName> Kept = {});
+
+		/** How many Wares of kind Kind it holds; 0 for a kind it does not hold. */
+		int32 CountOfKind(FName Kind) const;
 
 		/** How many Wares of number Number (1 to 6) it holds, over every slot. */
 		int32 CountNumbered(int32 Number) const;

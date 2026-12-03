@@ -137,8 +137,7 @@ namespace DoE::Rules
 	EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
 		TConstArrayView<FName> Kept)
 	{
-		// Storehouse Sectors are numbered like the Action Die faces.
-		if (Sector < ActionDieMin || Sector > ActionDieMax)
+		if (!IsStorehouseSector(Sector))
 		{
 			return EActionRejection::InvalidStorehouseSector;
 		}

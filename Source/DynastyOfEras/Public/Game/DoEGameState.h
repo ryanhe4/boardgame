@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
 #include "GameFramework/GameStateBase.h"
+#include "Rules/DoEWares.h"
 #include "DoEGameState.generated.h"
 
 class ADoEPlayerState;
@@ -49,6 +50,9 @@ struct DYNASTYOFERAS_API FDoEWare
 	int32 Number = 0;
 
 	bool operator==(const FDoEWare& Other) const { return WareType == Other.WareType && Number == Other.Number; }
+
+	static FDoEWare FromRules(const DoE::Rules::FWare& Ware) { return { Ware.Type, Ware.Number }; }
+	DoE::Rules::FWare ToRules() const { return { WareType, Number }; }
 };
 
 /** The Wares in one Storehouse Sector, oldest first. */
@@ -121,6 +125,10 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	/** The Storehouse Sector, 1 to 6, this Era's Ware was placed in (last in that Sector), for the whole Era; 0 if none was. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 StorehousePlacedSector = 0;
+
+	/** The Player who rolled StorehousePlacedSector: the first in play order of the Era's first Round; null when it is 0. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	TObjectPtr<ADoEPlayerState> StorehousePlacedBy;
 
 	/** The Victory Points one Ware sold gives in this game, for its number of Players (the game's rules data); 0 before it starts. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")

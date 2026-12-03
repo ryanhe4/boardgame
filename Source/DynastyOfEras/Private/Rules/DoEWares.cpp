@@ -134,6 +134,18 @@ namespace DoE::Rules
 		return true;
 	}
 
+	int32 FStockpile::CountOfKind(FName Kind) const
+	{
+		for (const FStockpileSlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.Type == Kind)
+			{
+				return Slot.Count;
+			}
+		}
+		return 0;
+	}
+
 	int32 FStockpile::CountNumbered(int32 Number) const
 	{
 		int32 Count = 0;

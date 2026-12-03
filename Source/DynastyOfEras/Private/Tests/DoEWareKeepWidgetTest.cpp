@@ -68,7 +68,7 @@ bool FDoEWareKeepWidgetTest::RunTest(const FString& Parameters)
 	}
 	Player->GetMutableStockpile().Take(Others);
 	Player->GetMutableHoldingArea().Add(Ship->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Build);
 	Composer->ChooseHoldingAreaSlot(1);

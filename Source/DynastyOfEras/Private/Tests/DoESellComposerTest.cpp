@@ -24,7 +24,7 @@ namespace
 		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
 		Player->GetMutableStockpile() = DoE::Rules::FStockpile();
 		Player->GetMutableStockpile().Take(Wares);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
 	}
 
@@ -126,7 +126,7 @@ bool FDoESellComposerFreeActionTest::RunTest(const FString& Parameters)
 	// A Settlement three hexes from the Capital, next to a Farm with Tile Value 1, earns one Free Action.
 	FDoEGameTestWorld::Place(First, Test.GameMode->Eras[0]->MarketTiles[0].Tile, FHex(2, 0));
 	First->GetMutableHoldingArea().Add(Village->GetTileId(), First->GetRuleModifiers().HoldingAreaSlots);
-	First->PublishTerritoryAndHoldingArea();
+	First->PublishPlayerMirrors();
 	FDoEActionTargetData Build = FDoEGameTestWorld::Die(1);
 	Build.HoldingAreaSlot = 1;
 	Build.SetTargetHex(FHex(3, 0));

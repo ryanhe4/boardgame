@@ -303,6 +303,37 @@ bool FDoEStorehouseBadWareTypesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehousePlacedByTest, "DynastyOfEras.Game.Storehouse.TheEraFirstPlayerRollsTheSector",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStorehousePlacedByTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(3);
+	TestNull(TEXT("Before the game nobody has rolled for the Storehouse"), Test.GameState->GetProgress().StorehousePlacedBy.Get());
+	Test.GameMode->StartDynastyGame();
+	ADoEPlayerState* AncientFirst = Test.GameState->GetPlayOrder()[0];
+	TestTrue(TEXT("The Ancient Era's Ware is rolled by its first Round's first Player"),
+		Test.GameState->GetProgress().StorehousePlacedBy.Get() == AncientFirst);
+
+	// Grow through the Era's other Rounds: the roller stays shown for the whole Era.
+	while (Test.GameState->GetProgress().Round < 3)
+	{
+		Test.GrowActive();
+	}
+	TestTrue(TEXT("In the Era's last Round the same Player is still shown"), Test.GameState->GetProgress().StorehousePlacedBy.Get() == AncientFirst);
+
+	while (Test.GameState->GetProgress().Era == EDoEEra::Ancient)
+	{
+		Test.GrowActive();
+	}
+	TestTrue(TEXT("The Classical Era's Ware is rolled by its first Round's first Player"),
+		Test.GameState->GetProgress().StorehousePlacedBy.Get() == Test.GameState->GetPlayOrder()[0]);
+
+	Test.PlayToGameEnd();
+	TestNull(TEXT("Once the game is over nobody is shown"), Test.GameState->GetProgress().StorehousePlacedBy.Get());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseFlowStartsEmptyTest, "DynastyOfEras.Rules.GameFlow.Storehouse.StartsEmptyAndFillsAtEraStart",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
