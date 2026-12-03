@@ -21,7 +21,7 @@ namespace
 		return Count;
 	}
 
-	/** What one Round's start placed in the Storehouse: the Sector, and the Ware last in it (none if nothing was placed). */
+	/** What one Era's start placed in the Storehouse: the Sector, and the Ware last in it (none if nothing was placed). */
 	struct FPlacement
 	{
 		int32 Sector = 0;
@@ -42,7 +42,7 @@ namespace
 		return Placement;
 	}
 
-	/** Plays a whole game by timeouts, recording each Round's placement as it starts, and the first Round's Market and Action Dice. */
+	/** Plays a whole game by timeouts, recording each Era's placement as it starts, and the first Round's Market and Action Dice. */
 	struct FRecordedGame
 	{
 		TArray<FPlacement> Placements;
@@ -61,34 +61,71 @@ namespace
 			Record.FirstActionDice.Add(Test.Attribute(Player, UDoEAttributeSet::GetActionDie1Attribute()));
 			Record.FirstActionDice.Add(Test.Attribute(Player, UDoEAttributeSet::GetActionDie2Attribute()));
 		}
-		int32 LastRound = 0;
-		EDoEEra LastEra = EDoEEra::Ancient;
+		Record.Placements.Add(CurrentPlacement(Test.GameState));
+		EDoEEra LastEra = Test.GameState->GetProgress().Era;
 		for (int32 Turn = 0; Turn < 1000 && Test.GameState->GetProgress().Phase == EDoEGamePhase::InProgress; ++Turn)
 		{
+			Test.TimeOutActive();
 			const FDoEGameProgress& Progress = Test.GameState->GetProgress();
-			if (Progress.Round != LastRound || Progress.Era != LastEra)
+			if (Progress.Phase == EDoEGamePhase::InProgress && Progress.Era != LastEra)
 			{
-				LastRound = Progress.Round;
 				LastEra = Progress.Era;
 				Record.Placements.Add(CurrentPlacement(Test.GameState));
 			}
-			Test.TimeOutActive();
 		}
 		return Record;
 	}
+
+	/** Eras whose Markets hold enough of one tile for any game, for driving a bare FGameFlow. */
+	TArray<DoE::Rules::FEraSpec> PlainEras()
+	{
+		using namespace DoE::Rules;
+		TArray<FEraSpec> Eras;
+		for (int32 Index = 0; Index < FGameFlow::NumEras; ++Index)
+		{
+			FEraSpec& Era = Eras.AddDefaulted_GetRef();
+			Era.Era = static_cast<EEra>(Index);
+			Era.MarketTiles.Add({ TEXT("Farm"), 40 });
+			Era.BlackMarketTiles.Add({ TEXT("Shrine"), 9 });
+		}
+		return Eras;
+	}
+
+	int32 CountFlowStorehouseWares(const DoE::Rules::FGameFlow& Flow)
+	{
+		int32 Total = 0;
+		for (int32 Sector = 1; Sector <= DoE::Rules::FGameFlow::NumStorehouseSectors; ++Sector)
+		{
+			Total += Flow.GetStorehouseSector(Sector).Num();
+		}
+		return Total;
+	}
+
+	/** Rolls the flow's current Round if it is not rolled yet, then ends every turn of it with no Bonus Lap. */
+	void PlayFlowRound(DoE::Rules::FGameFlow& Flow)
+	{
+		using namespace DoE::Rules;
+		Flow.RollActionDice();
+		const int32 Round = Flow.GetRound();
+		const EEra Era = Flow.GetEra();
+		while (!Flow.IsGameOver() && Flow.GetRound() == Round && Flow.GetEra() == Era)
+		{
+			Flow.EndTurn(Flow.GetActivePlayer(), Flow.GetLap() >= 2 ? FUsedActionDice(true, true) : FUsedActionDice(true, false));
+		}
+	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseRoundStartTest, "DynastyOfEras.Game.Storehouse.EachRoundStartPlacesOneWare",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseEraStartTest, "DynastyOfEras.Game.Storehouse.EachEraStartPlacesOneWare",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEStorehouseRoundStartTest::RunTest(const FString& Parameters)
+bool FDoEStorehouseEraStartTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	TestEqual(TEXT("Before the game the Storehouse is empty"), CountStorehouseWares(Test.GameState), 0);
 	Test.GameMode->StartDynastyGame();
 
-	// The Storehouse starts empty; the first Round's start places the first Ware.
-	TestEqual(TEXT("Round 1's start places one Ware"), CountStorehouseWares(Test.GameState), 1);
+	// The Storehouse starts empty; the Ancient Era's first Round places the first Ware.
+	TestEqual(TEXT("The first Era's first Round places one Ware"), CountStorehouseWares(Test.GameState), 1);
 	const int32 FirstSector = Test.GameState->GetProgress().StorehousePlacedSector;
 	if (!TestTrue(TEXT("The placed Sector is 1 to 6"), FirstSector >= 1 && FirstSector <= 6))
 	{
@@ -103,64 +140,29 @@ bool FDoEStorehouseRoundStartTest::RunTest(const FString& Parameters)
 	Test.FinishRollGathering();
 	TestEqual(TEXT("The placed Sector stays shown during the Round's turns"), Test.GameState->GetProgress().StorehousePlacedSector, FirstSector);
 
-	// Two Players, two Laps: four turns end Round 1.
-	for (int32 Turn = 0; Turn < 4; ++Turn)
+	// Two Players, two Laps: four turns end each Round. The Era's other Rounds place nothing.
+	for (int32 Round = 2; Round <= 3; ++Round)
 	{
-		Test.GrowActive();
+		for (int32 Turn = 0; Turn < 4; ++Turn)
+		{
+			Test.GrowActive();
+		}
+		TestEqual(FString::Printf(TEXT("Round %d has started"), Round), Test.GameState->GetProgress().Round, Round);
+		TestEqual(FString::Printf(TEXT("Round %d places no Ware"), Round), CountStorehouseWares(Test.GameState), 1);
+		TestEqual(FString::Printf(TEXT("In Round %d the Era's placed Sector is still shown"), Round),
+			Test.GameState->GetProgress().StorehousePlacedSector, FirstSector);
 	}
-	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
-	TestEqual(TEXT("Round 2's start places exactly one more Ware"), CountStorehouseWares(Test.GameState), 2);
-	const int32 SecondSector = Test.GameState->GetProgress().StorehousePlacedSector;
-	TestTrue(TEXT("Round 2 has its own placed Sector"), SecondSector >= 1 && SecondSector <= 6);
 
 	while (Test.GameState->GetProgress().Era == EDoEEra::Ancient)
 	{
 		Test.GrowActive();
 	}
-	TestEqual(TEXT("The Era's end keeps every Ware; the Classical Era's first Round adds one"), CountStorehouseWares(Test.GameState), 4);
+	TestEqual(TEXT("The Era's end keeps every Ware; the Classical Era's first Round adds one"), CountStorehouseWares(Test.GameState), 2);
+	const int32 ClassicalSector = Test.GameState->GetProgress().StorehousePlacedSector;
+	TestTrue(TEXT("The Classical Era has its own placed Sector"), ClassicalSector >= 1 && ClassicalSector <= 6);
 
 	Test.PlayToGameEnd();
-	TestEqual(TEXT("Fifteen Rounds place fifteen Wares, all still there at the end"), CountStorehouseWares(Test.GameState), 15);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseEmptyPileTest, "DynastyOfEras.Game.Storehouse.NothingIsPlacedOnceThePileRunsOut",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FDoEStorehouseEmptyPileTest::RunTest(const FString& Parameters)
-{
-	FDoEGameTestWorld Test(2);
-	// One copy of each of the twelve Ware types: three Rounds fewer than the game has.
-	for (UDoEWareDefinition* Ware : Test.GameMode->GameRules->WareTypes)
-	{
-		Ware->Count = 1;
-	}
-	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
-	{
-		return false;
-	}
-	TArray<int32> PlacedSectors;
-	int32 LastRound = 0;
-	EDoEEra LastEra = EDoEEra::Ancient;
-	for (int32 Turn = 0; Turn < 1000 && Test.GameState->GetProgress().Phase == EDoEGamePhase::InProgress; ++Turn)
-	{
-		const FDoEGameProgress& Progress = Test.GameState->GetProgress();
-		if (Progress.Round != LastRound || Progress.Era != LastEra)
-		{
-			LastRound = Progress.Round;
-			LastEra = Progress.Era;
-			PlacedSectors.Add(Progress.StorehousePlacedSector);
-		}
-		Test.TimeOutActive();
-	}
-	TestEqual(TEXT("All twelve Wares are placed, then nothing more"), CountStorehouseWares(Test.GameState), 12);
-	if (TestEqual(TEXT("Fifteen Rounds were played"), PlacedSectors.Num(), 15))
-	{
-		for (int32 Round = 12; Round < 15; ++Round)
-		{
-			TestEqual(FString::Printf(TEXT("Round %d places nothing"), Round + 1), PlacedSectors[Round], 0);
-		}
-	}
+	TestEqual(TEXT("Five Eras place five Wares, all still there at the end"), CountStorehouseWares(Test.GameState), 5);
 	return true;
 }
 
@@ -171,27 +173,27 @@ bool FDoEStorehouseSeedTest::RunTest(const FString& Parameters)
 {
 	const FRecordedGame A = RecordGame(42);
 	const FRecordedGame B = RecordGame(42);
-	if (!TestEqual(TEXT("A game records fifteen Round starts"), A.Placements.Num(), 15) || !TestEqual(TEXT("So does its replay"), B.Placements.Num(), 15))
+	if (!TestEqual(TEXT("A game records five Era starts"), A.Placements.Num(), 5) || !TestEqual(TEXT("So does its replay"), B.Placements.Num(), 5))
 	{
 		return false;
 	}
-	for (int32 Round = 0; Round < 15; ++Round)
+	for (int32 Era = 0; Era < 5; ++Era)
 	{
-		TestTrue(FString::Printf(TEXT("Round %d: the same seed places the same Ware in the same Sector"), Round + 1), A.Placements[Round] == B.Placements[Round]);
+		TestTrue(FString::Printf(TEXT("Era %d: the same seed places the same Ware in the same Sector"), Era + 1), A.Placements[Era] == B.Placements[Era]);
 	}
 	TestEqual(TEXT("The same seed deals the same Market"), A.FirstMarketSector1, B.FirstMarketSector1);
 	TestEqual(TEXT("The same seed rolls the same Action Dice"), A.FirstActionDice, B.FirstActionDice);
 
-	// Another seed plays another game; the Sectors and Ware types vary across its Rounds.
+	// Another seed plays another game; the Sectors and Ware types vary across its Eras.
 	const FRecordedGame C = RecordGame(43);
 	bool bDiffers = false;
 	TSet<int32> Sectors;
 	TSet<FName> Types;
-	for (int32 Round = 0; Round < FMath::Min(A.Placements.Num(), C.Placements.Num()); ++Round)
+	for (int32 Era = 0; Era < FMath::Min(A.Placements.Num(), C.Placements.Num()); ++Era)
 	{
-		bDiffers |= !(A.Placements[Round] == C.Placements[Round]);
-		Sectors.Add(A.Placements[Round].Sector);
-		Types.Add(A.Placements[Round].Ware.WareType);
+		bDiffers |= !(A.Placements[Era] == C.Placements[Era]);
+		Sectors.Add(A.Placements[Era].Sector);
+		Types.Add(A.Placements[Era].Ware.WareType);
 	}
 	TestTrue(TEXT("Another seed places other Wares"), bDiffers);
 	TestTrue(TEXT("Wares land in more than one Sector"), Sectors.Num() > 1);
@@ -301,22 +303,14 @@ bool FDoEStorehouseBadWareTypesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseFlowStartsEmptyTest, "DynastyOfEras.Rules.GameFlow.Storehouse.StartsEmptyAndFillsAtRoundStart",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseFlowStartsEmptyTest, "DynastyOfEras.Rules.GameFlow.Storehouse.StartsEmptyAndFillsAtEraStart",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEStorehouseFlowStartsEmptyTest::RunTest(const FString& Parameters)
 {
 	using namespace DoE::Rules;
-	TArray<FEraSpec> Eras;
-	for (int32 Index = 0; Index < FGameFlow::NumEras; ++Index)
-	{
-		FEraSpec& Era = Eras.AddDefaulted_GetRef();
-		Era.Era = static_cast<EEra>(Index);
-		Era.MarketTiles.Add({ TEXT("Farm"), 40 });
-		Era.BlackMarketTiles.Add({ TEXT("Shrine"), 9 });
-	}
-	const TArray<FWareSpec> Wares = { { TEXT("Spices"), 3, 2 } };
-	TOptional<FGameFlow> Flow = FGameFlow::Start(2, Eras, 5, 4, {}, Wares);
+	const TArray<FWareSpec> Wares = { { TEXT("Spices"), 3, 4 } };
+	TOptional<FGameFlow> Flow = FGameFlow::Start(2, PlainEras(), 5, 4, {}, Wares);
 	if (!TestTrue(TEXT("The flow starts"), Flow.IsSet()))
 	{
 		return false;
@@ -325,11 +319,11 @@ bool FDoEStorehouseFlowStartsEmptyTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(FString::Printf(TEXT("Storehouse Sector %d starts empty"), Sector), Flow->GetStorehouseSector(Sector).Num(), 0);
 	}
-	TestEqual(TEXT("Nothing is placed before the Round is rolled"), Flow->GetStorehousePlacedSector(), 0);
+	TestEqual(TEXT("Nothing is placed before the Era's first Round is rolled"), Flow->GetStorehousePlacedSector(), 0);
 
 	Flow->RollActionDice();
 	const int32 Placed = Flow->GetStorehousePlacedSector();
-	if (TestTrue(TEXT("Rolling the Round places a Ware"), Placed >= 1 && Placed <= 6))
+	if (TestTrue(TEXT("Rolling the Era's first Round places a Ware"), Placed >= 1 && Placed <= 6))
 	{
 		const TConstArrayView<FWare> Sector = Flow->GetStorehouseSector(Placed);
 		if (TestEqual(TEXT("One Ware"), Sector.Num(), 1))
@@ -339,14 +333,63 @@ bool FDoEStorehouseFlowStartsEmptyTest::RunTest(const FString& Parameters)
 		}
 	}
 	Flow->RollActionDice();
-	int32 Total = 0;
-	for (int32 Sector = 1; Sector <= FGameFlow::NumStorehouseSectors; ++Sector)
-	{
-		Total += Flow->GetStorehouseSector(Sector).Num();
-	}
-	TestEqual(TEXT("A second roll in the same Round places nothing"), Total, 1);
+	TestEqual(TEXT("A second roll in the same Round places nothing"), CountFlowStorehouseWares(*Flow), 1);
+
+	PlayFlowRound(*Flow);
+	TestEqual(TEXT("Round 2 of the Era has started"), Flow->GetRound(), 2);
+	PlayFlowRound(*Flow);
+	TestEqual(TEXT("Round 3 of the Era has started"), Flow->GetRound(), 3);
+	Flow->RollActionDice();
+	TestEqual(TEXT("The Era's later Rounds place nothing"), CountFlowStorehouseWares(*Flow), 1);
+	TestEqual(TEXT("The Era's placed Sector stays for the whole Era"), Flow->GetStorehousePlacedSector(), Placed);
+
+	PlayFlowRound(*Flow);
+	TestTrue(TEXT("The next Era has started"), Flow->GetEra() == EEra::Classical);
+	TestEqual(TEXT("Nothing is placed in the new Era before its first Round is rolled"), Flow->GetStorehousePlacedSector(), 0);
+	Flow->RollActionDice();
+	TestEqual(TEXT("The next Era's first Round places one more Ware, keeping the first"), CountFlowStorehouseWares(*Flow), 2);
+	TestTrue(TEXT("The new Era has its own placed Sector"), Flow->GetStorehousePlacedSector() >= 1 && Flow->GetStorehousePlacedSector() <= 6);
+
 	TestEqual(TEXT("Sector 0 holds nothing"), Flow->GetStorehouseSector(0).Num(), 0);
 	TestEqual(TEXT("Sector 7 holds nothing"), Flow->GetStorehouseSector(7).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseEmptyPileTest, "DynastyOfEras.Rules.GameFlow.Storehouse.NothingIsPlacedOnceThePileRunsOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStorehouseEmptyPileTest::RunTest(const FString& Parameters)
+{
+	using namespace DoE::Rules;
+	// Two Wares in the pile: three Eras fewer than the game has. (A game's twelve Ware types never run out in five Eras.)
+	const TArray<FWareSpec> Wares = { { TEXT("Spices"), 3, 1 }, { TEXT("Silk"), 5, 1 } };
+	TOptional<FGameFlow> Flow = FGameFlow::Start(2, PlainEras(), 7, 4, {}, Wares);
+	if (!TestTrue(TEXT("The flow starts"), Flow.IsSet()))
+	{
+		return false;
+	}
+	TArray<int32> PlacedSectors;
+	while (!Flow->IsGameOver() && PlacedSectors.Num() < FGameFlow::NumEras)
+	{
+		Flow->RollActionDice();
+		PlacedSectors.Add(Flow->GetStorehousePlacedSector());
+		for (int32 Round = 0; Round < FGameFlow::RoundsPerEra; ++Round)
+		{
+			PlayFlowRound(*Flow);
+		}
+	}
+	TestTrue(TEXT("The game is over"), Flow->IsGameOver());
+	TestEqual(TEXT("Both Wares are placed, then nothing more"), CountFlowStorehouseWares(*Flow), 2);
+	if (TestEqual(TEXT("Five Eras were played"), PlacedSectors.Num(), FGameFlow::NumEras))
+	{
+		TestTrue(TEXT("Era 1 places a Ware"), PlacedSectors[0] >= 1);
+		TestTrue(TEXT("Era 2 places a Ware"), PlacedSectors[1] >= 1);
+		for (int32 Era = 2; Era < FGameFlow::NumEras; ++Era)
+		{
+			TestEqual(FString::Printf(TEXT("Era %d places nothing"), Era + 1), PlacedSectors[Era], 0);
+		}
+	}
+	TestEqual(TEXT("Once the game is over no Sector is shown as placed"), Flow->GetStorehousePlacedSector(), 0);
 	return true;
 }
 
@@ -427,11 +470,19 @@ bool FDoEStorehouseBoardTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	const int32 Placed = Test.GameState->GetProgress().StorehousePlacedSector;
 	TestEqual(TEXT("The board shows the placed Ware"), Board->GetStorehouseWaresShown(Placed), Test.GameState->GetStorehouseSector(Placed));
-	TestEqual(TEXT("It highlights the Sector the Round placed it in"), Board->GetHighlightedStorehouseSector(), Placed);
+	TestEqual(TEXT("It highlights the Sector the Era placed it in"), Board->GetHighlightedStorehouseSector(), Placed);
 	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Placed)[0];
 	const FString Label = Board->GetStorehouseLabelText(Placed).ToString();
 	TestTrue(FString::Printf(TEXT("The label names the Ware's type (%s)"), *Label), Label.Contains(Ware.WareType.ToString()));
 	TestTrue(FString::Printf(TEXT("The label shows the Ware's number (%s)"), *Label), Label.Contains(FString::FromInt(Ware.Number)));
+
+	// Two Players, two Laps: four turns end Round 1. The highlight stays on for the Era's next Round.
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	TestEqual(TEXT("Round 2 has started"), Test.GameState->GetProgress().Round, 2);
+	TestEqual(TEXT("The Era's placed Sector stays highlighted in Round 2"), Board->GetHighlightedStorehouseSector(), Placed);
 
 	// The Storehouse stands beside the Market, clear of every Market Sector and the Black Market, and within the Market's
 	// footprint, which the Roll Gathering stands around.

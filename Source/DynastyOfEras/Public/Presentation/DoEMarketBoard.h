@@ -61,7 +61,7 @@ struct FDoEStorehouseSectorVisual
  *
  * Beside them, in the empty corner between Sectors 2 and 4, stands the Storehouse (#141): its six Sectors in a column, 1 farthest, each a plate with a
  * label naming its number and every Ware in it (type and number), redrawn whenever the progress changes. The Sector this
- * Round's Ware was placed in is tinted, and that Ware, the last in it, is bracketed.
+ * Era's Ware was placed in is tinted for the whole Era, and that Ware, the last in it, is bracketed.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEMarketBoard : public AActor
@@ -152,7 +152,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FText GetStorehouseLabelText(int32 Sector) const;
 
-	/** The Storehouse Sector drawn as holding this Round's new Ware, 1 to 6; 0 for none. */
+	/** The Storehouse Sector drawn as holding this Era's new Ware, 1 to 6; 0 for none. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetHighlightedStorehouseSector() const { return ShownStorehousePlacedSector; }
 
@@ -215,7 +215,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook StorehouseLook;
 
-	/** The tint of the Storehouse Sector this Round's Ware was placed in, set into its material's "Color" parameter. */
+	/** The tint of the Storehouse Sector this Era's Ware was placed in, set into its material's "Color" parameter. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FLinearColor StorehousePlacedTint = FLinearColor(0.2f, 0.6f, 0.8f);
 

@@ -136,7 +136,11 @@ namespace DoE::Rules
 				Value = Random.RandRange(ActionDieMin, ActionDieMax);
 			}
 		}
-		PlaceStorehouseWare();
+		// The Storehouse gains a Ware once an Era, when its first Round is rolled.
+		if (RoundIndex == 0)
+		{
+			PlaceStorehouseWare();
+		}
 		return Roll;
 	}
 
@@ -233,7 +237,6 @@ namespace DoE::Rules
 		TurnIndex = 0;
 		BonusLap = {};
 		bRoundRolled = false;
-		StorehousePlacedSector = 0;
 		PurchasedThisRound.Reset();
 		if (++RoundIndex < RoundsPerEra)
 		{
@@ -241,6 +244,8 @@ namespace DoE::Rules
 			return ETurnEnd::NextRound;
 		}
 		RoundIndex = 0;
+		// The Era's placed Sector is shown until the Era ends.
+		StorehousePlacedSector = 0;
 		if (++EraIndex < NumEras)
 		{
 			RoundOrder = Track.GetOrder();
