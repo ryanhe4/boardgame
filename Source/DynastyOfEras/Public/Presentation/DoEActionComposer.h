@@ -51,6 +51,8 @@ enum class EDoEComposedAction : uint8
 	Grow,
 	/** A Black Market Purchase (#121): no Action Die pays for it. */
 	Purchase,
+	/** Sell (#144): every Ware of the Action Die value's number. Needs a real Action Die, so never a Free Action. */
+	Sell,
 };
 
 /** Why a choice is off for a reason of the UI's own, not one of the action rules (EDoEActionRejection). */
@@ -106,6 +108,23 @@ USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoETradePreview
 {
 	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Gold = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 VictoryPoints = 0;
+};
+
+/** What the chosen Sell sells and gains, before it is confirmed. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoESellPreview
+{
+	GENERATED_BODY()
+
+	/** How many Wares it sells. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Wares = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 Gold = 0;
@@ -509,6 +528,13 @@ public:
 	/** Grow: the Population the chosen Grow gains (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowPreview() const;
+
+	/**
+	 * Sell: what the chosen Sell sells and gains with the action value, as the server will judge it (CheckSell, SellGain
+	 * with the game's Victory Points per Ware); all 0 while Sell is not the chosen action or it would be refused.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Sell")
+	FDoESellPreview GetSellPreview() const;
 
 	/** Trade: how many of Good the chosen Trade pays. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")

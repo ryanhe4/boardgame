@@ -22,6 +22,9 @@ public:
 	/** The Great Person numbers for the pure C++ rule core. */
 	DoE::Rules::FGreatPersonRules ToGreatPersonRules() const;
 
+	/** The Sell numbers for the pure C++ rule core. */
+	DoE::Rules::FSellRules ToSellRules() const;
+
 	/** Gold a Great Person spent for Gold gives, whichever Great Person it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Great People", meta = (ClampMin = 0))
 	int32 GreatPersonGold = 3;
@@ -41,4 +44,16 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares")
 	TArray<TObjectPtr<UDoEWareDefinition>> WareTypes;
+
+	/** Victory Points each Ware sold gives in a game of two Players. A Sell also gives DoE::Rules::GoldPerSell Gold. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares", meta = (ClampMin = 0))
+	int32 SellVictoryPointsTwoPlayers = 3;
+
+	/** Victory Points each Ware sold gives in a game of three Players. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares", meta = (ClampMin = 0))
+	int32 SellVictoryPointsThreePlayers = 4;
+
+	/** Victory Points each Ware sold gives in a game of four Players. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares", meta = (ClampMin = 0))
+	int32 SellVictoryPointsFourPlayers = 5;
 };

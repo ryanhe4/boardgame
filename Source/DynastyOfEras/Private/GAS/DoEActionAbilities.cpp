@@ -399,9 +399,27 @@ void UDoEPurchaseAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionT
 	ApplyPurchase(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
 }
 
+UDoESellAbility::UDoESellAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Sell;
+	bAllowedAsFreeAction = false;
+}
+
+EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile()));
+}
+
+void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const int32 NumWares = Player.GetMutableStockpile().TakeNumbered(DieValue);
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
+}
+
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass() };
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass() };
 }

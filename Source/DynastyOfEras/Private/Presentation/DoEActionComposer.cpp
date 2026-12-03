@@ -40,7 +40,7 @@ namespace
 
 	/** The actions an Action Die (or a Free Action's value) pays for, as their buttons are laid out. */
 	const EDoEComposedAction DieActions[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
-		EDoEComposedAction::Grow };
+		EDoEComposedAction::Grow, EDoEComposedAction::Sell };
 }
 
 FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
@@ -106,6 +106,7 @@ bool UDoEActionComposer::TryBind()
 		.AddUObject(this, &UDoEActionComposer::HandleGoldenAgePendingChanged);
 	Player->OnHoldingAreaChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
+	Player->OnStockpileChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
@@ -248,6 +249,7 @@ FGameplayTag UDoEActionComposer::GetConfirmEventTag() const
 	case EDoEComposedAction::Trade: return DoE::Tags::Event_Action_Trade;
 	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
 	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
+	case EDoEComposedAction::Sell: return DoE::Tags::Event_Action_Sell;
 	default: return FGameplayTag();
 	}
 }
@@ -286,6 +288,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		{
 			return FDoEComposerOption::Rejected(EDoEActionRejection::NotAFreeAction);
 		}
+		if (Action == EDoEComposedAction::Sell)
+		{
+			// A Sell needs a real Action Die, as the server judges it whatever the value.
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NoSellAsFreeAction);
+		}
 		if (FreeActionValue == 0)
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoValueChosen);
@@ -321,6 +328,9 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	case EDoEComposedAction::Build:
 		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
 		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
+	case EDoEComposedAction::Sell:
+		// No target: the action value and the Stockpile settle it, by the server's rule.
+		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile()));
 	default:
 		// Purchase is turned on by its own ticket (#121).
 		return FDoEComposerOption::Off();
@@ -514,6 +524,20 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 int32 UDoEActionComposer::GetGrowPreview() const
 {
 	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain().Population : 0;
+}
+
+FDoESellPreview UDoEActionComposer::GetSellPreview() const
+{
+	FDoESellPreview Preview;
+	if (ChosenAction != EDoEComposedAction::Sell || !GetActionOption(EDoEComposedAction::Sell).bEnabled)
+	{
+		return Preview;
+	}
+	Preview.Wares = GetPlayer()->GetStockpile().CountNumbered(GetActionValue());
+	const DoE::Rules::FPlayerStock Gain = DoE::Rules::SellGain(Preview.Wares, GetGameState()->GetProgress().SellVictoryPointsPerWare);
+	Preview.Gold = Gain.Resources.Gold;
+	Preview.VictoryPoints = Gain.VictoryPoints;
+	return Preview;
 }
 
 DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Good, int32 Delta) const

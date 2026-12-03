@@ -150,8 +150,27 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Sell (GLOSSARY): spends an Action Die to sell every Ware of its (adjusted) value's number from the Stockpile at once,
+ * for the game's Victory Points per Ware (by the number of Players) and DoE::Rules::GoldPerSell Gold. NoWaresOfNumber
+ * when the Stockpile holds none of that number. A Bonus Lap turn may Sell; a Free Action may not (NoSellAsFreeAction).
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoESellAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoESellAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the four actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
+	/** Every action Ability a Player is granted: the five actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
 }

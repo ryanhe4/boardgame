@@ -121,6 +121,10 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	/** The Storehouse Sector, 1 to 6, this Era's Ware was placed in (last in that Sector), for the whole Era; 0 if none was. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 StorehousePlacedSector = 0;
+
+	/** The Victory Points one Ware sold gives in this game, for its number of Players (the game's rules data); 0 before it starts. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	int32 SellVictoryPointsPerWare = 0;
 };
 
 /** The tile ids in one Market Sector. */

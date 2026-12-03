@@ -76,6 +76,12 @@ protected:
 	/** Whether the action is paid for by an Action Die. True for the four actions, which a Free Action can pay for instead. */
 	bool bSpendsActionDie = true;
 
+	/**
+	 * Whether a Free Action may pay for the action in place of an Action Die. When false (Sell), a Free Action request is
+	 * refused with NoSellAsFreeAction before the Free Action is judged.
+	 */
+	bool bAllowedAsFreeAction = true;
+
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;
 
