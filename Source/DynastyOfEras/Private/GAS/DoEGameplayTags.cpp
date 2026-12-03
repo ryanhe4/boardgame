@@ -39,6 +39,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Building, "Tile.Category.Building", "A tile that grants culture, science or commerce effects");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Wonder, "Tile.Category.Wonder", "A unique, powerful tile");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_GreatPerson, "Tile.Category.GreatPerson", "A one-use tile with an immediate effect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Ship, "Tile.Category.Ship", "A tile Built on River or Coast that takes a Storehouse Sector's Wares");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Trait, "Tile.Trait", "Parent of tile trait tags; children are defined as content");
 }

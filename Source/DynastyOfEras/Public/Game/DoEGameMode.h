@@ -115,6 +115,8 @@ public:
 	virtual TConstArrayView<FName> GetBlackMarket() const override;
 	virtual bool HasPurchasedThisRound(const ADoEPlayerState& Player) const override;
 	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) override;
+	virtual TConstArrayView<DoE::Rules::FWare> GetStorehouseSector(int32 Sector) const override;
+	virtual TArray<DoE::Rules::FWare> TakeStorehouseSector(int32 Sector) override;
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
 	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
 	virtual FRandomStream& GetGameRandom() override { return GameRandom; }

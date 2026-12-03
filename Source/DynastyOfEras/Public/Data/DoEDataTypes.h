@@ -33,6 +33,7 @@ enum class EDoETileCategory : uint8
 	Building,
 	Wonder,
 	GreatPerson,
+	Ship,
 };
 
 /** An Era. Mirrors DoE::Rules::EEra. */

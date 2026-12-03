@@ -124,10 +124,19 @@ void ADoEPlayerController::HandleBoardClicked()
 		FHitResult Hit;
 		int32 Sector = 0;
 		FName TileId;
-		if (GetHitResultUnderCursor(ECC_Visibility, false, Hit) && MarketBoard->FindTileOfComponent(Hit.GetComponent(), Sector, TileId))
+		if (GetHitResultUnderCursor(ECC_Visibility, false, Hit))
 		{
-			ActionComposer->ChooseMarketTile(Sector, TileId);
-			return;
+			if (MarketBoard->FindTileOfComponent(Hit.GetComponent(), Sector, TileId))
+			{
+				ActionComposer->ChooseMarketTile(Sector, TileId);
+				return;
+			}
+			// A Storehouse Sector's plate (#142): the Sector a Ship's Build takes.
+			if (MarketBoard->FindStorehouseSectorOfComponent(Hit.GetComponent(), Sector))
+			{
+				ActionComposer->ChooseStorehouseSector(Sector);
+				return;
+			}
 		}
 	}
 	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;

@@ -84,6 +84,10 @@ enum class EDoEComposerBlock : uint8
 	NoHexChosen,
 	/** A Free Action needs its value (1-6) chosen first. */
 	NoValueChosen,
+	/** A Ship's Build needs the Storehouse Sector it takes chosen. */
+	NoStorehouseSectorChosen,
+	/** Only a Ship's Build takes a Storehouse Sector. */
+	NotAShip,
 };
 
 /** A good a Trade can pay with. */
@@ -246,6 +250,28 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHex(int32 Q, int32 R);
+
+	/**
+	 * Chooses Storehouse Sector 1 to 6 for a Ship's Build to take into the Stockpile, the step after its hex; a refused
+	 * click's reason is shown (GetReasonText). Any Sector whose Wares the Stockpile can take is allowed, an empty one too.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Ship")
+	bool ChooseStorehouseSector(int32 Sector);
+
+	/**
+	 * Whether Storehouse Sector 1 to 6 can be chosen now, and why not: a Build of a Ship with its hex chosen, a Sector
+	 * 1 to 6 (InvalidStorehouseSector), whose Wares the Stockpile can take (StockpileOverflow).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	FDoEComposerOption GetStorehouseSectorOption(int32 Sector) const;
+
+	/** Whether the chosen Build's tile is a Ship, which takes a Storehouse Sector after its hex. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	bool NeedsStorehouseSector() const;
+
+	/** The Storehouse Sector chosen for a Ship's Build, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	int32 GetChosenStorehouseSector() const { return ChosenStorehouseSector; }
 
 	/**
 	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
@@ -577,6 +603,9 @@ private:
 	/** Whether the Player's Holding Area is full, so an Acquire must discard. */
 	bool IsHoldingAreaFull() const;
 
+	/** The rules of the tile in the chosen Holding Area slot; unset while none is chosen or it has no valid definition. */
+	TOptional<DoE::Rules::FTileSpec> GetChosenBuildTileSpec() const;
+
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
 
@@ -641,6 +670,8 @@ private:
 	FName ChosenMarketTile;
 	int32 ChosenHoldingAreaSlot = 0;
 	TOptional<FIntPoint> ChosenHex;
+	/** The Storehouse Sector a Ship's Build takes, 1 to 6; 0 while none is chosen. */
+	int32 ChosenStorehouseSector = 0;
 	bool bAwaitingResult = false;
 	/** The Action Die the request awaited pays with; 0 for one that spends none. Its Used tag is the request's effect. */
 	int32 AwaitedDie = 0;

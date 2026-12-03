@@ -525,6 +525,17 @@ bool ADoEGameMode::TakeBlackMarketTile(const ADoEPlayerState& Player, FName Tile
 	return true;
 }
 
+TConstArrayView<FWare> ADoEGameMode::GetStorehouseSector(int32 Sector) const
+{
+	return Flow.IsSet() ? Flow->GetStorehouseSector(Sector) : TConstArrayView<FWare>();
+}
+
+TArray<FWare> ADoEGameMode::TakeStorehouseSector(int32 Sector)
+{
+	// The Storehouse mirror is published with the progress, which every action goes on to publish.
+	return Flow.IsSet() ? Flow->TakeStorehouseSector(Sector) : TArray<FWare>();
+}
+
 const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const
 {
 	const TObjectPtr<UDoETileDefinition>* Found = TileDefinitions.Find(TileId);

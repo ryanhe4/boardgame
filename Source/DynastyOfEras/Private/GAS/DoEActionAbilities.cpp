@@ -132,6 +132,15 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	{
 		return ToActionRejection(Placement);
 	}
+	if (Tile.Spec->bTakesStorehouseSector)
+	{
+		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Player.GetActionHost()->GetStorehouseSector(Data.StorehouseSector),
+			Player.GetStockpile());
+		if (Take != EActionRejection::None)
+		{
+			return ToActionRejection(Take);
+		}
+	}
 
 	FPlayerStock TileCost;
 	TileCost.Resources = Tile.Spec->Cost;
@@ -181,6 +190,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	{
 		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
 		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/false);
+	}
+	if (Tile.Spec->bTakesStorehouseSector)
+	{
+		// CheckAction found room for every Ware of the Sector, so the Stockpile takes them all.
+		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector));
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)

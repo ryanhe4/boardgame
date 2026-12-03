@@ -143,6 +143,12 @@ namespace DoE::Rules
 		TConstArrayView<FWare> GetStorehouseSector(int32 Sector) const;
 
 		/**
+		 * Empties Storehouse Sector 1 to 6 and returns its Wares, oldest first, for a Ship's Build Effect. Empty, changing
+		 * nothing, for any other Sector and once the game is over.
+		 */
+		TArray<FWare> TakeStorehouseSector(int32 Sector);
+
+		/**
 		 * The Storehouse Sector, 1 to 6, this Era's Ware was placed in, kept for the Era's every Round; 0 before the Era's
 		 * first Round is rolled, if nothing was placed, and once the game is over.
 		 */

@@ -25,6 +25,7 @@ ADoEPlayerState::ADoEPlayerState()
 	ActionAbilities = DoE::GAS::GetActionAbilityClasses();
 
 	HoldingAreaSlots.Init(NAME_None, GetRuleModifiers().HoldingAreaSlots);
+	StockpileSlots.SetNum(DoE::Rules::FStockpile::NumSlots);
 
 	// Turn-based: state changes rarely, and the action and turn paths below call ForceNetUpdate, so a
 	// modest rate only bounds the delay of changes made elsewhere.
@@ -37,6 +38,8 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
+	// So are Stockpiles: other Players read from them which numbers a Player can Sell (#142).
+	DOREPLIFETIME(ADoEPlayerState, StockpileSlots);
 	// Pantheons are public information too: they tell other Players which rule exceptions this Player has.
 	DOREPLIFETIME(ADoEPlayerState, Pantheon);
 	// So are the Great People each Player received, however they chose for them (#84).
@@ -299,10 +302,16 @@ void ADoEPlayerState::PublishTerritoryAndHoldingArea()
 	{
 		HoldingAreaSlots[Slot - 1] = HoldingArea.GetSlot(Slot);
 	}
+	StockpileSlots.SetNum(DoE::Rules::FStockpile::NumSlots);
+	for (int32 Slot = 1; Slot <= StockpileSlots.Num(); ++Slot)
+	{
+		StockpileSlots[Slot - 1] = FDoEStockpileSlot::FromRules(Stockpile.GetSlot(Slot));
+	}
 	ForceNetUpdate();
 	// The listen server's own player gets no OnRep, so the server fires the events itself.
 	OnTerritoryChanged.Broadcast(this);
 	OnHoldingAreaChanged.Broadcast(this);
+	OnStockpileChanged.Broadcast(this);
 }
 
 void ADoEPlayerState::ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGameplayCueParameters& Parameters)
@@ -348,6 +357,17 @@ void ADoEPlayerState::OnRep_HoldingAreaSlots()
 {
 	HoldingArea = DoE::Rules::FHoldingArea::FromSlots(HoldingAreaSlots);
 	OnHoldingAreaChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_StockpileSlots()
+{
+	TArray<DoE::Rules::FStockpileSlot> Slots;
+	for (const FDoEStockpileSlot& Slot : StockpileSlots)
+	{
+		Slots.Add(Slot.ToRules());
+	}
+	Stockpile = DoE::Rules::FStockpile::FromSlots(Slots);
+	OnStockpileChanged.Broadcast(this);
 }
 
 void ADoEPlayerState::SetStateTag(const FGameplayTag& Tag, bool bPresent)

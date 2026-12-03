@@ -207,6 +207,19 @@ bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, 
 	return false;
 }
 
+bool ADoEMarketBoard::FindStorehouseSectorOfComponent(const UPrimitiveComponent* Component, int32& OutSector) const
+{
+	for (int32 Sector = 1; Component && Sector <= Storehouse.Num(); ++Sector)
+	{
+		if (Storehouse[Sector - 1].Base == Component)
+		{
+			OutSector = Sector;
+			return true;
+		}
+	}
+	return false;
+}
+
 FText ADoEMarketBoard::GetBlackMarketLabelText() const
 {
 	return BlackMarket.Label ? BlackMarket.Label->Text : FText::GetEmpty();
@@ -375,6 +388,10 @@ void ADoEMarketBoard::RefreshStorehouse()
 		if (!Visual.Base)
 		{
 			Visual.Base = DoE::Presentation::AddMeshComponent(*this, StorehouseLook, FTransform(FQuat::Identity, Center, StorehouseLook.Scale));
+			// The plate is what a click on the Sector hits, to choose it for a Ship (FindStorehouseSectorOfComponent).
+			Visual.Base->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Visual.Base->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Visual.Base->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 			Visual.Label = DoE::Presentation::AddLabelComponent(*this, MakeStorehouseLabel(Sector, {}, false),
 				Center + FVector(0.0, 0.0, DoE::Presentation::HalfHeight(StorehouseLook) + 1.0), StorehouseLabelTextSize, LabelColor);
 		}

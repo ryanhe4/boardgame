@@ -162,12 +162,33 @@ void UDoEPlayerPortraitBar::RefreshPortraitTexts()
 			Arguments.Add(TEXT("Name"), Label);
 			Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Turn")), Arguments);
 		}
+		// The Stockpile shows when the portrait is hovered: every Player's is public.
+		const FText Stockpile = GetPortraitStockpileText(Portrait->GetPlayer());
+		if (!Portrait->GetToolTipText().ToString().Equals(Stockpile.ToString()))
+		{
+			Portrait->SetToolTipText(Stockpile);
+		}
 		// Set only on a change, since the bar calls this every frame.
 		if (!Name->GetText().ToString().Equals(Label.ToString()))
 		{
 			Name->SetText(Label);
 		}
 	}
+}
+
+FText UDoEPlayerPortraitBar::GetPortraitStockpileText(ADoEPlayerState* Player) const
+{
+	if (!Player || !GetPortraitPlayers().Contains(Player))
+	{
+		return FText::GetEmpty();
+	}
+	TArray<FText> Lines;
+	const TArray<FDoEStockpileSlot>& Slots = Player->GetStockpileSlots();
+	for (int32 SlotIndex = 1; SlotIndex <= Slots.Num(); ++SlotIndex)
+	{
+		Lines.Add(UDoEHudWidget::FormatStockpileSlot(this, SlotIndex, Slots[SlotIndex - 1]));
+	}
+	return FText::Join(FText::FromString(TEXT("\n")), Lines);
 }
 
 FText UDoEPlayerPortraitBar::GetPortraitText(ADoEPlayerState* Player) const

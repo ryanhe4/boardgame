@@ -183,6 +183,7 @@ namespace DoE::Presentation
 			{ EDoETileCategory::Building, FLinearColor(0.3f, 0.3f, 0.9f) },
 			{ EDoETileCategory::Wonder, FLinearColor(0.7f, 0.2f, 0.8f) },
 			{ EDoETileCategory::GreatPerson, FLinearColor(1.f, 1.f, 1.f) },
+			{ EDoETileCategory::Ship, FLinearColor(0.15f, 0.6f, 0.75f) },
 		};
 		for (const TPair<EDoETileCategory, FLinearColor>& Category : CategoryColors)
 		{
