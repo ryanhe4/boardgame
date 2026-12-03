@@ -125,6 +125,12 @@ public:
 	 */
 	bool FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const;
 
+	/**
+	 * Which Storehouse Sector (1 to 6) Component is the plate of. False for anything else. The local Player's controller
+	 * uses it on the component under the cursor to choose the Sector a Ship takes (#142).
+	 */
+	bool FindStorehouseSectorOfComponent(const UPrimitiveComponent* Component, int32& OutSector) const;
+
 	/** The tile ids drawn in the Black Market, in order. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	TArray<FName> GetBlackMarketTilesShown() const { return BlackMarket.TileIds; }

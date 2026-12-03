@@ -393,6 +393,12 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 		}
+		if (NeedsStorehouseSector())
+		{
+			// The Storehouse may have changed since the Sector was chosen.
+			return ChosenStorehouseSector == 0 ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoStorehouseSectorChosen)
+				: GetStorehouseSectorOption(ChosenStorehouseSector);
+		}
 		return Action;
 	}
 	default:
@@ -747,8 +753,9 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (ChosenHoldingAreaSlot != SlotIndex)
 	{
 		ChosenHoldingAreaSlot = SlotIndex;
-		// A new tile to Build drops the hex chosen for the last one.
+		// A new tile to Build drops the hex and Storehouse Sector chosen for the last one.
 		ChosenHex.Reset();
+		ChosenStorehouseSector = 0;
 	}
 	NoteChoiceChanged();
 	return true;
@@ -794,6 +801,78 @@ bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
 		return false;
 	}
 	ChosenHex = FIntPoint(Q, R);
+	NoteChoiceChanged();
+	return true;
+}
+
+TOptional<DoE::Rules::FTileSpec> UDoEActionComposer::GetChosenBuildTileSpec() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenHoldingAreaSlot == 0 || !Player)
+	{
+		return {};
+	}
+	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
+	return Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+}
+
+bool UDoEActionComposer::NeedsStorehouseSector() const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return false;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec();
+	return Spec.IsSet() && Spec->bTakesStorehouseSector;
+}
+
+FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenHoldingAreaSlot == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+	}
+	if (!NeedsStorehouseSector())
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NotAShip);
+	}
+	if (!ChosenHex.IsSet())
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
+	}
+	TArray<DoE::Rules::FWare> Wares;
+	if (const ADoEGameState* GameState = GetGameState())
+	{
+		for (const FDoEWare& Ware : GameState->GetStorehouseSector(Sector))
+		{
+			Wares.Add({ Ware.WareType, Ware.Number });
+		}
+	}
+	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, Wares, GetPlayer()->GetStockpile()));
+}
+
+bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
+{
+	const FDoEComposerOption Option = GetStorehouseSectorOption(Sector);
+	if (!Option.bEnabled)
+	{
+		// A click on the Storehouse while a Ship's Build is chosen: say why it was not taken.
+		if (NeedsStorehouseSector())
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	ChosenStorehouseSector = Sector;
 	NoteChoiceChanged();
 	return true;
 }
@@ -852,6 +931,10 @@ void UDoEActionComposer::Back()
 	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{
 		ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	}
+	else if (ChosenStorehouseSector != 0)
+	{
+		ChosenStorehouseSector = 0;
 	}
 	else if (ChosenHex.IsSet())
 	{
@@ -938,6 +1021,7 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		{
 			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
 		}
+		Request.StorehouseSector = static_cast<uint8>(ChosenStorehouseSector);
 		break;
 	default:
 		break;
@@ -1034,6 +1118,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenMarketTile = NAME_None;
 	ChosenHoldingAreaSlot = 0;
 	ChosenHex.Reset();
+	ChosenStorehouseSector = 0;
 	TradeAmounts = FTradeAmounts();
 	TradeFor = EDoETradeFor::Gold;
 }
