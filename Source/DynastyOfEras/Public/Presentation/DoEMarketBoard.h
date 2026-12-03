@@ -84,8 +84,8 @@ public:
 	 * one outlined before. Sector 0 or a tile the Sector does not show outlines none. Local only, never replicated; it
 	 * follows the Sector when the Market is redrawn.
 	 *
-	 * The outline is a cartoon rim: a copy of the tile's mesh in ChosenOutlineColor, ChosenOutlineThickness wider on
-	 * every side and just lower than the tile's top, so it shows around the tile from any angle the camera looks from.
+	 * The chosen tile is drawn into the Custom Stencil with ChosenTileStencil; the board camera's post-process outline
+	 * (ADoEBoardView::ChosenOutlineMaterial) draws a rim around it there, outside its silhouette only.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Board")
 	void SetChosenTile(int32 Sector, FName TileId);
@@ -94,8 +94,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetChosenTileIndex(int32 Sector) const;
 
-	/** The rim drawn around the chosen tile; null before a tile is first chosen, hidden while none is. */
-	const UStaticMeshComponent* GetChosenTileOutline() const { return ChosenTileOutline; }
+	/** The Custom Stencil value the chosen tile is drawn with, which the post-process outline looks for. */
+	static constexpr int32 ChosenTileStencil = 1;
 
 	/**
 	 * Which Market Sector tile Component draws: its Sector (1 to 6) and tile id. False for anything else, such as a
@@ -157,14 +157,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FLinearColor HighlightTint = FLinearColor(0.9f, 0.8f, 0.3f);
 
-	/** How far the chosen tile's outline (SetChosenTile) stands out beyond its sides, in world units. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 0))
-	float ChosenOutlineThickness = 7.f;
-
-	/** The color of the chosen tile's outline, set into its material's "Color" parameter. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
-	FLinearColor ChosenOutlineColor = FLinearColor::Black;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
 
@@ -192,7 +184,7 @@ private:
 	/** Tints each Sector's plate by whether it is highlighted. */
 	void RefreshHighlight();
 
-	/** Draws the outline around the chosen tile, if it is drawn, and hides it otherwise. */
+	/** Draws the chosen tile, if it is drawn, into the Custom Stencil, and takes the one drawn before out of it. */
 	void RefreshChosenTile();
 
 	/** The highlighted Sectors, as the action composer last asked. */
@@ -202,13 +194,9 @@ private:
 	int32 ChosenSector = 0;
 	FName ChosenTileId;
 
-	/** The tile mesh ChosenTileOutline is drawn around; null when none is. */
+	/** The tile mesh drawn into the Custom Stencil; null when none is. */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> OutlinedTileMesh;
-
-	/** Created on the first tile chosen. */
-	UPROPERTY()
-	TObjectPtr<UStaticMeshComponent> ChosenTileOutline;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> ShownGameState;

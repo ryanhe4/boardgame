@@ -34,7 +34,7 @@ bool FDoEMarketBoardHighlightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardChosenTileTest, "DynastyOfEras.Presentation.MarketBoard.OutlinesTheChosenTile",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardChosenTileTest, "DynastyOfEras.Presentation.MarketBoard.MarksTheChosenTileForItsOutline",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEMarketBoardChosenTileTest::RunTest(const FString& Parameters)
@@ -48,51 +48,42 @@ bool FDoEMarketBoardChosenTileTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const auto FarmBox = [Board, FarmIndex]()
+	/** The Sector tile meshes drawn into the Custom Stencil for the outline, as "Sector:Index". */
+	const auto Marked = [Board]()
 	{
+		TArray<FString> Result;
 		TInlineComponentArray<UStaticMeshComponent*> Meshes(Board);
-		int32 Index = FarmIndex;
+		TMap<int32, int32> SeenInSector;
 		for (const UStaticMeshComponent* Mesh : Meshes)
 		{
 			int32 Sector = 0;
 			FName TileId;
-			if (Board->FindTileOfComponent(Mesh, Sector, TileId) && Sector == 5 && Index-- == 0)
+			if (Board->FindTileOfComponent(Mesh, Sector, TileId))
 			{
-				return Mesh->Bounds.GetBox();
+				const int32 Index = SeenInSector.FindOrAdd(Sector)++;
+				if (Mesh->bRenderCustomDepth && Mesh->CustomDepthStencilValue == ADoEMarketBoard::ChosenTileStencil)
+				{
+					Result.Add(FString::Printf(TEXT("%d:%d"), Sector, Index));
+				}
 			}
 		}
-		return FBox(ForceInit);
-	};
-	const auto OutlineShown = [Board]()
-	{
-		const UStaticMeshComponent* Outline = Board->GetChosenTileOutline();
-		return Outline && Outline->IsVisible();
+		return Result;
 	};
 	TestEqual(TEXT("No tile is outlined at first"), Board->GetChosenTileIndex(5), INDEX_NONE);
-	TestFalse(TEXT("and no outline is drawn"), OutlineShown());
+	TestEqual(TEXT("and none is in the stencil"), Marked().Num(), 0);
 
 	Board->SetChosenTile(5, TEXT("Farm"));
 	TestEqual(TEXT("The chosen tile is outlined"), Board->GetChosenTileIndex(5), FarmIndex);
-	if (TestTrue(TEXT("The outline is drawn"), OutlineShown()))
-	{
-		const FBox Tile = FarmBox();
-		const FBox Outline = Board->GetChosenTileOutline()->Bounds.GetBox();
-		const double Thickness = Board->ChosenOutlineThickness;
-		TestEqual(TEXT("It stands out ChosenOutlineThickness beyond the tile's sides"), Outline.Max.X - Tile.Max.X, Thickness, 0.01);
-		TestEqual(TEXT("on every side"), Tile.Min.Y - Outline.Min.Y, Thickness, 0.01);
-		TestTrue(TEXT("Its top is just below the tile's, so the tile's top shows"), Outline.Max.Z < Tile.Max.Z && Outline.Max.Z > Tile.Max.Z - 2.0);
-		TestEqual(TEXT("It stands on the plate with the tile"), Outline.Min.Z, Tile.Min.Z, 0.01);
-		TestEqual(TEXT("It takes no clicks, which go to the tile"), Board->GetChosenTileOutline()->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
-	}
+	TestEqual(TEXT("It alone is drawn into the stencil the outline reads"), Marked(), TArray<FString>{ FString::Printf(TEXT("5:%d"), FarmIndex) });
 
 	Board->SetChosenTile(5, TEXT("NoSuchTile"));
 	TestEqual(TEXT("A tile the Sector does not show is not outlined"), Board->GetChosenTileIndex(5), INDEX_NONE);
-	TestFalse(TEXT("and the outline is hidden"), OutlineShown());
+	TestEqual(TEXT("and the one before leaves the stencil"), Marked().Num(), 0);
 
 	Board->SetChosenTile(5, TEXT("Farm"));
 	Board->SetChosenTile(0, NAME_None);
 	TestEqual(TEXT("No Sector clears the choice"), Board->GetChosenTileIndex(5), INDEX_NONE);
-	TestFalse(TEXT("and hides the outline"), OutlineShown());
+	TestEqual(TEXT("and the stencil"), Marked().Num(), 0);
 	return true;
 }
 

@@ -155,48 +155,27 @@ int32 ADoEMarketBoard::GetChosenTileIndex(int32 Sector) const
 
 void ADoEMarketBoard::RefreshChosenTile()
 {
-	OutlinedTileMesh = nullptr;
+	UStaticMeshComponent* Wanted = nullptr;
 	if (Sectors.IsValidIndex(ChosenSector - 1))
 	{
 		const FDoEMarketSectorVisual& Visual = Sectors[ChosenSector - 1];
 		const int32 Index = Visual.TileIds.IndexOfByKey(ChosenTileId);
-		OutlinedTileMesh = Visual.TileMeshes.IsValidIndex(Index) ? Visual.TileMeshes[Index].Get() : nullptr;
+		Wanted = Visual.TileMeshes.IsValidIndex(Index) ? Visual.TileMeshes[Index].Get() : nullptr;
 	}
-	UStaticMesh* TileMesh = OutlinedTileMesh ? OutlinedTileMesh->GetStaticMesh().Get() : nullptr;
-	if (!TileMesh)
+	if (Wanted == OutlinedTileMesh)
 	{
-		if (ChosenTileOutline)
-		{
-			ChosenTileOutline->SetVisibility(false);
-		}
 		return;
 	}
-	FDoEMeshLook Look;
-	Look.Mesh = TileMesh;
-	Look.Material = TileLooks.Default.Material;
-	Look.Tint = FLinearColor(ChosenOutlineColor.R, ChosenOutlineColor.G, ChosenOutlineColor.B, 1.f);
-	if (!ChosenTileOutline)
+	if (IsValid(OutlinedTileMesh))
 	{
-		ChosenTileOutline = DoE::Presentation::AddMeshComponent(*this, Look, FTransform::Identity);
+		OutlinedTileMesh->SetRenderCustomDepth(false);
 	}
-	else if (ChosenTileOutline->GetStaticMesh() != TileMesh)
+	OutlinedTileMesh = Wanted;
+	if (OutlinedTileMesh)
 	{
-		ChosenTileOutline->SetStaticMesh(TileMesh);
-		DoE::Presentation::ApplyMaterial(*ChosenTileOutline, Look);
+		OutlinedTileMesh->SetCustomDepthStencilValue(ChosenTileStencil);
+		OutlinedTileMesh->SetRenderCustomDepth(true);
 	}
-	// The tile's half size in the board's frame; the rim is that much plus the thickness on every side, and its top sits
-	// a hair below the tile's so the tile's own top is drawn over it.
-	const FVector TileScale = OutlinedTileMesh->GetRelativeScale3D();
-	const FVector Half = TileMesh->GetBounds().BoxExtent * TileScale.GetAbs();
-	const double TopGap = 0.5;
-	const FVector OutlineHalf(Half.X + ChosenOutlineThickness, Half.Y + ChosenOutlineThickness, FMath::Max(Half.Z - TopGap / 2.0, 0.0));
-	const FVector OutlineScale(
-		Half.X > 0.0 ? TileScale.X * OutlineHalf.X / Half.X : TileScale.X,
-		Half.Y > 0.0 ? TileScale.Y * OutlineHalf.Y / Half.Y : TileScale.Y,
-		Half.Z > 0.0 ? TileScale.Z * OutlineHalf.Z / Half.Z : TileScale.Z);
-	const FVector Location = OutlinedTileMesh->GetRelativeLocation() - FVector(0.0, 0.0, TopGap / 2.0);
-	ChosenTileOutline->SetRelativeTransform(FTransform(OutlinedTileMesh->GetRelativeRotation(), Location, OutlineScale));
-	ChosenTileOutline->SetVisibility(true);
 }
 
 bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const

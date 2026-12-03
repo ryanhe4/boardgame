@@ -9,6 +9,7 @@
 #include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoETerritoryBoard.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 using namespace DoE::Rules;
 using DoE::Test::FDoEGameTestWorld;
@@ -347,6 +348,32 @@ namespace
 			}
 		}
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewChosenOutlineTest, "DynastyOfEras.Presentation.BoardView.DrawsTheChosenTileOutline",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewChosenOutlineTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = Test.Controllers[0];
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	if (!TestNotNull(TEXT("The board view has the outline material"), View->ChosenOutlineMaterial.Get()))
+	{
+		return false;
+	}
+	const UMaterialInstanceDynamic* Outline = View->GetChosenOutlineInstance();
+	if (!TestNotNull(TEXT("Its camera draws the outline from the start"), Outline))
+	{
+		return false;
+	}
+	TestEqual(TEXT("made from that material"), Outline->Parent.Get(), View->ChosenOutlineMaterial.Get());
+	float Thickness = 0.f;
+	TestTrue(TEXT("with the view's thickness"), Outline->GetScalarParameterValue(TEXT("Thickness"), Thickness) && Thickness == View->ChosenOutlineThickness);
+	FLinearColor Color;
+	TestTrue(TEXT("and color"), Outline->GetVectorParameterValue(TEXT("OutlineColor"), Color) && Color == View->ChosenOutlineColor);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewShowsEveryTerritoryTest, "DynastyOfEras.Presentation.BoardView.ShowsEveryTerritoryAndTheMarket",

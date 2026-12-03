@@ -11,6 +11,8 @@
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoERollGatheringDie.h"
 #include "Presentation/DoETerritoryBoard.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 ADoEBoardView::ADoEBoardView()
 {
@@ -25,13 +27,29 @@ ADoEBoardView::ADoEBoardView()
 	TerritoryBoardClass = ADoETerritoryBoard::StaticClass();
 	MarketBoardClass = ADoEMarketBoard::StaticClass();
 	RollGathering.DieClass = ADoERollGatheringDie::StaticClass();
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Outline(TEXT("/Game/Board/M_PP_ChosenOutline.M_PP_ChosenOutline"));
+	ChosenOutlineMaterial = Outline.Object;
 }
 
 void ADoEBoardView::BeginPlay()
 {
 	Super::BeginPlay();
+	PutUpChosenOutline();
 	TryBindGameState();
 	MoveTowardsFocus(-1.f);
+}
+
+void ADoEBoardView::PutUpChosenOutline()
+{
+	if (!ChosenOutlineMaterial || ChosenOutlineInstance)
+	{
+		return;
+	}
+	ChosenOutlineInstance = UMaterialInstanceDynamic::Create(ChosenOutlineMaterial, this);
+	ChosenOutlineInstance->SetScalarParameterValue(TEXT("Thickness"), ChosenOutlineThickness);
+	ChosenOutlineInstance->SetVectorParameterValue(TEXT("OutlineColor"), ChosenOutlineColor);
+	Camera->PostProcessSettings.AddBlendable(ChosenOutlineInstance, 1.f);
 }
 
 void ADoEBoardView::EndPlay(const EEndPlayReason::Type EndPlayReason)
