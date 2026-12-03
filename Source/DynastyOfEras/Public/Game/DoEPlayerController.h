@@ -126,6 +126,10 @@ protected:
 	void ClientActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
 
 private:
+	/** Puts up a panel of the action composer's tasks (UDoEComposerPanelWidget) for the local player; none without a class. */
+	template<typename PanelType>
+	PanelType* PutUpComposerPanel(TSubclassOf<PanelType> PanelClass);
+
 	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the boards. */
 	void ConnectActionComposer();
 

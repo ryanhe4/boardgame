@@ -16,15 +16,6 @@ namespace
 	const FHex FreeActionComposerSettlementHex(3, 0);
 	const FHex FreeActionComposerFarmHex(2, 0);
 
-	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and returns its composer. */
-	UDoEActionComposer* FreeActionComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	/** A Settlement type whose Build Effect is one Free Action. Call before StartGame. */
 	UDoETileDefinition* FreeActionComposerAddVillage(const FDoEGameTestWorld& Test)
 	{
@@ -83,7 +74,7 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = FreeActionComposerAddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = FreeActionComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	TestEqual(TEXT("Before a Free Action the Player acts with an Action Die"), Composer->GetTask(), EDoEComposerTask::ActionDie);
 	TestEqual(TEXT("No Free Action is left"), Composer->GetFreeActionsLeft(), 0);
 	TestFalse(TEXT("No value can be chosen"), Composer->ChooseFreeActionValue(4));
@@ -112,7 +103,7 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Choosing 7 is refused"), Composer->ChooseFreeActionValue(7));
 	TestTrue(TEXT("Choosing 4 is taken"), Composer->ChooseFreeActionValue(4));
 	TestEqual(TEXT("It is the chosen value"), Composer->GetFreeActionValue(), 4);
-	TestEqual(TEXT("The action is judged with it"), Composer->GetChosenDieValue(), 4);
+	TestEqual(TEXT("The action is judged with it"), Composer->GetActionValue(), 4);
 	TestFalse(TEXT("Purchase is no Free Action"), Composer->GetActionOption(EDoEComposedAction::Purchase).bEnabled);
 	FreeActionComposerSetFood(Player, 5);
 	TestTrue(TEXT("Trade, which uses the value, is chosen"), Composer->ChooseAction(EDoEComposedAction::Trade));
@@ -121,7 +112,7 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Because a Free Action's value is chosen"), Adjust.Rejection, EDoEActionRejection::FreeActionAdjusted);
 	TestFalse(TEXT("Adjusting up is refused"), Composer->AdjustDie(1));
 	TestFalse(TEXT("Adjusting down is refused"), Composer->AdjustDie(-1));
-	TestEqual(TEXT("The value stays as chosen"), Composer->GetChosenDieValue(), 4);
+	TestEqual(TEXT("The value stays as chosen"), Composer->GetActionValue(), 4);
 
 	const float PopulationBefore = FreeActionComposerPopulationOf(Player);
 	TestTrue(TEXT("Grow is chosen"), Composer->ChooseAction(EDoEComposedAction::Grow));
@@ -145,7 +136,7 @@ bool FDoEFreeActionComposerFollowsValueTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = FreeActionComposerAddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = FreeActionComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	if (!TestTrue(TEXT("Building the Village earns a Free Action"), FreeActionComposerEarnOne(Test, Village)))
 	{
 		return false;
@@ -190,7 +181,7 @@ bool FDoEFreeActionComposerDeclineTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = FreeActionComposerAddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = FreeActionComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	const FDoEComposerOption Before = Composer->GetDeclineFreeActionOption();
 	TestFalse(TEXT("Declining is off without a Free Action"), Before.bEnabled);
 	TestFalse(TEXT("And refused"), Composer->DeclineFreeAction());
@@ -220,7 +211,7 @@ bool FDoEFreeActionComposerChainTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = FreeActionComposerAddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = FreeActionComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	if (!TestTrue(TEXT("Building the Village earns a Free Action"), FreeActionComposerEarnOne(Test, Village)))
 	{
 		return false;
@@ -261,7 +252,7 @@ bool FDoEFreeActionComposerRejectedTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(Player);
-	UDoEActionComposer* Composer = FreeActionComposerOf(Controller);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
 	if (!TestTrue(TEXT("Building the Village earns a Free Action"), FreeActionComposerEarnOne(Test, Village)))
 	{
 		return false;
@@ -305,7 +296,7 @@ bool FDoEFreeActionComposerTimeoutTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = FreeActionComposerAddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = FreeActionComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	if (!TestTrue(TEXT("Building the Village earns a Free Action"), FreeActionComposerEarnOne(Test, Village)))
 	{
 		return false;

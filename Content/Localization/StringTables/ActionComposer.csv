@@ -70,3 +70,5 @@ Rejection.MissingActionData,"행동에 필요한 선택이 빠졌습니다","EDo
 Rejection.GameNotReady,"게임이 아직 준비되지 않았습니다","EDoEActionRejection::GameNotReady"
 Rejection.UnknownTile,"알 수 없는 타일입니다","EDoEActionRejection::UnknownTile"
 Rejection.InvalidGoldenAgeChoice,"황금기 보상으로 금 또는 보너스 랩을 고르세요","EDoEActionRejection::InvalidGoldenAgeChoice"
+Grow.Preview,"얻을 인구: {Amount}","Population the chosen Grow gains, with {Amount}"
+Reason.Action,"{Action}: {Reason}","Why one action is off, with its label {Action} and {Reason}"

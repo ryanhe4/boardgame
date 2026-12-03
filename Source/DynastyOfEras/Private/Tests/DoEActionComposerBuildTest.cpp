@@ -13,15 +13,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player and returns its composer. */
-	UDoEActionComposer* BuildComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	UDoETileDefinition* BuildComposerFarmOf(const FDoEGameTestWorld& Test)
 	{
 		return Test.GameMode->Eras[0]->MarketTiles[0].Tile;
@@ -59,7 +50,7 @@ bool FDoEActionComposerBuildEmptyHoldingTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
-	UDoEActionComposer* Composer = BuildComposerOf(Test.ControllerOf(Test.Active()));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Active()));
 	Composer->ChooseDie(1);
 
 	const FDoEComposerOption Build = Composer->GetActionOption(EDoEComposedAction::Build);
@@ -78,7 +69,7 @@ bool FDoEActionComposerBuildHighlightTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = BuildComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	const UDoETileDefinition* Farm = BuildComposerFarmOf(Test);
 	BuildComposerHold(Player, Farm->GetTileId());
 	// A Farm next to a placed Farm of Tile Value 1 at (2, 0): with a 4, only the Capital's neighbors connect.
@@ -110,6 +101,9 @@ bool FDoEActionComposerBuildHighlightTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Confirm waits for a hex"), Composer->GetConfirmOption().Block, EDoEComposerBlock::NoHexChosen);
 	TestFalse(TEXT("A hex that is not highlighted cannot be chosen"), Composer->ChooseHex(3, 0));
 	TestFalse(TEXT("Nor the Capital's"), Composer->ChooseHex(0, 0));
+	TestEqual(TEXT("The Capital's hex is off because it is taken"), Composer->GetHexOption(0, 0).Rejection, EDoEActionRejection::HexOccupied);
+	TestEqual(TEXT("The refused click's reason is the one shown"), Composer->GetReasonText().ToString(),
+		UDoEActionComposer::GetRejectionText(EDoEActionRejection::HexOccupied).ToString());
 	TestTrue(TEXT("A highlighted hex is chosen"), Composer->ChooseHex(1, 0));
 	TestEqual(TEXT("It is the chosen hex"), Composer->GetChosenHex(), FIntPoint(1, 0));
 	TestTrue(TEXT("Confirm is on"), Composer->GetConfirmOption().bEnabled);
@@ -135,7 +129,7 @@ bool FDoEActionComposerBuildNoHexTest::RunTest(const FString& Parameters)
 	Farm->AllowedTerrain = { EDoETerrain::Mountain };
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = BuildComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	BuildComposerHold(Player, Farm->GetTileId());
 
 	Composer->ChooseDie(1);
@@ -157,7 +151,7 @@ bool FDoEActionComposerBuildConfirmTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = BuildComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	const UDoETileDefinition* Farm = BuildComposerFarmOf(Test);
 	BuildComposerHold(Player, Farm->GetTileId());
 

@@ -16,15 +16,6 @@ namespace
 	constexpr int32 GreatPersonComposerGold = 4;
 	constexpr int32 GreatPersonComposerPopulation = 3;
 
-	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and returns its composer. */
-	UDoEActionComposer* GreatPersonComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	/** A game ready to start, with a Settlement type and rules data giving fixed Gold or Population for a spent Great Person. */
 	void SetUpGreatPersonComposerGame(const FDoEGameTestWorld& Test)
 	{
@@ -96,7 +87,7 @@ bool FDoEGreatPersonComposerFirstTest::RunTest(const FString& Parameters)
 	Scholar->DisplayName = FText::FromString(TEXT("학자"));
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GreatPersonComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	TestEqual(TEXT("Before a City Completion the Player acts with an Action Die"), Composer->GetTask(), EDoEComposerTask::ActionDie);
 	TestEqual(TEXT("No Great Person waits"), Composer->GetGreatPersonToChoose(), FName());
 
@@ -119,7 +110,7 @@ bool FDoEGreatPersonComposerFirstTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Confirm waits for a choice"), Composer->GetConfirmOption().Block, EDoEComposerBlock::NoChoiceMade);
 
 	TestEqual(TEXT("The other Player's composer takes no input"),
-		GreatPersonComposerOf(Test.ControllerOf(Test.Waiting()))->GetTask(), EDoEComposerTask::None);
+		FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Waiting()))->GetTask(), EDoEComposerTask::None);
 	return true;
 }
 
@@ -166,7 +157,7 @@ bool FDoEGreatPersonComposerOptionsTest::RunTest(const FString& Parameters)
 		}
 		Test.StartGame();
 		ADoEPlayerState* Player = Test.Active();
-		UDoEActionComposer* Composer = GreatPersonComposerOf(Test.ControllerOf(Player));
+		UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 		TestEqual(FString::Printf(TEXT("%s: no choice is on before a Great Person is earned"), Case.Name),
 			Composer->GetGreatPersonOption(EDoEGreatPersonChoice::Gold).Block, EDoEComposerBlock::NoInput);
 		if (Case.bFullPantheon)
@@ -204,7 +195,7 @@ bool FDoEGreatPersonComposerConfirmTest::RunTest(const FString& Parameters)
 	Test.AddGreatPerson(TEXT("Sage"));
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GreatPersonComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	if (!TestTrue(TEXT("One Build completes two cities"), GreatPersonComposerCompleteTwoCities(Test)))
 	{
 		return false;
@@ -249,7 +240,7 @@ bool FDoEGreatPersonComposerRejectedTest::RunTest(const FString& Parameters)
 	Test.AddGreatPerson(TEXT("Scholar"), EDoEGreatPersonPassiveKind::ExtraHoldingAreaSlot);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GreatPersonComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	GreatPersonComposerCompleteCity(Test);
 	ADoEPlayerController* Controller = Test.ControllerOf(Player);
 	// Holds the request on its way to the server, as the network would.
@@ -295,7 +286,7 @@ bool FDoEGreatPersonComposerTimeoutTest::RunTest(const FString& Parameters)
 	Test.AddGreatPerson(TEXT("Scholar"));
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GreatPersonComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	GreatPersonComposerCompleteCity(Test);
 	Composer->ChooseGreatPerson(EDoEGreatPersonChoice::Population);
 

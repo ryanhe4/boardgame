@@ -12,15 +12,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and returns its composer. */
-	UDoEActionComposer* LocalComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	float ComposerPopulationOf(const ADoEPlayerState* Player)
 	{
 		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
@@ -55,7 +46,7 @@ bool FDoEActionComposerLocalOnlyTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 
 	TestNull(TEXT("A controller without a local player has no composer"), Test.Controllers[1]->GetActionComposer());
-	UDoEActionComposer* Composer = LocalComposerOf(Test.Controllers[0]);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.Controllers[0]);
 	TestNotNull(TEXT("The local player's controller makes a composer"), Composer);
 	TestTrue(TEXT("It keeps the same composer"), Test.Controllers[0]->GetActionComposer() == Composer);
 	return true;
@@ -68,7 +59,7 @@ bool FDoEActionComposerOffTurnTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(Test.Waiting()));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Waiting()));
 
 	TestEqual(TEXT("Off turn there is nothing to do"), Composer->GetTask(), EDoEComposerTask::None);
 	const FDoEComposerOption Die = Composer->GetDieOption(1);
@@ -86,13 +77,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionComposerRollGatheringTest, "DynastyOf
 bool FDoEActionComposerRollGatheringTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	UDoEActionComposer* Composer = LocalComposerOf(Test.Controllers[0]);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.Controllers[0]);
 	TestEqual(TEXT("Before the game there is nothing to do"), Composer->GetTask(), EDoEComposerTask::None);
 
 	// Started, but the first Round's Roll Gathering still plays: nobody is active yet.
 	Test.GameMode->StartDynastyGame();
 	ADoEPlayerState* First = Test.GameState->GetPlayOrder()[0];
-	Composer = LocalComposerOf(Test.ControllerOf(First));
+	Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	TestEqual(TEXT("During Roll Gathering there is nothing to do"), Composer->GetTask(), EDoEComposerTask::None);
 	TestEqual(TEXT("The Action Dice wait for the turn"), Composer->GetDieOption(1).Block, EDoEComposerBlock::NoInput);
 
@@ -110,7 +101,7 @@ bool FDoEActionComposerUsedDieTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	Test.GrowActive();
 	Test.GrowActive();
 	TestTrue(TEXT("The first Player's second turn"), Test.Active() == First);
@@ -133,7 +124,7 @@ bool FDoEActionComposerGrowTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	const float PopulationBefore = ComposerPopulationOf(First);
 
 	TestEqual(TEXT("Confirm waits for an Action Die"), Composer->GetConfirmOption().Block, EDoEComposerBlock::NoDieChosen);
@@ -161,7 +152,7 @@ bool FDoEActionComposerBackCancelTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(Test.Active()));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Active()));
 	Composer->ChooseDie(2);
 	Composer->ChooseAction(EDoEComposedAction::Grow);
 
@@ -188,7 +179,7 @@ bool FDoEActionComposerAwaitingTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(First);
-	UDoEActionComposer* Composer = LocalComposerOf(Controller);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
 	// Holds the request on its way to the server, as the network would.
 	TArray<TPair<FGameplayTag, FGameplayAbilityTargetDataHandle>> InFlight;
 	Composer->SetRequestSender([&InFlight](FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)
@@ -213,6 +204,104 @@ bool FDoEActionComposerAwaitingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionComposerCancelInFlightTest, "DynastyOfEras.Presentation.ActionComposer.CancelKeepsARequestInFlight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionComposerCancelInFlightTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* First = Test.Active();
+	ADoEPlayerController* Controller = Test.ControllerOf(First);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
+	TArray<TPair<FGameplayTag, FGameplayAbilityTargetDataHandle>> InFlight;
+	Composer->SetRequestSender([&InFlight](FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)
+	{
+		InFlight.Emplace(EventTag, TargetData);
+	});
+	Composer->ChooseDie(1);
+	Composer->ChooseAction(EDoEComposedAction::Grow);
+	Composer->Confirm();
+
+	Composer->Cancel();
+	TestTrue(TEXT("Cancel does not end the wait for a request on its way"), Composer->IsAwaitingResult());
+	TestEqual(TEXT("Confirm stays off"), Composer->GetConfirmOption().Block, EDoEComposerBlock::AwaitingResult);
+	TestFalse(TEXT("Confirming again is refused"), Composer->Confirm());
+	TestEqual(TEXT("No second request is sent"), InFlight.Num(), 1);
+	TestEqual(TEXT("The request's die stays chosen"), Composer->GetChosenDie(), 1);
+	if (InFlight.Num() == 0)
+	{
+		return false;
+	}
+
+	// The server refuses it: its reason belongs to the selection it was made from.
+	First->GetAbilitySystemComponent()->ClearAllAbilities();
+	Controller->ServerRequestAction(InFlight[0].Key, InFlight[0].Value);
+	TestFalse(TEXT("The refusal ends the wait"), Composer->IsAwaitingResult());
+	TestEqual(TEXT("Its reason is shown"), Composer->GetLastRejection(), EDoEActionRejection::NoAbilityActivated);
+	TestEqual(TEXT("With the die the request was made with"), Composer->GetChosenDie(), 1);
+	TestEqual(TEXT("And its action"), Composer->GetChosenAction(), EDoEComposedAction::Grow);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionComposerFrozenInFlightTest, "DynastyOfEras.Presentation.ActionComposer.FreezesTheChoicesWhileARequestIsInFlight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionComposerFrozenInFlightTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* First = Test.Active();
+	ADoEPlayerController* Controller = Test.ControllerOf(First);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
+	TArray<TPair<FGameplayTag, FGameplayAbilityTargetDataHandle>> InFlight;
+	Composer->SetRequestSender([&InFlight](FGameplayTag EventTag, const FGameplayAbilityTargetDataHandle& TargetData)
+	{
+		InFlight.Emplace(EventTag, TargetData);
+	});
+	Composer->ChooseDie(1);
+	Composer->ChooseAction(EDoEComposedAction::Grow);
+	Composer->Confirm();
+	if (!TestEqual(TEXT("One request is on its way"), InFlight.Num(), 1))
+	{
+		return false;
+	}
+
+	const FDoEComposerOption OtherDie = Composer->GetDieOption(2);
+	TestFalse(TEXT("The other die is off meanwhile"), OtherDie.bEnabled);
+	TestEqual(TEXT("Because a result is awaited"), OtherDie.Block, EDoEComposerBlock::AwaitingResult);
+	TestFalse(TEXT("Choosing it is refused"), Composer->ChooseDie(2));
+	TestEqual(TEXT("Every action says a result is awaited"), Composer->GetActionOption(EDoEComposedAction::Trade).Block,
+		EDoEComposerBlock::AwaitingResult);
+	TestFalse(TEXT("Choosing another action is refused"), Composer->ChooseAction(EDoEComposedAction::Trade));
+	TestEqual(TEXT("The die adjustment says a result is awaited"), Composer->GetDieAdjustOption(1).Block, EDoEComposerBlock::AwaitingResult);
+	Composer->Back();
+	TestEqual(TEXT("Back drops nothing meanwhile"), Composer->GetChosenAction(), EDoEComposedAction::Grow);
+	TestEqual(TEXT("The request's die stays chosen"), Composer->GetChosenDie(), 1);
+
+	Controller->ServerRequestAction(InFlight[0].Key, InFlight[0].Value);
+	TestFalse(TEXT("The result ends the wait"), Composer->IsAwaitingResult());
+	TestEqual(TEXT("The accepted action clears the die"), Composer->GetChosenDie(), 0);
+	TestEqual(TEXT("And the action"), Composer->GetChosenAction(), EDoEComposedAction::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionComposerGrowPreviewTest, "DynastyOfEras.Presentation.ActionComposer.ShowsWhatAGrowGains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionComposerGrowPreviewTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Active()));
+	TestEqual(TEXT("Nothing to gain before Grow is chosen"), Composer->GetGrowPreview(), 0);
+	Composer->ChooseDie(1);
+	Composer->ChooseAction(EDoEComposedAction::Grow);
+	TestEqual(TEXT("A Grow gains 2 Population"), Composer->GetGrowPreview(), 2);
+	TestTrue(TEXT("And can be confirmed at once"), Composer->GetConfirmOption().bEnabled);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionComposerRejectedTest, "DynastyOfEras.Presentation.ActionComposer.KeepsTheSelectionWhenRejected",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -221,7 +310,7 @@ bool FDoEActionComposerRejectedTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	UAbilitySystemComponent* Asc = First->GetAbilitySystemComponent();
 	// The server no longer has the Grow Ability: a refusal the composer cannot foresee.
 	Asc->ClearAllAbilities();
@@ -255,7 +344,7 @@ bool FDoEActionComposerTurnChangeTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
-	UDoEActionComposer* Composer = LocalComposerOf(Test.ControllerOf(Test.Active()));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Active()));
 	Composer->ChooseDie(2);
 	Composer->ChooseAction(EDoEComposedAction::Grow);
 

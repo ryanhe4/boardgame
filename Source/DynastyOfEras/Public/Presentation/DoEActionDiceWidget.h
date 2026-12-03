@@ -28,7 +28,9 @@ class UWidget;
  * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
  * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "ConfirmButton", "BackButton",
  * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
- * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133).
+ * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
+ * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
+ * "GrowPreviewText" what a chosen Grow gains.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
@@ -73,9 +75,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	UDoEActionComposer* GetActionComposer() const { return ActionComposer; }
 
-	/** The reason line now drawn: the server's reason for a refused request, else why Confirm is off; empty when neither. */
+	/**
+	 * The reason line now drawn (UDoEActionComposer::GetReasonText): the server's reason for a refused request, else
+	 * why the last board click was refused, else why Confirm is off; empty when none.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetShownReason() const;
+
+	/** The lines now drawn with why the dice and actions are off (UDoEActionComposer::GetActionsReasonText). */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownActionsReason() const;
+
+	/** The Grow line now drawn: the Population a chosen Grow gains; empty while Grow is not chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownGrowPreview() const;
 
 	/** Whether the Trade choices (amounts, Gold or Victory Points, preview) are shown: only while Trade is the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
@@ -156,6 +169,14 @@ protected:
 	/** Optional in a Widget Blueprint child: the reason a request was refused or Confirm is off. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> ReasonText;
+
+	/** Optional in a Widget Blueprint child: why the dice and actions are off, one line each. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ActionsReasonText;
+
+	/** Optional in a Widget Blueprint child: the Population a chosen Grow gains. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GrowPreviewText;
 
 	/**
 	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
@@ -264,9 +285,6 @@ private:
 
 	/** Builds the C++ layout when no Widget Blueprint lays the panel out. */
 	void BuildDefaultLayout();
-
-	/** Binds each button there is to its click handler. */
-	void BindButtons();
 
 	/** Reads the composer's choices into the buttons and the reason line. */
 	UFUNCTION()

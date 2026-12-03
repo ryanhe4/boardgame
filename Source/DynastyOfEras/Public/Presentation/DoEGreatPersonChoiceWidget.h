@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
 #include "GAS/DoEActionTargetData.h"
+#include "Presentation/DoEComposerPanelWidget.h"
 #include "DoEGreatPersonChoiceWidget.generated.h"
 
 class UButton;
-class UDoEActionComposer;
 class UTextBlock;
 
 /**
@@ -19,18 +18,14 @@ class UTextBlock;
  * and "ConfirmButton".
  */
 UCLASS(Blueprintable)
-class DYNASTYOFERAS_API UDoEGreatPersonChoiceWidget : public UUserWidget
+class DYNASTYOFERAS_API UDoEGreatPersonChoiceWidget : public UDoEComposerPanelWidget
 {
 	GENERATED_BODY()
 
 public:
-	/** Makes this the panel of Composer's Great Person choice; null hides it. */
-	UFUNCTION(BlueprintCallable, Category = "Great Person")
-	void SetActionComposer(UDoEActionComposer* Composer);
-
 	/** Whether the panel is on screen: while a Great Person waits for the local Player's choice. */
 	UFUNCTION(BlueprintPure, Category = "Great Person")
-	bool IsChoiceShown() const;
+	bool IsChoiceShown() const { return IsPanelShown(); }
 
 	/** The title now drawn, naming the Great Person; empty while none waits. */
 	UFUNCTION(BlueprintPure, Category = "Great Person")
@@ -61,7 +56,8 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
-	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual EDoEComposerTask GetPanelTask() const override { return EDoEComposerTask::GreatPerson; }
+	virtual void RefreshPanel(bool bShown) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TitleText;
@@ -92,14 +88,9 @@ protected:
 
 private:
 	void BuildDefaultLayout();
-	void BindButtons();
 
 	/** The button of Choice; null for None or when the layout has none. */
 	UButton* GetChoiceButton(EDoEGreatPersonChoice Choice) const;
-
-	/** Reads the composer's Great Person choice into the panel. */
-	UFUNCTION()
-	void RefreshComposer();
 
 	UFUNCTION()
 	void HandleGoldClicked();
@@ -109,10 +100,5 @@ private:
 	void HandlePantheonClicked();
 	UFUNCTION()
 	void HandleUseNowClicked();
-	UFUNCTION()
-	void HandleConfirmClicked();
 	void HandleChoiceClicked(EDoEGreatPersonChoice Choice);
-
-	UPROPERTY()
-	TObjectPtr<UDoEActionComposer> ActionComposer;
 };

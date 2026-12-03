@@ -62,33 +62,29 @@ void ADoEPlayerController::ReceivedPlayer()
 		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
 		ActionDiceWidget->FollowRollGathering(BoardView);
 	}
-	if (GreatPersonChoiceClass)
-	{
-		// Shows itself only while a Great Person waits for the local Player's choice.
-		GreatPersonChoiceWidget = CreateWidget<UDoEGreatPersonChoiceWidget>(this, GreatPersonChoiceClass);
-		GreatPersonChoiceWidget->SetActionComposer(GetActionComposer());
-		GreatPersonChoiceWidget->AddToViewport();
-	}
-	if (GoldenAgeChoiceClass)
-	{
-		// Shows itself only while a Golden Age waits for the local Player's choice of reward.
-		GoldenAgeChoiceWidget = CreateWidget<UDoEGoldenAgeChoiceWidget>(this, GoldenAgeChoiceClass);
-		GoldenAgeChoiceWidget->SetActionComposer(GetActionComposer());
-		GoldenAgeChoiceWidget->AddToViewport();
-	}
-	if (FreeActionClass)
-	{
-		// Shows itself only while the local Player has a Free Action to use or decline.
-		FreeActionWidget = CreateWidget<UDoEFreeActionWidget>(this, FreeActionClass);
-		FreeActionWidget->SetActionComposer(GetActionComposer());
-		FreeActionWidget->AddToViewport();
-	}
+	// Each shows itself only while the composer's task is its own: a Great Person or Golden Age choice, a Free Action.
+	GreatPersonChoiceWidget = PutUpComposerPanel(GreatPersonChoiceClass);
+	GoldenAgeChoiceWidget = PutUpComposerPanel(GoldenAgeChoiceClass);
+	FreeActionWidget = PutUpComposerPanel(FreeActionClass);
 	if (HudClass)
 	{
 		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
 		HudWidget->AddToViewport();
 	}
 	ConnectActionComposer();
+}
+
+template<typename PanelType>
+PanelType* ADoEPlayerController::PutUpComposerPanel(TSubclassOf<PanelType> PanelClass)
+{
+	if (!PanelClass)
+	{
+		return nullptr;
+	}
+	PanelType* Panel = CreateWidget<PanelType>(this, PanelClass);
+	Panel->SetActionComposer(GetActionComposer());
+	Panel->AddToViewport();
+	return Panel;
 }
 
 void ADoEPlayerController::ConnectActionComposer()
@@ -150,29 +146,13 @@ void ADoEPlayerController::RefreshBoardHighlight()
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (PortraitBar)
+	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, HudWidget };
+	for (UUserWidget* Widget : Widgets)
 	{
-		PortraitBar->RemoveFromParent();
-	}
-	if (ActionDiceWidget)
-	{
-		ActionDiceWidget->RemoveFromParent();
-	}
-	if (GreatPersonChoiceWidget)
-	{
-		GreatPersonChoiceWidget->RemoveFromParent();
-	}
-	if (GoldenAgeChoiceWidget)
-	{
-		GoldenAgeChoiceWidget->RemoveFromParent();
-	}
-	if (FreeActionWidget)
-	{
-		FreeActionWidget->RemoveFromParent();
-	}
-	if (HudWidget)
-	{
-		HudWidget->RemoveFromParent();
+		if (Widget)
+		{
+			Widget->RemoveFromParent();
+		}
 	}
 	if (BoardView)
 	{

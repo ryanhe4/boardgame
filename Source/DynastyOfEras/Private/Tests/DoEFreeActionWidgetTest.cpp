@@ -95,4 +95,38 @@ bool FDoEFreeActionWidgetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionWidgetTimerTest, "DynastyOfEras.Presentation.FreeActionWidget.ShowsEachFreeActionsOwnTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionWidgetTimerTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->ActionTimeLimitSeconds = 30.f;
+	UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+	Village->FreeActions = 2;
+	Test.StartGame();
+	ADoEPlayerController* Controller = Test.ControllerOf(Test.Active());
+	FDoEGameTestWorld::MakeLocal(Controller);
+	UDoEFreeActionWidget* Widget = CreateWidget<UDoEFreeActionWidget>(Controller, UDoEFreeActionWidget::StaticClass());
+	UDoEActionComposer* Composer = Controller->GetActionComposer();
+	Widget->SetActionComposer(Composer);
+	TestEqual(TEXT("No Free Action time is shown without one"), Widget->GetShownSecondsLeft(), 0);
+
+	Test.World->TimeSeconds += 20.f;
+	if (!TestTrue(TEXT("Building the Village earns two Free Actions"), FreeActionPanelEarnOne(Test, Village)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The first Free Action gets the whole time"), Widget->GetShownSecondsLeft(), 30);
+	TestTrue(TEXT("Its seconds are drawn"), Widget->GetShownTimerText().ToString().Contains(TEXT("30")));
+	TestTrue(TEXT("In Korean"), FreeActionPanelHasHangul(Widget->GetShownTimerText().ToString()));
+	Test.World->TimeSeconds += 12.5f;
+	TestEqual(TEXT("Time passing counts down, rounding up"), Widget->GetShownSecondsLeft(), 18);
+
+	TestTrue(TEXT("One Free Action is declined"), Composer->DeclineFreeAction());
+	TestEqual(TEXT("One is left"), Test.GameState->GetProgress().FreeActions, 1);
+	TestEqual(TEXT("The next Free Action gets the whole time again"), Widget->GetShownSecondsLeft(), 30);
+	return true;
+}
+
 #endif
