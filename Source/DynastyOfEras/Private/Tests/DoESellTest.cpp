@@ -22,7 +22,7 @@ namespace
 		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
 		Player->GetMutableStockpile() = DoE::Rules::FStockpile();
 		Player->GetMutableStockpile().Take(Wares);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
 	}
 
@@ -222,7 +222,7 @@ bool FDoESellGameEndTest::RunTest(const FString& Parameters)
 			{
 				ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
 				DoEPlayer->GetMutableStockpile().Take({ Ware3A, Ware3A, Ware3B, Ware5A });
-				DoEPlayer->PublishTerritoryAndHoldingArea();
+				DoEPlayer->PublishPlayerMirrors();
 			}
 		}
 		Test.PlayToGameEnd();
@@ -233,6 +233,31 @@ bool FDoESellGameEndTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("Wares left in the Stockpile add no Victory Points"), VictoryPoints[0] == VictoryPoints[1]);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellTimeoutGrowsTest, "DynastyOfEras.Game.Sell.TimeoutGrowsEvenWithWaresToSell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellTimeoutGrowsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	// Action Die 1 shows 3 and the Stockpile holds number 3 Wares: a Sell could go through.
+	SellSetUp(Player, { Ware3A, Ware3A, Ware5A }, 3);
+	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
+	const DoE::Rules::FPlayerStock Before = SellStockOf(Player);
+
+	Test.TimeOutActive();
+
+	const DoE::Rules::FPlayerStock After = SellStockOf(Player);
+	TestEqual(TEXT("The timed-out Player Grew by default"), After.Population, Before.Population + 2);
+	TestTrue(TEXT("with their lowest unused Action Die"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	TestTrue(TEXT("Nothing was Sold: the Stockpile is as it was"), Player->GetStockpileSlots() == StockpileBefore);
+	TestEqual(TEXT("and no Victory Points came from Wares"), After.VictoryPoints, Before.VictoryPoints);
+	TestEqual(TEXT("nor the Sell's Gold"), After.Resources.Gold, Before.Resources.Gold);
+	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	return true;
 }
 

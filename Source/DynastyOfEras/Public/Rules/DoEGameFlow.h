@@ -48,7 +48,7 @@ namespace DoE::Rules
 		/** Market Sectors are numbered 1 to 6, like the Action Die faces. */
 		static constexpr int32 NumMarketSectors = 6;
 		/** Storehouse Sectors are numbered 1 to 6 too, rolled with a die. */
-		static constexpr int32 NumStorehouseSectors = 6;
+		static constexpr int32 NumStorehouseSectors = DoE::Rules::NumStorehouseSectors;
 		static constexpr int32 MinPlayers = 2;
 		static constexpr int32 MaxPlayers = 4;
 
@@ -153,6 +153,12 @@ namespace DoE::Rules
 		 * first Round is rolled, if nothing was placed, and once the game is over.
 		 */
 		int32 GetStorehousePlacedSector() const { return StorehousePlacedSector; }
+
+		/**
+		 * The Player, 0..NumPlayers-1, who rolled GetStorehousePlacedSector: the first in play order of the Era's first
+		 * Round (GLOSSARY: Storehouse). INDEX_NONE whenever GetStorehousePlacedSector is 0.
+		 */
+		int32 GetStorehousePlacedBy() const { return StorehousePlacedBy; }
 
 		/**
 		 * Whether Player 0..NumPlayers-1 has Purchased from the Black Market this Round: a Player Purchases at most once a
@@ -272,6 +278,7 @@ namespace DoE::Rules
 		/** The shuffled Wares not placed yet; the last one is on top. */
 		TArray<FWare> WarePile;
 		int32 StorehousePlacedSector = 0;
+		int32 StorehousePlacedBy = INDEX_NONE;
 		/** The Players who Purchased this Round. */
 		TArray<int32> PurchasedThisRound;
 		int32 EraIndex = 0;

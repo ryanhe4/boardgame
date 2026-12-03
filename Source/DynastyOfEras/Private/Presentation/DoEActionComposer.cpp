@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
+#include "GAS/DoEActionAbilities.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionHost.h"
 #include "GAS/DoEAttributeSet.h"
@@ -242,7 +243,12 @@ FGameplayTag UDoEActionComposer::GetConfirmEventTag() const
 	case EDoEComposerTask::GoldenAge: return DoE::Tags::Event_Action_ClaimGoldenAge;
 	default: break;
 	}
-	switch (ChosenAction)
+	return GetActionEventTag(ChosenAction);
+}
+
+FGameplayTag UDoEActionComposer::GetActionEventTag(EDoEComposedAction Action)
+{
+	switch (Action)
 	{
 	case EDoEComposedAction::Acquire: return DoE::Tags::Event_Action_Acquire;
 	case EDoEComposedAction::Build: return DoE::Tags::Event_Action_Build;
@@ -283,15 +289,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	}
 	if (Task == EDoEComposerTask::FreeAction)
 	{
-		// A Free Action pays with the value chosen in place of a die, and only for an action an Action Die could pay.
-		if (!SpendsActionDie(Action))
+		// A Free Action pays with the value chosen in place of a die, for the actions the server lets it pay for.
+		const EDoEActionRejection FreeActionPays = DoE::GAS::CheckFreeActionPays(GetActionEventTag(Action));
+		if (FreeActionPays != EDoEActionRejection::None)
 		{
-			return FDoEComposerOption::Rejected(EDoEActionRejection::NotAFreeAction);
-		}
-		if (Action == EDoEComposedAction::Sell)
-		{
-			// A Sell needs a real Action Die, as the server judges it whatever the value.
-			return FDoEComposerOption::Rejected(EDoEActionRejection::NoSellAsFreeAction);
+			return FDoEComposerOption::Rejected(FreeActionPays);
 		}
 		if (FreeActionValue == 0)
 		{
@@ -415,7 +417,7 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 			{
 				return Sector;
 			}
-			// The Storehouse or the Stockpile may have changed since the kept types were chosen: the rules judge them again.
+			// The Storehouse or the Stockpile may have changed since the kept kinds were chosen: the rules judge them again.
 			if (NeedsKeptWareTypes() && KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
 			{
 				return FDoEComposerOption::Blocked(EDoEComposerBlock::KeptWareTypesNotChosen);
@@ -791,7 +793,7 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (ChosenHoldingAreaSlot != SlotIndex)
 	{
 		ChosenHoldingAreaSlot = SlotIndex;
-		// A new tile to Build drops the hex, Storehouse Sector and kept Ware types chosen for the last one.
+		// A new tile to Build drops the hex, Storehouse Sector and kept Ware kinds chosen for the last one.
 		ChosenHex.Reset();
 		ChosenStorehouseSector = 0;
 		KeptWareTypes.Reset();
@@ -888,7 +890,7 @@ FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) c
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 	}
-	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three types. Judged
+	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three kinds. Judged
 	// without its Wares, the rules check only the Sector.
 	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, {}, GetPlayer()->GetStockpile()));
 }
@@ -903,7 +905,7 @@ TArray<DoE::Rules::FWare> UDoEActionComposer::GetChosenSectorWares() const
 	}
 	for (const FDoEWare& Ware : GameState->GetStorehouseSector(ChosenStorehouseSector))
 	{
-		Wares.Add({ Ware.WareType, Ware.Number });
+		Wares.Add(Ware.ToRules());
 	}
 	return Wares;
 }
@@ -923,18 +925,14 @@ TArray<FDoEWareKeepChoice> UDoEActionComposer::GetWareKeepChoices() const
 	}
 	const DoE::Rules::FStockpile& Stockpile = GetPlayer()->GetStockpile();
 	const TArray<DoE::Rules::FWare> Incoming = GetChosenSectorWares();
-	for (const DoE::Rules::FWare& Type : Stockpile.ListTypesWith(Incoming))
+	for (const DoE::Rules::FWare& Kind : Stockpile.ListTypesWith(Incoming))
 	{
 		FDoEWareKeepChoice& Choice = Choices.AddDefaulted_GetRef();
-		Choice.WareType = Type.Type;
-		Choice.Number = Type.Number;
-		for (int32 Slot = 1; Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
-		{
-			const DoE::Rules::FStockpileSlot Held = Stockpile.GetSlot(Slot);
-			Choice.HeldCount += !Held.IsEmpty() && Held.Type == Type.Type ? Held.Count : 0;
-		}
-		Choice.IncomingCount = Algo::CountIf(Incoming, [&Type](const DoE::Rules::FWare& Ware) { return Ware.Type == Type.Type; });
-		Choice.bKept = KeptWareTypes.Contains(Type.Type);
+		Choice.WareType = Kind.Type;
+		Choice.Number = Kind.Number;
+		Choice.HeldCount = Stockpile.CountOfKind(Kind.Type);
+		Choice.IncomingCount = Algo::CountIf(Incoming, [&Kind](const DoE::Rules::FWare& Ware) { return Ware.Type == Kind.Type; });
+		Choice.bKept = KeptWareTypes.Contains(Kind.Type);
 	}
 	return Choices;
 }
@@ -960,9 +958,9 @@ bool UDoEActionComposer::ToggleKeptWareType(FName WareType)
 	return true;
 }
 
-TArray<FDoEStockpileSlot> UDoEActionComposer::GetDroppedWares() const
+TArray<FDoEWareCount> UDoEActionComposer::GetDroppedWares() const
 {
-	TArray<FDoEStockpileSlot> Dropped;
+	TArray<FDoEWareCount> Dropped;
 	if (!NeedsKeptWareTypes() || KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
 	{
 		return Dropped;
@@ -996,7 +994,7 @@ bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
 	}
 	if (ChosenStorehouseSector != Sector)
 	{
-		// Another Sector brings other types to keep.
+		// Another Sector brings other kinds to keep.
 		ChosenStorehouseSector = Sector;
 		KeptWareTypes.Reset();
 	}

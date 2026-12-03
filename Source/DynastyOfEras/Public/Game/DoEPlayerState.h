@@ -330,8 +330,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Wares")
 	const TArray<FDoEStockpileSlot>& GetStockpileSlots() const { return StockpileSlots; }
 
-	/** Republishes the Territory, Holding Area and Stockpile for replication after a server-side change. Server only. */
-	void PublishTerritoryAndHoldingArea();
+	/** Republishes this Player's replicated mirrors (Territory, Holding Area, Stockpile) after a server-side change. Server only. */
+	void PublishPlayerMirrors();
 
 	/** The Territory changed: fires on the server when published and on clients when it arrives. */
 	UPROPERTY(BlueprintAssignable, Category = "Territory")

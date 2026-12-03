@@ -193,7 +193,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	}
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
-		// CheckAction found the kept types valid, so the Stockpile takes the Sector, dropping every other type.
+		// CheckAction found the kept kinds valid, so the Stockpile takes the Sector, dropping every other kind.
 		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
@@ -402,7 +402,7 @@ void UDoEPurchaseAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionT
 UDoESellAbility::UDoESellAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Sell;
-	bAllowedAsFreeAction = false;
+	FreeActionRejection = EActionRejection::NoSellAsFreeAction;
 }
 
 EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -415,6 +415,19 @@ void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 {
 	const int32 NumWares = Player.GetMutableStockpile().TakeNumbered(DieValue);
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
+}
+
+EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEventTag)
+{
+	for (const TSubclassOf<UDoEActionAbility>& AbilityClass : GetActionAbilityClasses())
+	{
+		const UDoEActionAbility* Ability = AbilityClass ? AbilityClass->GetDefaultObject<UDoEActionAbility>() : nullptr;
+		if (Ability && Ability->GetActionEventTag() == ActionEventTag)
+		{
+			return ToActionRejection(Ability->CheckFreeActionPays());
+		}
+	}
+	return ToActionRejection(EActionRejection::NotAFreeAction);
 }
 
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()

@@ -34,7 +34,7 @@ namespace
 	void ShipComposerHold(ADoEPlayerState* Player, FName TileId)
 	{
 		Player->GetMutableHoldingArea().Add(TileId, Player->GetRuleModifiers().HoldingAreaSlots);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 	}
 
 	/** Chooses Action Die 1, Build, the tile in Holding Area slot 1 and Hex. */
@@ -124,7 +124,7 @@ bool FDoEActionComposerShipKeepStepTest::RunTest(const FString& Parameters)
 	}
 	// Two of the first held type, one each of the others.
 	Player->GetMutableStockpile().Take({ Others[0], Others[0], Others[1], Others[2] });
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	ShipComposerHold(Player, Ship->GetTileId());
 	ShipComposerChooseBuild(*Composer, ShipComposerRiverHex);
 
@@ -154,7 +154,7 @@ bool FDoEActionComposerShipKeepStepTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A third type is kept"), Composer->ToggleKeptWareType(Others[0].Type));
 	TestTrue(TEXT("Confirm is on with exactly three"), Composer->GetConfirmOption().bEnabled);
 	TestFalse(TEXT("A fourth cannot be kept"), Composer->ToggleKeptWareType(Others[2].Type));
-	const TArray<FDoEStockpileSlot> Dropped = Composer->GetDroppedWares();
+	const TArray<FDoEWareCount> Dropped = Composer->GetDroppedWares();
 	if (TestEqual(TEXT("One type would be dropped"), Dropped.Num(), 1))
 	{
 		TestEqual(TEXT("the one not kept"), Dropped[0].WareType, Others[2].Type);
@@ -208,7 +208,7 @@ bool FDoEActionComposerShipNoKeepStepTest::RunTest(const FString& Parameters)
 		}
 	}
 	Player->GetMutableStockpile().Take(Held);
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	ShipComposerHold(Player, Ship->GetTileId());
 	ShipComposerChooseBuild(*Composer, ShipComposerRiverHex);
 

@@ -173,4 +173,10 @@ namespace DoE::GAS
 {
 	/** Every action Ability a Player is granted: the five actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
+
+	/**
+	 * Why a Free Action cannot pay for the action Ability triggered by ActionEventTag, or None if it can
+	 * (UDoEActionAbility::CheckFreeActionPays); NotAFreeAction for a tag no action Ability has.
+	 */
+	DYNASTYOFERAS_API EDoEActionRejection CheckFreeActionPays(const FGameplayTag& ActionEventTag);
 }

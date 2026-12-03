@@ -122,12 +122,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	FDoEStockpileSlot GetShownStockpileSlot(int32 SlotIndex) const;
 
-	/** The text drawn for Stockpile slot SlotIndex (from 1): its Ware type, number and count; empty for a slot the HUD does not draw. */
+	/** The text drawn for Stockpile slot SlotIndex (from 1): its Ware kind, number and count; empty for a slot the HUD does not draw. */
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	FText GetStockpileSlotText(int32 SlotIndex) const;
 
-	/** The Korean text for Stockpile slot SlotIndex (from 1) holding Slot, naming its Ware type as WorldContext's game names it. */
+	/** The Korean text for Stockpile slot SlotIndex (from 1) holding Slot, naming its Ware kind as WorldContext's game names it. */
 	static FText FormatStockpileSlot(const UObject* WorldContext, int32 SlotIndex, const FDoEStockpileSlot& Slot);
+
+	/**
+	 * The Korean text for a Ware kind as every panel and the board show it: its name as WorldContext's game names it and
+	 * its number, then how many when Count is above 0.
+	 */
+	static FText FormatWare(const UObject* WorldContext, FName WareType, int32 Number, int32 Count = 0);
 
 	/** The name shown for TileId: its definition's DisplayName, or the id itself when it has none or is not known. */
 	FText GetTileDisplayName(FName TileId) const;

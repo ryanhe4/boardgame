@@ -14,7 +14,7 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Build);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Trade);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Grow);
-	/** Takes a pending Golden Age as Gold or as a bonus action. Not one of the four actions: it spends no Action Die. */
+	/** Takes a pending Golden Age as Gold or as a bonus action. Not one of the five actions: it spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
 	/** Discards one of the active Player's Free Actions without using it. Spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineFreeAction);

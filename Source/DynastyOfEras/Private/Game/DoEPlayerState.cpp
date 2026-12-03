@@ -194,7 +194,7 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 	}
 	else if (NumActivated > 0)
 	{
-		PublishTerritoryAndHoldingArea();
+		PublishPlayerMirrors();
 		OnActionActivated.Broadcast(*this, EventTag, bCurrentActionAffectsTurn);
 	}
 	else
@@ -286,11 +286,11 @@ bool ADoEPlayerState::InitTerritory(const DoE::Rules::FTerritoryMap& Map)
 		return false;
 	}
 	Territory = MoveTemp(Created);
-	PublishTerritoryAndHoldingArea();
+	PublishPlayerMirrors();
 	return true;
 }
 
-void ADoEPlayerState::PublishTerritoryAndHoldingArea()
+void ADoEPlayerState::PublishPlayerMirrors()
 {
 	if (!HasAuthority())
 	{
@@ -321,7 +321,7 @@ void ADoEPlayerState::ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGam
 		return;
 	}
 	// The forced net update sends the Territory at the end of this frame; the cue's multicast follows a frame later.
-	PublishTerritoryAndHoldingArea();
+	PublishPlayerMirrors();
 	GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, CueTag, Parameters]()
 	{
 		AbilitySystemComponent->ExecuteGameplayCue(CueTag, Parameters);

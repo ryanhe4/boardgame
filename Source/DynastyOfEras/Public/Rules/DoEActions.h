@@ -56,7 +56,7 @@
 	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket) \
 	/* Ship */ \
 	/** A Ship's Build names no Storehouse Sector 1-6. */ X(InvalidStorehouseSector) \
-	/** The Ware types to keep in the Stockpile are wrong: not exactly three different types of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
+	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
 	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction)
@@ -324,7 +324,7 @@ namespace DoE::Rules
 
 	/**
 	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile, keeping the Ware
-	 * types Kept: the Sector is 1 to 6 (InvalidStorehouseSector), and Kept names exactly three different types of
+	 * kinds Kept: the Sector is 1 to 6 (InvalidStorehouseSector), and Kept names exactly three different kinds of
 	 * those held and taken when they make more than three, and none otherwise (FStockpile::IsValidKept;
 	 * InvalidKeptWareTypes). An empty Sector is allowed.
 	 */

@@ -71,7 +71,7 @@ namespace
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
 		Test.TestTrue(Where + TEXT(": Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::Population);
 		Test.TestEqual(Where + TEXT(": Storehouse Sector"), Data->StorehouseSector, uint8(4));
-		Test.TestTrue(Where + TEXT(": kept Ware types, in order"),
+		Test.TestTrue(Where + TEXT(": kept Ware kinds, in order"),
 			Data->KeptWareTypes == TArray<FName>{ TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") });
 	}
 
@@ -94,7 +94,7 @@ namespace
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
 		Test.TestTrue(Where + TEXT(": no Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::None);
 		Test.TestFalse(Where + TEXT(": no Storehouse Sector"), Data->HasStorehouseSector());
-		Test.TestTrue(Where + TEXT(": no kept Ware types"), Data->KeptWareTypes.IsEmpty());
+		Test.TestTrue(Where + TEXT(": no kept Ware kinds"), Data->KeptWareTypes.IsEmpty());
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

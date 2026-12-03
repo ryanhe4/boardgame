@@ -121,7 +121,7 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	}
 	if (bHasKeptWareTypes)
 	{
-		// A valid request keeps three types; a few more travel too, so the rules, not the wire, refuse a wrong count.
+		// A valid request keeps three kinds; a few more travel too, so the rules, not the wire, refuse a wrong count.
 		constexpr int32 MaxKeptWareTypes = 8;
 		uint8 NumKept = static_cast<uint8>(FMath::Min(KeptWareTypes.Num(), MaxKeptWareTypes));
 		Ar << NumKept;

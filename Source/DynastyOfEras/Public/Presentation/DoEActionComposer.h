@@ -38,7 +38,7 @@ enum class EDoEComposerTask : uint8
 };
 
 /**
- * An action (or a choice that is not one) the composer can put together. Acquire, Build, Trade and Grow are paid by
+ * An action (or a choice that is not one) the composer can put together. Acquire, Build, Trade, Grow and Sell are paid by
  * an Action Die; Purchase (#121) is the place for a choice that spends no die, offered in the same step.
  */
 UENUM(BlueprintType)
@@ -90,7 +90,7 @@ enum class EDoEComposerBlock : uint8
 	NoStorehouseSectorChosen,
 	/** Only a Ship's Build takes a Storehouse Sector. */
 	NotAShip,
-	/** The Ship's Sector overflows the Stockpile: confirming needs exactly three Ware types chosen to keep. */
+	/** The Ship's Sector overflows the Stockpile: confirming needs exactly three Ware kinds chosen to keep. */
 	KeptWareTypesNotChosen,
 };
 
@@ -133,8 +133,25 @@ struct DYNASTYOFERAS_API FDoESellPreview
 	int32 VictoryPoints = 0;
 };
 
+/** Some Wares of one kind: the kind, its die number and how many. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEWareCount
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	FName WareType;
+
+	/** The kind's die number, 1 to 6. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Number = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Count = 0;
+};
+
 /**
- * One Ware type a Player can keep when a Ship's Sector overflows the Stockpile (GLOSSARY: Stockpile): a type held, one
+ * One Ware kind a Player can keep when a Ship's Sector overflows the Stockpile (GLOSSARY: Stockpile): a kind held, one
  * arriving, or both, with how many of each.
  */
 USTRUCT(BlueprintType)
@@ -311,7 +328,7 @@ public:
 	/**
 	 * Whether Storehouse Sector 1 to 6 can be chosen now, and why not: a Build of a Ship with its hex chosen, and a
 	 * Sector 1 to 6 (InvalidStorehouseSector). A Sector that overflows the Stockpile is allowed: the next step keeps
-	 * three types (NeedsKeptWareTypes).
+	 * three kinds (NeedsKeptWareTypes).
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	FDoEComposerOption GetStorehouseSectorOption(int32 Sector) const;
@@ -325,33 +342,33 @@ public:
 	int32 GetChosenStorehouseSector() const { return ChosenStorehouseSector; }
 
 	/**
-	 * Whether the Ship's chosen Sector and the Stockpile together make more than three Ware types, so the step after
+	 * Whether the Ship's chosen Sector and the Stockpile together make more than three Ware kinds, so the step after
 	 * the Sector chooses exactly three to keep (GetWareKeepChoices, ToggleKeptWareType) before Confirm.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	bool NeedsKeptWareTypes() const;
 
-	/** Every Ware type the Player can keep, held ones first, then the incoming ones; empty unless NeedsKeptWareTypes. */
+	/** Every Ware kind the Player can keep, held ones first, then the incoming ones; empty unless NeedsKeptWareTypes. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	TArray<FDoEWareKeepChoice> GetWareKeepChoices() const;
 
 	/**
-	 * Keeps a listed Ware type, or lets a kept one go. Refused when no keep step is asked (NeedsKeptWareTypes), for a
-	 * type not listed (GetWareKeepChoices), and for a fourth type while three are kept.
+	 * Keeps a listed Ware kind, or lets a kept one go. Refused when no keep step is asked (NeedsKeptWareTypes), for a
+	 * kind not listed (GetWareKeepChoices), and for a fourth kind while three are kept.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Ship")
 	bool ToggleKeptWareType(FName WareType);
 
-	/** The Ware types chosen to keep, in the order chosen. */
+	/** The Ware kinds chosen to keep, in the order chosen. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	TArray<FName> GetKeptWareTypes() const { return KeptWareTypes; }
 
 	/**
-	 * The Ware types the Build would drop for nothing, held and incoming together, with how many: shown before Confirm.
-	 * Empty until exactly three types are kept, and when no keep step is asked.
+	 * The Ware kinds the Build would drop for nothing, held and incoming together, with how many: shown before Confirm.
+	 * Empty until exactly three kinds are kept, and when no keep step is asked.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
-	TArray<FDoEStockpileSlot> GetDroppedWares() const;
+	TArray<FDoEWareCount> GetDroppedWares() const;
 
 	/**
 	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
@@ -666,6 +683,9 @@ private:
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
+	/** The Event.Action.* tag of the action Ability that carries out Action; empty for None. */
+	static FGameplayTag GetActionEventTag(EDoEComposedAction Action);
+
 	/** Whether the action's outcome depends on the die value, so adjusting the die means something (not Grow nor Purchase). */
 	static bool UsesDieValue(EDoEComposedAction Action);
 
@@ -696,7 +716,7 @@ private:
 	/** The Wares of the chosen Storehouse Sector, from the replicated Storehouse; empty while none is chosen. */
 	TArray<DoE::Rules::FWare> GetChosenSectorWares() const;
 
-	/** The kept Ware types a request names: the chosen ones while a keep step is asked, none otherwise. */
+	/** The kept Ware kinds a request names: the chosen ones while a keep step is asked, none otherwise. */
 	TArray<FName> GetRequestKeptWareTypes() const;
 
 	/** Whether the Player's Holding Area holds any tile. */
@@ -765,7 +785,7 @@ private:
 	TOptional<FIntPoint> ChosenHex;
 	/** The Storehouse Sector a Ship's Build takes, 1 to 6; 0 while none is chosen. */
 	int32 ChosenStorehouseSector = 0;
-	/** The Ware types a Ship's Build keeps when its Sector overflows the Stockpile, in the order chosen. */
+	/** The Ware kinds a Ship's Build keeps when its Sector overflows the Stockpile, in the order chosen. */
 	TArray<FName> KeptWareTypes;
 	bool bAwaitingResult = false;
 	/** The Action Die the request awaited pays with; 0 for one that spends none. Its Used tag is the request's effect. */

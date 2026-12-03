@@ -70,7 +70,7 @@ namespace
 	void HoldTile(ADoEPlayerState* Player, FName TileId)
 	{
 		Player->GetMutableHoldingArea().Add(TileId, Player->GetRuleModifiers().HoldingAreaSlots);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 	}
 }
 

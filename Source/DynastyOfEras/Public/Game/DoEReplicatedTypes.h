@@ -18,15 +18,15 @@ struct DYNASTYOFERAS_API FDoEStockpileSlot
 {
 	GENERATED_BODY()
 
-	/** The Ware type's id (its UDoEWareDefinition's name); None for an empty slot. */
+	/** The Ware kind's id (its UDoEWareDefinition's name); None for an empty slot. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	FName WareType;
 
-	/** The die number, 1 to 6, the Ware type is Sold with; 0 for an empty slot. */
+	/** The die number, 1 to 6, the Ware kind is Sold with; 0 for an empty slot. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 Number = 0;
 
-	/** How many Wares of the type the slot holds; 0 for an empty slot. */
+	/** How many Wares of the kind the slot holds; 0 for an empty slot. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 Count = 0;
 

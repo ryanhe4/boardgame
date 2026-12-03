@@ -82,7 +82,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
 
-	/** The panel for choosing the three Ware types to keep when a Ship's Sector overflows the Stockpile (#143). Null puts up none. */
+	/** The panel for choosing the three Ware kinds to keep when a Ship's Sector overflows the Stockpile (#143). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
 	TSubclassOf<UDoEWareKeepWidget> WareKeepClass;
 

@@ -5,6 +5,7 @@
 #include "Data/DoETileDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Game/DoEGameState.h"
+#include "Presentation/DoEHudWidget.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGameFlow.h"
 #include "UObject/ConstructorHelpers.h"
@@ -363,8 +364,7 @@ FText ADoEMarketBoard::MakeStorehouseLabel(int32 Sector, const TArray<FDoEWare>&
 	TArray<FText> Shown;
 	for (int32 Index = 0; Index < Wares.Num(); ++Index)
 	{
-		const FText Ware = FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseWare", "{0} {1}"),
-			DoE::Presentation::GetWareDisplayName(this, Wares[Index].WareType), FText::AsNumber(Wares[Index].Number));
+		const FText Ware = UDoEHudWidget::FormatWare(this, Wares[Index].WareType, Wares[Index].Number);
 		// This Era's Ware is the last one in the Sector it was placed in.
 		const bool bNew = bPlacedHere && Index == Wares.Num() - 1;
 		Shown.Add(bNew ? FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseNewWare", "[{0}]"), Ware) : Ware);

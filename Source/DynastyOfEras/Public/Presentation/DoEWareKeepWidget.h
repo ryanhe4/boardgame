@@ -8,7 +8,7 @@
 class UHorizontalBox;
 class UTextBlock;
 
-/** A button of the Ware keep panel: it says which Ware type it stands for when clicked. */
+/** A button of the Ware keep panel: it says which Ware kind it stands for when clicked. */
 UCLASS(NotBlueprintable)
 class DYNASTYOFERAS_API UDoEWareKeepButton : public UButton
 {
@@ -32,7 +32,7 @@ private:
 /**
  * The Ware keep panel (#143): shown while a Ship's Build in the local player's action composer takes a Storehouse
  * Sector that overflows the Stockpile (UDoEActionComposer::NeedsKeptWareTypes), hidden otherwise. It lists the held
- * and incoming Ware types together, one button each that keeps the type or lets it go, shows the types that would be
+ * and incoming Ware kinds together, one button each that keeps the kind or lets it go, shows the kinds that would be
  * dropped for nothing, and has a Confirm button and a line with why Confirm is off. A Widget Blueprint child may lay it
  * out itself with Text Blocks named "TitleText", "DroppedText" and "ReasonText", a Horizontal Box named "ChoiceBox"
  * (filled with the buttons) and a Button named "ConfirmButton".
@@ -43,7 +43,7 @@ class DYNASTYOFERAS_API UDoEWareKeepWidget : public UDoEComposerPanelWidget
 	GENERATED_BODY()
 
 public:
-	/** Whether the panel is on screen: while the composer asks for the Ware types to keep. */
+	/** Whether the panel is on screen: while the composer asks for the Ware kinds to keep. */
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	bool IsKeepShown() const { return IsPanelShown(); }
 
@@ -51,23 +51,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	FText GetShownTitle() const;
 
-	/** How many Ware type buttons are drawn. */
+	/** How many Ware kind buttons are drawn. */
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	int32 GetShownChoiceCount() const { return ChoiceButtons.Num(); }
 
-	/** The label of the Index-th Ware type button (0 for the first); empty for any other Index. */
+	/** The label of the Index-th Ware kind button (0 for the first); empty for any other Index. */
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	FText GetShownChoiceLabel(int32 Index) const;
 
-	/** Whether the Index-th Ware type button is drawn as kept. */
+	/** Whether the Index-th Ware kind button is drawn as kept. */
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	bool IsChoiceShownKept(int32 Index) const;
 
-	/** Clicks the Index-th Ware type button, as the Player would. */
+	/** Clicks the Index-th Ware kind button, as the Player would. */
 	UFUNCTION(BlueprintCallable, Category = "Ware Keep")
 	void ClickChoice(int32 Index);
 
-	/** The line of Ware types that would be dropped; empty until three are kept. */
+	/** The line of Ware kinds that would be dropped; empty until three are kept. */
 	UFUNCTION(BlueprintPure, Category = "Ware Keep")
 	FText GetShownDropped() const;
 
@@ -103,7 +103,7 @@ protected:
 private:
 	void BuildDefaultLayout();
 
-	/** Remakes the Ware type buttons when the listed types change; otherwise only redraws them. */
+	/** Remakes the Ware kind buttons when the listed kinds change; otherwise only redraws them. */
 	void RefreshChoices(const TArray<FDoEWareKeepChoice>& Choices);
 
 	void HandleWareTypeClicked(FName WareType);
