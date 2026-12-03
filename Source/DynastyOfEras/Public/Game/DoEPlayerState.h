@@ -126,6 +126,7 @@ struct FDoEPlayerSeat
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerHoldingsChanged, ADoEPlayerState*, Player);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnPlayerPurchasedChanged, ADoEPlayerState*, Player);
 
 /**
  * Fired on the server after an action Ability carried out an action: the acting Player, the action's event tag, and
@@ -287,7 +288,7 @@ public:
 
 	/** HasPurchasedThisRound changed: set by a Purchase, cleared when a Round starts. Fires on the server and on every client. */
 	UPROPERTY(BlueprintAssignable, Category = "Black Market")
-	FDoEOnPlayerHoldingsChanged OnPurchasedThisRoundChanged;
+	FDoEOnPlayerPurchasedChanged OnPurchasedThisRoundChanged;
 
 	/** This Player's Seat (GLOSSARY): 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
 	UFUNCTION(BlueprintPure, Category = "Seat")

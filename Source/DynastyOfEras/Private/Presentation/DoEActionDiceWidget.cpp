@@ -101,7 +101,8 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	// Purchase spends no die, so it stands apart at the end of the row, with its price.
 	FFormatNamedArguments PurchaseArguments;
 	PurchaseArguments.Add(TEXT("Action"), UDoEActionComposer::GetActionLabel(EDoEComposedAction::Purchase));
-	PurchaseArguments.Add(TEXT("Gold"), DoE::Rules::GoldPerPurchase);
+	// The price the composer judges a Purchase by (DoE::Rules::PurchaseCost), so the button and the judgement never part.
+	PurchaseArguments.Add(TEXT("Gold"), DoE::Rules::PurchaseCost().Resources.Gold);
 	ActionRow->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass()))->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
 	PurchaseButton = AddTextButton(*WidgetTree, *ActionRow,
 		FText::Format(UDoEActionComposer::GetComposerText(TEXT("Button.Purchase")), PurchaseArguments));
