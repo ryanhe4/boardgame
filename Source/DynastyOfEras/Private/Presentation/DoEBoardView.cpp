@@ -22,7 +22,7 @@ ADoEBoardView::ADoEBoardView()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
-	Camera->SetFieldOfView(60.f);
+	ApplyCameraFieldOfView();
 
 	TerritoryBoardClass = ADoETerritoryBoard::StaticClass();
 	MarketBoardClass = ADoEMarketBoard::StaticClass();
@@ -35,6 +35,7 @@ ADoEBoardView::ADoEBoardView()
 void ADoEBoardView::BeginPlay()
 {
 	Super::BeginPlay();
+	ApplyCameraFieldOfView();
 	PutUpChosenOutline();
 	TryBindGameState();
 	MoveTowardsFocus(-1.f);
@@ -263,8 +264,21 @@ FRotator ADoEBoardView::GetCameraRotation() const
 
 FVector ADoEBoardView::GetFocusPoint() const
 {
+	// The Territory's center on the board's surface: the top of its center hex.
 	const ADoETerritoryBoard* Board = GetTerritoryBoardOf(FocusedPlayer);
-	return Board ? Board->GetActorLocation() : GetActorLocation();
+	return Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
+}
+
+void ADoEBoardView::ApplyCameraFieldOfView()
+{
+	// Kept vertical on any screen shape. Under "maintain Y FOV" UE 5.8 still reads FieldOfView as a horizontal one at
+	// the camera's AspectRatio, and keeps the vertical FOV that gives at that aspect ratio
+	// (FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle), so store the horizontal FOV matching
+	// CameraVerticalFOV there.
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	Camera->AspectRatioAxisConstraint = AspectRatio_MaintainYFOV;
+	const double HalfVertical = FMath::DegreesToRadians(CameraVerticalFOV * 0.5);
+	Camera->SetFieldOfView(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(HalfVertical) * Camera->AspectRatio)));
 }
 
 void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
@@ -272,9 +286,18 @@ void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
 	// Never turned: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
 	// gathering, and only slides across the table.
 	const bool bOnGathering = IsCameraOnGathering();
-	const FVector Center = bOnGathering ? GetRollGatheringPoint() : GetFocusPoint();
-	const FVector GoalLocation = Center + (bOnGathering ? RollGathering.CameraOffset : CameraOffset);
-	const FVector GoalLookAt = Center + (bOnGathering ? RollGathering.CameraLookAtOffset : CameraLookAtOffset);
+	FVector GoalLocation;
+	FVector GoalLookAt;
+	if (bOnGathering)
+	{
+		GoalLocation = GetRollGatheringPoint() + RollGathering.CameraOffset;
+		GoalLookAt = GetRollGatheringPoint() + RollGathering.CameraLookAtOffset;
+	}
+	else
+	{
+		GoalLookAt = GetFocusPoint();
+		GoalLocation = GoalLookAt - FRotator(-CameraPitch, 0.f, 0.f).Vector() * CameraDistance;
+	}
 	if (DeltaSeconds < 0.f)
 	{
 		CurrentCameraLocation = GoalLocation;

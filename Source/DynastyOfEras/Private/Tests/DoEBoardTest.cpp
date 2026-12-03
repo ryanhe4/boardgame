@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Algo/Reverse.h"
+#include "DoECameraTestUtils.h"
 #include "DoEGameTestWorld.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Presentation/DoEBoardView.h"
@@ -536,6 +537,57 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 	View->FocusTerritory(Me);
 	TickView(*View, 3.f);
 	TestTrue(TEXT("Back on my Territory the camera is where it started"), View->GetCameraLocation().Equals(MyViewLocation, 1.0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewCameraFramesTerritoryTest, "DynastyOfEras.Presentation.BoardView.CameraFramesTheFocusedTerritory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewCameraFramesTerritoryTest::RunTest(const FString& Parameters)
+{
+	using namespace DoE::Test::Camera;
+	FDoEGameTestWorld Test(4);
+	Test.StartGame();
+	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
+	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
+	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 3));
+
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = MyController;
+	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+	TickView(*View, 3.f);
+
+	// The Summoner's Rift camera, zoomed out: 56 degrees below the horizon, 2306.2 from the point it looks at.
+	for (ADoEPlayerState* Focused : { Me, Other })
+	{
+		View->FocusTerritory(Focused);
+		TickView(*View, 5.f);
+		const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Focused);
+		// The Territory's center, on the board's surface.
+		const FVector Center = Board->GetHexWorldLocation(0, 0);
+		TestNearlyEqual(TEXT("The camera looks 56 degrees down"), (double)View->GetCameraRotation().Pitch, -56.0, 0.01);
+		TestTrue(TEXT("The screen's center is the focused Territory's center"), ScreenCenterOnPlane(*View, Center.Z).Equals(Center, 1.0));
+		TestNearlyEqual(TEXT("The camera stands 2306.2 from the Territory's center"), FVector::Dist(View->GetCameraLocation(), Center), 2306.2, 1.0);
+
+		int32 HexesShown = 0;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3 && ScreenShows(*View, Board->GetHexWorldLocation(Q, R), 1920, 1080, 0.95))
+				{
+					++HexesShown;
+				}
+			}
+		}
+		TestEqual(TEXT("All 37 hexes of the Territory are on a 16:9 screen"), HexesShown, 37);
+	}
+
+	// The same height of the board on any screen: a wider one shows more to the sides.
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 16:9"), VerticalFOVDegrees(*View, 1920, 1080), 40.0, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 16:10"), VerticalFOVDegrees(*View, 1920, 1200), 40.0, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 21:9"), VerticalFOVDegrees(*View, 3440, 1440), 40.0, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 4:3"), VerticalFOVDegrees(*View, 1024, 768), 40.0, 0.01);
 	return true;
 }
 
