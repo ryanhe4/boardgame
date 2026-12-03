@@ -568,7 +568,7 @@ bool FDoERollGatheringReturnTest::RunTest(const FString& Parameters)
 	TickScene(*View, 3.f);
 	TickScene(*Reference, 3.f);
 	TestTrue(TEXT("The camera is back where the viewer was looking"), View->GetCameraLocation().Equals(Reference->GetCameraLocation(), 1.0));
-	TestTrue(TEXT("The camera has its turn back"), View->GetCameraRotation().Equals(Reference->GetCameraRotation(), 0.1));
+	TestTrue(TEXT("The camera has its rotation back"), View->GetCameraRotation().Equals(Reference->GetCameraRotation(), 0.1));
 	TestEqual(TEXT("The end is announced only once"), Recorder->Ended, 1);
 	return true;
 }

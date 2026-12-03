@@ -126,12 +126,13 @@ struct DYNASTYOFERAS_API FDoERollGatheringDice
  * sits north, across the Market. Without a viewer (a spectator, a test) Seat 0 sits south. Each Territory board is
  * turned so its +X faces the Market, and the layout never follows the Play Order Track.
  *
- * The camera is never turned: it looks north from the south, starting on the viewer's own Territory (their Territory
+ * The camera is never rotated: it looks north from the south, starting on the viewer's own Territory (their Territory
  * at the bottom of the screen, the Market above), and FocusTerritory only slides it to another Player's. It looks
  * CameraPitch down at the focused Territory's center from CameraDistance away, so that center is the screen's center.
- * While the viewer's own action composer needs the Market in view (UDoEActionComposer::NeedsMarketInView: an Acquire,
- * a Purchase, a Ship's Storehouse Sector), it slides the same way to the Market's center instead, and back to the focused
- * Territory once that step is over; the focused Player stays as it was.
+ * While the viewer's own action composer is choosing on the Market board (UDoEActionComposer::IsChoosingOnMarketBoard:
+ * an Acquire's Market tile, a Purchase's Black Market tile, or a Ship's Storehouse Sector, since the Storehouse is drawn
+ * on the Market board actor beside the Market), it slides the same way to the center of the Market board's surface
+ * instead, and back to the focused Territory once that step is over; the focused Player stays as it was.
  * Everything here reads replicated state and animates on its own Tick, so no rule ever waits for it: the next turn can start
  * while the camera or a new tile still moves.
  */
@@ -248,15 +249,15 @@ public:
 	float TerritoryDistance = 1300.f;
 
 	/**
-	 * How far below the horizon the camera looks, in degrees, at the focused Territory's center (the Summoner's Rift
-	 * camera's 56). It looks north, from behind (south of) the point it looks at.
+	 * How far below the horizon the camera looks, in degrees, at the focused Territory's center: 56 by default. It looks
+	 * north, from behind (south of) the point it looks at.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 1, ClampMax = 90))
 	float CameraPitch = 56.f;
 
 	/**
-	 * How far the camera stands from the point it looks at: the focused Territory's center, on the board's surface. The
-	 * Summoner's Rift camera zoomed out, in world units: 1289.558 back and 1911.849 up at 56 degrees.
+	 * How far the camera stands from the point it looks at: the focused Territory's center, on the board's surface, in
+	 * world units. The default 2306.2 at 56 degrees below the horizon puts the camera 1289.558 back and 1911.849 up.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 1))
 	float CameraDistance = 2306.2f;
@@ -321,13 +322,19 @@ private:
 	/** Focuses Player's Territory; false, changing nothing, for null or a Player with no Territory drawn. */
 	bool SetFocus(ADoEPlayerState* Player);
 
-	/** The point the camera looks at: the focused Territory's center, or the Market's during a Market step, on the board's surface. */
+	/**
+	 * The point the camera looks at: the focused Territory's center on its surface, or, while the viewer's composer is
+	 * choosing on the Market board, the center of the Market board's surface.
+	 */
 	FVector GetFocusPoint() const;
 
-	/** Follows the owning PlayerController's action composer once it has one; called from BeginPlay and again until then. */
-	void TryBindComposer();
+	/**
+	 * Follows the owning PlayerController's action composer; called from BeginPlay and again until it is found. True once
+	 * it is bound.
+	 */
+	bool TryBindComposer();
 
-	/** The viewer's action composer changed: re-reads whether its step needs the Market in view. */
+	/** The viewer's action composer changed: re-reads whether its step is a choice on the Market board. */
 	UFUNCTION()
 	void HandleComposerChanged();
 
@@ -366,12 +373,12 @@ private:
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> Composer;
 
-	/** Whether the composer's step needs the Market in view, so the camera looks at the Market's center. */
+	/** Whether the composer is choosing on the Market board, so the camera looks at the Market board's center. */
 	bool bMarketInView = false;
 
 	/**
 	 * Where the camera is now and the point it looks at, gliding towards where the focus or the Roll Gathering puts them.
-	 * Over a Territory the two keep the same distance and direction apart, so the camera slides without turning.
+	 * Over a Territory the two keep the same distance and direction apart, so the camera slides without rotating.
 	 */
 	FVector CurrentCameraLocation = FVector::ZeroVector;
 	FVector CurrentLookAt = FVector::ZeroVector;

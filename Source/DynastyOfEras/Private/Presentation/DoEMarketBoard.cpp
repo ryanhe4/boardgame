@@ -231,6 +231,12 @@ FVector ADoEMarketBoard::GetBlackMarketWorldLocation() const
 	return GetActorLocation();
 }
 
+FVector ADoEMarketBoard::GetCenterSurfaceWorldLocation() const
+{
+	// The Black Market's plate is centered on the board's origin (RefreshBlackMarket).
+	return GetActorTransform().TransformPosition(FVector(0.0, 0.0, DoE::Presentation::HalfHeight(BlackMarketLook)));
+}
+
 FVector ADoEMarketBoard::GetBlackMarketTileWorldLocation(int32 Index) const
 {
 	return BlackMarket.TileMeshes.IsValidIndex(Index) ? BlackMarket.TileMeshes[Index]->GetComponentLocation() : GetBlackMarketWorldLocation();

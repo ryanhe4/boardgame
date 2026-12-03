@@ -271,37 +271,36 @@ FRotator ADoEBoardView::GetCameraRotation() const
 
 FVector ADoEBoardView::GetFocusPoint() const
 {
-	// The Territory's center on the board's surface: the top of its center hex.
-	const ADoETerritoryBoard* Board = GetTerritoryBoardOf(FocusedPlayer);
-	const FVector TerritoryCenter = Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
 	if (bMarketInView && MarketBoard)
 	{
-		// The Market's center, as high as the Territory's surface, so the camera slides level between the two.
-		const FVector MarketCenter = MarketBoard->GetActorLocation();
-		return FVector(MarketCenter.X, MarketCenter.Y, TerritoryCenter.Z);
+		return MarketBoard->GetCenterSurfaceWorldLocation();
 	}
-	return TerritoryCenter;
+	// The Territory's center on the board's surface: the top of its center hex.
+	const ADoETerritoryBoard* Board = GetTerritoryBoardOf(FocusedPlayer);
+	return Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
 }
 
-void ADoEBoardView::TryBindComposer()
+bool ADoEBoardView::TryBindComposer()
 {
 	if (Composer)
 	{
-		return;
+		return true;
 	}
 	// The owner's alone, made for the local player only: no other Player's composing moves this camera.
 	ADoEPlayerController* Viewer = Cast<ADoEPlayerController>(GetOwner());
 	Composer = Viewer ? Viewer->GetActionComposer() : nullptr;
-	if (Composer)
+	if (!Composer)
 	{
-		Composer->OnChanged.AddDynamic(this, &ADoEBoardView::HandleComposerChanged);
-		HandleComposerChanged();
+		return false;
 	}
+	Composer->OnChanged.AddDynamic(this, &ADoEBoardView::HandleComposerChanged);
+	HandleComposerChanged();
+	return true;
 }
 
 void ADoEBoardView::HandleComposerChanged()
 {
-	bMarketInView = Composer && Composer->NeedsMarketInView();
+	bMarketInView = Composer && Composer->IsChoosingOnMarketBoard();
 }
 
 void ADoEBoardView::ApplyCameraFieldOfView()
@@ -318,15 +317,16 @@ void ADoEBoardView::ApplyCameraFieldOfView()
 
 void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
 {
-	// Never turned: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
+	// Never rotated: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
 	// gathering, and only slides across the table.
 	const bool bOnGathering = IsCameraOnGathering();
 	FVector GoalLocation;
 	FVector GoalLookAt;
 	if (bOnGathering)
 	{
-		GoalLocation = GetRollGatheringPoint() + RollGathering.CameraOffset;
-		GoalLookAt = GetRollGatheringPoint() + RollGathering.CameraLookAtOffset;
+		const FVector Gathering = GetRollGatheringPoint();
+		GoalLocation = Gathering + RollGathering.CameraOffset;
+		GoalLookAt = Gathering + RollGathering.CameraLookAtOffset;
 	}
 	else
 	{
