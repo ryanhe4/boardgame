@@ -11,6 +11,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_DeclineFreeAction, "Event.Action.DeclineFreeAction", "Discards one Free Action without using it");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ChooseGreatPerson, "Event.Action.ChooseGreatPerson", "Decides what to do with a Great Person just earned");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Purchase, "Event.Action.Purchase", "Purchases a Black Market tile for Gold, keeping the turn");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Sell, "Event.Action.Sell", "Triggers the Sell action Ability: sells the Stockpile's Wares of the die value's number");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Turn_Active, "State.Turn.Active", "It is this Player's turn; action Abilities may activate");
 

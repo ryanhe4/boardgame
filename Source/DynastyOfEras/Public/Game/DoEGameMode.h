@@ -117,6 +117,7 @@ public:
 	virtual bool TakeBlackMarketTile(const ADoEPlayerState& Player, FName TileId) override;
 	virtual TConstArrayView<DoE::Rules::FWare> GetStorehouseSector(int32 Sector) const override;
 	virtual TArray<DoE::Rules::FWare> TakeStorehouseSector(int32 Sector) override;
+	virtual int32 GetSellVictoryPointsPerWare() const override { return SellRules.VictoryPointsPerWare(Players.Num()); }
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override;
 	virtual TArray<DoE::Rules::FTileSpec> GetTileSpecs() const override;
 	virtual FRandomStream& GetGameRandom() override { return GameRandom; }
@@ -192,6 +193,7 @@ private:
 
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
+	DoE::Rules::FSellRules SellRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 
 	/**

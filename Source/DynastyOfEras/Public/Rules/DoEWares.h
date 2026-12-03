@@ -67,6 +67,12 @@ namespace DoE::Rules
 		/** Takes every Ware of Incoming. Returns false, changing nothing, if they do not all fit (CanTake). */
 		bool Take(TConstArrayView<FWare> Incoming);
 
+		/** How many Wares of number Number (1 to 6) it holds, over every slot. */
+		int32 CountNumbered(int32 Number) const;
+
+		/** Empties every slot holding Wares of number Number (a Sell) and returns how many Wares they held. */
+		int32 TakeNumbered(int32 Number);
+
 		/** A Stockpile holding InSlots[0] in slot 1, and so on; slots past NumSlots are ignored. */
 		static FStockpile FromSlots(TConstArrayView<FStockpileSlot> InSlots);
 
