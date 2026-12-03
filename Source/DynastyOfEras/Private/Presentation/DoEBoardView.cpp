@@ -6,7 +6,9 @@
 #include "Game/DoEPlayerState.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/DoEAttributeSet.h"
+#include "Game/DoEPlayerController.h"
 #include "GameFramework/PlayerController.h"
+#include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoERollGatheringDie.h"
@@ -22,7 +24,7 @@ ADoEBoardView::ADoEBoardView()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
-	Camera->SetFieldOfView(60.f);
+	ApplyCameraFieldOfView();
 
 	TerritoryBoardClass = ADoETerritoryBoard::StaticClass();
 	MarketBoardClass = ADoEMarketBoard::StaticClass();
@@ -35,8 +37,10 @@ ADoEBoardView::ADoEBoardView()
 void ADoEBoardView::BeginPlay()
 {
 	Super::BeginPlay();
+	ApplyCameraFieldOfView();
 	PutUpChosenOutline();
 	TryBindGameState();
+	TryBindComposer();
 	MoveTowardsFocus(-1.f);
 }
 
@@ -58,6 +62,10 @@ void ADoEBoardView::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		GameState->OnPlayOrderChanged.RemoveDynamic(this, &ADoEBoardView::HandlePlayOrderChanged);
 		GameState->OnRoundRolled.RemoveDynamic(this, &ADoEBoardView::StartRollGathering);
+	}
+	if (Composer)
+	{
+		Composer->OnChanged.RemoveDynamic(this, &ADoEBoardView::HandleComposerChanged);
 	}
 	DestroyDice();
 	for (ADoETerritoryBoard* Board : TerritoryBoards)
@@ -263,18 +271,68 @@ FRotator ADoEBoardView::GetCameraRotation() const
 
 FVector ADoEBoardView::GetFocusPoint() const
 {
+	if (bMarketInView && MarketBoard)
+	{
+		return MarketBoard->GetCenterSurfaceWorldLocation();
+	}
+	// The Territory's center on the board's surface: the top of its center hex.
 	const ADoETerritoryBoard* Board = GetTerritoryBoardOf(FocusedPlayer);
-	return Board ? Board->GetActorLocation() : GetActorLocation();
+	return Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
+}
+
+bool ADoEBoardView::TryBindComposer()
+{
+	if (Composer)
+	{
+		return true;
+	}
+	// The owner's alone, made for the local player only: no other Player's composing moves this camera.
+	ADoEPlayerController* Viewer = Cast<ADoEPlayerController>(GetOwner());
+	Composer = Viewer ? Viewer->GetActionComposer() : nullptr;
+	if (!Composer)
+	{
+		return false;
+	}
+	Composer->OnChanged.AddDynamic(this, &ADoEBoardView::HandleComposerChanged);
+	HandleComposerChanged();
+	return true;
+}
+
+void ADoEBoardView::HandleComposerChanged()
+{
+	bMarketInView = Composer && Composer->IsChoosingOnMarketBoard();
+}
+
+void ADoEBoardView::ApplyCameraFieldOfView()
+{
+	// Kept vertical on any screen shape. Under "maintain Y FOV" UE 5.8 still reads FieldOfView as a horizontal one at
+	// the camera's AspectRatio, and keeps the vertical FOV that gives at that aspect ratio
+	// (FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle), so store the horizontal FOV matching
+	// CameraVerticalFOV there.
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	Camera->AspectRatioAxisConstraint = AspectRatio_MaintainYFOV;
+	const double HalfVertical = FMath::DegreesToRadians(CameraVerticalFOV * 0.5);
+	Camera->SetFieldOfView(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(HalfVertical) * Camera->AspectRatio)));
 }
 
 void ADoEBoardView::MoveTowardsFocus(float DeltaSeconds)
 {
-	// Never turned: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
+	// Never rotated: the viewer always sits south, so the camera looks north whichever Territory is focused, and over the
 	// gathering, and only slides across the table.
 	const bool bOnGathering = IsCameraOnGathering();
-	const FVector Center = bOnGathering ? GetRollGatheringPoint() : GetFocusPoint();
-	const FVector GoalLocation = Center + (bOnGathering ? RollGathering.CameraOffset : CameraOffset);
-	const FVector GoalLookAt = Center + (bOnGathering ? RollGathering.CameraLookAtOffset : CameraLookAtOffset);
+	FVector GoalLocation;
+	FVector GoalLookAt;
+	if (bOnGathering)
+	{
+		const FVector Gathering = GetRollGatheringPoint();
+		GoalLocation = Gathering + RollGathering.CameraOffset;
+		GoalLookAt = Gathering + RollGathering.CameraLookAtOffset;
+	}
+	else
+	{
+		GoalLookAt = GetFocusPoint();
+		GoalLocation = GoalLookAt - FRotator(-CameraPitch, 0.f, 0.f).Vector() * CameraDistance;
+	}
 	if (DeltaSeconds < 0.f)
 	{
 		CurrentCameraLocation = GoalLocation;
@@ -551,6 +609,7 @@ void ADoEBoardView::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	TryBindComposer();
 	LayOutTerritories();
 	if (bRollGatheringPlaying)
 	{

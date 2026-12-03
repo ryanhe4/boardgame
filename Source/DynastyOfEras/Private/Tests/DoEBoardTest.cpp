@@ -3,8 +3,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Algo/Reverse.h"
+#include "Components/StaticMeshComponent.h"
+#include "DoECameraTestUtils.h"
 #include "DoEGameTestWorld.h"
 #include "Data/DoELeaderDefinition.h"
+#include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -248,6 +251,35 @@ namespace
 	{
 		return FVector::Dist2D(A, B);
 	}
+
+	/** A board view seen by Viewer (null for none), ticked for Seconds so its boards are laid out and its camera settled. */
+	ADoEBoardView* SpawnSettledView(FDoEGameTestWorld& Test, AActor* Viewer, float Seconds)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = Viewer;
+		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
+		TickView(*View, Seconds);
+		return View;
+	}
+
+	/** The first entry of All that is not Excluded; null if there is none. */
+	template <typename ElementType>
+	ElementType FirstOtherThan(const TArray<ElementType>& All, const UObject* Excluded)
+	{
+		for (const ElementType& Entry : All)
+		{
+			if (Entry != Excluded)
+			{
+				return Entry;
+			}
+		}
+		return nullptr;
+	}
+
+	/** The board camera the spec asks for (#147): how far it looks below the horizon, how far it stands from its focus, and its vertical field of view. */
+	constexpr double SpecCameraPitchDegrees = 56.0;
+	constexpr double SpecCameraDistance = 2306.2;
+	constexpr double SpecVerticalFOVDegrees = 40.0;
 }
 
 namespace
@@ -300,14 +332,12 @@ namespace
 	{
 		FDoEGameTestWorld Test(NumPlayers);
 		Test.StartGame();
-		FActorSpawnParameters Spawn;
-		Spawn.Owner = ViewerSeat == NoViewer ? nullptr : ControllerInSeat(Test, ViewerSeat);
-		if (ViewerSeat != NoViewer && !T.TestNotNull(TEXT("The viewer's Seat is taken"), Spawn.Owner))
+		ADoEPlayerController* Viewer = ViewerSeat == NoViewer ? nullptr : ControllerInSeat(Test, ViewerSeat);
+		if (ViewerSeat != NoViewer && !T.TestNotNull(TEXT("The viewer's Seat is taken"), Viewer))
 		{
 			return;
 		}
-		ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-		TickView(*View, 1.f);
+		ADoEBoardView* View = SpawnSettledView(Test, Viewer, 1.f);
 
 		const FString Game = ViewerSeat == NoViewer ? FString::Printf(TEXT("%d Players, no viewer: "), NumPlayers)
 			: FString::Printf(TEXT("%d Players, seen from Seat %d: "), NumPlayers, ViewerSeat);
@@ -457,10 +487,7 @@ bool FDoEBoardViewLayoutIgnoresPlayOrderTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 1.f);
+	ADoEBoardView* View = SpawnSettledView(Test, Test.Controllers[0], 1.f);
 
 	TMap<const ADoEPlayerState*, FTransform> Before;
 	for (const ADoETerritoryBoard* Board : View->GetTerritoryBoards())
@@ -468,7 +495,7 @@ bool FDoEBoardViewLayoutIgnoresPlayOrderTest::RunTest(const FString& Parameters)
 		Before.Add(Board->GetShownPlayer(), Board->GetActorTransform());
 	}
 	const FVector CameraBefore = View->GetCameraLocation();
-	const FRotator CameraTurnBefore = View->GetCameraRotation();
+	const FRotator CameraRotationBefore = View->GetCameraRotation();
 
 	TArray<ADoEPlayerState*> Reversed = Test.GameState->GetPlayOrder();
 	Algo::Reverse(Reversed);
@@ -481,7 +508,7 @@ bool FDoEBoardViewLayoutIgnoresPlayOrderTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Each Player's Territory stays where it was"), Was && Was->Equals(Board->GetActorTransform(), 0.01));
 	}
 	TestTrue(TEXT("The camera stays where it was"), View->GetCameraLocation().Equals(CameraBefore, 0.01));
-	TestTrue(TEXT("The camera keeps its turn"), View->GetCameraRotation().Equals(CameraTurnBefore, 0.01));
+	TestTrue(TEXT("The camera keeps its rotation"), View->GetCameraRotation().Equals(CameraRotationBefore, 0.01));
 	return true;
 }
 
@@ -497,10 +524,7 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
 	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 1));
 
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = MyController;
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 3.f);
+	ADoEBoardView* View = SpawnSettledView(Test, MyController, 3.f);
 
 	const FVector MyBoard = View->GetTerritoryBoardOf(Me)->GetActorLocation();
 	const FVector OtherBoard = View->GetTerritoryBoardOf(Other)->GetActorLocation();
@@ -510,24 +534,24 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), OtherBoard));
 	TestTrue(TEXT("The camera looks down at the board"), View->GetCameraRotation().Pitch < -20.f);
 	TestTrue(TEXT("My Territory lies south of the Market"), (MyBoard - Market).GetSafeNormal2D().Equals(South, 0.001));
-	TestTrue(TEXT("The camera looks unturned from my side towards the Market: north"),
+	TestTrue(TEXT("The camera looks, unrotated, from my side towards the Market: north"),
 		FVector::DotProduct(FRotator(0.f, View->GetCameraRotation().Yaw, 0.f).Vector(), North) > 0.999);
 	TestTrue(TEXT("My Territory is nearer the camera than the Market, so it is at the bottom of the screen"),
 		HorizontalDistance(View->GetCameraLocation(), MyBoard) < HorizontalDistance(View->GetCameraLocation(), Market));
 	const FVector MyViewLocation = View->GetCameraLocation();
-	const FRotator MyViewTurn = View->GetCameraRotation();
+	const FRotator MyViewRotation = View->GetCameraRotation();
 
 	View->FocusTerritory(Other);
 	TestTrue(TEXT("The chosen Player is focused at once"), View->GetFocusedPlayer() == Other);
 	TestTrue(TEXT("The camera does not jump"), View->GetCameraLocation().Equals(MyViewLocation, 1.0));
 
 	TickView(*View, 1.f / 30.f);
-	TestTrue(TEXT("The camera keeps its turn while it moves"), View->GetCameraRotation().Equals(MyViewTurn, 0.01));
+	TestTrue(TEXT("The camera keeps its rotation while it moves"), View->GetCameraRotation().Equals(MyViewRotation, 0.01));
 
 	TickView(*View, 3.f);
-	TestTrue(TEXT("The camera slides across, unturned, by as much as the two Territories lie apart"),
+	TestTrue(TEXT("The camera slides across, unrotated, by as much as the two Territories lie apart"),
 		(View->GetCameraLocation() - MyViewLocation).Equals(OtherBoard - MyBoard, 1.0));
-	TestTrue(TEXT("The camera keeps its turn over the chosen Territory"), View->GetCameraRotation().Equals(MyViewTurn, 0.01));
+	TestTrue(TEXT("The camera keeps its rotation over the chosen Territory"), View->GetCameraRotation().Equals(MyViewRotation, 0.01));
 	TestTrue(TEXT("The Market stays at the center"), View->GetMarketBoard()->GetActorLocation().Equals(Market, 0.01));
 
 	View->FocusTerritory(nullptr);
@@ -539,6 +563,269 @@ bool FDoEBoardViewCameraTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewCameraFramesTerritoryTest, "DynastyOfEras.Presentation.BoardView.CameraFramesTheFocusedTerritory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewCameraFramesTerritoryTest::RunTest(const FString& Parameters)
+{
+	using namespace DoE::Test::Camera;
+	FDoEGameTestWorld Test(4);
+	Test.StartGame();
+	ADoEPlayerController* MyController = ControllerInSeat(Test, 2);
+	ADoEPlayerState* Me = FDoEGameTestWorld::PlayerOf(MyController);
+	ADoEPlayerState* Other = FDoEGameTestWorld::PlayerOf(ControllerInSeat(Test, 3));
+
+	ADoEBoardView* View = SpawnSettledView(Test, MyController, 3.f);
+
+	for (ADoEPlayerState* Focused : { Me, Other })
+	{
+		View->FocusTerritory(Focused);
+		TickView(*View, 5.f);
+		const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Focused);
+		// The Territory's center, on the board's surface.
+		const FVector Center = Board->GetHexWorldLocation(0, 0);
+		TestNearlyEqual(TEXT("The camera looks 56 degrees below the horizon"), (double)View->GetCameraRotation().Pitch, -SpecCameraPitchDegrees, 0.01);
+		TestTrue(TEXT("The screen's center is the focused Territory's center"), ScreenCenterOnPlane(*View, Center.Z).Equals(Center, 1.0));
+		TestNearlyEqual(TEXT("The camera stands 2306.2 from the Territory's center"), FVector::Dist(View->GetCameraLocation(), Center), SpecCameraDistance, 1.0);
+
+		int32 HexesShown = 0;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3 && ScreenShows(*View, Board->GetHexWorldLocation(Q, R), 1920, 1080, 0.95))
+				{
+					++HexesShown;
+				}
+			}
+		}
+		TestEqual(TEXT("All 37 hexes of the Territory are on a 16:9 screen"), HexesShown, 37);
+	}
+
+	// The same height of the board on any screen: a wider one shows more to the sides.
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 16:9"), VerticalFOVDegrees(*View, 1920, 1080), SpecVerticalFOVDegrees, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 16:10"), VerticalFOVDegrees(*View, 1920, 1200), SpecVerticalFOVDegrees, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 21:9"), VerticalFOVDegrees(*View, 3440, 1440), SpecVerticalFOVDegrees, 0.01);
+	TestNearlyEqual(TEXT("The vertical field of view is 40 degrees on 4:3"), VerticalFOVDegrees(*View, 1024, 768), SpecVerticalFOVDegrees, 0.01);
+	return true;
+}
+
+namespace
+{
+	/**
+	 * A four-Player game seen by the active Player (Me), whose board view has settled on their own Territory, with Me's
+	 * local action composer to drive. The Golden Age, if rolled, is already taken as Gold.
+	 */
+	struct FMarketFocusGame
+	{
+		FDoEGameTestWorld Test{ 4 };
+		ADoEPlayerState* Me = nullptr;
+		ADoEPlayerController* MyController = nullptr;
+		UDoEActionComposer* Composer = nullptr;
+		ADoEBoardView* View = nullptr;
+
+		explicit FMarketFocusGame(TFunctionRef<void(FDoEGameTestWorld&)> BeforeStart = [](FDoEGameTestWorld&) {})
+		{
+			BeforeStart(Test);
+			Test.StartGame();
+			Me = Test.Active();
+			FDoEGameTestWorld::ClaimGoldenAge(Me, EDoEGoldenAgeChoice::Gold);
+			MyController = Test.ControllerOf(Me);
+			Composer = FDoEGameTestWorld::LocalComposerOf(MyController);
+			View = SpawnSettledView(Test, MyController, 3.f);
+		}
+
+		/** The focused Territory's center, on the board's surface. */
+		FVector TerritoryCenterOf(const ADoEPlayerState* Player) const { return View->GetTerritoryBoardOf(Player)->GetHexWorldLocation(0, 0); }
+
+		/**
+		 * The Market's center on its surface, found from what the Market board draws: the middle of its six Market Sectors,
+		 * on the top of the plate drawn there (the Black Market's).
+		 */
+		FVector MarketCenter() const
+		{
+			const ADoEMarketBoard& Market = *View->GetMarketBoard();
+			FVector Middle = FVector::ZeroVector;
+			for (int32 Sector = 1; Sector <= 6; ++Sector)
+			{
+				Middle += Market.GetSectorWorldLocation(Sector) / 6.0;
+			}
+			double Top = -UE_BIG_NUMBER;
+			Market.ForEachComponent<UStaticMeshComponent>(false, [&Middle, &Top](const UStaticMeshComponent* Mesh)
+			{
+				const FBox Box = Mesh->Bounds.GetBox();
+				if (Box.Min.X <= Middle.X && Middle.X <= Box.Max.X && Box.Min.Y <= Middle.Y && Middle.Y <= Box.Max.Y)
+				{
+					Top = FMath::Max(Top, Box.Max.Z);
+				}
+			});
+			return FVector(Middle.X, Middle.Y, Top);
+		}
+
+		/** Whether, after the camera has had time to settle, Point is at the screen's center. */
+		bool SettlesOn(const FVector& Point) const
+		{
+			TickView(*View, 5.f);
+			return DoE::Test::Camera::ScreenCenterOnPlane(*View, Point.Z).Equals(Point, 1.0);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewAcquireFocusesMarketTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.AcquireFocusesTheMarket",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewAcquireFocusesMarketTest::RunTest(const FString& Parameters)
+{
+	FMarketFocusGame Game;
+	const FRotator Rotation = Game.View->GetCameraRotation();
+	Game.Composer->ChooseDie(1);
+	TestTrue(TEXT("Choosing a die alone keeps my Territory in view"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+	TestTrue(TEXT("Acquire is chosen"), Game.Composer->ChooseAction(EDoEComposedAction::Acquire));
+	TestTrue(TEXT("The Market's center comes to the screen's center"), Game.SettlesOn(Game.MarketCenter()));
+	TestTrue(TEXT("The camera keeps its rotation over the Market"), Game.View->GetCameraRotation().Equals(Rotation, 0.01));
+	TestNearlyEqual(TEXT("and its distance"), FVector::Dist(Game.View->GetCameraLocation(), Game.MarketCenter()), SpecCameraDistance, 1.0);
+	TestTrue(TEXT("Focusing the Market leaves the focused Player as it was"), Game.View->GetFocusedPlayer() == Game.Me);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewMarketFocusOnMarketSurfaceTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.LooksAtTheMarketsOwnSurface",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewMarketFocusOnMarketSurfaceTest::RunTest(const FString& Parameters)
+{
+	// The Market stands higher than the Territories, as a raised board would.
+	FMarketFocusGame Game;
+	Game.View->GetMarketBoard()->AddActorWorldOffset(FVector(0.0, 0.0, 200.0));
+	Game.Composer->ChooseDie(1);
+	TestTrue(TEXT("Acquire is chosen"), Game.Composer->ChooseAction(EDoEComposedAction::Acquire));
+	TestTrue(TEXT("The center of the Market's own surface comes to the screen's center"), Game.SettlesOn(Game.MarketCenter()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewShipSectorFocusesMarketTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.ShipFocusesTheMarketForItsStorehouseSector",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewShipSectorFocusesMarketTest::RunTest(const FString& Parameters)
+{
+	// A Ship, allowed on River only, and a River hex next to the Capital to Build it on.
+	const FIntPoint RiverHex(1, 0);
+	FName ShipId;
+	FMarketFocusGame Game([&RiverHex, &ShipId](FDoEGameTestWorld& Test)
+	{
+		UDoETileDefinition* Ship = Test.AddTile(TEXT("Ship"), EDoETileCategory::Ship);
+		Ship->AllowedTerrain = { EDoETerrain::River };
+		ShipId = Ship->GetTileId();
+		for (FDoEMapHex& Hex : Test.GameMode->TerritoryMap->Hexes)
+		{
+			if (Hex.Q == RiverHex.X && Hex.R == RiverHex.Y)
+			{
+				Hex.Terrain = EDoETerrain::River;
+			}
+		}
+	});
+	Game.Me->GetMutableHoldingArea().Add(ShipId, Game.Me->GetRuleModifiers().HoldingAreaSlots);
+	Game.Me->PublishPlayerMirrors();
+	const FRotator Rotation = Game.View->GetCameraRotation();
+
+	Game.Composer->ChooseDie(1);
+	Game.Composer->ChooseAction(EDoEComposedAction::Build);
+	TestTrue(TEXT("The Ship is chosen to Build"), Game.Composer->ChooseHoldingAreaSlot(1));
+	TestTrue(TEXT("While its hex is still to choose, my Territory stays in view"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+
+	TestTrue(TEXT("The River hex is chosen"), Game.Composer->ChooseHex(RiverHex.X, RiverHex.Y));
+	TestTrue(TEXT("With the Storehouse Sector next, the Market's center comes to the screen's center"), Game.SettlesOn(Game.MarketCenter()));
+	TestTrue(TEXT("The camera keeps its rotation"), Game.View->GetCameraRotation().Equals(Rotation, 0.01));
+
+	TestTrue(TEXT("A Storehouse Sector is chosen"), Game.Composer->ChooseStorehouseSector(Game.Test.GameState->GetProgress().StorehousePlacedSector));
+	TestTrue(TEXT("The Market stays in view until the Build is confirmed"), Game.SettlesOn(Game.MarketCenter()));
+
+	Game.Composer->Back();
+	Game.Composer->Back();
+	TestFalse(TEXT("Stepping back past the hex"), Game.Composer->HasChosenHex());
+	TestTrue(TEXT("puts my Territory back in view"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+	TestTrue(TEXT("unrotated"), Game.View->GetCameraRotation().Equals(Rotation, 0.01));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewMarketFocusReturnsTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.ReturnsToTheTerritoryAfterTheStep",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewMarketFocusReturnsTest::RunTest(const FString& Parameters)
+{
+	FMarketFocusGame Game;
+	const FRotator Rotation = Game.View->GetCameraRotation();
+
+	// Cancel.
+	Game.Composer->ChooseDie(1);
+	Game.Composer->ChooseAction(EDoEComposedAction::Acquire);
+	TestTrue(TEXT("Acquire puts the Market in view"), Game.SettlesOn(Game.MarketCenter()));
+	Game.Composer->Cancel();
+	TestTrue(TEXT("Cancelling returns to my Territory"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+
+	// Switching to another action.
+	Game.Composer->ChooseDie(1);
+	Game.Composer->ChooseAction(EDoEComposedAction::Acquire);
+	TestTrue(TEXT("Acquire puts the Market in view again"), Game.SettlesOn(Game.MarketCenter()));
+	TestTrue(TEXT("Grow is chosen instead"), Game.Composer->ChooseAction(EDoEComposedAction::Grow));
+	TestTrue(TEXT("Switching to another action returns to my Territory"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+
+	// Confirming: the request goes through, which ends the step.
+	Game.Composer->ChooseAction(EDoEComposedAction::Acquire);
+	const int32 Sector = Game.Composer->GetActionValue();
+	const TArray<FName> Tiles = Game.Test.GameState->GetMarketSector(Sector);
+	if (TestTrue(TEXT("The die's Market Sector has a tile"), !Tiles.IsEmpty()))
+	{
+		TestTrue(TEXT("Its tile is chosen"), Game.Composer->ChooseMarketTile(Sector, Tiles[0]));
+		TestTrue(TEXT("The Market stays in view while the tile is chosen"), Game.SettlesOn(Game.MarketCenter()));
+		TestTrue(TEXT("The Acquire is confirmed"), Game.Composer->Confirm());
+		TestEqual(TEXT("It went through"), Game.Composer->GetChosenAction(), EDoEComposedAction::None);
+		TestTrue(TEXT("Confirming returns to my Territory"), Game.SettlesOn(Game.TerritoryCenterOf(Game.Me)));
+	}
+	TestTrue(TEXT("The camera never rotated"), Game.View->GetCameraRotation().Equals(Rotation, 0.01));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewMarketFocusKeepsChosenTerritoryTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.ReturnsToATerritoryChosenByHand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewMarketFocusKeepsChosenTerritoryTest::RunTest(const FString& Parameters)
+{
+	FMarketFocusGame Game;
+	ADoEPlayerState* Other = Cast<ADoEPlayerState>(FirstOtherThan(Game.Test.GameState->PlayerArray, Game.Me));
+	Game.View->FocusTerritory(Other);
+	TestTrue(TEXT("Another Player's Territory is in view"), Game.SettlesOn(Game.TerritoryCenterOf(Other)));
+
+	Game.Composer->ChooseDie(1);
+	Game.Composer->ChooseAction(EDoEComposedAction::Acquire);
+	TestTrue(TEXT("Acquire puts the Market in view"), Game.SettlesOn(Game.MarketCenter()));
+	TestTrue(TEXT("The other Player stays focused"), Game.View->GetFocusedPlayer() == Other);
+	Game.Composer->Cancel();
+	TestTrue(TEXT("Afterwards the camera returns to the Territory I chose, not mine"), Game.SettlesOn(Game.TerritoryCenterOf(Other)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewMarketFocusIgnoresOthersTest, "DynastyOfEras.Presentation.BoardView.MarketFocus.IgnoresAnotherControllersComposer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBoardViewMarketFocusIgnoresOthersTest::RunTest(const FString& Parameters)
+{
+	// The active Player Acquires on their own machine; this view belongs to someone else, watching.
+	FMarketFocusGame Game;
+	ADoEPlayerController* Watcher = FirstOtherThan(Game.Test.Controllers, Game.MyController);
+	FDoEGameTestWorld::LocalComposerOf(Watcher);
+	ADoEBoardView* WatcherView = SpawnSettledView(Game.Test, Watcher, 3.f);
+	const FVector Before = WatcherView->GetCameraLocation();
+	const FRotator RotationBefore = WatcherView->GetCameraRotation();
+
+	Game.Composer->ChooseDie(1);
+	TestTrue(TEXT("The active Player chooses Acquire"), Game.Composer->ChooseAction(EDoEComposedAction::Acquire));
+	TickView(*WatcherView, 5.f);
+	TestTrue(TEXT("The watcher's camera stays where it was"), WatcherView->GetCameraLocation().Equals(Before, 0.01));
+	TestTrue(TEXT("and keeps its rotation"), WatcherView->GetCameraRotation().Equals(RotationBefore, 0.01));
+	TestTrue(TEXT("while the active Player's own camera goes to the Market"), Game.SettlesOn(Game.MarketCenter()));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBoardViewLeaderStandsOnLeaderHexTest, "DynastyOfEras.Presentation.BoardView.LeaderStandsOnTheLeaderHex",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -546,10 +833,7 @@ bool FDoEBoardViewLeaderStandsOnLeaderHexTest::RunTest(const FString& Parameters
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 1.f);
+	ADoEBoardView* View = SpawnSettledView(Test, Test.Controllers[0], 1.f);
 
 	for (ADoETerritoryBoard* Board : View->GetTerritoryBoards())
 	{
@@ -633,10 +917,7 @@ bool FDoEBoardViewLeaderWalksTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 1.f);
+	ADoEBoardView* View = SpawnSettledView(Test, Test.Controllers[0], 1.f);
 
 	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Builder);
@@ -685,10 +966,7 @@ bool FDoEBoardViewLeaderReroutesTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(4);
 	Test.StartGame();
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 1.f);
+	ADoEBoardView* View = SpawnSettledView(Test, Test.Controllers[0], 1.f);
 
 	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	const ADoETerritoryBoard* Board = View->GetTerritoryBoardOf(Builder);
@@ -776,10 +1054,7 @@ bool FDoEBoardViewLeaderWearsPlayerColorTest::RunTest(const FString& Parameters)
 	// A material parameter to tint, on a Leader look with no mesh (as in a clone without the third-party assets).
 	Test.GameMode->LeaderDefinition->TintParameter = TEXT("PlayerColor");
 	Test.StartGame();
-	FActorSpawnParameters Spawn;
-	Spawn.Owner = Test.Controllers[0];
-	ADoEBoardView* View = Test.World->SpawnActor<ADoEBoardView>(Spawn);
-	TickView(*View, 1.f);
+	ADoEBoardView* View = SpawnSettledView(Test, Test.Controllers[0], 1.f);
 
 	// The test palette: red, green, blue, yellow (FDoEGameTestWorld), by Seat.
 	const FLinearColor Palette[] = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };

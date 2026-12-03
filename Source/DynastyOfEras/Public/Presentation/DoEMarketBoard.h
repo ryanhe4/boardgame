@@ -143,6 +143,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetBlackMarketWorldLocation() const;
 
+	/** The board's center on its surface, in the world: the middle of the top of the Black Market's plate. */
+	FVector GetCenterSurfaceWorldLocation() const;
+
 	/** Where the Index-th tile drawn in the Black Market stands in the world; the Black Market's center for any other Index. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	FVector GetBlackMarketTileWorldLocation(int32 Index) const;

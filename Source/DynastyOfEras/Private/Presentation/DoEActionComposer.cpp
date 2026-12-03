@@ -956,6 +956,22 @@ bool UDoEActionComposer::NeedsStorehouseSector() const
 	return Spec.IsSet() && Spec->bTakesStorehouseSector;
 }
 
+bool UDoEActionComposer::IsChoosingOnMarketBoard() const
+{
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Acquire:
+	case EDoEComposedAction::Purchase:
+		return true;
+	case EDoEComposedAction::Build:
+		// The hex is chosen on the Territory first; the Storehouse Sector, drawn on the Market board, comes next, and the
+		// step stays there (with the kept Ware kinds) until the Build is confirmed, as an Acquire's does after its tile.
+		return ChosenHex.IsSet() && NeedsStorehouseSector();
+	default:
+		return false;
+	}
+}
+
 FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) const
 {
 	if (ChosenAction != EDoEComposedAction::Build)

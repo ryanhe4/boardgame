@@ -6,6 +6,7 @@
 
 class ADoEGameState;
 class ADoEMarketBoard;
+class UDoEActionComposer;
 class ADoEPlayerState;
 class ADoERollGatheringDie;
 class ADoETerritoryBoard;
@@ -47,7 +48,8 @@ struct DYNASTYOFERAS_API FDoERollGatheringSettings
 
 	/**
 	 * Where the camera stands during the scene, from the middle of the table (+X north, away from the viewer in the
-	 * south). Far enough to show every Leader and die around the Market, and no further.
+	 * south). Far enough to show every Leader and die around the Market, and no further, through the board view's
+	 * CameraVerticalFOV.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Gathering|Camera")
 	FVector CameraOffset = FVector(-1550.0, 0.0, 1300.0);
@@ -124,9 +126,14 @@ struct DYNASTYOFERAS_API FDoERollGatheringDice
  * sits north, across the Market. Without a viewer (a spectator, a test) Seat 0 sits south. Each Territory board is
  * turned so its +X faces the Market, and the layout never follows the Play Order Track.
  *
- * The camera is never turned: it looks north from the south, starting on the viewer's own Territory (their Territory
- * at the bottom of the screen, the Market above), and FocusTerritory only slides it to another Player's. Everything
- * here reads replicated state and animates on its own Tick, so no rule ever waits for it: the next turn can start
+ * The camera is never rotated: it looks north from the south, starting on the viewer's own Territory (their Territory
+ * at the bottom of the screen, the Market above), and FocusTerritory only slides it to another Player's. It looks
+ * CameraPitch down at the focused Territory's center from CameraDistance away, so that center is the screen's center.
+ * While the viewer's own action composer is choosing on the Market board (UDoEActionComposer::IsChoosingOnMarketBoard:
+ * an Acquire's Market tile, a Purchase's Black Market tile, or a Ship's Storehouse Sector, since the Storehouse is drawn
+ * on the Market board actor beside the Market), it slides the same way to the center of the Market board's surface
+ * instead, and back to the focused Territory once that step is over; the focused Player stays as it was.
+ * Everything here reads replicated state and animates on its own Tick, so no rule ever waits for it: the next turn can start
  * while the camera or a new tile still moves.
  */
 UCLASS(Blueprintable)
@@ -242,15 +249,25 @@ public:
 	float TerritoryDistance = 1300.f;
 
 	/**
-	 * Where the camera stands relative to the focused Territory's center: +X points north, from the viewer's own
-	 * Territory in the south towards the Market, so -X is behind it.
+	 * How far below the horizon the camera looks, in degrees, at the focused Territory's center: 56 by default. It looks
+	 * north, from behind (south of) the point it looks at.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
-	FVector CameraOffset = FVector(-1300.0, 0.0, 2100.0);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 1, ClampMax = 90))
+	float CameraPitch = 56.f;
 
-	/** The point the camera looks at, relative to the focused Territory's center: +X, northwards, as the camera faces. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera")
-	FVector CameraLookAtOffset = FVector(550.0, 0.0, 0.0);
+	/**
+	 * How far the camera stands from the point it looks at: the focused Territory's center, on the board's surface, in
+	 * world units. The default 2306.2 at 56 degrees below the horizon puts the camera 1289.558 back and 1911.849 up.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 1))
+	float CameraDistance = 2306.2f;
+
+	/**
+	 * The camera's vertical field of view in degrees, the same on any screen shape: a wider screen shows more to the
+	 * sides. The Roll Gathering shares it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 1, ClampMax = 170))
+	float CameraVerticalFOV = 40.f;
 
 	/** How quickly the camera glides to a newly focused Territory (FMath::VInterpTo speed). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 0.1))
@@ -305,7 +322,24 @@ private:
 	/** Focuses Player's Territory; false, changing nothing, for null or a Player with no Territory drawn. */
 	bool SetFocus(ADoEPlayerState* Player);
 
+	/**
+	 * The point the camera looks at: the focused Territory's center on its surface, or, while the viewer's composer is
+	 * choosing on the Market board, the center of the Market board's surface.
+	 */
 	FVector GetFocusPoint() const;
+
+	/**
+	 * Follows the owning PlayerController's action composer; called from BeginPlay and again until it is found. True once
+	 * it is bound.
+	 */
+	bool TryBindComposer();
+
+	/** The viewer's action composer changed: re-reads whether its step is a choice on the Market board. */
+	UFUNCTION()
+	void HandleComposerChanged();
+
+	/** Gives the camera CameraVerticalFOV on any screen shape. */
+	void ApplyCameraFieldOfView();
 
 	/** Places the camera for the current focus, gliding by DeltaSeconds, or at once for a negative one. */
 	void MoveTowardsFocus(float DeltaSeconds);
@@ -335,7 +369,17 @@ private:
 	/** Set once the viewer picks a Territory with FocusTerritory; until then the camera follows their own. */
 	bool bViewerChoseFocus = false;
 
-	/** Where the camera is now and the point it looks at, gliding towards where the focus or the Roll Gathering puts them. */
+	/** The owning PlayerController's action composer, once bound: only the viewer's own composing moves this camera. */
+	UPROPERTY()
+	TObjectPtr<UDoEActionComposer> Composer;
+
+	/** Whether the composer is choosing on the Market board, so the camera looks at the Market board's center. */
+	bool bMarketInView = false;
+
+	/**
+	 * Where the camera is now and the point it looks at, gliding towards where the focus or the Roll Gathering puts them.
+	 * Over a Territory the two keep the same distance and direction apart, so the camera slides without rotating.
+	 */
 	FVector CurrentCameraLocation = FVector::ZeroVector;
 	FVector CurrentLookAt = FVector::ZeroVector;
 
