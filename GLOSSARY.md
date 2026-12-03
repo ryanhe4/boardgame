@@ -207,7 +207,7 @@ Tokens, separate from **Food**, **Materials** and **Luxuries**, that come in twe
 _Avoid_: Goods (when meaning Wares), cargo, merchandise
 
 **Stockpile**:
-A **Player**'s three slots for **Wares**, each holding any number of Wares of a single kind. Taking a fourth kind first empties one slot; Wares discarded this way earn nothing.
+A **Player**'s three slots for **Wares**, each holding any number of Wares of a single kind. When Wares arriving would make more than three kinds, the Player picks exactly three to keep from the kinds they hold and the kinds arriving; every Ware of the other kinds is discarded and earns nothing.
 _Avoid_: Storage, warehouse, Holding Area (when meaning Wares)
 
 **Culture**, **Science**:
