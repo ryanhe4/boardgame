@@ -112,13 +112,13 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	TArray<FDoEPlayOrderPlace> PlayOrderTrack;
 
 	/**
-	 * Storehouse Sectors 1 to 6 at indices 0 to 5 (empty before the game starts). The Storehouse gains a Ware as each Round
-	 * is rolled and is never emptied when an Era ends.
+	 * Storehouse Sectors 1 to 6 at indices 0 to 5 (empty before the game starts). The Storehouse gains a Ware once per Era,
+	 * as the Era's first Round is rolled, and is never emptied when an Era ends.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	TArray<FDoEStorehouseSector> Storehouse;
 
-	/** The Storehouse Sector, 1 to 6, this Round's Ware was placed in (last in that Sector); 0 if none was. */
+	/** The Storehouse Sector, 1 to 6, this Era's Ware was placed in (last in that Sector), for the whole Era; 0 if none was. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 StorehousePlacedSector = 0;
 };

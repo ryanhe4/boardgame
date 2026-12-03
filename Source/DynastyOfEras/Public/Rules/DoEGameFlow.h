@@ -28,7 +28,7 @@ namespace DoE::Rules
 	 * The Era, Round and turn flow of one game (#6): who acts next and the Market they draw from.
 	 * Players are numbered 0..NumPlayers-1. All randomness (the starting stack on the Play Order Track, Action Die
 	 * rolls, Market shuffles) comes from one stream seeded at Start, so a seed replays the same game. The Storehouse (the
-	 * Ware pile's shuffle and where each Round's Ware lands) draws from a second stream seeded from the same seed, so
+	 * Ware pile's shuffle and where each Era's Ware lands) draws from a second stream seeded from the same seed, so
 	 * stocking it leaves every other draw of that seed as it was.
 	 *
 	 * The Play Order Track (ADR-0007) sets each Round's play order when the Round starts; advancing on it during a
@@ -97,8 +97,9 @@ namespace DoE::Rules
 		 * or a call once the game is over, returns empty and leaves the stream untouched, so a seed always replays
 		 * the same game.
 		 *
-		 * Rolling a Round also stocks the Storehouse: the Round's first Player rolls a Storehouse Sector from the
-		 * Storehouse's stream, and the top Ware of the pile goes there. Once the pile is empty nothing is rolled or placed.
+		 * Rolling an Era's first Round also stocks the Storehouse, once per Era: that Round's first Player rolls a
+		 * Storehouse Sector from the Storehouse's stream, and the top Ware of the pile goes there. The Era's other Rounds
+		 * place nothing. Once the pile is empty nothing is rolled or placed.
 		 */
 		TArray<FActionDiceRoll> RollActionDice();
 
@@ -136,12 +137,15 @@ namespace DoE::Rules
 
 		/**
 		 * The Wares in Storehouse Sector 1 to 6, oldest first; empty for any other Sector. The Storehouse starts empty and
-		 * gains a Ware as each Round is rolled (RollActionDice); it is never emptied when an Era or the game ends. A
+		 * gains a Ware once per Era, as the Era's first Round is rolled (RollActionDice); it is never emptied when an Era or the game ends. A
 		 * Ware's own number has nothing to do with the Sector it lies in.
 		 */
 		TConstArrayView<FWare> GetStorehouseSector(int32 Sector) const;
 
-		/** The Storehouse Sector, 1 to 6, this Round's Ware was placed in; 0 before the Round is rolled, if nothing was placed, and once the game is over. */
+		/**
+		 * The Storehouse Sector, 1 to 6, this Era's Ware was placed in, kept for the Era's every Round; 0 before the Era's
+		 * first Round is rolled, if nothing was placed, and once the game is over.
+		 */
 		int32 GetStorehousePlacedSector() const { return StorehousePlacedSector; }
 
 		/**
@@ -257,7 +261,7 @@ namespace DoE::Rules
 		TArray<FName> BlackMarket;
 		/** Storehouse Sectors 1 to 6 at indices 0 to 5. */
 		TStaticArray<TArray<FWare>, NumStorehouseSectors> Storehouse;
-		/** The Storehouse's own stream, seeded from the game's seed: the Ware pile's shuffle and each Round's Sector roll. */
+		/** The Storehouse's own stream, seeded from the game's seed: the Ware pile's shuffle and each Era's Sector roll. */
 		FRandomStream StorehouseRandom;
 		/** The shuffled Wares not placed yet; the last one is on top. */
 		TArray<FWare> WarePile;
