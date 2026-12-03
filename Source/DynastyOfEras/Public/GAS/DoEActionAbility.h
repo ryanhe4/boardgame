@@ -73,7 +73,7 @@ protected:
 	/** Carries out a request CheckAction allowed, after its cost is paid and its Action Die spent. */
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) {}
 
-	/** Whether the action is paid for by an Action Die. True for the four actions, which a Free Action can pay for instead. */
+	/** Whether the action is paid for by an Action Die. True for the five actions; a Free Action can pay for any of them but Sell instead (FreeActionRejection). */
 	bool bSpendsActionDie = true;
 
 	/**

@@ -415,7 +415,7 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 			{
 				return Sector;
 			}
-			// The Storehouse or the Stockpile may have changed since the kept types were chosen: the rules judge them again.
+			// The Storehouse or the Stockpile may have changed since the kept kinds were chosen: the rules judge them again.
 			if (NeedsKeptWareTypes() && KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
 			{
 				return FDoEComposerOption::Blocked(EDoEComposerBlock::KeptWareTypesNotChosen);
@@ -791,7 +791,7 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (ChosenHoldingAreaSlot != SlotIndex)
 	{
 		ChosenHoldingAreaSlot = SlotIndex;
-		// A new tile to Build drops the hex, Storehouse Sector and kept Ware types chosen for the last one.
+		// A new tile to Build drops the hex, Storehouse Sector and kept Ware kinds chosen for the last one.
 		ChosenHex.Reset();
 		ChosenStorehouseSector = 0;
 		KeptWareTypes.Reset();
@@ -888,7 +888,7 @@ FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) c
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 	}
-	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three types. Judged
+	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three kinds. Judged
 	// without its Wares, the rules check only the Sector.
 	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, {}, GetPlayer()->GetStockpile()));
 }
@@ -996,7 +996,7 @@ bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
 	}
 	if (ChosenStorehouseSector != Sector)
 	{
-		// Another Sector brings other types to keep.
+		// Another Sector brings other kinds to keep.
 		ChosenStorehouseSector = Sector;
 		KeptWareTypes.Reset();
 	}

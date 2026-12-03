@@ -66,12 +66,12 @@ namespace DoE::Presentation
 	DYNASTYOFERAS_API const UDoETileDefinition* FindTileDefinition(const UObject* WorldContext, FName TileId);
 
 	/**
-	 * The definition of the Ware type with this id, for drawing: from the GameMode's game rules on the server, otherwise the
+	 * The definition of the Ware kind with this id, for drawing: from the GameMode's game rules on the server, otherwise the
 	 * one the Asset Manager has registered (loaded on demand). Null if neither knows it.
 	 */
 	DYNASTYOFERAS_API const UDoEWareDefinition* FindWareDefinition(const UObject* WorldContext, FName WareType);
 
-	/** How a Ware type is named on the board: its definition's display name, or its id if it has none or none is found. */
+	/** How a Ware kind is named on the board: its definition's display name, or its id if it has none or none is found. */
 	DYNASTYOFERAS_API FText GetWareDisplayName(const UObject* WorldContext, FName WareType);
 
 	/** Sets Look's material, tinted by Look.Tint, on every slot of Component. */

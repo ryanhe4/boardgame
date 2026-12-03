@@ -38,9 +38,9 @@ public:
 	int32 PlayOrderTrackPlaces = 8;
 
 	/**
-	 * The game's Ware types: exactly twelve, two on each number 1 to 6, each with at least one copy
+	 * The game's Ware kinds: exactly twelve, two on each number 1 to 6, each with at least one copy
 	 * (DoE::Rules::FindWareTypesProblem). A game does not start otherwise. Their copies make the Ware pile the
-	 * Storehouse is stocked from, one Ware a Round.
+	 * Storehouse is stocked from, one Ware an Era.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares")
 	TArray<TObjectPtr<UDoEWareDefinition>> WareTypes;

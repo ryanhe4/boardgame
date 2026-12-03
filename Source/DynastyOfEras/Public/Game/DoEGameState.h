@@ -40,7 +40,7 @@ struct DYNASTYOFERAS_API FDoEWare
 {
 	GENERATED_BODY()
 
-	/** The Ware type's id: its UDoEWareDefinition's name. */
+	/** The Ware kind's id: its UDoEWareDefinition's name. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	FName WareType;
 

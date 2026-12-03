@@ -38,10 +38,10 @@ namespace DoE::Test
 		static constexpr int32 TilesPerEra = 30;
 		/** Every Era brings this many copies of the Shrine tile to its Black Market: one more than it deals. */
 		static constexpr int32 BlackMarketTilesPerEra = 9;
-		/** Copies of each of the twelve Ware types (Ware<Number>A and Ware<Number>B, two per number): 24, enough for every Round. */
+		/** Copies of each of the twelve Ware kinds (Ware<Number>A and Ware<Number>B, two per number): 24, enough for every Round. */
 		static constexpr int32 WareCopies = 2;
 
-		/** The number of a test Ware type, named Ware<Number>A or Ware<Number>B; 0 for any other name. */
+		/** The number of a test Ware kind, named Ware<Number>A or Ware<Number>B; 0 for any other name. */
 		static int32 WareNumberOf(FName WareType)
 		{
 			const FString Name = WareType.ToString();

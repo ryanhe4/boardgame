@@ -86,7 +86,7 @@ namespace
 		return 0;
 	}
 
-	/** The test Ware types of a number other than Ware's, all different: Ware<N>A for three numbers N. */
+	/** The test Ware kinds of a number other than Ware's, all different: Ware<N>A for three numbers N. */
 	TArray<FWare> ThreeOtherWares(const FDoEWare& Ware)
 	{
 		TArray<FWare> Others;

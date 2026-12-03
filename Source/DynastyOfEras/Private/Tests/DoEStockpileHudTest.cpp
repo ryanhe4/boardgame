@@ -56,7 +56,7 @@ bool FDoEHudShowsOwnStockpileTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("The Stockpile shows its three slots"), Hud->GetShownStockpileSlotCount(), 3);
 	const FString Held = Hud->GetStockpileSlotText(1).ToString();
-	TestTrue(TEXT("Slot 1 names its Ware type"), Held.Contains(TEXT("Ware3A")));
+	TestTrue(TEXT("Slot 1 names its Ware kind"), Held.Contains(TEXT("Ware3A")));
 	TestTrue(TEXT("its number"), Held.Contains(TEXT("3")));
 	TestTrue(TEXT("and how many, in Korean"), Held.Contains(TEXT("2")) && StockpileHudHasHangul(Held));
 	TestTrue(TEXT("An empty slot says so in Korean"), StockpileHudHasHangul(Hud->GetStockpileSlotText(2).ToString()));
@@ -83,7 +83,7 @@ bool FDoEPortraitBarShowsStockpileTest::RunTest(const FString& Parameters)
 
 	StockpileHudGive(Other, TEXT("Ware4B"), 4, 3);
 	const FString Shown = Bar->GetPortraitStockpileText(Other).ToString();
-	TestTrue(TEXT("Another Player's portrait shows their Ware type"), Shown.Contains(TEXT("Ware4B")));
+	TestTrue(TEXT("Another Player's portrait shows their Ware kind"), Shown.Contains(TEXT("Ware4B")));
 	TestTrue(TEXT("and how many"), Shown.Contains(TEXT("3")));
 	TestTrue(TEXT("in Korean"), StockpileHudHasHangul(Shown));
 	TestFalse(TEXT("The viewer's own portrait does not show it"), Bar->GetPortraitStockpileText(Viewer).ToString().Contains(TEXT("Ware4B")));

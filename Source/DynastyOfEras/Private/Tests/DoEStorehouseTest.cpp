@@ -133,9 +133,9 @@ bool FDoEStorehouseEraStartTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("That Sector holds the Ware"), Test.GameState->GetStorehouseSector(FirstSector).Num(), 1);
 	const FDoEWare First = Test.GameState->GetStorehouseSector(FirstSector)[0];
-	TestTrue(TEXT("The Ware is one of the game's Ware types"), First.WareType.ToString().StartsWith(TEXT("Ware")));
+	TestTrue(TEXT("The Ware is one of the game's Ware kinds"), First.WareType.ToString().StartsWith(TEXT("Ware")));
 	TestTrue(TEXT("It carries its own number"), First.Number >= 1 && First.Number <= 6);
-	TestEqual(TEXT("A Ware type keeps its number in the Storehouse"), First.Number, FDoEGameTestWorld::WareNumberOf(First.WareType));
+	TestEqual(TEXT("A Ware kind keeps its number in the Storehouse"), First.Number, FDoEGameTestWorld::WareNumberOf(First.WareType));
 
 	Test.FinishRollGathering();
 	TestEqual(TEXT("The placed Sector stays shown during the Round's turns"), Test.GameState->GetProgress().StorehousePlacedSector, FirstSector);
@@ -184,7 +184,7 @@ bool FDoEStorehouseSeedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The same seed deals the same Market"), A.FirstMarketSector1, B.FirstMarketSector1);
 	TestEqual(TEXT("The same seed rolls the same Action Dice"), A.FirstActionDice, B.FirstActionDice);
 
-	// Another seed plays another game; the Sectors and Ware types vary across its Eras.
+	// Another seed plays another game; the Sectors and Ware kinds vary across its Eras.
 	const FRecordedGame C = RecordGame(43);
 	bool bDiffers = false;
 	TSet<int32> Sectors;
@@ -197,7 +197,7 @@ bool FDoEStorehouseSeedTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Another seed places other Wares"), bDiffers);
 	TestTrue(TEXT("Wares land in more than one Sector"), Sectors.Num() > 1);
-	TestTrue(TEXT("More than one Ware type is drawn"), Types.Num() > 1);
+	TestTrue(TEXT("More than one Ware kind is drawn"), Types.Num() > 1);
 	return true;
 }
 
@@ -248,15 +248,15 @@ bool FDoEStorehouseBadWareTypesTest::RunTest(const FString& Parameters)
 		TFunction<void(UDoEGameRulesDefinition&)> Break;
 	};
 	const FCase Cases[] = {
-		{ TEXT("eleven Ware types"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes.Pop(); } },
-		{ TEXT("thirteen Ware types"), [](UDoEGameRulesDefinition& Rules)
+		{ TEXT("eleven Ware kinds"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes.Pop(); } },
+		{ TEXT("thirteen Ware kinds"), [](UDoEGameRulesDefinition& Rules)
 			{
 				UDoEWareDefinition* Extra = NewObject<UDoEWareDefinition>(&Rules, TEXT("WareExtra"));
 				Extra->Number = 1;
 				Extra->Count = 1;
 				Rules.WareTypes.Add(Extra);
 			} },
-		{ TEXT("three Ware types on number 1 and one on number 2"), [](UDoEGameRulesDefinition& Rules)
+		{ TEXT("three Ware kinds on number 1 and one on number 2"), [](UDoEGameRulesDefinition& Rules)
 			{
 				for (UDoEWareDefinition* Ware : Rules.WareTypes)
 				{
@@ -267,10 +267,10 @@ bool FDoEStorehouseBadWareTypesTest::RunTest(const FString& Parameters)
 					}
 				}
 			} },
-		{ TEXT("a Ware type numbered 7"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0]->Number = 7; } },
-		{ TEXT("a Ware type with no copies"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0]->Count = 0; } },
-		{ TEXT("a missing Ware type"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0] = nullptr; } },
-		{ TEXT("the same Ware type twice"), [](UDoEGameRulesDefinition& Rules)
+		{ TEXT("a Ware kind numbered 7"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0]->Number = 7; } },
+		{ TEXT("a Ware kind with no copies"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0]->Count = 0; } },
+		{ TEXT("a missing Ware kind"), [](UDoEGameRulesDefinition& Rules) { Rules.WareTypes[0] = nullptr; } },
+		{ TEXT("the same Ware kind twice"), [](UDoEGameRulesDefinition& Rules)
 			{
 				// Number 1's two types become one type listed twice: still two per number and twelve entries.
 				UDoEWareDefinition* FirstOfNumber1 = nullptr;
@@ -299,7 +299,7 @@ bool FDoEStorehouseBadWareTypesTest::RunTest(const FString& Parameters)
 	}
 
 	FDoEGameTestWorld Valid(2);
-	TestTrue(TEXT("Twelve Ware types, two per number, each with copies, start a game"), Valid.GameMode->StartDynastyGame());
+	TestTrue(TEXT("Twelve Ware kinds, two per number, each with copies, start a game"), Valid.GameMode->StartDynastyGame());
 	return true;
 }
 
@@ -361,7 +361,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStorehouseEmptyPileTest, "DynastyOfEras.Rul
 bool FDoEStorehouseEmptyPileTest::RunTest(const FString& Parameters)
 {
 	using namespace DoE::Rules;
-	// Two Wares in the pile: three Eras fewer than the game has. (A game's twelve Ware types never run out in five Eras.)
+	// Two Wares in the pile: three Eras fewer than the game has. (A game's twelve Ware kinds never run out in five Eras.)
 	const TArray<FWareSpec> Wares = { { TEXT("Spices"), 3, 1 }, { TEXT("Silk"), 5, 1 } };
 	TOptional<FGameFlow> Flow = FGameFlow::Start(2, PlainEras(), 7, 4, {}, Wares);
 	if (!TestTrue(TEXT("The flow starts"), Flow.IsSet()))

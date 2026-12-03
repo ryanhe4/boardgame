@@ -111,7 +111,7 @@ bool ADoEGameMode::StartDynastyGame()
 	{
 		if (Ware == nullptr)
 		{
-			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Ware type in the game rules is missing"), *GetName());
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Ware kind in the game rules is missing"), *GetName());
 			return false;
 		}
 		WareSpecs.Add(Ware->ToWareSpec());

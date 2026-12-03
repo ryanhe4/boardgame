@@ -60,7 +60,7 @@ struct FDoEStorehouseSectorVisual
  * and 2 in the far row, Sector 3, the Black Market and Sector 4 in the middle row, Sectors 5 and 6 in the near row.
  *
  * Beside them, in the empty corner between Sectors 2 and 4, stands the Storehouse (#141): its six Sectors in a column, 1 farthest, each a plate with a
- * label naming its number and every Ware in it (type and number), redrawn whenever the progress changes. The Sector this
+ * label naming its number and every Ware in it (kind and number), redrawn whenever the progress changes. The Sector this
  * Era's Ware was placed in is tinted for the whole Era, and that Ware, the last in it, is bracketed.
  */
 UCLASS(Blueprintable)

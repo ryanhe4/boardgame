@@ -193,7 +193,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	}
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
-		// CheckAction found the kept types valid, so the Stockpile takes the Sector, dropping every other type.
+		// CheckAction found the kept kinds valid, so the Stockpile takes the Sector, dropping every other kind.
 		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
