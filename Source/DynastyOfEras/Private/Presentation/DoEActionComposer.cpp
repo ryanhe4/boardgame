@@ -331,8 +331,9 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
 		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
 	case EDoEComposedAction::Sell:
-		// No target: the action value and the Stockpile settle it, by the server's rule.
-		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile()));
+		// The action value and the Stockpile settle whether any kind can be sold, by the server's rule; which one is
+		// chosen after (GetConfirmOption).
+		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
 	default:
 		// Purchase is turned on by its own ticket (#121).
 		return FDoEComposerOption::Off();
@@ -426,6 +427,12 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 				GetRequestKeptWareTypes()));
 		}
 		return Action;
+	}
+	case EDoEComposedAction::Sell:
+	{
+		const FName Kind = GetChosenSoldWareKind();
+		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen)
+			: FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind));
 	}
 	default:
 		return Action;
@@ -535,11 +542,93 @@ FDoESellPreview UDoEActionComposer::GetSellPreview() const
 	{
 		return Preview;
 	}
-	Preview.Wares = GetPlayer()->GetStockpile().CountNumbered(GetActionValue());
+	const FName Kind = GetChosenSoldWareKind();
+	if (Kind.IsNone() || DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind) != DoE::Rules::EActionRejection::None)
+	{
+		return Preview;
+	}
+	Preview.Wares = GetPlayer()->GetStockpile().CountOfKind(Kind);
 	const DoE::Rules::FPlayerStock Gain = DoE::Rules::SellGain(Preview.Wares, GetGameState()->GetProgress().SellVictoryPointsPerWare);
 	Preview.Gold = Gain.Resources.Gold;
 	Preview.VictoryPoints = Gain.VictoryPoints;
 	return Preview;
+}
+
+FName UDoEActionComposer::FindFirstSellableKind() const
+{
+	const int32 Value = GetActionValue();
+	const ADoEPlayerState* Player = GetPlayer();
+	for (int32 Slot = 1; Player && Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
+	{
+		const DoE::Rules::FStockpileSlot Held = Player->GetStockpile().GetSlot(Slot);
+		if (!Held.IsEmpty() && Held.Number == Value)
+		{
+			return Held.Type;
+		}
+	}
+	return NAME_None;
+}
+
+TArray<FDoESellKindChoice> UDoEActionComposer::GetSoldWareKindChoices() const
+{
+	TArray<FDoESellKindChoice> Choices;
+	if (ChosenAction != EDoEComposedAction::Sell || !GetActionOption(EDoEComposedAction::Sell).bEnabled)
+	{
+		return Choices;
+	}
+	const int32 Value = GetActionValue();
+	const int32 VictoryPointsPerWare = GetGameState()->GetProgress().SellVictoryPointsPerWare;
+	for (int32 Slot = 1; Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
+	{
+		const DoE::Rules::FStockpileSlot Held = GetPlayer()->GetStockpile().GetSlot(Slot);
+		if (Held.IsEmpty() || Held.Number != Value)
+		{
+			continue;
+		}
+		FDoESellKindChoice& Choice = Choices.AddDefaulted_GetRef();
+		Choice.WareType = Held.Type;
+		Choice.Number = Held.Number;
+		Choice.Count = Held.Count;
+		const DoE::Rules::FPlayerStock Gain = DoE::Rules::SellGain(Held.Count, VictoryPointsPerWare);
+		Choice.VictoryPoints = Gain.VictoryPoints;
+		Choice.Gold = Gain.Resources.Gold;
+	}
+	// A lone match is the kind to sell without a choice.
+	const FName Chosen = Choices.Num() == 1 ? Choices[0].WareType : ChosenSoldWareKind;
+	for (FDoESellKindChoice& Choice : Choices)
+	{
+		Choice.bChosen = Choice.WareType == Chosen;
+	}
+	return Choices;
+}
+
+bool UDoEActionComposer::NeedsSoldWareKind() const
+{
+	return GetSoldWareKindChoices().Num() > 1;
+}
+
+FName UDoEActionComposer::GetChosenSoldWareKind() const
+{
+	for (const FDoESellKindChoice& Choice : GetSoldWareKindChoices())
+	{
+		if (Choice.bChosen)
+		{
+			return Choice.WareType;
+		}
+	}
+	return NAME_None;
+}
+
+bool UDoEActionComposer::ChooseSoldWareKind(FName WareType)
+{
+	if (bAwaitingResult || WareType.IsNone()
+		|| !GetSoldWareKindChoices().ContainsByPredicate([WareType](const FDoESellKindChoice& Choice) { return Choice.WareType == WareType; }))
+	{
+		return false;
+	}
+	ChosenSoldWareKind = WareType;
+	NoteChoiceChanged();
+	return true;
 }
 
 DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Good, int32 Delta) const
@@ -1061,6 +1150,11 @@ void UDoEActionComposer::Back()
 	{
 		KeptWareTypes.Reset();
 	}
+	else if (!ChosenSoldWareKind.IsNone() && NeedsSoldWareKind())
+	{
+		// A lone match is never chosen by the Player, so Back goes past it to the action.
+		ChosenSoldWareKind = NAME_None;
+	}
 	else if (ChosenStorehouseSector != 0)
 	{
 		ChosenStorehouseSector = 0;
@@ -1152,6 +1246,9 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		}
 		Request.StorehouseSector = static_cast<uint8>(ChosenStorehouseSector);
 		Request.KeptWareTypes = GetRequestKeptWareTypes();
+		break;
+	case EDoEComposedAction::Sell:
+		Request.SoldWareKind = GetChosenSoldWareKind();
 		break;
 	default:
 		break;
@@ -1250,6 +1347,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenHex.Reset();
 	ChosenStorehouseSector = 0;
 	KeptWareTypes.Reset();
+	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
 	TradeFor = EDoETradeFor::Gold;
 }

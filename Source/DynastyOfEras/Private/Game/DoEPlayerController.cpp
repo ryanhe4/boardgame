@@ -8,6 +8,7 @@
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoEFreeActionWidget.h"
 #include "Presentation/DoEWareKeepWidget.h"
+#include "Presentation/DoESellKindWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -29,6 +30,7 @@ ADoEPlayerController::ADoEPlayerController()
 	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
 	FreeActionClass = UDoEFreeActionWidget::StaticClass();
 	WareKeepClass = UDoEWareKeepWidget::StaticClass();
+	SellKindClass = UDoESellKindWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -69,6 +71,8 @@ void ADoEPlayerController::ReceivedPlayer()
 	FreeActionWidget = PutUpComposerPanel(FreeActionClass);
 	// Shown only while a Ship's Sector overflows the Stockpile.
 	WareKeepWidget = PutUpComposerPanel(WareKeepClass);
+	// Shown only while a Sell matches two held Ware kinds.
+	SellKindWidget = PutUpComposerPanel(SellKindClass);
 	if (HudClass)
 	{
 		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
@@ -182,7 +186,7 @@ void ADoEPlayerController::RefreshBoardHighlight()
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, WareKeepWidget, HudWidget };
+	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, WareKeepWidget, SellKindWidget, HudWidget };
 	for (UUserWidget* Widget : Widgets)
 	{
 		if (Widget)
