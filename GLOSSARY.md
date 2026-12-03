@@ -38,6 +38,10 @@ _Avoid_: Slot, column, depot
 A small shared display of tiles, separate from the **Market Sectors** and set in the middle of the **Market**, from which a **Player** may **Purchase** a tile whatever their **Action Dice** show. When each **Era** begins, it is dealt anew with a fixed number of tiles drawn at random from that Era's own Black Market tiles, which are kept apart from the tiles the Era brings to the Market; it holds as many whatever the number of Players. It is not refilled during the Era, and what is left is discarded when the Era ends.
 _Avoid_: Shop, store, black depot
 
+**Storehouse**:
+A shared display of **Wares**, separate from the **Market**, divided into six numbered divisions (1–6) like the **Market Sectors**. At the start of every **Round**, the first **Player** in play order rolls a die and one Ware drawn at random is placed in the division matching the roll, whatever number the Ware itself carries. It starts the game empty and is never emptied, not even when an **Era** ends, so Wares pile up until a Player takes them.
+_Avoid_: Depot, warehouse, goods market
+
 **Holding Area**:
 A **Player**'s three slots for tiles that have been **Acquired** or **Purchased** but not yet **Built**.
 _Avoid_: Storage, hand, reserve
@@ -58,7 +62,11 @@ _Avoid_: Place, construct, play
 
 **Trade**:
 An action that converts resources the **Player** holds into gold or **Victory Points**.
-_Avoid_: Sell, ship, market (as a verb)
+_Avoid_: Ship, market (as a verb), Sell (when meaning Trade)
+
+**Sell**:
+An action that spends an **Action Die** to sell every **Ware** in the **Player**'s **Stockpile** whose number matches the die value, all at once. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
+_Avoid_: Trade (when meaning Sell), ship, cash in
 
 **Grow**:
 An action that gains a fixed amount of **Population**, whatever the **Action Die** value.
@@ -110,6 +118,10 @@ _Avoid_: Structure, district
 A powerful, expensive tile of which only one copy exists in the whole game. It has a strong **Passive**, such as extra **Victory Points** at the end of the game, and, when **Built**, marks one or two empty hexes next to it on which a tile could be placed, picked at random, for an **Upgrade**.
 _Avoid_: Monument, landmark
 
+**Ship**:
+A tile that may be placed only on River or Coast **Terrain**. Its **Build Effect** takes every **Ware** from one **Storehouse** division of the **Player**'s choice into their **Stockpile**, and advances them one place on the **Play Order Track**. It comes from the **Market** like other tiles, and has no **Production**, **Passive**, **Culture** or **Science**.
+_Avoid_: Boat, vessel, trade tile
+
 **Great Person**:
 A tile a **Player** earns for each **City Completion**, drawn at random from those not yet earned, rather than taken from the **Market**; only one copy of each Great Person exists in the whole game, and once all are earned, City Completions give none. Each Great Person has either a **Passive** or a one-time effect, and either one is an exception to a rule. On earning it, the Player decides once and for all to spend it for a fixed amount of **Gold**, spend it for a fixed amount of **Population**, or else keep it in their **Pantheon** for its Passive if the Pantheon has room, or use its one-time effect at once. A Player who does not decide in time spends it for Gold.
 _Avoid_: Hero, specialist, knowledge tile, item, equipment
@@ -123,7 +135,7 @@ The one-step improvement a tile gets when it is **Built** on a hex a **Wonder** 
 _Avoid_: Level up, enhance, promote
 
 **Trait**:
-A label on a tile type that rules and effects can ask about. A tile has one category (**Settlement**, **Development**, **Building**, **Wonder** or **Great Person**) and any number of Traits.
+A label on a tile type that rules and effects can ask about. A tile has one category (**Settlement**, **Development**, **Building**, **Ship**, **Wonder** or **Great Person**) and any number of Traits.
 _Avoid_: Tag (in prose), keyword, attribute
 
 **Leader**:
@@ -188,7 +200,15 @@ _Avoid_: Money, coins, silverlings
 
 **Food**, **Materials**, **Luxuries**:
 The three goods produced by **Developments** and converted by **Trade**.
-_Avoid_: Goods (when meaning one specific type), commodities, wares
+_Avoid_: Goods (when meaning one specific type), commodities
+
+**Wares**:
+Tokens, separate from **Food**, **Materials** and **Luxuries**, that come in twelve kinds, each kind carrying a fixed die number (two kinds per number). They enter play only through the **Storehouse**, and a **Player** keeps them in their **Stockpile** until they **Sell** them. Wares left at the end of the game are worth nothing.
+_Avoid_: Goods (when meaning Wares), cargo, merchandise
+
+**Stockpile**:
+A **Player**'s three slots for **Wares**, each holding any number of Wares of a single kind. Taking a fourth kind first empties one slot; Wares discarded this way earn nothing.
+_Avoid_: Storage, warehouse, Holding Area (when meaning Wares)
 
 **Culture**, **Science**:
 Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**. At the end of each **Era**, the **Players** with the most Culture on their **Territory**, and separately the most Science, score Victory Points by place; tied Players share the higher place.
