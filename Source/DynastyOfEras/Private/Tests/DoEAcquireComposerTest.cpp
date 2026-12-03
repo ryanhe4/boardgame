@@ -67,6 +67,40 @@ bool FDoEAcquireComposerOtherSectorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireComposerNoTileTest, "DynastyOfEras.Presentation.ActionComposer.Acquire.IsOffWithNoTileInReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEAcquireComposerNoTileTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* First = Test.Active();
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
+	const int32 DieValue = AcquireComposerDieValueOf(First, 1);
+	const int32 OtherSector = DieValue % 6 + 1;
+
+	// Only a Sector out of the die's reach holds a tile.
+	TArray<FDoEMarketSector> Market;
+	Market.SetNum(6);
+	Market[OtherSector - 1].Tiles.Add(TEXT("Farm"));
+	Test.GameState->SetMarket(Market);
+	Composer->ChooseDie(1);
+
+	const FDoEComposerOption Acquire = Composer->GetActionOption(EDoEComposedAction::Acquire);
+	TestFalse(TEXT("Acquire is off"), Acquire.bEnabled);
+	TestEqual(TEXT("Because no tile in reach can be Acquired"), Acquire.Block, EDoEComposerBlock::NoAcquirableTile);
+	TestFalse(TEXT("The reason has a text"), UDoEActionComposer::GetOptionReasonText(Acquire).IsEmpty());
+	TestTrue(TEXT("The reason is listed under the actions"), Composer->GetActionsReasonText().ToString().Contains(
+		UDoEActionComposer::GetBlockText(EDoEComposerBlock::NoAcquirableTile).ToString()));
+	TestFalse(TEXT("Clicking Acquire is refused"), Composer->ChooseAction(EDoEComposedAction::Acquire));
+	TestEqual(TEXT("No action is chosen"), Composer->GetChosenAction(), EDoEComposedAction::None);
+
+	Market[DieValue - 1].Tiles.Add(TEXT("Farm"));
+	Test.GameState->SetMarket(Market);
+	TestTrue(TEXT("A tile in the die's Sector turns Acquire on"), Composer->GetActionOption(EDoEComposedAction::Acquire).bEnabled);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireComposerConfirmTest, "DynastyOfEras.Presentation.ActionComposer.Acquire.ConfirmsAnAcquireOnTheServer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
