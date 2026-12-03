@@ -84,8 +84,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Board")
 	void PickSectorTile(int32 Sector, int32 Index);
 
-	/** A Market Sector tile was clicked, with its Sector and tile id. The local Player's controller passes it to the action composer. */
+	/** A Market Sector tile was clicked, with its Sector and tile id. */
 	FDoEOnMarketTilePicked OnMarketTilePicked;
+
+	/**
+	 * Which Market Sector tile Component draws: its Sector (1 to 6) and tile id. False for anything else, such as a
+	 * Sector plate or the Black Market. The local Player's controller uses it on the component under the cursor.
+	 */
+	bool FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const;
 
 	/** The tile ids drawn in the Black Market, in order. */
 	UFUNCTION(BlueprintPure, Category = "Board")

@@ -61,4 +61,43 @@ bool FDoEMarketBoardTilePickTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardTileOfComponentTest, "DynastyOfEras.Presentation.MarketBoard.FindsTheTileOfAClickedComponent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardTileOfComponentTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->ShowMarketOf(Test.GameState);
+
+	int32 TilesShown = 0;
+	for (int32 Sector = 1; Sector <= 6; ++Sector)
+	{
+		TilesShown += Board->GetSectorTilesShown(Sector).Num();
+	}
+	TInlineComponentArray<UStaticMeshComponent*> Meshes(Board);
+	int32 TilesFound = 0;
+	bool bFoundFarmInSector5 = false;
+	for (const UStaticMeshComponent* Mesh : Meshes)
+	{
+		int32 Sector = 0;
+		FName TileId;
+		if (Board->FindTileOfComponent(Mesh, Sector, TileId))
+		{
+			++TilesFound;
+			TestTrue(TEXT("The tile is one its Sector shows"), Board->GetSectorTilesShown(Sector).Contains(TileId));
+			bFoundFarmInSector5 |= Sector == 5 && TileId == FName(TEXT("Farm"));
+		}
+	}
+	TestTrue(TEXT("The board draws some Sector tiles"), TilesShown > 0);
+	TestEqual(TEXT("Every drawn Sector tile, and nothing else, is found"), TilesFound, TilesShown);
+	TestTrue(TEXT("Sector 5's Farm is found by its mesh"), bFoundFarmInSector5);
+
+	int32 Sector = 0;
+	FName TileId;
+	TestFalse(TEXT("No component is no tile"), Board->FindTileOfComponent(nullptr, Sector, TileId));
+	return true;
+}
+
 #endif

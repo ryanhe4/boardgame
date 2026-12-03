@@ -150,16 +150,33 @@ void ADoEMarketBoard::PickSectorTile(int32 Sector, int32 Index)
 	}
 }
 
-void ADoEMarketBoard::HandleTileClicked(UPrimitiveComponent* ClickedComponent, FKey ButtonPressed)
+bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const
 {
+	if (!Component)
+	{
+		return false;
+	}
 	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
 	{
-		const int32 Index = Sectors[Sector - 1].TileMeshes.IndexOfByKey(ClickedComponent);
-		if (Index != INDEX_NONE)
+		const int32 Index = Sectors[Sector - 1].TileMeshes.IndexOfByKey(Component);
+		const TArray<FName> Tiles = GetSectorTilesShown(Sector);
+		if (Index != INDEX_NONE && Tiles.IsValidIndex(Index))
 		{
-			PickSectorTile(Sector, Index);
-			return;
+			OutSector = Sector;
+			OutTileId = Tiles[Index];
+			return true;
 		}
+	}
+	return false;
+}
+
+void ADoEMarketBoard::HandleTileClicked(UPrimitiveComponent* ClickedComponent, FKey ButtonPressed)
+{
+	int32 Sector = 0;
+	FName TileId;
+	if (FindTileOfComponent(ClickedComponent, Sector, TileId))
+	{
+		OnMarketTilePicked.Broadcast(Sector, TileId);
 	}
 }
 

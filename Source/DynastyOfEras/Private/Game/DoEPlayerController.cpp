@@ -99,10 +99,8 @@ void ADoEPlayerController::ConnectActionComposer()
 	{
 		HudWidget->OnHoldingAreaSlotPicked.AddWeakLambda(Composer, [Composer](int32 SlotIndex) { Composer->ChooseHoldingAreaSlot(SlotIndex); });
 	}
-	if (ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
-	{
-		MarketBoard->OnMarketTilePicked.AddWeakLambda(Composer, [Composer](int32 Sector, FName TileId) { Composer->ChooseMarketTile(Sector, TileId); });
-	}
+	// Market tile and hex clicks reach the composer through HandleBoardClicked, which finds the boards on each click:
+	// the board view spawns its Market board only once it finds the GameState, often after this runs.
 	Composer->OnChanged.AddUniqueDynamic(this, &ADoEPlayerController::RefreshBoardHighlight);
 	RefreshBoardHighlight();
 }
@@ -118,6 +116,22 @@ void ADoEPlayerController::SetupInputComponent()
 
 void ADoEPlayerController::HandleBoardClicked()
 {
+	if (!ActionComposer)
+	{
+		return;
+	}
+	// A Market Sector tile under the cursor (#131): the tile meshes block the Visibility channel.
+	if (const ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
+	{
+		FHitResult Hit;
+		int32 Sector = 0;
+		FName TileId;
+		if (GetHitResultUnderCursor(ECC_Visibility, false, Hit) && MarketBoard->FindTileOfComponent(Hit.GetComponent(), Sector, TileId))
+		{
+			ActionComposer->ChooseMarketTile(Sector, TileId);
+			return;
+		}
+	}
 	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;
 	if (!Board || !ActionComposer)
 	{
