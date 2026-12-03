@@ -39,7 +39,7 @@ A small shared display of tiles, separate from the **Market Sectors** and set in
 _Avoid_: Shop, store, black depot
 
 **Storehouse**:
-A shared display of **Wares**, separate from the **Market**, divided into six numbered divisions (1–6) like the **Market Sectors**. At the start of every **Round**, the first **Player** in play order rolls a die and one Ware drawn at random is placed in the division matching the roll, whatever number the Ware itself carries. It starts the game empty and is never emptied, not even when an **Era** ends, so Wares pile up until a Player takes them.
+A shared display of **Wares**, separate from the **Market**, divided into six numbered divisions (1–6) like the **Market Sectors**. Once per **Era**, at the start of its first **Round**, that Round's first **Player** in play order rolls a die and one Ware drawn at random is placed in the division matching the roll, whatever number the Ware itself carries. It starts the game empty and is never emptied, not even when an **Era** ends, so Wares pile up until a Player takes them.
 _Avoid_: Depot, warehouse, goods market
 
 **Holding Area**:

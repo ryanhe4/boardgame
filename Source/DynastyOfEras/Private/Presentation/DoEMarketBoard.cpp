@@ -365,7 +365,7 @@ FText ADoEMarketBoard::MakeStorehouseLabel(int32 Sector, const TArray<FDoEWare>&
 	{
 		const FText Ware = FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseWare", "{0} {1}"),
 			DoE::Presentation::GetWareDisplayName(this, Wares[Index].WareType), FText::AsNumber(Wares[Index].Number));
-		// This Round's Ware is the last one in the Sector it was placed in.
+		// This Era's Ware is the last one in the Sector it was placed in.
 		const bool bNew = bPlacedHere && Index == Wares.Num() - 1;
 		Shown.Add(bNew ? FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseNewWare", "[{0}]"), Ware) : Ware);
 	}
