@@ -39,6 +39,7 @@ Block.KeptWareTypesNotChosen,"비축에 남길 Ware 종류를 정확히 세 가�
 Block.SoldWareKindNotChosen,"판매할 Ware 종류를 고르세요","Two held Ware kinds match the Sell's value: the one to sell needs choosing"
 Block.NoBlackMarketTileChosen,"암시장에서 살 타일을 고르세요","Confirming a Purchase needs a Black Market tile chosen (#121)"
 Block.BlackMarketEmpty,"암시장에 남은 타일이 없습니다","Purchase is off: every Black Market tile of this Era is bought (#121)"
+Block.NoAcquirableTile,"이 주사위 값으로 획득할 수 있는 건물이 상점에 없습니다","Acquire is off: no Market Sector in reach of the action value holds a tile it can take"
 SellKind.Title,"같은 번호의 Ware가 두 종류입니다: 판매할 종류를 고르세요","Sell kind panel title, shown when a Sell matches two held Ware kinds"
 SellKind.Choice,"{Ware}: 승점 {VictoryPoints}, 금 {Gold}","A Ware kind to sell, with {Ware} its name, number and count, and what selling it gains"
 WareKeep.Title,"비축이 세 종류를 넘습니다: 남길 Ware 종류 세 가지를 고르세요","Ware keep panel title, shown when a Ship's Sector overflows the Stockpile"

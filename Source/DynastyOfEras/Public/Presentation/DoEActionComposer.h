@@ -102,6 +102,8 @@ enum class EDoEComposerBlock : uint8
 	NoBlackMarketTileChosen,
 	/** The Black Market holds no tile (all bought this Era): Purchase is off until the next Era deals it again. */
 	BlackMarketEmpty,
+	/** No Market Sector in reach of the action value holds a tile that can be Acquired: Acquire is off. */
+	NoAcquirableTile,
 };
 
 /** A good a Trade can pay with. */
@@ -780,6 +782,12 @@ private:
 
 	/** Whether the Market tile TileId in Sector can be Acquired with the action value, discarding DiscardSlot from HoldingArea. */
 	FDoEComposerOption JudgeAcquire(int32 Sector, FName TileId, int32 DiscardSlot, const DoE::Rules::FHoldingArea& HoldingArea) const;
+
+	/** The Market Sectors, ascending, that an Acquire with action value Value may take from (AcquireSectorReach); none for 0. */
+	TArray<int32> GetMarketSectorsInReach(int32 Value) const;
+
+	/** Whether some Market tile in reach of the action value can be Acquired (a Great Person cannot, an empty Sector holds none). */
+	bool HasAcquirableMarketTile() const;
 
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
 	FDoEComposerOption JudgeTradeInput() const;

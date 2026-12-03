@@ -339,8 +339,12 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 	case EDoEComposedAction::Acquire:
 		// Its targets (a Market tile, maybe a slot to discard) are judged as they are chosen and at Confirm.
-		return GetPlayer()->IsBonusLapTurn() ? FDoEComposerOption::Rejected(EDoEActionRejection::NoAcquireInBonusLap)
-			: FDoEComposerOption::On();
+		if (GetPlayer()->IsBonusLapTurn())
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NoAcquireInBonusLap);
+		}
+		// Off when no Sector it may take from holds a tile it can take, so it is not chosen only to find nothing there.
+		return HasAcquirableMarketTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::NoAcquirableTile);
 	case EDoEComposedAction::Grow:
 		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
@@ -850,10 +854,30 @@ bool UDoEActionComposer::IsHoldingAreaFull() const
 
 TArray<int32> UDoEActionComposer::GetHighlightedMarketSectors() const
 {
-	TArray<int32> Sectors;
 	// Acquire is chosen only while it is on, and the selection is cleared once the game moves on.
-	const int32 Value = ChosenAction == EDoEComposedAction::Acquire ? GetActionValue() : 0;
-	if (Value == 0)
+	return GetMarketSectorsInReach(ChosenAction == EDoEComposedAction::Acquire ? GetActionValue() : 0);
+}
+
+bool UDoEActionComposer::HasAcquirableMarketTile() const
+{
+	for (const int32 Sector : GetMarketSectorsInReach(GetActionValue()))
+	{
+		for (const FName TileId : GetGameState()->GetMarketSector(Sector))
+		{
+			// The tile alone, as GetMarketTileOption judges it: the discard is chosen after.
+			if (JudgeAcquire(Sector, TileId, 0, DoE::Rules::FHoldingArea()).bEnabled)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+TArray<int32> UDoEActionComposer::GetMarketSectorsInReach(int32 Value) const
+{
+	TArray<int32> Sectors;
+	if (Value == 0 || !GetPlayer())
 	{
 		return Sectors;
 	}
@@ -1678,7 +1702,8 @@ FText UDoEActionComposer::GetActionsReasonText() const
 			const FDoEComposerOption Option = GetActionOption(Action);
 			// Only a reason of the action's own: the steps every action waits for (a die, a value) are on the main line.
 			const bool bOwnReason = Option.Rejection != EDoEActionRejection::None || Option.Block == EDoEComposerBlock::NoGoodsToTrade
-				|| Option.Block == EDoEComposerBlock::HoldingAreaEmpty || Option.Block == EDoEComposerBlock::BlackMarketEmpty;
+				|| Option.Block == EDoEComposerBlock::HoldingAreaEmpty || Option.Block == EDoEComposerBlock::BlackMarketEmpty
+				|| Option.Block == EDoEComposerBlock::NoAcquirableTile;
 			if (!Option.bEnabled && bOwnReason)
 			{
 				FFormatNamedArguments Arguments;
