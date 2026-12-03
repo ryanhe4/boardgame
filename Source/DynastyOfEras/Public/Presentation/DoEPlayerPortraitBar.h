@@ -56,6 +56,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Portraits")
 	FText GetPortraitText(ADoEPlayerState* Player) const;
 
+	/**
+	 * Player's Stockpile as their portrait shows it, in its tooltip (#142): one line per slot, in Korean. Empty if
+	 * Player has no portrait.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Portraits")
+	FText GetPortraitStockpileText(ADoEPlayerState* Player) const;
+
 	/** What a click on Player's portrait does: moves the owning player's board camera there. */
 	UFUNCTION(BlueprintCallable, Category = "Portraits")
 	void SelectPlayer(ADoEPlayerState* Player);

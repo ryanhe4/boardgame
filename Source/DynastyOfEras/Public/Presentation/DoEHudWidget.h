@@ -4,6 +4,7 @@
 #include "AttributeSet.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
+#include "Game/DoEReplicatedTypes.h"
 #include "DoEHudWidget.generated.h"
 
 class ADoEPlayerState;
@@ -113,6 +114,21 @@ public:
 	/** The background color of Holding Area slot SlotIndex's button (from 1); transparent for a slot the HUD does not draw. */
 	FLinearColor GetHoldingAreaSlotColor(int32 SlotIndex) const;
 
+	/** How many Stockpile slots the HUD shows: DoE::Rules::FStockpile::NumSlots once it has a viewer; 0 before. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownStockpileSlotCount() const { return ShownStockpile.Num(); }
+
+	/** The viewer's Stockpile slot SlotIndex (from 1) as shown; an empty slot for one the HUD does not show. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FDoEStockpileSlot GetShownStockpileSlot(int32 SlotIndex) const;
+
+	/** The text drawn for Stockpile slot SlotIndex (from 1): its Ware type, number and count; empty for a slot the HUD does not draw. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetStockpileSlotText(int32 SlotIndex) const;
+
+	/** The Korean text for Stockpile slot SlotIndex (from 1) holding Slot, naming its Ware type as WorldContext's game names it. */
+	static FText FormatStockpileSlot(const UObject* WorldContext, int32 SlotIndex, const FDoEStockpileSlot& Slot);
+
 	/** The name shown for TileId: its definition's DisplayName, or the id itself when it has none or is not known. */
 	FText GetTileDisplayName(FName TileId) const;
 
@@ -151,9 +167,25 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UHorizontalBox> HoldingAreaBox;
 
+	/** Optional in a Widget Blueprint child; the HUD fills it with one text per Stockpile slot (#142). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> StockpileBox;
+
 private:
 	UFUNCTION()
 	void HandleHoldingAreaChanged(ADoEPlayerState* Player);
+
+	UFUNCTION()
+	void HandleStockpileChanged(ADoEPlayerState* Player);
+
+	/** Reads the viewer's Stockpile into the HUD, one text per slot. */
+	void RefreshStockpile();
+
+	/** The viewer's Stockpile slots as shown, slot 1 first. */
+	TArray<FDoEStockpileSlot> ShownStockpile;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> StockpileTexts;
 
 	/** Reads the viewer's Holding Area into the HUD, one button per slot. */
 	void RefreshHoldingArea();
