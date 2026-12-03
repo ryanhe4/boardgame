@@ -498,23 +498,94 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeTimeoutGoldenAgeTest, "DynastyOfEra
 bool FDoEGameModeTimeoutGoldenAgeTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.StartGame();
-	ADoEPlayerState* Player = Test.Active();
-	DoE::Rules::FActionDiceRoll Doubles;
-	Doubles[0] = 4;
-	Doubles[1] = 4;
-	Player->ApplyActionDiceRoll(Doubles);
-	const float GoldBefore = Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
+	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	// The Round's roll brings the first Player a Golden Age, so it is pending when their turn starts.
+	ADoEPlayerState* Player = Test.GameState->GetPlayOrder()[0];
+	FDoEGameTestWorld::RollGoldenAge(Player);
+	Test.FinishRollGathering();
+	const float GoldBefore = Test.GoldOf(Player);
 	const float PopulationBefore = Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute());
+	const float ChoiceLimit = Test.GameMode->GoldenAgeChoiceTimeLimitSeconds;
+	TestTrue(TEXT("The choice has less time than an action"), ChoiceLimit < Test.GameMode->ActionTimeLimitSeconds);
+	TestEqual(TEXT("The published deadline is the choice's"), Test.GameState->GetProgress().TurnDeadline,
+		Test.GameState->GetServerWorldTimeSeconds() + ChoiceLimit, 0.01);
 
-	Test.TimeOutActive();
+	// A timer set this frame starts counting on the timer manager's next tick.
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(ChoiceLimit - 1.f);
+	TestTrue(TEXT("Before the choice's time limit the Golden Age is still pending"), Player->IsGoldenAgePending());
 
-	TestFalse(TEXT("The Golden Age is no longer pending"), Test.HasTag(Player, DoE::Tags::State_GoldenAge_Pending));
-	TestEqual(TEXT("A Player who does not choose in time gets the Gold"), Test.Attribute(Player, UDoEAttributeSet::GetGoldAttribute()),
-		GoldBefore + 2.f);
-	TestEqual(TEXT("The default action still runs"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
+	Test.AdvanceTimers(2.f);
+	TestFalse(TEXT("At the choice's time limit the Golden Age is no longer pending"), Player->IsGoldenAgePending());
+	TestEqual(TEXT("A Player who does not choose in time gets the Gold"), Test.GoldOf(Player), GoldBefore + 2.f);
+	TestFalse(TEXT("No Bonus Lap is chosen for them"), Player->HasChosenBonusLap());
+	TestEqual(TEXT("No action is taken for them"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
+		PopulationBefore);
+	TestTrue(TEXT("Their turn goes on"), Test.Active() == Player);
+
+	// The turn's own action timer starts once the choice is made.
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds - 1.f);
+	TestTrue(TEXT("The turn then has the full action time"), Test.Active() == Player);
+	Test.AdvanceTimers(2.f);
+	TestEqual(TEXT("When it runs out the Player Grows"), Test.Attribute(Player, UDoEAttributeSet::GetPopulationAttribute()),
 		PopulationBefore + 2.f);
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeGoldenAgeChoiceStartsActionTimerTest, "DynastyOfEras.Game.GameMode.GoldenAgeChoiceStartsTheActionTimer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeGoldenAgeChoiceStartsActionTimerTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.GameState->GetPlayOrder()[0];
+	FDoEGameTestWorld::RollGoldenAge(Player);
+	Test.FinishRollGathering();
+	const float GoldBefore = Test.GoldOf(Player);
+
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->GoldenAgeChoiceTimeLimitSeconds - 1.f);
+	TestTrue(TEXT("The Player chooses a Bonus Lap in time"),
+		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::BonusLap).IsActivated());
+	TestEqual(TEXT("The published deadline is now the action's"), Test.GameState->GetProgress().TurnDeadline,
+		Test.GameState->GetServerWorldTimeSeconds() + Test.GameMode->ActionTimeLimitSeconds, 0.01);
+
+	Test.AdvanceTimers(0.f);
+	Test.AdvanceTimers(Test.GameMode->ActionTimeLimitSeconds - 1.f);
+	TestTrue(TEXT("The choice's time limit no longer applies"), Test.Active() == Player);
+	TestEqual(TEXT("The Bonus Lap choice adds no Gold"), Test.GoldOf(Player), GoldBefore);
+	TestTrue(TEXT("The Bonus Lap stays chosen"), Player->HasChosenBonusLap());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeNoGoldenAgeNoChoiceTimeTest, "DynastyOfEras.Game.GameMode.TurnWithoutGoldenAgeHasNoChoiceTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeNoGoldenAgeNoChoiceTimeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	if (!TestTrue(TEXT("The game starts"), Test.GameMode->StartDynastyGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.GameState->GetPlayOrder()[0];
+	DoE::Rules::FActionDiceRoll Roll;
+	Roll[0] = 2;
+	Roll[1] = 5;
+	Player->ApplyActionDiceRoll(Roll);
+	Test.FinishRollGathering();
+
+	TestEqual(TEXT("A turn without a Golden Age starts with the action's deadline"), Test.GameState->GetProgress().TurnDeadline,
+		Test.GameState->GetServerWorldTimeSeconds() + Test.GameMode->ActionTimeLimitSeconds, 0.01);
 	return true;
 }
 

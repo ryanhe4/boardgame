@@ -103,7 +103,10 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TArray<FName> GreatPersonChoices;
 
-	/** The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is running. */
+	/**
+	 * The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is
+	 * running. While the active Player's Golden Age is pending (State.GoldenAge.Pending), it is that choice's deadline.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	double TurnDeadline = 0.0;
 

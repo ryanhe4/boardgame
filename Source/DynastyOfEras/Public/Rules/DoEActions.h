@@ -198,7 +198,7 @@ namespace DoE::Rules
 
 	/** Whether a roll brings a Golden Age: the Action Dice are at most Modifiers.GoldenAgeReach apart (by default, the same value). */
 	DYNASTYOFERAS_API bool IsGoldenAge(const FActionDiceRoll& Roll, const FRuleModifiers& Modifiers);
-	/** What a Golden Age gains when taken as Gold instead of a bonus action. */
+	/** What a Golden Age gains when taken as Gold instead of a Bonus Lap turn. */
 	DYNASTYOFERAS_API FPlayerStock GoldenAgeGoldGain();
 
 	/**

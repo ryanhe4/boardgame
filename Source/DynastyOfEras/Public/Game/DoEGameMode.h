@@ -99,6 +99,13 @@ public:
 	float ActionTimeLimitSeconds = 30.f;
 
 	/**
+	 * Seconds a Player with a pending Golden Age has to choose its reward, at the start of their turn, before their action
+	 * time starts. When it runs out they get the Gold.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Game", meta = (ClampMin = 1))
+	float GoldenAgeChoiceTimeLimitSeconds = 10.f;
+
+	/**
 	 * Seconds the server waits after rolling a Round, before its first turn starts, while clients show the Roll Gathering
 	 * (ADR-0008). The new Round is published at once, with nobody active and no turn deadline; no action is accepted until
 	 * the first turn starts. Lap 2 has no such wait. Keep it about as long as the board view's Roll Gathering scene.
@@ -168,10 +175,10 @@ private:
 	TArray<ADoEPlayerState*> FindJoinedPlayers() const;
 	bool IsGameInProgress() const;
 
-	/** Set while HandleTurnTimeout takes the default action, so its Golden Age claim does not restart the turn. */
-	bool bHandlingTimeout = false;
+	/** Seconds the active Player has for what the turn waits on now: a pending Golden Age choice, or else an action. */
+	float GetTurnTimeLimit() const;
 
-	/** Publishes the turn and restarts the action timer for it (or clears the timer once the game is over). */
+	/** Publishes the turn and restarts its timer (GetTurnTimeLimit) (or clears the timer once the game is over). */
 	void PublishProgress(bool bWithMarket = false);
 	/** Publishes the Market alone, after an Acquire. */
 	void PublishMarket();
