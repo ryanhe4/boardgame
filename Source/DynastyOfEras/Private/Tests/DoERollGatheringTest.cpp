@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "DoECameraTestUtils.h"
 #include "DoEGameTestWorld.h"
 #include "DoETestGameEventRecorder.h"
 #include "Camera/CameraComponent.h"
@@ -77,35 +78,29 @@ namespace
 
 	/**
 	 * Whether Point shows through the board view's camera, clear of the screen's edges, on a screen as narrow as 4:3. The
-	 * camera's field of view is the width of a 16:9 screen, and a narrower screen keeps its height (MaintainYFOV).
+	 * camera keeps its vertical field of view on any screen, so the narrowest screen shows the least.
 	 */
 	bool CameraShows(const ADoEBoardView& View, const FVector& Point)
 	{
-		const UCameraComponent* Camera = View.FindComponentByClass<UCameraComponent>();
-		const FVector Local = View.GetCameraRotation().UnrotateVector(Point - View.GetCameraLocation());
-		const double HalfHeight = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5)) * 9.0 / 16.0 * 0.95;
-		const double HalfWidth = HalfHeight * 4.0 / 3.0;
-		return Local.X > 0.0 && FMath::Abs(Local.Y / Local.X) < HalfWidth && FMath::Abs(Local.Z / Local.X) < HalfHeight;
+		return DoE::Test::Camera::ScreenShows(View, Point, 1440, 1080, 0.95);
 	}
 
-	/**
-	 * About how many pixels tall something Size units tall at Point shows on a 1080-line screen through the board view's
-	 * camera (the field of view is a 16:9 screen's width).
-	 */
+	/** About how many pixels tall something Size units tall at Point shows on a 1080-line screen through the board view's camera. */
 	double PixelsTall(const ADoEBoardView& View, const FVector& Point, double Size)
 	{
-		const UCameraComponent* Camera = View.FindComponentByClass<UCameraComponent>();
-		const double Depth = View.GetCameraRotation().UnrotateVector(Point - View.GetCameraLocation()).X;
-		const double HalfHeight = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView * 0.5)) * 9.0 / 16.0;
-		return Depth > 0.0 ? Size / Depth / (2.0 * HalfHeight) * 1080.0 : 0.0;
+		return DoE::Test::Camera::PixelsTall(View, Point, Size, 1920, 1080);
 	}
 
 	/** About how tall a Leader stands. */
 	constexpr double LeaderHeight = 120.0;
 
-	/** The smallest a die and a Leader may show in the Roll Gathering, on a 1080-line screen, to read clearly. */
-	constexpr double MinDiePixels = 50.0;
-	constexpr double MinLeaderPixels = 80.0;
+	/**
+	 * The smallest a die and a Leader may show in the Roll Gathering, on a 1080-line screen, to read clearly. Lowered from
+	 * 50 and 80 when the scene took the game's 40-degree vertical field of view (#147, about 36 degrees before), which
+	 * shows the far side of the gathering about 10% smaller from the same camera spot.
+	 */
+	constexpr double MinDiePixels = 45.0;
+	constexpr double MinLeaderPixels = 70.0;
 
 	/** About how far a Leader reaches out from where it stands, seen from above. */
 	constexpr double LeaderRadius = 30.0;
