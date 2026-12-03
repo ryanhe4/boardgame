@@ -4,13 +4,16 @@
 #include "AttributeSet.h"
 #include "Blueprint/UserWidget.h"
 #include "GameplayTagContainer.h"
+#include "Presentation/DoEActionComposer.h"
 #include "Rules/DoEActionDie.h"
 #include "DoEActionDiceWidget.generated.h"
 
 class ADoEBoardView;
 class ADoEPlayerState;
+class UButton;
 class UTextBlock;
 class UVerticalBox;
+class UWidget;
 
 /**
  * The minimal Action Dice panel (#106): the viewer's own two Action Dice, each with its value (from the ActionDie1/2
@@ -18,7 +21,16 @@ class UVerticalBox;
  * owning player's ADoEPlayerState, never another Player's. The panel follows those values as they change, and shows
  * the current ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a
  * plain C++ widget; a Widget Blueprint child may lay it out itself by naming Text Blocks "Die1Text" and "Die2Text".
- * Choosing a die to act with (#13) builds on this panel.
+ *
+ * Given the local player's action composer (#126), it is also the action panel: each die is a button that chooses it,
+ * then come the action buttons (Acquire, Build, Trade, Grow), Confirm, Back and Cancel, and a line with the server's
+ * reason for a refused request or why Confirm is off. Each button is on exactly when the composer says so, and an off
+ * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
+ * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "ConfirmButton", "BackButton",
+ * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
+ * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
+ * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
+ * "GrowPreviewText" what a chosen Grow gains.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
@@ -56,6 +68,44 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Dice")
 	void FollowRollGathering(ADoEBoardView* View);
 
+	/** Makes this the panel of Composer's choices; null leaves every action button off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Dice")
+	void SetActionComposer(UDoEActionComposer* Composer);
+
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	UDoEActionComposer* GetActionComposer() const { return ActionComposer; }
+
+	/**
+	 * The reason line now drawn (UDoEActionComposer::GetReasonText): the server's reason for a refused request, else
+	 * why the last board click was refused, else why Confirm is off; empty when none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownReason() const;
+
+	/** The lines now drawn with why the dice and actions are off (UDoEActionComposer::GetActionsReasonText). */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownActionsReason() const;
+
+	/** The Grow line now drawn: the Population a chosen Grow gains; empty while Grow is not chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownGrowPreview() const;
+
+	/** Whether the Trade choices (amounts, Gold or Victory Points, preview) are shown: only while Trade is the chosen action. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	bool AreTradeChoicesShown() const;
+
+	/** The amount line now drawn for Good. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	FText GetShownTradeAmountText(EDoETradeGood Good) const;
+
+	/** The die adjustment line now drawn: the chosen die's adjusted value and its Population cost; empty with no die chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Die Adjustment")
+	FText GetShownDieAdjustment() const;
+
+	/** The Trade preview line now drawn: what the chosen goods gain. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
+	FText GetShownTradePreview() const;
+
 	/** The Korean String Table format for a free die, with {Index} and {Value}. */
 	static FText GetFreeDieFormat();
 
@@ -76,7 +126,150 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Die2Text;
 
+	/** Optional in a Widget Blueprint child, as are the other buttons; the C++ widget builds its own around Die1Text. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Die1Button;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Die2Button;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> AcquireButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> BuildButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> TradeButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GrowButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> ConfirmButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> BackButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> CancelButton;
+
+	/** Optional in a Widget Blueprint child: adjusts the chosen die one step down. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> DieDownButton;
+
+	/** Optional in a Widget Blueprint child: the chosen die's adjusted value and the Population it costs. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> DieAdjustText;
+
+	/** Optional in a Widget Blueprint child: adjusts the chosen die one step up. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> DieUpButton;
+
+	/** Optional in a Widget Blueprint child: the reason a request was refused or Confirm is off. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ReasonText;
+
+	/** Optional in a Widget Blueprint child: why the dice and actions are off, one line each. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ActionsReasonText;
+
+	/** Optional in a Widget Blueprint child: the Population a chosen Grow gains. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GrowPreviewText;
+
+	/**
+	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
+	 * "<Good>DecreaseButton", "<Good>AmountText" and "<Good>IncreaseButton" (Good: Food, Materials, Luxuries),
+	 * "TradeGoldButton", "TradeVictoryPointsButton" and "TradePreviewText".
+	 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> TradeChoices;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> FoodDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FoodAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> FoodIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MaterialsDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MaterialsAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> MaterialsIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> LuxuriesDecreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LuxuriesAmountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> LuxuriesIncreaseButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> TradeGoldButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> TradeVictoryPointsButton;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TradePreviewText;
+
 private:
+	/** The Trade widgets of one good. */
+	struct FTradeGoodWidgets
+	{
+		EDoETradeGood Good;
+		TObjectPtr<UButton> UDoEActionDiceWidget::* Decrease;
+		TObjectPtr<UTextBlock> UDoEActionDiceWidget::* Amount;
+		TObjectPtr<UButton> UDoEActionDiceWidget::* Increase;
+	};
+
+	static constexpr FTradeGoodWidgets TradeGoods[] = {
+		{ EDoETradeGood::Food, &UDoEActionDiceWidget::FoodDecreaseButton, &UDoEActionDiceWidget::FoodAmountText, &UDoEActionDiceWidget::FoodIncreaseButton },
+		{ EDoETradeGood::Materials, &UDoEActionDiceWidget::MaterialsDecreaseButton, &UDoEActionDiceWidget::MaterialsAmountText,
+			&UDoEActionDiceWidget::MaterialsIncreaseButton },
+		{ EDoETradeGood::Luxuries, &UDoEActionDiceWidget::LuxuriesDecreaseButton, &UDoEActionDiceWidget::LuxuriesAmountText,
+			&UDoEActionDiceWidget::LuxuriesIncreaseButton } };
+
+	/** Builds the C++ Trade choices into Root when no Widget Blueprint lays them out. */
+	void BuildDefaultTradeLayout(UVerticalBox& Root);
+
+	/** Reads the composer's Trade into the Trade choices. */
+	void RefreshTrade();
+
+	/** Reads the composer's die adjustment into its buttons and line. */
+	void RefreshDieAdjustment();
+
+	UFUNCTION()
+	void HandleDieDownClicked();
+	UFUNCTION()
+	void HandleDieUpClicked();
+
+	UFUNCTION()
+	void HandleFoodDecreaseClicked();
+	UFUNCTION()
+	void HandleFoodIncreaseClicked();
+	UFUNCTION()
+	void HandleMaterialsDecreaseClicked();
+	UFUNCTION()
+	void HandleMaterialsIncreaseClicked();
+	UFUNCTION()
+	void HandleLuxuriesDecreaseClicked();
+	UFUNCTION()
+	void HandleLuxuriesIncreaseClicked();
+	UFUNCTION()
+	void HandleTradeGoldClicked();
+	UFUNCTION()
+	void HandleTradeVictoryPointsClicked();
+
 	struct FShownDie
 	{
 		int32 Value = 0;
@@ -90,15 +283,51 @@ private:
 	/** Reads the viewer's dice into the panel. */
 	void Refresh();
 
+	/** Builds the C++ layout when no Widget Blueprint lays the panel out. */
+	void BuildDefaultLayout();
+
+	/** Reads the composer's choices into the buttons and the reason line. */
+	UFUNCTION()
+	void RefreshComposer();
+
+	// Clicks, passed on to the composer.
+	UFUNCTION()
+	void HandleDie1Clicked();
+	UFUNCTION()
+	void HandleDie2Clicked();
+	UFUNCTION()
+	void HandleAcquireClicked();
+	UFUNCTION()
+	void HandleBuildClicked();
+	UFUNCTION()
+	void HandleTradeClicked();
+	UFUNCTION()
+	void HandleGrowClicked();
+	UFUNCTION()
+	void HandleConfirmClicked();
+	UFUNCTION()
+	void HandleBackClicked();
+	UFUNCTION()
+	void HandleCancelClicked();
+	void HandleActionClicked(EDoEComposedAction Action);
+
 	/** The Text Block of each Action Die, Action Die 1 first. */
 	static constexpr TObjectPtr<UTextBlock> UDoEActionDiceWidget::* DieTexts[DoE::Rules::ActionDicePerPlayer] = {
 		&UDoEActionDiceWidget::Die1Text, &UDoEActionDiceWidget::Die2Text };
+
+	/** The Button of each Action Die, Action Die 1 first. */
+	static constexpr TObjectPtr<UButton> UDoEActionDiceWidget::* DieButtons[DoE::Rules::ActionDicePerPlayer] = {
+		&UDoEActionDiceWidget::Die1Button, &UDoEActionDiceWidget::Die2Button };
 
 	const FShownDie* FindShownDie(int32 DieIndex) const;
 	UTextBlock* GetDieTextBlock(int32 DieIndex) const;
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerState> Viewer;
+
+	/** The local player's action composer this panel shows and passes clicks to. */
+	UPROPERTY()
+	TObjectPtr<UDoEActionComposer> ActionComposer;
 
 	/** The board view whose Roll Gathering hides and shows the panel. */
 	UPROPERTY()

@@ -1,0 +1,5 @@
+Key,SourceString,Comment
+Title,"황금기! 보상을 고르세요","Golden Age choice panel title"
+Choice.Gold,"금 {Gold}","Take the Golden Age as Gold, {Gold} is how much"
+Choice.BonusLap,"보너스 랩 차례","Take the Golden Age as a Bonus Lap turn"
+TimeoutNotice,"시간 안에 고르지 않으면 금을 받습니다","A Golden Age choice that runs out of time takes the Gold"

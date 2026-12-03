@@ -1,0 +1,1307 @@
+#include "Presentation/DoEActionComposer.h"
+
+#include "AbilitySystemComponent.h"
+#include "Data/DoETileDefinition.h"
+#include "Engine/World.h"
+#include "Game/DoEGameState.h"
+#include "Game/DoEPlayerController.h"
+#include "GAS/DoEActionEffects.h"
+#include "GAS/DoEActionHost.h"
+#include "GAS/DoEAttributeSet.h"
+#include "GAS/DoEGameplayTags.h"
+#include "Internationalization/StringTable.h"
+#include "Internationalization/StringTableRegistry.h"
+#include "Presentation/DoEBoardLooks.h"
+#include "Rules/DoEActions.h"
+#include "Rules/DoEGreatPeople.h"
+
+namespace
+{
+	/** The Korean String Table of the action UI, read from a CSV in Content so it needs no asset. */
+	const FName ComposerStringTable(TEXT("DoEActionComposer"));
+
+	template<typename EnumType>
+	FText FromEnumKey(const TCHAR* Prefix, EnumType Value)
+	{
+		const FString Name = StaticEnum<EnumType>()->GetNameStringByValue(static_cast<int64>(Value));
+		return UDoEActionComposer::GetComposerText(*FString::Printf(TEXT("%s.%s"), Prefix, *Name));
+	}
+
+	FDoEComposerOption FromRejection(EDoEActionRejection Rejection)
+	{
+		return Rejection == EDoEActionRejection::None ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(Rejection);
+	}
+
+	FDoEComposerOption FromRejection(DoE::Rules::EActionRejection Rejection)
+	{
+		return FromRejection(ToActionRejection(Rejection));
+	}
+
+	/** The actions an Action Die (or a Free Action's value) pays for, as their buttons are laid out. */
+	const EDoEComposedAction DieActions[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
+		EDoEComposedAction::Grow };
+}
+
+FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
+{
+	if (!FStringTableRegistry::Get().FindStringTable(ComposerStringTable).IsValid())
+	{
+		LOCTABLE_FROMFILE_GAME("DoEActionComposer", "DoEActionComposer", "Localization/StringTables/ActionComposer.csv");
+	}
+	return FText::FromStringTable(ComposerStringTable, Key);
+}
+
+int32& UDoEActionComposer::FTradeAmounts::operator[](EDoETradeGood Good)
+{
+	switch (Good)
+	{
+	case EDoETradeGood::Materials: return Materials;
+	case EDoETradeGood::Luxuries: return Luxuries;
+	default: return Food;
+	}
+}
+
+int32 UDoEActionComposer::FTradeAmounts::operator[](EDoETradeGood Good) const
+{
+	switch (Good)
+	{
+	case EDoETradeGood::Materials: return Materials;
+	case EDoETradeGood::Luxuries: return Luxuries;
+	default: return Food;
+	}
+}
+
+void UDoEActionComposer::Init(ADoEPlayerController* InController)
+{
+	Controller = InController;
+	if (Controller)
+	{
+		Controller->OnActionRejected.AddUniqueDynamic(this, &UDoEActionComposer::HandleActionRejected);
+	}
+	TryBind();
+}
+
+bool UDoEActionComposer::TryBind()
+{
+	if (BoundPlayer && BoundGameState)
+	{
+		return true;
+	}
+	ADoEPlayerState* Player = Controller ? Controller->GetPlayerState<ADoEPlayerState>() : nullptr;
+	UAbilitySystemComponent* Asc = Player ? Player->GetAbilitySystemComponent() : nullptr;
+	ADoEGameState* GameState = GetGameState();
+	if (!Asc || !GameState)
+	{
+		return false;
+	}
+	BoundPlayer = Player;
+	BoundGameState = GameState;
+	for (int32 DieIndex = 1; DieIndex <= DoE::Rules::ActionDicePerPlayer; ++DieIndex)
+	{
+		Asc->RegisterGameplayTagEvent(UDoEAttributeSet::FindActionDie(DieIndex)->UsedTag, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &UDoEActionComposer::HandleDieUsedChanged);
+	}
+	Asc->RegisterGameplayTagEvent(DoE::Tags::State_GoldenAge_Pending, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &UDoEActionComposer::HandleGoldenAgePendingChanged);
+	Player->OnHoldingAreaChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
+	Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
+	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
+	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
+	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
+	GameState->OnProgressChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleProgressChanged);
+	GameState->OnMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
+	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
+	SeenFreeActions = GameState->GetProgress().FreeActions;
+	OnChanged.Broadcast();
+	return true;
+}
+
+ADoEPlayerState* UDoEActionComposer::GetPlayer() const
+{
+	return Controller ? Controller->GetPlayerState<ADoEPlayerState>() : nullptr;
+}
+
+ADoEGameState* UDoEActionComposer::GetGameState() const
+{
+	const UWorld* World = Controller ? Controller->GetWorld() : nullptr;
+	return World ? World->GetGameState<ADoEGameState>() : nullptr;
+}
+
+DoE::Rules::FPlayerStock UDoEActionComposer::GetStock() const
+{
+	return DoE::GAS::GetStock(*GetPlayer()->GetAbilitySystemComponent());
+}
+
+const UDoETileDefinition* UDoEActionComposer::FindTileDefinition(FName TileId) const
+{
+	// The server's own rules host knows every tile of the game; a client finds it through the Asset Manager.
+	const ADoEPlayerState* Player = GetPlayer();
+	if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
+	{
+		if (const UDoETileDefinition* Definition = Host->FindTileDefinition(TileId))
+		{
+			return Definition;
+		}
+	}
+	return DoE::Presentation::FindTileDefinition(Controller, TileId);
+}
+
+EDoEComposerTask UDoEActionComposer::GetTask() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	const ADoEGameState* GameState = GetGameState();
+	if (!Player || !GameState)
+	{
+		return EDoEComposerTask::None;
+	}
+	const FDoEGameProgress& Progress = GameState->GetProgress();
+	// Nobody is active during a Roll Gathering (ADR-0008), so it needs no check of its own.
+	if (Progress.Phase != EDoEGamePhase::InProgress || Progress.ActivePlayer != Player)
+	{
+		return EDoEComposerTask::None;
+	}
+	// The first task that waits, by priority: Great Person > Golden Age > Free Action > Action Die (#126).
+	if (Progress.GreatPersonChoices.Num() > 0)
+	{
+		return EDoEComposerTask::GreatPerson;
+	}
+	if (Player->IsGoldenAgePending())
+	{
+		return EDoEComposerTask::GoldenAge;
+	}
+	if (Progress.FreeActions > 0)
+	{
+		return EDoEComposerTask::FreeAction;
+	}
+	return EDoEComposerTask::ActionDie;
+}
+
+EDoEComposerTask UDoEActionComposer::GetActionTask() const
+{
+	return GetTask() == EDoEComposerTask::FreeAction ? EDoEComposerTask::FreeAction : EDoEComposerTask::ActionDie;
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeInputFor(EDoEComposerTask Task) const
+{
+	const EDoEComposerTask Current = GetTask();
+	if (Current == EDoEComposerTask::None)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	// A choice the turn waits for comes before the tasks after it, and says so.
+	if (Task == EDoEComposerTask::ActionDie || Task == EDoEComposerTask::FreeAction)
+	{
+		const FDoEComposerOption Pending = JudgePendingChoices();
+		if (!Pending.bEnabled)
+		{
+			return Pending;
+		}
+	}
+	if (Current != Task)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	return FDoEComposerOption::On();
+}
+
+FDoEComposerOption UDoEActionComposer::JudgePendingChoices() const
+{
+	if (GetGameState()->GetProgress().GreatPersonChoices.Num() > 0)
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::GreatPersonChoicePending);
+	}
+	if (GetPlayer()->IsGoldenAgePending())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::GoldenAgeChoicePending);
+	}
+	return FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::SpendsActionDie(EDoEComposedAction Action)
+{
+	return Action != EDoEComposedAction::None && Action != EDoEComposedAction::Purchase;
+}
+
+bool UDoEActionComposer::UsesDieValue(EDoEComposedAction Action)
+{
+	// None too: a die adjusted before its action is chosen keeps its steps until an action that ignores them.
+	return Action != EDoEComposedAction::Grow && Action != EDoEComposedAction::Purchase;
+}
+
+FGameplayTag UDoEActionComposer::GetConfirmEventTag() const
+{
+	switch (GetTask())
+	{
+	case EDoEComposerTask::GreatPerson: return DoE::Tags::Event_Action_ChooseGreatPerson;
+	case EDoEComposerTask::GoldenAge: return DoE::Tags::Event_Action_ClaimGoldenAge;
+	default: break;
+	}
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Acquire: return DoE::Tags::Event_Action_Acquire;
+	case EDoEComposedAction::Build: return DoE::Tags::Event_Action_Build;
+	case EDoEComposedAction::Trade: return DoE::Tags::Event_Action_Trade;
+	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
+	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
+	default: return FGameplayTag();
+	}
+}
+
+FDoEComposerOption UDoEActionComposer::GetDieOption(int32 DieIndex) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::ActionDie);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(DieIndex);
+	if (!Die.IsSet())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidActionDie);
+	}
+	if (GetPlayer()->GetAbilitySystemComponent()->HasMatchingGameplayTag(Die->UsedTag))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::ActionDieUsed);
+	}
+	return FDoEComposerOption::On();
+}
+
+FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action) const
+{
+	const EDoEComposerTask Task = GetActionTask();
+	const FDoEComposerOption Input = JudgeInputFor(Task);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	if (Task == EDoEComposerTask::FreeAction)
+	{
+		// A Free Action pays with the value chosen in place of a die, and only for an action an Action Die could pay.
+		if (!SpendsActionDie(Action))
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NotAFreeAction);
+		}
+		if (FreeActionValue == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoValueChosen);
+		}
+	}
+	else if (SpendsActionDie(Action))
+	{
+		if (ChosenDie == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDieChosen);
+		}
+		const FDoEComposerOption Die = GetDieOption(ChosenDie);
+		if (!Die.bEnabled)
+		{
+			return Die;
+		}
+	}
+	switch (Action)
+	{
+	case EDoEComposedAction::Acquire:
+		// Its targets (a Market tile, maybe a slot to discard) are judged as they are chosen and at Confirm.
+		return GetPlayer()->IsBonusLapTurn() ? FDoEComposerOption::Rejected(EDoEActionRejection::NoAcquireInBonusLap)
+			: FDoEComposerOption::On();
+	case EDoEComposedAction::Grow:
+		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
+		return FDoEComposerOption::On();
+	case EDoEComposedAction::Trade:
+	{
+		const DoE::Rules::FResources Held = GetStock().Resources;
+		return Held.Food > 0 || Held.Materials > 0 || Held.Luxuries > 0 ? FDoEComposerOption::On()
+			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoGoodsToTrade);
+	}
+	case EDoEComposedAction::Build:
+		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
+		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
+	default:
+		// Purchase is turned on by its own ticket (#121).
+		return FDoEComposerOption::Off();
+	}
+}
+
+FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
+{
+	switch (GetTask())
+	{
+	case EDoEComposerTask::None:
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
+	case EDoEComposerTask::GreatPerson:
+		return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult)
+			: ChosenGreatPersonChoice == EDoEGreatPersonChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
+			: GetGreatPersonOption(ChosenGreatPersonChoice);
+	case EDoEComposerTask::GoldenAge:
+		return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult)
+			: ChosenGoldenAgeChoice == EDoEGoldenAgeChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
+			: GetGoldenAgeOption(ChosenGoldenAgeChoice);
+	case EDoEComposerTask::FreeAction:
+		if (ChosenAction == EDoEComposedAction::None && !bAwaitingResult)
+		{
+			return FDoEComposerOption::Blocked(FreeActionValue == 0 ? EDoEComposerBlock::NoValueChosen : EDoEComposerBlock::NoActionChosen);
+		}
+		break;
+	default:
+		if (ChosenAction == EDoEComposedAction::None && !bAwaitingResult)
+		{
+			return FDoEComposerOption::Blocked(ChosenDie == 0 ? EDoEComposerBlock::NoDieChosen : EDoEComposerBlock::NoActionChosen);
+		}
+		break;
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (DieSteps != 0 && !GetStock().Covers(DoE::Rules::DieAdjustmentCost({ DieSteps })))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+	}
+	// Grow needs nothing more than its action; an action with targets checks them here.
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Trade:
+		return JudgeTrade();
+	case EDoEComposedAction::Acquire:
+		if (ChosenMarketSector == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+		}
+		if (ChosenHoldingAreaSlot == 0 && IsHoldingAreaFull())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDiscardSlotChosen);
+		}
+		return JudgeAcquire(ChosenMarketSector, ChosenMarketTile, ChosenHoldingAreaSlot, GetPlayer()->GetHoldingArea());
+	case EDoEComposedAction::Build:
+	{
+		if (ChosenHoldingAreaSlot == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+		}
+		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
+		if (Highlighted.IsEmpty())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildableHex);
+		}
+		// A hex chosen with another die value may no longer be buildable.
+		if (!ChosenHex.IsSet() || !Highlighted.Contains(ChosenHex.GetValue()))
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
+		}
+		return Action;
+	}
+	default:
+		return Action;
+	}
+}
+
+int32 UDoEActionComposer::GetActionValue() const
+{
+	if (GetTask() == EDoEComposerTask::FreeAction)
+	{
+		return FreeActionValue;
+	}
+	const int32 Rolled = GetChosenDieRolledValue();
+	return Rolled == 0 ? 0 : DoE::Rules::ApplyDieAdjustment(Rolled, { DieSteps });
+}
+
+int32 UDoEActionComposer::GetDieAdjustmentCost() const
+{
+	return DoE::Rules::DieAdjustmentCost({ DieSteps }).Population;
+}
+
+FDoEComposerOption UDoEActionComposer::GetDieAdjustOption(int32 Delta) const
+{
+	if (GetTask() == EDoEComposerTask::FreeAction)
+	{
+		// A Free Action's value is chosen outright: paying to change it is never meant (CheckFreeAction).
+		return FDoEComposerOption::Rejected(EDoEActionRejection::FreeActionAdjusted);
+	}
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::ActionDie);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	if (ChosenDie == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDieChosen);
+	}
+	if (Delta != 1 && Delta != -1)
+	{
+		return FDoEComposerOption::Off();
+	}
+	if (!UsesDieValue(ChosenAction))
+	{
+		// The server refuses paying to adjust a value the action ignores.
+		return FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDieAdjustment);
+	}
+	const DoE::Rules::FDieAdjustment Next{ DieSteps + Delta };
+	const FDoEComposerOption Steps = FromRejection(DoE::Rules::CheckDieAdjustment(Next));
+	if (!Steps.bEnabled)
+	{
+		return Steps;
+	}
+	// A step back toward the rolled value only lowers the cost.
+	if (FMath::Abs(Next.Steps) > FMath::Abs(DieSteps) && !GetStock().Covers(DoE::Rules::DieAdjustmentCost(Next)))
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+	}
+	return FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::AdjustDie(int32 Delta)
+{
+	if (!GetDieAdjustOption(Delta).bEnabled)
+	{
+		return false;
+	}
+	DieSteps += Delta;
+	DropTargetsOutOfReach();
+	NoteChoiceChanged();
+	return true;
+}
+
+void UDoEActionComposer::DropTargetsOutOfReach()
+{
+	if (ChosenMarketSector != 0 && !GetHighlightedMarketSectors().Contains(ChosenMarketSector))
+	{
+		ChosenMarketSector = 0;
+		ChosenMarketTile = NAME_None;
+		ChosenHoldingAreaSlot = 0;
+	}
+	if (ChosenHex.IsSet() && !GetHighlightedHexes().Contains(ChosenHex.GetValue()))
+	{
+		ChosenHex.Reset();
+	}
+}
+
+int32 UDoEActionComposer::GetChosenDieRolledValue() const
+{
+	const TOptional<FDoEActionDie> Die = UDoEAttributeSet::FindActionDie(ChosenDie);
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Die.IsSet() || !Player)
+	{
+		return 0;
+	}
+	return FMath::RoundToInt32(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
+}
+
+int32 UDoEActionComposer::GetGrowPreview() const
+{
+	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain().Population : 0;
+}
+
+DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Good, int32 Delta) const
+{
+	FTradeAmounts Amounts = TradeAmounts;
+	Amounts[Good] += Delta;
+	const DoE::Rules::ETradeFor For = TradeFor == EDoETradeFor::VictoryPoints ? DoE::Rules::ETradeFor::VictoryPoints : DoE::Rules::ETradeFor::Gold;
+	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries, For };
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeTrade(EDoETradeGood Good, int32 Delta) const
+{
+	const DoE::Rules::FTradeRequest Request = MakeTradeRequest(Good, Delta);
+	const FDoEComposerOption Allowed = FromRejection(DoE::Rules::CheckTrade(Request, GetActionValue()));
+	if (!Allowed.bEnabled)
+	{
+		return Allowed;
+	}
+	return GetStock().Covers(DoE::Rules::TradeCost(Request)) ? FDoEComposerOption::On()
+		: FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeTradeInput() const
+{
+	if (ChosenAction != EDoEComposedAction::Trade)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
+	}
+	return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult) : FDoEComposerOption::On();
+}
+
+int32 UDoEActionComposer::GetTradeAmount(EDoETradeGood Good) const
+{
+	return TradeAmounts[Good];
+}
+
+FDoEComposerOption UDoEActionComposer::GetTradeIncreaseOption(EDoETradeGood Good) const
+{
+	const FDoEComposerOption Input = JudgeTradeInput();
+	return Input.bEnabled ? JudgeTrade(Good, 1) : Input;
+}
+
+FDoEComposerOption UDoEActionComposer::GetTradeDecreaseOption(EDoETradeGood Good) const
+{
+	const FDoEComposerOption Input = JudgeTradeInput();
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return GetTradeAmount(Good) > 0 ? FDoEComposerOption::On() : FDoEComposerOption::Off();
+}
+
+FDoEComposerOption UDoEActionComposer::GetTradeForOption() const
+{
+	return JudgeTradeInput();
+}
+
+bool UDoEActionComposer::IncreaseTradeGood(EDoETradeGood Good)
+{
+	if (!GetTradeIncreaseOption(Good).bEnabled)
+	{
+		return false;
+	}
+	++TradeAmounts[Good];
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::DecreaseTradeGood(EDoETradeGood Good)
+{
+	if (!GetTradeDecreaseOption(Good).bEnabled)
+	{
+		return false;
+	}
+	--TradeAmounts[Good];
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::ChooseTradeFor(EDoETradeFor For)
+{
+	if (!GetTradeForOption().bEnabled)
+	{
+		return false;
+	}
+	TradeFor = For;
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoETradePreview UDoEActionComposer::GetTradePreview() const
+{
+	const DoE::Rules::FPlayerStock Gain = DoE::Rules::TradeGain(MakeTradeRequest());
+	FDoETradePreview Preview;
+	Preview.Gold = Gain.Resources.Gold;
+	Preview.VictoryPoints = Gain.VictoryPoints;
+	return Preview;
+}
+
+FText UDoEActionComposer::GetTradeGoodLabel(EDoETradeGood Good)
+{
+	return FromEnumKey(TEXT("TradeGood"), Good);
+}
+
+bool UDoEActionComposer::ChooseDie(int32 DieIndex)
+{
+	if (!GetDieOption(DieIndex).bEnabled)
+	{
+		return false;
+	}
+	if (ChosenDie != DieIndex)
+	{
+		ChosenDie = DieIndex;
+		DieSteps = 0;
+		ChosenAction = EDoEComposedAction::None;
+		ClearTargets();
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::ChooseAction(EDoEComposedAction Action)
+{
+	if (Action == EDoEComposedAction::None || !GetActionOption(Action).bEnabled)
+	{
+		return false;
+	}
+	if (ChosenAction != Action)
+	{
+		ChosenAction = Action;
+		ClearTargets();
+		if (!UsesDieValue(Action))
+		{
+			// The server refuses an adjustment the action ignores, and it would cost Population for nothing.
+			DieSteps = 0;
+		}
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+bool UDoEActionComposer::IsHoldingAreaFull() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	return Player && Player->GetHoldingArea().IsFull(Player->GetRuleModifiers().HoldingAreaSlots);
+}
+
+TArray<int32> UDoEActionComposer::GetHighlightedMarketSectors() const
+{
+	TArray<int32> Sectors;
+	// Acquire is chosen only while it is on, and the selection is cleared once the game moves on.
+	const int32 Value = ChosenAction == EDoEComposedAction::Acquire ? GetActionValue() : 0;
+	if (Value == 0)
+	{
+		return Sectors;
+	}
+	const int32 Reach = GetPlayer()->GetRuleModifiers().AcquireSectorReach;
+	for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+	{
+		if (DoE::Rules::DieValueDistance(Sector, Value) <= Reach)
+		{
+			Sectors.Add(Sector);
+		}
+	}
+	return Sectors;
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeAcquire(int32 Sector, FName TileId, int32 DiscardSlot,
+	const DoE::Rules::FHoldingArea& HoldingArea) const
+{
+	const UDoETileDefinition* Tile = FindTileDefinition(TileId);
+	const TOptional<DoE::Rules::ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<DoE::Rules::ETileCategory>();
+	return FromRejection(DoE::Rules::CheckAcquire(DoE::Rules::FAcquireRequest{ Sector, TileId, DiscardSlot }, GetActionValue(),
+		GetGameState()->GetMarketSector(Sector), HoldingArea, GetPlayer()->GetRuleModifiers(), Category));
+}
+
+FDoEComposerOption UDoEActionComposer::GetMarketTileOption(int32 Sector, FName TileId) const
+{
+	if (ChosenAction != EDoEComposedAction::Acquire)
+	{
+		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Acquire);
+		return Action.bEnabled ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen) : Action;
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	// The tile alone: an empty Holding Area leaves out the discard, which is chosen after the tile.
+	return JudgeAcquire(Sector, TileId, 0, DoE::Rules::FHoldingArea());
+}
+
+bool UDoEActionComposer::ChooseMarketTile(int32 Sector, FName TileId)
+{
+	const FDoEComposerOption Option = GetMarketTileOption(Sector, TileId);
+	if (!Option.bEnabled)
+	{
+		// A click on the board while Acquire is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Acquire)
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	ChosenMarketSector = Sector;
+	ChosenMarketTile = TileId;
+	ChosenHoldingAreaSlot = 0;
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex) const
+{
+	if (ChosenAction != EDoEComposedAction::Acquire && ChosenAction != EDoEComposedAction::Build)
+	{
+		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenAction == EDoEComposedAction::Acquire)
+	{
+		if (ChosenMarketSector == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
+		}
+		// An Acquire discards only from a full Holding Area, and only a slot it has.
+		const bool bDiscardable = IsHoldingAreaFull()
+			&& DoE::Rules::FHoldingArea::IsValidSlot(SlotIndex, GetPlayer()->GetRuleModifiers().HoldingAreaSlots);
+		return bDiscardable ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDiscardSlot);
+	}
+	// A Build takes the tile to Build from a slot that holds one.
+	return GetPlayer()->GetHoldingArea().GetSlot(SlotIndex).IsNone() ? FDoEComposerOption::Rejected(EDoEActionRejection::EmptyHoldingAreaSlot)
+		: FDoEComposerOption::On();
+}
+
+bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
+{
+	const FDoEComposerOption Option = GetHoldingAreaSlotOption(SlotIndex);
+	if (!Option.bEnabled)
+	{
+		// A click on the HUD while an action with a slot is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Acquire || ChosenAction == EDoEComposedAction::Build)
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	if (ChosenHoldingAreaSlot != SlotIndex)
+	{
+		ChosenHoldingAreaSlot = SlotIndex;
+		// A new tile to Build drops the hex chosen for the last one.
+		ChosenHex.Reset();
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetHexOption(int32 Q, int32 R) const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Build);
+		return Action.bEnabled ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen) : Action;
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenHoldingAreaSlot == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+	}
+	const ADoEPlayerState* Player = GetPlayer();
+	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
+	const TOptional<DoE::Rules::FTileSpec> Spec = Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	if (!Spec.IsSet() || !Player->GetTerritory())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::UnknownTile);
+	}
+	return FromRejection(DoE::Rules::CheckBuildPlacement(*Player->GetTerritory(), DoE::Rules::FHex(Q, R), Spec.GetValue(),
+		GetActionValue(), Player->GetRuleModifiers()));
+}
+
+bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
+{
+	const FDoEComposerOption Option = GetHexOption(Q, R);
+	if (!Option.bEnabled)
+	{
+		// A click on the Territory while Build is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Build)
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	ChosenHex = FIntPoint(Q, R);
+	NoteChoiceChanged();
+	return true;
+}
+
+TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
+{
+	TArray<FIntPoint> Hexes;
+	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenAction != EDoEComposedAction::Build || ChosenHoldingAreaSlot == 0 || !Player || !Player->GetTerritory())
+	{
+		return Hexes;
+	}
+	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
+	const TOptional<DoE::Rules::FTileSpec> Spec = Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	const int32 Value = GetActionValue();
+	if (!Spec.IsSet() || Value == 0)
+	{
+		return Hexes;
+	}
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Value, Player->GetRuleModifiers()))
+	{
+		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
+	}
+	return Hexes;
+}
+
+bool UDoEActionComposer::HasHoldingAreaTile() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Player)
+	{
+		return false;
+	}
+	const int32 NumSlots = Player->GetRuleModifiers().HoldingAreaSlots;
+	for (int32 SlotIndex = 1; SlotIndex <= NumSlots; ++SlotIndex)
+	{
+		if (!Player->GetHoldingArea().GetSlot(SlotIndex).IsNone())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UDoEActionComposer::Back()
+{
+	if (bAwaitingResult)
+	{
+		// The request on its way was made from these choices; its result still belongs to them.
+		return;
+	}
+	if (ChosenGreatPersonChoice != EDoEGreatPersonChoice::None)
+	{
+		ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	}
+	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
+	{
+		ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	}
+	else if (ChosenHex.IsSet())
+	{
+		ChosenHex.Reset();
+	}
+	else if (ChosenHoldingAreaSlot != 0)
+	{
+		ChosenHoldingAreaSlot = 0;
+	}
+	else if (ChosenMarketSector != 0)
+	{
+		ChosenMarketSector = 0;
+		ChosenMarketTile = NAME_None;
+	}
+	else if (ChosenAction != EDoEComposedAction::None)
+	{
+		ChosenAction = EDoEComposedAction::None;
+		ClearTargets();
+	}
+	else if (FreeActionValue != 0)
+	{
+		FreeActionValue = 0;
+	}
+	else
+	{
+		ChosenDie = 0;
+		DieSteps = 0;
+	}
+	NoteChoiceChanged();
+}
+
+void UDoEActionComposer::Cancel()
+{
+	if (bAwaitingResult)
+	{
+		// The request on its way was made from these choices; its result still belongs to them.
+		return;
+	}
+	ClearSelection();
+	OnChanged.Broadcast();
+}
+
+FDoEActionTargetData UDoEActionComposer::MakeRequest() const
+{
+	FDoEActionTargetData Request;
+	switch (GetTask())
+	{
+	case EDoEComposerTask::GreatPerson:
+		Request.GreatPersonChoice = ChosenGreatPersonChoice;
+		return Request;
+	case EDoEComposerTask::GoldenAge:
+		Request.GoldenAgeChoice = ChosenGoldenAgeChoice;
+		return Request;
+	case EDoEComposerTask::FreeAction:
+		// The chosen value stands in for the die, which is never adjusted (CheckFreeAction).
+		Request.bFreeAction = true;
+		Request.FreeActionValue = static_cast<uint8>(FreeActionValue);
+		break;
+	default:
+		if (SpendsActionDie(ChosenAction))
+		{
+			Request.ActionDie = static_cast<uint8>(ChosenDie);
+			// Population pays for the adjustment; Gold no longer adjusts dice (#125).
+			Request.DieSteps = DieSteps;
+		}
+		break;
+	}
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Trade:
+		Request.TradeFood = static_cast<uint8>(TradeAmounts.Food);
+		Request.TradeMaterials = static_cast<uint8>(TradeAmounts.Materials);
+		Request.TradeLuxuries = static_cast<uint8>(TradeAmounts.Luxuries);
+		Request.TradeFor = TradeFor;
+		break;
+	case EDoEComposedAction::Acquire:
+		Request.MarketSector = static_cast<uint8>(ChosenMarketSector);
+		Request.MarketTile = ChosenMarketTile;
+		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+		break;
+	case EDoEComposedAction::Build:
+		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+		if (ChosenHex.IsSet())
+		{
+			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
+		}
+		break;
+	default:
+		break;
+	}
+	return Request;
+}
+
+bool UDoEActionComposer::Confirm()
+{
+	if (!GetConfirmOption().bEnabled)
+	{
+		return false;
+	}
+	SendRequest(GetConfirmEventTag(), MakeRequest());
+	return true;
+}
+
+void UDoEActionComposer::SendRequest(FGameplayTag EventTag, const FDoEActionTargetData& Request)
+{
+	const FGameplayAbilityTargetDataHandle TargetData = Request.MakeHandle();
+	// Set before sending: on a listen server or offline, the result comes back before the send returns.
+	LastRejection = EDoEActionRejection::None;
+	RefusedClick = FDoEComposerOption::On();
+	bAwaitingResult = true;
+	AwaitedDie = Request.ActionDie;
+	bAwaitingFreeActionResult = GetTask() == EDoEComposerTask::FreeAction;
+	OnChanged.Broadcast();
+	if (RequestSender)
+	{
+		RequestSender(EventTag, TargetData);
+	}
+	else
+	{
+		Controller->ServerRequestAction(EventTag, TargetData);
+	}
+}
+
+int32 UDoEActionComposer::GetFreeActionsLeft() const
+{
+	return GetTask() == EDoEComposerTask::FreeAction ? GetGameState()->GetProgress().FreeActions : 0;
+}
+
+FDoEComposerOption UDoEActionComposer::GetFreeActionValueOption(int32 Value) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::FreeAction);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return FromRejection(DoE::Rules::CheckFreeAction(GetFreeActionsLeft(), Value, DoE::Rules::FDieAdjustment()));
+}
+
+bool UDoEActionComposer::ChooseFreeActionValue(int32 Value)
+{
+	if (!GetFreeActionValueOption(Value).bEnabled)
+	{
+		return false;
+	}
+	if (FreeActionValue != Value)
+	{
+		FreeActionValue = Value;
+		ChosenAction = EDoEComposedAction::None;
+		ClearTargets();
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetDeclineFreeActionOption() const
+{
+	// Outside a Free Action the reason is the rule's: there is none to decline.
+	const EDoEComposerTask Task = GetActionTask();
+	const FDoEComposerOption Input = JudgeInputFor(Task);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return Task == EDoEComposerTask::FreeAction ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::NoFreeAction);
+}
+
+bool UDoEActionComposer::DeclineFreeAction()
+{
+	if (!GetDeclineFreeActionOption().bEnabled)
+	{
+		return false;
+	}
+	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData());
+	return true;
+}
+
+void UDoEActionComposer::ClearTargets()
+{
+	ChosenMarketSector = 0;
+	ChosenMarketTile = NAME_None;
+	ChosenHoldingAreaSlot = 0;
+	ChosenHex.Reset();
+	TradeAmounts = FTradeAmounts();
+	TradeFor = EDoETradeFor::Gold;
+}
+
+void UDoEActionComposer::ClearSelection()
+{
+	ChosenDie = 0;
+	DieSteps = 0;
+	ChosenAction = EDoEComposedAction::None;
+	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	FreeActionValue = 0;
+	ClearTargets();
+	bAwaitingResult = false;
+	AwaitedDie = 0;
+	bAwaitingFreeActionResult = false;
+	LastRejection = EDoEActionRejection::None;
+	RefusedClick = FDoEComposerOption::On();
+}
+
+void UDoEActionComposer::NoteChoiceChanged()
+{
+	LastRejection = EDoEActionRejection::None;
+	RefusedClick = FDoEComposerOption::On();
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::NoteClickRefused(const FDoEComposerOption& Refused)
+{
+	RefusedClick = Refused;
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection)
+{
+	bAwaitingResult = false;
+	AwaitedDie = 0;
+	bAwaitingFreeActionResult = false;
+	LastRejection = Rejection;
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleTurnStarted(ADoEPlayerState* ActivePlayer)
+{
+	HandleGameMoved();
+}
+
+void UDoEActionComposer::HandleGameMoved()
+{
+	ClearSelection();
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleDieUsedChanged(const FGameplayTag Tag, int32 Count)
+{
+	const TOptional<FDoEActionDie> Awaited = UDoEAttributeSet::FindActionDie(AwaitedDie);
+	const TOptional<FDoEActionDie> Chosen = UDoEAttributeSet::FindActionDie(ChosenDie);
+	const bool bAwaitedUsed = Awaited.IsSet() && Awaited->UsedTag == Tag;
+	const bool bChosenUsed = Chosen.IsSet() && Chosen->UsedTag == Tag;
+	if (Count > 0 && (bAwaitedUsed || bChosenUsed))
+	{
+		// The request's die paid for an action (the request went through), or the chosen one can no longer pay.
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleGoldenAgePendingChanged(const FGameplayTag Tag, int32 Count)
+{
+	if (Count == 0)
+	{
+		// The Golden Age was claimed, by the request sent or by the turn's timeout.
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleProgressChanged()
+{
+	const FDoEGameProgress& Progress = GetGameState()->GetProgress();
+	if (Progress.GreatPersonChoices != SeenGreatPersonChoices)
+	{
+		// A Great Person was chosen for (the request went through) or a new one earned: what was chosen is done with.
+		SeenGreatPersonChoices = Progress.GreatPersonChoices;
+		ClearSelection();
+	}
+	if (Progress.FreeActions != SeenFreeActions || bAwaitingFreeActionResult)
+	{
+		// A Free Action was used (one that earns the next leaves the count as it was), declined, lost to the timeout or
+		// newly earned: what was chosen is done with.
+		SeenFreeActions = Progress.FreeActions;
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleBoardChanged()
+{
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleHoldingsChanged(ADoEPlayerState* Player)
+{
+	HandleBoardChanged();
+}
+
+FDoEComposerOption UDoEActionComposer::GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::GoldenAge);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	// The server takes either reward for any Golden Age (UDoEClaimGoldenAgeAbility).
+	const bool bValidChoice = Choice == EDoEGoldenAgeChoice::Gold || Choice == EDoEGoldenAgeChoice::BonusLap;
+	return bValidChoice ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::InvalidGoldenAgeChoice);
+}
+
+bool UDoEActionComposer::ChooseGoldenAge(EDoEGoldenAgeChoice Choice)
+{
+	if (!GetGoldenAgeOption(Choice).bEnabled)
+	{
+		return false;
+	}
+	ChosenGoldenAgeChoice = Choice;
+	NoteChoiceChanged();
+	return true;
+}
+
+FText UDoEActionComposer::GetLastRejectionText() const
+{
+	return GetRejectionText(LastRejection);
+}
+
+FText UDoEActionComposer::GetReasonText() const
+{
+	if (LastRejection != EDoEActionRejection::None)
+	{
+		return GetLastRejectionText();
+	}
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		// Off turn every choice is off, so the line stays quiet.
+		return FText::GetEmpty();
+	}
+	return GetOptionReasonText(RefusedClick.bEnabled ? GetConfirmOption() : RefusedClick);
+}
+
+FText UDoEActionComposer::GetActionsReasonText() const
+{
+	TArray<FString> Lines;
+	const FString Shown = GetReasonText().ToString();
+	auto AddLine = [&Lines, &Shown](const FString& Line)
+	{
+		if (!Line.IsEmpty() && Line != Shown && !Lines.Contains(Line))
+		{
+			Lines.Add(Line);
+		}
+	};
+	if (GetTask() == EDoEComposerTask::GreatPerson || GetTask() == EDoEComposerTask::GoldenAge)
+	{
+		// The dice wait for the choice: say which.
+		AddLine(GetOptionReasonText(JudgePendingChoices()).ToString());
+	}
+	else if (GetTask() != EDoEComposerTask::None && !bAwaitingResult)
+	{
+		for (const EDoEComposedAction Action : DieActions)
+		{
+			const FDoEComposerOption Option = GetActionOption(Action);
+			// Only a reason of the action's own: the steps every action waits for (a die, a value) are on the main line.
+			const bool bOwnReason = Option.Rejection != EDoEActionRejection::None || Option.Block == EDoEComposerBlock::NoGoodsToTrade
+				|| Option.Block == EDoEComposerBlock::HoldingAreaEmpty;
+			if (!Option.bEnabled && bOwnReason)
+			{
+				FFormatNamedArguments Arguments;
+				Arguments.Add(TEXT("Action"), GetActionLabel(Action));
+				Arguments.Add(TEXT("Reason"), GetOptionReasonText(Option));
+				AddLine(FText::Format(GetComposerText(TEXT("Reason.Action")), Arguments).ToString());
+			}
+		}
+	}
+	return FText::FromString(FString::Join(Lines, TEXT("\n")));
+}
+
+FText UDoEActionComposer::GetRejectionText(EDoEActionRejection Rejection)
+{
+	return Rejection == EDoEActionRejection::None ? FText::GetEmpty() : FromEnumKey(TEXT("Rejection"), Rejection);
+}
+
+FText UDoEActionComposer::GetBlockText(EDoEComposerBlock Block)
+{
+	return Block == EDoEComposerBlock::None ? FText::GetEmpty() : FromEnumKey(TEXT("Block"), Block);
+}
+
+FText UDoEActionComposer::GetOptionReasonText(const FDoEComposerOption& Option)
+{
+	if (Option.bEnabled)
+	{
+		return FText::GetEmpty();
+	}
+	return Option.Rejection != EDoEActionRejection::None ? GetRejectionText(Option.Rejection) : GetBlockText(Option.Block);
+}
+
+FText UDoEActionComposer::GetActionLabel(EDoEComposedAction Action)
+{
+	return Action == EDoEComposedAction::None ? FText::GetEmpty() : FromEnumKey(TEXT("Action"), Action);
+}
+
+FName UDoEActionComposer::GetGreatPersonToChoose() const
+{
+	const ADoEGameState* GameState = GetGameState();
+	if (GetTask() != EDoEComposerTask::GreatPerson || !GameState)
+	{
+		return NAME_None;
+	}
+	return GameState->GetProgress().GreatPersonChoices[0];
+}
+
+int32 UDoEActionComposer::GetGreatPeopleLeftToChoose() const
+{
+	return GetTask() == EDoEComposerTask::GreatPerson ? GetGameState()->GetProgress().GreatPersonChoices.Num() : 0;
+}
+
+FText UDoEActionComposer::GetGreatPersonName() const
+{
+	const FName GreatPersonId = GetGreatPersonToChoose();
+	if (GreatPersonId.IsNone())
+	{
+		return FText::GetEmpty();
+	}
+	const UDoETileDefinition* Definition = FindTileDefinition(GreatPersonId);
+	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(GreatPersonId);
+}
+
+FDoEComposerOption UDoEActionComposer::GetGreatPersonOption(EDoEGreatPersonChoice Choice) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::GreatPerson);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	TOptional<DoE::Rules::EGreatPersonChoice> RulesChoice;
+	switch (Choice)
+	{
+	case EDoEGreatPersonChoice::Gold: RulesChoice = DoE::Rules::EGreatPersonChoice::Gold; break;
+	case EDoEGreatPersonChoice::Population: RulesChoice = DoE::Rules::EGreatPersonChoice::Population; break;
+	case EDoEGreatPersonChoice::Pantheon: RulesChoice = DoE::Rules::EGreatPersonChoice::Pantheon; break;
+	case EDoEGreatPersonChoice::UseNow: RulesChoice = DoE::Rules::EGreatPersonChoice::UseNow; break;
+	default: break;
+	}
+	const UDoETileDefinition* Definition = FindTileDefinition(GetGreatPersonToChoose());
+	const TOptional<DoE::Rules::FTileSpec> GreatPerson = Definition ? Definition->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+	if (!GreatPerson.IsSet())
+	{
+		// The server knows every Great Person; a client that cannot find this one leaves only what any Great Person allows.
+		const bool bAlwaysAllowed = Choice == EDoEGreatPersonChoice::Gold || Choice == EDoEGreatPersonChoice::Population;
+		return bAlwaysAllowed ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::UnknownTile);
+	}
+	return FromRejection(DoE::Rules::CheckGreatPersonChoice(GreatPerson.GetPtrOrNull(), RulesChoice, GetPlayer()->GetPantheon()));
+}
+
+bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
+{
+	if (!GetGreatPersonOption(Choice).bEnabled)
+	{
+		return false;
+	}
+	ChosenGreatPersonChoice = Choice;
+	NoteChoiceChanged();
+	return true;
+}

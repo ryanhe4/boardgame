@@ -11,6 +11,7 @@
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoEHudWidget.h"
 
 namespace
 {
@@ -32,17 +33,18 @@ void UDoEPlayerPortraitButton::HandleClicked()
 void UDoEPlayerPortraitBar::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	if (PortraitBox || !WidgetTree || WidgetTree->RootWidget)
+	if (!PortraitBox && WidgetTree && !WidgetTree->RootWidget)
 	{
-		return;
+		// No Widget Blueprint layout: a centered row at the top of the screen.
+		UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
+		WidgetTree->RootWidget = Root;
+		PortraitBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PortraitBox"));
+		UVerticalBoxSlot* BoxSlot = Root->AddChildToVerticalBox(PortraitBox);
+		BoxSlot->SetHorizontalAlignment(HAlign_Center);
+		BoxSlot->SetPadding(FMargin(0.f, 12.f));
 	}
-	// No Widget Blueprint layout: a centered row at the top of the screen.
-	UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
-	WidgetTree->RootWidget = Root;
-	PortraitBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PortraitBox"));
-	UVerticalBoxSlot* BoxSlot = Root->AddChildToVerticalBox(PortraitBox);
-	BoxSlot->SetHorizontalAlignment(HAlign_Center);
-	BoxSlot->SetPadding(FMargin(0.f, 12.f));
+	// Built here as well as in NativeConstruct, so the bar shows the current state even before it is drawn.
+	Rebuild();
 }
 
 void UDoEPlayerPortraitBar::NativeConstruct()
@@ -56,6 +58,9 @@ void UDoEPlayerPortraitBar::NativeDestruct()
 	if (GameState)
 	{
 		GameState->OnPlayOrderChanged.RemoveDynamic(this, &UDoEPlayerPortraitBar::Rebuild);
+		GameState->OnTurnStarted.RemoveDynamic(this, &UDoEPlayerPortraitBar::HandleTurnStarted);
+		GameState->OnRoundRolled.RemoveDynamic(this, &UDoEPlayerPortraitBar::MarkTurnPlayer);
+		GameState->OnGameOver.RemoveDynamic(this, &UDoEPlayerPortraitBar::MarkTurnPlayer);
 		// Cleared so a widget added again binds again.
 		GameState = nullptr;
 	}
@@ -77,6 +82,10 @@ void UDoEPlayerPortraitBar::Rebuild()
 			return;
 		}
 		GameState->OnPlayOrderChanged.AddDynamic(this, &UDoEPlayerPortraitBar::Rebuild);
+		// The turn mark follows a new turn, a Round rolled with nobody active yet, and the game's end.
+		GameState->OnTurnStarted.AddDynamic(this, &UDoEPlayerPortraitBar::HandleTurnStarted);
+		GameState->OnRoundRolled.AddDynamic(this, &UDoEPlayerPortraitBar::MarkTurnPlayer);
+		GameState->OnGameOver.AddDynamic(this, &UDoEPlayerPortraitBar::MarkTurnPlayer);
 	}
 	if (!PortraitBox)
 	{
@@ -95,9 +104,8 @@ void UDoEPlayerPortraitBar::Rebuild()
 		Portrait->OnPortraitClicked.BindUObject(this, &UDoEPlayerPortraitBar::SelectPlayer);
 		Portrait->SetBackgroundColor(PortraitColor);
 
-		UTextBlock* Name = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Name->SetText(FText::FromString(Player->GetPlayerName()));
-		Portrait->AddChild(Name);
+		// Its text is drawn by RefreshPortraitTexts.
+		Portrait->AddChild(WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass()));
 
 		UHorizontalBoxSlot* PortraitSlot = PortraitBox->AddChildToHorizontalBox(Portrait);
 		PortraitSlot->SetPadding(FMargin(6.f, 0.f));
@@ -114,6 +122,65 @@ void UDoEPlayerPortraitBar::Rebuild()
 		}
 	}
 	HighlightPortrait(BoardView ? BoardView->GetFocusedPlayer() : nullptr);
+	MarkTurnPlayer();
+}
+
+void UDoEPlayerPortraitBar::HandleTurnStarted(ADoEPlayerState* ActivePlayer)
+{
+	MarkTurnPlayer();
+}
+
+void UDoEPlayerPortraitBar::MarkTurnPlayer()
+{
+	ADoEPlayerState* Active = GameState && GameState->GetProgress().Phase == EDoEGamePhase::InProgress
+		? GameState->GetProgress().ActivePlayer.Get() : nullptr;
+	TurnPlayer = nullptr;
+	for (const UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		if (Active && Portrait->GetPlayer() == Active)
+		{
+			TurnPlayer = Active;
+		}
+	}
+	RefreshPortraitTexts();
+}
+
+void UDoEPlayerPortraitBar::RefreshPortraitTexts()
+{
+	for (UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		const ADoEPlayerState* Player = Portrait->GetPlayer();
+		UTextBlock* Name = Cast<UTextBlock>(Portrait->GetChildAt(0));
+		if (!Name || !Player)
+		{
+			continue;
+		}
+		FText Label = FText::FromString(Player->GetPlayerName());
+		if (Player == TurnPlayer)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Name"), Label);
+			Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Turn")), Arguments);
+		}
+		// Set only on a change, since the bar calls this every frame.
+		if (!Name->GetText().ToString().Equals(Label.ToString()))
+		{
+			Name->SetText(Label);
+		}
+	}
+}
+
+FText UDoEPlayerPortraitBar::GetPortraitText(ADoEPlayerState* Player) const
+{
+	for (const UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		if (Portrait->GetPlayer() == Player)
+		{
+			const UTextBlock* Name = Cast<UTextBlock>(Portrait->GetChildAt(0));
+			return Name ? Name->GetText() : FText::GetEmpty();
+		}
+	}
+	return FText::GetEmpty();
 }
 
 void UDoEPlayerPortraitBar::HighlightPortrait(ADoEPlayerState* FocusedPlayer)
@@ -133,18 +200,8 @@ void UDoEPlayerPortraitBar::NativeTick(const FGeometry& MyGeometry, float InDelt
 		Rebuild();
 		return;
 	}
-	for (UDoEPlayerPortraitButton* Portrait : Portraits)
-	{
-		// Player names can arrive after the play order on a client, with no event to say so.
-		if (UTextBlock* Name = Cast<UTextBlock>(Portrait->GetChildAt(0)); Name && Portrait->GetPlayer())
-		{
-			const FString PlayerName = Portrait->GetPlayer()->GetPlayerName();
-			if (Name->GetText().ToString() != PlayerName)
-			{
-				Name->SetText(FText::FromString(PlayerName));
-			}
-		}
-	}
+	// Player names can arrive after the play order on a client, with no event to say so.
+	RefreshPortraitTexts();
 }
 
 TArray<ADoEPlayerState*> UDoEPlayerPortraitBar::GetPortraitPlayers() const

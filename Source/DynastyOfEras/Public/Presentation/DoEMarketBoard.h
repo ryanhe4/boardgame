@@ -6,6 +6,7 @@
 #include "DoEMarketBoard.generated.h"
 
 class ADoEGameState;
+class UPrimitiveComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
 
@@ -32,8 +33,10 @@ struct FDoEMarketSectorVisual
 /**
  * Draws the shared Market from the replicated ADoEGameState (#11): all six Market Sectors, always, each with its
  * number and the tiles it holds, and the Black Market in their middle with its price and tiles (#119), redrawn whenever
- * OnMarketChanged or OnBlackMarketChanged fires. Like ADoETerritoryBoard it only reads replicated state. Blueprint
- * children set the looks (ADR-0002).
+ * OnMarketChanged or OnBlackMarketChanged fires. The local Player's action UI (#131) highlights Sectors on it and
+ * outlines the tile it has chosen (SetHighlightedSectors, SetChosenTile, local only); its controller finds the Sector tile
+ * under the cursor with FindTileOfComponent. Like ADoETerritoryBoard it only reads replicated state. Blueprint children
+ * set the looks (ADR-0002).
  *
  * The board stands in the E layout, in Seat 0's frame (X north, Y east), read like a page from the south (-X): Sectors 1
  * and 2 in the far row, Sector 3, the Black Market and Sector 4 in the middle row, Sectors 5 and 6 in the near row.
@@ -64,6 +67,41 @@ public:
 
 	/** The box around everything drawn for Market Sector 1 to 6 (its plate, number and tiles) in the world; empty for any other. */
 	FBox GetSectorWorldBounds(int32 Sector) const;
+
+	/** Highlights exactly these Market Sectors (1 to 6) and no other, as the action composer asks. Local only, never replicated. */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void SetHighlightedSectors(const TArray<int32>& InSectors);
+
+	/** The highlighted Market Sectors, ascending. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	TArray<int32> GetHighlightedSectors() const;
+
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsSectorHighlighted(int32 Sector) const { return HighlightedSectors.Contains(Sector); }
+
+	/**
+	 * Outlines the first tile TileId drawn in Market Sector 1 to 6, as the action composer's chosen tile, in place of the
+	 * one outlined before. Sector 0 or a tile the Sector does not show outlines none. Local only, never replicated; it
+	 * follows the Sector when the Market is redrawn.
+	 *
+	 * The chosen tile is drawn into the Custom Stencil with ChosenTileStencil; the board camera's post-process outline
+	 * (ADoEBoardView::ChosenOutlineMaterial) draws a rim around it there, outside its silhouette only.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void SetChosenTile(int32 Sector, FName TileId);
+
+	/** The index (from 0) of the outlined tile among those drawn in Sector; INDEX_NONE when none of its tiles is outlined. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetChosenTileIndex(int32 Sector) const;
+
+	/** The Custom Stencil value the chosen tile is drawn with, which the post-process outline looks for. */
+	static constexpr int32 ChosenTileStencil = 1;
+
+	/**
+	 * Which Market Sector tile Component draws: its Sector (1 to 6) and tile id. False for anything else, such as a
+	 * Sector plate or the Black Market. The local Player's controller uses it on the component under the cursor.
+	 */
+	bool FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const;
 
 	/** The tile ids drawn in the Black Market, in order. */
 	UFUNCTION(BlueprintPure, Category = "Board")
@@ -115,6 +153,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook BlackMarketLook;
 
+	/** The tint of a highlighted Sector's plate, set into its material's "Color" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FLinearColor HighlightTint = FLinearColor(0.9f, 0.8f, 0.3f);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
 
@@ -138,6 +180,23 @@ private:
 	FVector GetSectorLocalLocation(int32 Sector) const;
 	FDoEMarketSectorVisual& FindOrAddSector(int32 Sector);
 	void RefreshBlackMarket();
+
+	/** Tints each Sector's plate by whether it is highlighted. */
+	void RefreshHighlight();
+
+	/** Draws the chosen tile, if it is drawn, into the Custom Stencil, and takes the one drawn before out of it. */
+	void RefreshChosenTile();
+
+	/** The highlighted Sectors, as the action composer last asked. */
+	TSet<int32> HighlightedSectors;
+
+	/** The chosen tile's Sector (0 for none) and id, as the action composer last asked. */
+	int32 ChosenSector = 0;
+	FName ChosenTileId;
+
+	/** The tile mesh drawn into the Custom Stencil; null when none is. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> OutlinedTileMesh;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> ShownGameState;

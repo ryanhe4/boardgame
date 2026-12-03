@@ -58,13 +58,12 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 ActionDie = 1;
 
-	/** Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most 3 either way. */
+	/**
+	 * Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most DoE::Rules::MaxDieSteps
+	 * either way. Each step costs Population: Gold never adjusts a die.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	int32 DieSteps = 0;
-
-	/** How many of the die steps are paid with Gold; the rest are paid with Population. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
-	uint8 GoldDieSteps = 0;
 
 	/**
 	 * Spend one of the Player's Free Actions instead of an Action Die: the action is judged with FreeActionValue as its
@@ -112,7 +111,7 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }
-	bool HasDieAdjustment() const { return DieSteps != 0 || GoldDieSteps != 0; }
+	bool HasDieAdjustment() const { return DieSteps != 0; }
 	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold; }
 
 	TOptional<DoE::Rules::FHex> GetTargetHex() const;

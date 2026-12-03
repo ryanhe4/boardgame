@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/DoETileDefinition.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Game/DoEGameState.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGameFlow.h"
@@ -102,6 +103,99 @@ FVector ADoEMarketBoard::GetSectorWorldLocation(int32 Sector) const
 FBox ADoEMarketBoard::GetSectorWorldBounds(int32 Sector) const
 {
 	return Sectors.IsValidIndex(Sector - 1) ? VisualBounds(Sectors[Sector - 1]) : FBox(ForceInit);
+}
+
+void ADoEMarketBoard::SetHighlightedSectors(const TArray<int32>& InSectors)
+{
+	HighlightedSectors.Reset();
+	for (const int32 Sector : InSectors)
+	{
+		if (Sector >= 1 && Sector <= NumSectors)
+		{
+			HighlightedSectors.Add(Sector);
+		}
+	}
+	RefreshHighlight();
+}
+
+TArray<int32> ADoEMarketBoard::GetHighlightedSectors() const
+{
+	TArray<int32> Result = HighlightedSectors.Array();
+	Result.Sort();
+	return Result;
+}
+
+void ADoEMarketBoard::RefreshHighlight()
+{
+	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
+	{
+		UStaticMeshComponent* Base = Sectors[Sector - 1].Base;
+		if (!Base || !SectorLook.Material || Base->GetNumMaterials() == 0)
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Instance = Base->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Instance->SetVectorParameterValue(TEXT("Color"), IsSectorHighlighted(Sector) ? HighlightTint : SectorLook.Tint);
+		}
+	}
+}
+
+void ADoEMarketBoard::SetChosenTile(int32 Sector, FName TileId)
+{
+	ChosenSector = Sector;
+	ChosenTileId = TileId;
+	RefreshChosenTile();
+}
+
+int32 ADoEMarketBoard::GetChosenTileIndex(int32 Sector) const
+{
+	return OutlinedTileMesh && Sectors.IsValidIndex(Sector - 1) ? Sectors[Sector - 1].TileMeshes.IndexOfByKey(OutlinedTileMesh) : INDEX_NONE;
+}
+
+void ADoEMarketBoard::RefreshChosenTile()
+{
+	UStaticMeshComponent* Wanted = nullptr;
+	if (Sectors.IsValidIndex(ChosenSector - 1))
+	{
+		const FDoEMarketSectorVisual& Visual = Sectors[ChosenSector - 1];
+		const int32 Index = Visual.TileIds.IndexOfByKey(ChosenTileId);
+		Wanted = Visual.TileMeshes.IsValidIndex(Index) ? Visual.TileMeshes[Index].Get() : nullptr;
+	}
+	if (Wanted == OutlinedTileMesh)
+	{
+		return;
+	}
+	if (IsValid(OutlinedTileMesh))
+	{
+		OutlinedTileMesh->SetRenderCustomDepth(false);
+	}
+	OutlinedTileMesh = Wanted;
+	if (OutlinedTileMesh)
+	{
+		OutlinedTileMesh->SetCustomDepthStencilValue(ChosenTileStencil);
+		OutlinedTileMesh->SetRenderCustomDepth(true);
+	}
+}
+
+bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const
+{
+	if (!Component)
+	{
+		return false;
+	}
+	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
+	{
+		const int32 Index = Sectors[Sector - 1].TileMeshes.IndexOfByKey(Component);
+		const TArray<FName> Tiles = GetSectorTilesShown(Sector);
+		if (Index != INDEX_NONE && Tiles.IsValidIndex(Index))
+		{
+			OutSector = Sector;
+			OutTileId = Tiles[Index];
+			return true;
+		}
+	}
+	return false;
 }
 
 FText ADoEMarketBoard::GetBlackMarketLabelText() const
@@ -231,7 +325,14 @@ void ADoEMarketBoard::Refresh()
 			const double Along = LabelTextSize * 0.6 + (Line - (NumLines - 1) / 2.0) * TileSpacing;
 			const double Across = (Index % PerLine - (InLine - 1) / 2.0) * TileSpacing;
 			const FVector Location = Center + FVector(Along, Across, DoE::Presentation::HalfHeight(SectorLook) + DoE::Presentation::HalfHeight(Look));
-			Visual.TileMeshes.Add(DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale)));
+			UStaticMeshComponent* Mesh = DoE::Presentation::AddMeshComponent(*this, Look, FTransform(FQuat::Identity, Location, Look.Scale));
+			// Clickable under the mouse cursor (#131): the controller's click trace uses the Visibility channel.
+			Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+			Visual.TileMeshes.Add(Mesh);
 		}
 	}
+	RefreshHighlight();
+	RefreshChosenTile();
 }

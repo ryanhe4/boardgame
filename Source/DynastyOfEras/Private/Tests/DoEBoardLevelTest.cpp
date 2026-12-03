@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameMapsSettings.h"
 #include "Game/DoEGameMode.h"
@@ -72,6 +73,10 @@ bool FDoEBoardLevelTest::RunTest(const FString& Parameters)
 	const ADoEBoardView* BoardView = GetDefault<ADoEBoardView>(const_cast<UClass*>(BoardViewClass));
 	TestEqual(TEXT("It draws Territories with the Blueprint board"), PathOf(BoardView->TerritoryBoardClass), FString(TerritoryBoardBlueprint));
 	TestEqual(TEXT("It draws the Market with the Blueprint board"), PathOf(BoardView->MarketBoardClass), FString(MarketBoardBlueprint));
+	TestEqual(TEXT("It outlines the chosen Market tile"), GetPathNameSafe(BoardView->ChosenOutlineMaterial),
+		FString(TEXT("/Game/Board/M_PP_ChosenOutline.M_PP_ChosenOutline")));
+	const IConsoleVariable* CustomDepth = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CustomDepth"));
+	TestTrue(TEXT("The Custom Stencil the outline reads is drawn"), CustomDepth && CustomDepth->GetInt() == 3);
 
 	if (const UClass* TerritoryBoardClass = BoardView->TerritoryBoardClass.Get())
 	{

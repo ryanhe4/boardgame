@@ -11,6 +11,7 @@
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "GameFramework/WorldSettings.h"
@@ -101,6 +102,21 @@ namespace DoE::Test
 				}
 			}
 			return nullptr;
+		}
+
+		/** Makes Controller the controller of a local player, as on the machine of the human it belongs to. */
+		static void MakeLocal(ADoEPlayerController* Controller)
+		{
+			ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+			Controller->Player = LocalPlayer;
+			LocalPlayer->PlayerController = Controller;
+		}
+
+		/** Makes Controller the controller of a local player (MakeLocal) and returns its action composer. */
+		static UDoEActionComposer* LocalComposerOf(ADoEPlayerController* Controller)
+		{
+			MakeLocal(Controller);
+			return Controller->GetActionComposer();
 		}
 
 		static bool HasTag(const ADoEPlayerState* Player, const FGameplayTag& Tag)

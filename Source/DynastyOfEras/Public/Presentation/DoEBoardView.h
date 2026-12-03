@@ -10,6 +10,8 @@ class ADoEPlayerState;
 class ADoERollGatheringDie;
 class ADoETerritoryBoard;
 class UCameraComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDoEOnTerritoryFocused, ADoEPlayerState*, Player);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDoEOnRollGatheringChanged);
@@ -254,6 +256,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Camera", meta = (ClampMin = 0.1))
 	float CameraMoveSpeed = 5.f;
 
+	/**
+	 * The camera's post-process outline around the chosen Market tile (ADoEMarketBoard::SetChosenTile): it draws
+	 * ChosenOutlineColor on screen pixels outside anything in the Custom Stencil with ADoEMarketBoard::ChosenTileStencil,
+	 * up to ChosenOutlineThickness pixels from it, and never over the tile itself. Null draws no outline.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	TObjectPtr<UMaterialInterface> ChosenOutlineMaterial;
+
+	/** The outline's width in screen pixels; its material's "Thickness" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 0))
+	float ChosenOutlineThickness = 3.f;
+
+	/** The outline's color; its material's "OutlineColor" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FLinearColor ChosenOutlineColor = FLinearColor::Black;
+
+	/** The outline material the camera draws with, made from ChosenOutlineMaterial on BeginPlay; null before or without one. */
+	UMaterialInstanceDynamic* GetChosenOutlineInstance() const { return ChosenOutlineInstance; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -291,6 +312,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Board")
 	TObjectPtr<UCameraComponent> Camera;
+
+	/** Puts the chosen Market tile's outline on the camera, from ChosenOutlineMaterial. */
+	void PutUpChosenOutline();
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ChosenOutlineInstance;
 
 	UPROPERTY()
 	TObjectPtr<ADoEGameState> GameState;

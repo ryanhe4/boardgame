@@ -8,7 +8,12 @@
 #include "DoEPlayerController.generated.h"
 
 class ADoEBoardView;
+class UDoEActionComposer;
 class UDoEActionDiceWidget;
+class UDoEGoldenAgeChoiceWidget;
+class UDoEGreatPersonChoiceWidget;
+class UDoEFreeActionWidget;
+class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -52,6 +57,45 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEActionDiceWidget* GetActionDiceWidget() const { return ActionDiceWidget; }
 
+	/** The panel for choosing what to do with an earned Great Person (#130). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEGreatPersonChoiceWidget> GreatPersonChoiceClass;
+
+	/** The local player's Great Person choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
+
+	/** The panel for choosing the reward of a rolled Golden Age, Gold or a Bonus Lap turn (#134). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceClass;
+
+	/** The local player's Golden Age choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEGoldenAgeChoiceWidget* GetGoldenAgeChoiceWidget() const { return GoldenAgeChoiceWidget; }
+
+	/** The panel for using or declining a Free Action (#135). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEFreeActionWidget> FreeActionClass;
+
+	/** The local player's Free Action panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
+
+	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEHudWidget> HudClass;
+
+	/** The local player's HUD; null on any other machine. Its Holding Area slot clicks go out on OnHoldingAreaSlotPicked. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEHudWidget* GetHudWidget() const { return HudWidget; }
+
+	/**
+	 * The local player's action composer (#126), made on first use; null on any other machine. The action widgets read
+	 * it and pass clicks to it.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action")
+	UDoEActionComposer* GetActionComposer();
+
 	/**
 	 * Asks the server to run an action for this Player (ADR-0004). Only forwards to this
 	 * controller's own PlayerState's ADoEPlayerState::HandleActionOnServer, so a client can
@@ -75,11 +119,30 @@ protected:
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	virtual void SetupInputComponent() override;
+
 	/** Tells the owning client the server refused its request for EventTag, and why. */
 	UFUNCTION(Client, Reliable)
 	void ClientActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
 
 private:
+	/** Puts up a panel of the action composer's tasks (UDoEComposerPanelWidget) for the local player; none without a class. */
+	template<typename PanelType>
+	PanelType* PutUpComposerPanel(TSubclassOf<PanelType> PanelClass);
+
+	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the boards. */
+	void ConnectActionComposer();
+
+	/** A left click on the board: a Market Sector tile or a hex of the viewer's own Territory under the cursor goes to the action composer. */
+	void HandleBoardClicked();
+
+	/**
+	 * Shows the action composer's highlights and choices: Market Sectors and the chosen tile, the viewer's own Territory
+	 * hexes and the chosen hex, the chosen Holding Area slot on the HUD. Local only.
+	 */
+	UFUNCTION()
+	void RefreshBoardHighlight();
+
 	UPROPERTY()
 	TObjectPtr<ADoEBoardView> BoardView;
 
@@ -88,6 +151,21 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionDiceWidget> ActionDiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEActionComposer> ActionComposer;
+
+	UPROPERTY()
+	TObjectPtr<UDoEHudWidget> HudWidget;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;
