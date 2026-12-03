@@ -22,7 +22,7 @@ namespace
 	void BuildComposerHold(ADoEPlayerState* Player, FName TileId)
 	{
 		Player->GetMutableHoldingArea().Add(TileId, Player->GetRuleModifiers().HoldingAreaSlots);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 	}
 
 	TSet<FIntPoint> BuildComposerHexSet(const TArray<FIntPoint>& Hexes)
@@ -74,7 +74,7 @@ bool FDoEActionComposerBuildHighlightTest::RunTest(const FString& Parameters)
 	BuildComposerHold(Player, Farm->GetTileId());
 	// A Farm next to a placed Farm of Tile Value 1 at (2, 0): with a 4, only the Capital's neighbors connect.
 	FDoEGameTestWorld::Place(Player, Farm, DoE::Rules::FHex(2, 0));
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 4);
 
 	TestTrue(TEXT("Action Die 1 is chosen"), Composer->ChooseDie(1));

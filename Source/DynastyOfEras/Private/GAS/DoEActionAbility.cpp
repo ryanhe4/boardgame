@@ -120,6 +120,11 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
+DoE::Rules::EActionRejection UDoEActionAbility::CheckFreeActionPays() const
+{
+	return bSpendsActionDie ? FreeActionRejection : DoE::Rules::EActionRejection::NotAFreeAction;
+}
+
 EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32& OutDieValue,
 	DoE::Rules::FPlayerStock& OutCost) const
 {
@@ -142,20 +147,21 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 	}
 	if (Data.bFreeAction)
 	{
-		if (!bSpendsActionDie)
+		const EActionRejection FreeActionPays = CheckFreeActionPays();
+		if (FreeActionPays != EActionRejection::None)
 		{
-			return ToActionRejection(EActionRejection::NotAFreeAction);
+			return ToActionRejection(FreeActionPays);
 		}
 		const IDoEActionHost* Host = Player.GetActionHost();
 		if (Host == nullptr)
 		{
 			return EDoEActionRejection::GameNotReady;
 		}
-		const EActionRejection FreeActionRejection = CheckFreeAction(Host->GetFreeActions(Player), Data.FreeActionValue,
+		const EActionRejection FreeActionLeft = CheckFreeAction(Host->GetFreeActions(Player), Data.FreeActionValue,
 			FDieAdjustment{ Data.DieSteps });
-		if (FreeActionRejection != EActionRejection::None)
+		if (FreeActionLeft != EActionRejection::None)
 		{
-			return ToActionRejection(FreeActionRejection);
+			return ToActionRejection(FreeActionLeft);
 		}
 		OutDieValue = Data.FreeActionValue;
 	}

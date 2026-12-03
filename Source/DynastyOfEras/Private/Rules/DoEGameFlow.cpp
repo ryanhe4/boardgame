@@ -32,7 +32,7 @@ namespace DoE::Rules
 	}
 
 	TOptional<FGameFlow> FGameFlow::Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces,
-		const TArray<FName>& GreatPeople)
+		const TArray<FName>& GreatPeople, const TArray<FWareSpec>& WareTypes)
 	{
 		if (NumPlayers < MinPlayers || NumPlayers > MaxPlayers || Eras.Num() != NumEras || PlayOrderTrackPlaces < 1)
 		{
@@ -63,6 +63,17 @@ namespace DoE::Rules
 		FGameFlow Flow(Eras, Random, FPlayOrderTrack::Start(PlayOrderTrackPlaces, StartStack).GetValue());
 		Flow.RoundOrder = Flow.Track.GetOrder();
 		Flow.DealMarket();
+		// The Storehouse draws from its own stream of the same seed, so stocking it shifts no Action Die roll or Market.
+		constexpr uint32 StorehouseSalt = 0x53544F52; // "STOR"
+		Flow.StorehouseRandom.Initialize(static_cast<int32>(HashCombineFast(GetTypeHash(Seed), StorehouseSalt)));
+		for (const FWareSpec& WareType : WareTypes)
+		{
+			for (int32 Copy = 0; Copy < WareType.Count; ++Copy)
+			{
+				Flow.WarePile.Add({ WareType.Type, WareType.Number });
+			}
+		}
+		Shuffle(Flow.WarePile, Flow.StorehouseRandom);
 		for (const FName GreatPerson : GreatPeople)
 		{
 			Flow.GreatPersonPool.AddUnique(GreatPerson);
@@ -124,6 +135,11 @@ namespace DoE::Rules
 			{
 				Value = Random.RandRange(ActionDieMin, ActionDieMax);
 			}
+		}
+		// The Storehouse gains a Ware once an Era, when its first Round is rolled.
+		if (RoundIndex == 0)
+		{
+			PlaceStorehouseWare();
 		}
 		return Roll;
 	}
@@ -228,6 +244,9 @@ namespace DoE::Rules
 			return ETurnEnd::NextRound;
 		}
 		RoundIndex = 0;
+		// The Era's placed Sector is shown until the Era ends.
+		StorehousePlacedSector = 0;
+		StorehousePlacedBy = INDEX_NONE;
 		if (++EraIndex < NumEras)
 		{
 			RoundOrder = Track.GetOrder();
@@ -248,6 +267,37 @@ namespace DoE::Rules
 			return {};
 		}
 		return Market[Sector - 1];
+	}
+
+	TConstArrayView<FWare> FGameFlow::GetStorehouseSector(int32 Sector) const
+	{
+		if (!IsStorehouseSector(Sector))
+		{
+			return {};
+		}
+		return Storehouse[Sector - 1];
+	}
+
+	TArray<FWare> FGameFlow::TakeStorehouseSector(int32 Sector)
+	{
+		if (bGameOver || !IsStorehouseSector(Sector))
+		{
+			return {};
+		}
+		return MoveTemp(Storehouse[Sector - 1]);
+	}
+
+	void FGameFlow::PlaceStorehouseWare()
+	{
+		if (WarePile.IsEmpty())
+		{
+			return;
+		}
+		// The Sector is rolled first, then the Ware drawn: a fixed order, so a seed replays the same Storehouse.
+		// The Era's first Round's first Player rolls, in their name.
+		StorehousePlacedBy = RoundOrder[0];
+		StorehousePlacedSector = StorehouseRandom.RandRange(1, NumStorehouseSectors);
+		Storehouse[StorehousePlacedSector - 1].Add(WarePile.Pop());
 	}
 
 	bool FGameFlow::TakeMarketTile(int32 Sector, FName TileId)

@@ -64,6 +64,11 @@ enum class EDoEActionRejection : uint8
 	GreatPersonChoicePending,
 	AlreadyPurchasedThisRound,
 	TileNotInBlackMarket,
+	InvalidStorehouseSector,
+	InvalidKeptWareTypes,
+	NoWaresOfNumber,
+	NoSellAsFreeAction,
+	InvalidSoldWareKind,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -235,6 +240,11 @@ public:
 	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
 	DoE::Rules::FHoldingArea& GetMutableHoldingArea() { return HoldingArea; }
 
+	/** This Player's Stockpile of Wares; on clients, rebuilt from the replicated slots. */
+	const DoE::Rules::FStockpile& GetStockpile() const { return Stockpile; }
+	/** For the action Abilities on the server. The change replicates once the action completes (HandleActionOnServer). */
+	DoE::Rules::FStockpile& GetMutableStockpile() { return Stockpile; }
+
 	/**
 	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes: the
 	 * normal rules changed by the Passives of the Great People in their Pantheon. Works on clients too.
@@ -314,8 +324,15 @@ public:
 	 */
 	void ExecuteTerritoryCue(const FGameplayTag& CueTag, const FGameplayCueParameters& Parameters);
 
-	/** Republishes the Territory and Holding Area for replication after a server-side change. Server only. */
-	void PublishTerritoryAndHoldingArea();
+	/**
+	 * The replicated Stockpile: slot 1 at index 0 and so on, DoE::Rules::FStockpile::NumSlots entries, an empty slot
+	 * with Count 0. Public information, like the Holding Area.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Wares")
+	const TArray<FDoEStockpileSlot>& GetStockpileSlots() const { return StockpileSlots; }
+
+	/** Republishes this Player's replicated mirrors (Territory, Holding Area, Stockpile) after a server-side change. Server only. */
+	void PublishPlayerMirrors();
 
 	/** The Territory changed: fires on the server when published and on clients when it arrives. */
 	UPROPERTY(BlueprintAssignable, Category = "Territory")
@@ -324,6 +341,10 @@ public:
 	/** The Holding Area changed: fires on the server when published and on clients when it arrives. */
 	UPROPERTY(BlueprintAssignable, Category = "Territory")
 	FDoEOnPlayerHoldingsChanged OnHoldingAreaChanged;
+
+	/** The Stockpile may have changed: fires on the server when published and on clients when it arrives. */
+	UPROPERTY(BlueprintAssignable, Category = "Wares")
+	FDoEOnPlayerHoldingsChanged OnStockpileChanged;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -357,8 +378,15 @@ private:
 	UFUNCTION()
 	void OnRep_HoldingAreaSlots();
 
+	UFUNCTION()
+	void OnRep_StockpileSlots();
+
 	TOptional<DoE::Rules::FTerritory> Territory;
 	DoE::Rules::FHoldingArea HoldingArea;
+	DoE::Rules::FStockpile Stockpile;
+
+	UPROPERTY(ReplicatedUsing = OnRep_StockpileSlots)
+	TArray<FDoEStockpileSlot> StockpileSlots;
 
 	UPROPERTY(ReplicatedUsing = OnRep_TerritoryState)
 	FDoETerritoryState TerritoryState;

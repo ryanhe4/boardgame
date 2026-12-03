@@ -70,6 +70,7 @@ namespace
 			{ EDoETileCategory::Building, DoE::Rules::ETileCategory::Building, DoE::Tags::Tile_Category_Building },
 			{ EDoETileCategory::Wonder, DoE::Rules::ETileCategory::Wonder, DoE::Tags::Tile_Category_Wonder },
 			{ EDoETileCategory::GreatPerson, DoE::Rules::ETileCategory::GreatPerson, DoE::Tags::Tile_Category_GreatPerson },
+			{ EDoETileCategory::Ship, DoE::Rules::ETileCategory::Ship, DoE::Tags::Tile_Category_Ship },
 		};
 		if constexpr (std::is_same_v<EnumType, EDoETileCategory>)
 		{

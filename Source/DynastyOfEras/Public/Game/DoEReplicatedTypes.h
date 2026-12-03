@@ -4,12 +4,37 @@
 #include "Data/DoEDataTypes.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Rules/DoETerritory.h"
+#include "Rules/DoEWares.h"
 #include "DoEReplicatedTypes.generated.h"
 
 /**
  * Replicated mirrors of the pure rule-core board state (ADR-0004). The server rebuilds them from the rule-core state
  * after every change; clients convert them back to use the same rules (such as finding the hexes a tile can be Built on).
  */
+
+/** One slot of a Player's Stockpile. Mirrors DoE::Rules::FStockpileSlot. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEStockpileSlot
+{
+	GENERATED_BODY()
+
+	/** The Ware kind's id (its UDoEWareDefinition's name); None for an empty slot. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	FName WareType;
+
+	/** The die number, 1 to 6, the Ware kind is Sold with; 0 for an empty slot. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	int32 Number = 0;
+
+	/** How many Wares of the kind the slot holds; 0 for an empty slot. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	int32 Count = 0;
+
+	bool operator==(const FDoEStockpileSlot& Other) const { return WareType == Other.WareType && Number == Other.Number && Count == Other.Count; }
+
+	static FDoEStockpileSlot FromRules(const DoE::Rules::FStockpileSlot& Slot) { return { Slot.Type, Slot.Number, Slot.Count }; }
+	DoE::Rules::FStockpileSlot ToRules() const { return { WareType, Number, Count }; }
+};
 
 /** One tile on a Territory hex. Mirrors DoE::Rules::FPlacedTile. */
 USTRUCT(BlueprintType)

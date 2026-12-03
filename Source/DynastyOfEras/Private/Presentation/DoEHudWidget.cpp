@@ -108,6 +108,8 @@ void UDoEHudWidget::NativeOnInitialized()
 		}
 		HoldingAreaBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HoldingAreaBox"));
 		AddRow(HoldingAreaBox, 8.f);
+		StockpileBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StockpileBox"));
+		AddRow(StockpileBox, 4.f);
 	}
 	// Bound here as well as in NativeConstruct, so the HUD reads the values even before it is drawn.
 	TryBindViewer();
@@ -158,8 +160,10 @@ bool UDoEHudWidget::TryBindViewer()
 			[this](const FOnAttributeChangeData&) { RefreshStats(); }));
 	}
 	Viewer->OnHoldingAreaChanged.AddDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
+	Viewer->OnStockpileChanged.AddDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
 	RefreshStats();
 	RefreshHoldingArea();
+	RefreshStockpile();
 	return true;
 }
 
@@ -175,6 +179,7 @@ void UDoEHudWidget::UnbindViewer()
 	if (Viewer)
 	{
 		Viewer->OnHoldingAreaChanged.RemoveDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
+		Viewer->OnStockpileChanged.RemoveDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
 	}
 	StatHandles.Reset();
 	// Cleared so a widget added again binds again.
@@ -204,6 +209,74 @@ void UDoEHudWidget::RefreshStats()
 void UDoEHudWidget::HandleHoldingAreaChanged(ADoEPlayerState* Player)
 {
 	RefreshHoldingArea();
+}
+
+void UDoEHudWidget::HandleStockpileChanged(ADoEPlayerState* Player)
+{
+	RefreshStockpile();
+}
+
+void UDoEHudWidget::RefreshStockpile()
+{
+	if (!Viewer)
+	{
+		return;
+	}
+	ShownStockpile = Viewer->GetStockpileSlots();
+	if (!StockpileBox || !WidgetTree)
+	{
+		return;
+	}
+	if (StockpileTexts.Num() != ShownStockpile.Num())
+	{
+		StockpileBox->ClearChildren();
+		StockpileTexts.Reset();
+		for (int32 SlotIndex = 1; SlotIndex <= ShownStockpile.Num(); ++SlotIndex)
+		{
+			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			StockpileBox->AddChildToHorizontalBox(Text)->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+			StockpileTexts.Add(Text);
+		}
+	}
+	for (int32 SlotIndex = 1; SlotIndex <= ShownStockpile.Num(); ++SlotIndex)
+	{
+		StockpileTexts[SlotIndex - 1]->SetText(FormatStockpileSlot(this, SlotIndex, ShownStockpile[SlotIndex - 1]));
+	}
+}
+
+FDoEStockpileSlot UDoEHudWidget::GetShownStockpileSlot(int32 SlotIndex) const
+{
+	return ShownStockpile.IsValidIndex(SlotIndex - 1) ? ShownStockpile[SlotIndex - 1] : FDoEStockpileSlot();
+}
+
+FText UDoEHudWidget::GetStockpileSlotText(int32 SlotIndex) const
+{
+	return StockpileTexts.IsValidIndex(SlotIndex - 1) ? StockpileTexts[SlotIndex - 1]->GetText() : FText::GetEmpty();
+}
+
+FText UDoEHudWidget::FormatStockpileSlot(const UObject* WorldContext, int32 SlotIndex, const FDoEStockpileSlot& Slot)
+{
+	FFormatNamedArguments Arguments;
+	Arguments.Add(TEXT("Slot"), SlotIndex);
+	if (Slot.Count <= 0)
+	{
+		return FText::Format(FromHudStringTable(TEXT("Stockpile.Empty")), Arguments);
+	}
+	Arguments.Add(TEXT("Ware"), FormatWare(WorldContext, Slot.WareType, Slot.Number, Slot.Count));
+	return FText::Format(FromHudStringTable(TEXT("Stockpile.Slot")), Arguments);
+}
+
+FText UDoEHudWidget::FormatWare(const UObject* WorldContext, FName WareType, int32 Number, int32 Count)
+{
+	FFormatNamedArguments Arguments;
+	Arguments.Add(TEXT("Ware"), DoE::Presentation::GetWareDisplayName(WorldContext, WareType));
+	Arguments.Add(TEXT("Number"), Number);
+	if (Count <= 0)
+	{
+		return FText::Format(FromHudStringTable(TEXT("Ware.Name")), Arguments);
+	}
+	Arguments.Add(TEXT("Count"), Count);
+	return FText::Format(FromHudStringTable(TEXT("Ware.Count")), Arguments);
 }
 
 void UDoEHudWidget::RefreshHoldingArea()

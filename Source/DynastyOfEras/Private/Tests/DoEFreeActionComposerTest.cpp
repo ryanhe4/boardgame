@@ -33,7 +33,7 @@ namespace
 	void FreeActionComposerHold(ADoEPlayerState* Player, FName TileId)
 	{
 		Player->GetMutableHoldingArea().Add(TileId, Player->GetRuleModifiers().HoldingAreaSlots);
-		Player->PublishTerritoryAndHoldingArea();
+		Player->PublishPlayerMirrors();
 	}
 
 	/** The active Player Builds the Village with Action Die 1 (set to 1) next to a Farm, which earns one Free Action. */

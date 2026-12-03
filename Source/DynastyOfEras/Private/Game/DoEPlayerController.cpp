@@ -7,6 +7,8 @@
 #include "Presentation/DoEGoldenAgeChoiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoEFreeActionWidget.h"
+#include "Presentation/DoEWareKeepWidget.h"
+#include "Presentation/DoESellKindWidget.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
@@ -27,6 +29,8 @@ ADoEPlayerController::ADoEPlayerController()
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
 	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
 	FreeActionClass = UDoEFreeActionWidget::StaticClass();
+	WareKeepClass = UDoEWareKeepWidget::StaticClass();
+	SellKindClass = UDoESellKindWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
 }
 
@@ -65,6 +69,10 @@ void ADoEPlayerController::ReceivedPlayer()
 	GreatPersonChoiceWidget = PutUpComposerPanel(GreatPersonChoiceClass);
 	GoldenAgeChoiceWidget = PutUpComposerPanel(GoldenAgeChoiceClass);
 	FreeActionWidget = PutUpComposerPanel(FreeActionClass);
+	// Shown only while a Ship's Sector overflows the Stockpile.
+	WareKeepWidget = PutUpComposerPanel(WareKeepClass);
+	// Shown only while a Sell matches two held Ware kinds.
+	SellKindWidget = PutUpComposerPanel(SellKindClass);
 	if (HudClass)
 	{
 		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
@@ -124,10 +132,19 @@ void ADoEPlayerController::HandleBoardClicked()
 		FHitResult Hit;
 		int32 Sector = 0;
 		FName TileId;
-		if (GetHitResultUnderCursor(ECC_Visibility, false, Hit) && MarketBoard->FindTileOfComponent(Hit.GetComponent(), Sector, TileId))
+		if (GetHitResultUnderCursor(ECC_Visibility, false, Hit))
 		{
-			ActionComposer->ChooseMarketTile(Sector, TileId);
-			return;
+			if (MarketBoard->FindTileOfComponent(Hit.GetComponent(), Sector, TileId))
+			{
+				ActionComposer->ChooseMarketTile(Sector, TileId);
+				return;
+			}
+			// A Storehouse Sector's plate (#142): the Sector a Ship's Build takes.
+			if (MarketBoard->FindStorehouseSectorOfComponent(Hit.GetComponent(), Sector))
+			{
+				ActionComposer->ChooseStorehouseSector(Sector);
+				return;
+			}
 		}
 	}
 	ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr;
@@ -169,7 +186,7 @@ void ADoEPlayerController::RefreshBoardHighlight()
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, HudWidget };
+	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, WareKeepWidget, SellKindWidget, HudWidget };
 	for (UUserWidget* Widget : Widgets)
 	{
 		if (Widget)

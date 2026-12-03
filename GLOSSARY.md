@@ -39,8 +39,12 @@ A small shared display of tiles, separate from the **Market Sectors** and set in
 _Avoid_: Shop, store, black depot
 
 **Storehouse**:
-A shared display of **Wares**, separate from the **Market**, divided into six numbered divisions (1–6) like the **Market Sectors**. At the start of every **Round**, the first **Player** in play order rolls a die and one Ware drawn at random is placed in the division matching the roll, whatever number the Ware itself carries. It starts the game empty and is never emptied, not even when an **Era** ends, so Wares pile up until a Player takes them.
+A shared display of **Wares**, separate from the **Market**, divided into six **Storehouse Sectors**, numbered 1–6 like the **Market Sectors**. Once per **Era**, at the start of its first **Round**, that Round's first **Player** in play order rolls a die and one Ware drawn at random is placed in the Storehouse Sector matching the roll, whatever number the Ware itself carries. It starts the game empty and is never emptied, not even when an **Era** ends, so Wares pile up until a Player takes them.
 _Avoid_: Depot, warehouse, goods market
+
+**Storehouse Sector**:
+One of the six numbered divisions (1–6) of the **Storehouse**. A **Ship**'s **Build Effect** takes every **Ware** from one Storehouse Sector of the **Player**'s choice. A Ware's own number has nothing to do with the Sector it lies in.
+_Avoid_: Slot, column, Market Sector (when meaning the Storehouse's)
 
 **Holding Area**:
 A **Player**'s three slots for tiles that have been **Acquired** or **Purchased** but not yet **Built**.
@@ -65,7 +69,7 @@ An action that converts resources the **Player** holds into gold or **Victory Po
 _Avoid_: Ship, market (as a verb), Sell (when meaning Trade)
 
 **Sell**:
-An action that spends an **Action Die** to sell every **Ware** in the **Player**'s **Stockpile** whose number matches the die value, all at once. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
+An action that spends an **Action Die** to sell every **Ware** of one kind in the **Player**'s **Stockpile** whose number matches the die value, all at once. When two kinds of that number are held, the Player chooses one; the other stays. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
 _Avoid_: Trade (when meaning Sell), ship, cash in
 
 **Grow**:
@@ -119,7 +123,7 @@ A powerful, expensive tile of which only one copy exists in the whole game. It h
 _Avoid_: Monument, landmark
 
 **Ship**:
-A tile that may be placed only on River or Coast **Terrain**. Its **Build Effect** takes every **Ware** from one **Storehouse** division of the **Player**'s choice into their **Stockpile**, and advances them one place on the **Play Order Track**. It comes from the **Market** like other tiles, and has no **Production**, **Passive**, **Culture** or **Science**.
+A tile that may be placed only on River or Coast **Terrain**. Its **Build Effect** takes every **Ware** from one **Storehouse Sector** of the **Player**'s choice into their **Stockpile**, and advances them one place on the **Play Order Track**. It comes from the **Market** like other tiles, and has no **Production**, **Passive**, **Culture** or **Science**.
 _Avoid_: Boat, vessel, trade tile
 
 **Great Person**:

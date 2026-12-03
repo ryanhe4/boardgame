@@ -219,7 +219,7 @@ bool FDoEActionDiceWidgetActionReasonsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The reason line says why Build is off"), Widget->GetShownActionsReason().ToString().Contains(HoldingAreaEmpty));
 	// A tile arrives in the Holding Area with no choice made: the panel follows it.
 	Player->GetMutableHoldingArea().Add(Test.GameMode->Eras[0]->MarketTiles[0].Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	TestFalse(TEXT("Once a tile is held, Build's reason is gone"), Widget->GetShownActionsReason().ToString().Contains(HoldingAreaEmpty));
 
 	Composer->Cancel();

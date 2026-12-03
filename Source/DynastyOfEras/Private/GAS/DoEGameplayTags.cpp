@@ -11,6 +11,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_DeclineFreeAction, "Event.Action.DeclineFreeAction", "Discards one Free Action without using it");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ChooseGreatPerson, "Event.Action.ChooseGreatPerson", "Decides what to do with a Great Person just earned");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Purchase, "Event.Action.Purchase", "Purchases a Black Market tile for Gold, keeping the turn");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Sell, "Event.Action.Sell", "Triggers the Sell action Ability: sells the Stockpile's Wares of the die value's number");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Turn_Active, "State.Turn.Active", "It is this Player's turn; action Abilities may activate");
 
@@ -39,6 +40,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Building, "Tile.Category.Building", "A tile that grants culture, science or commerce effects");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Wonder, "Tile.Category.Wonder", "A unique, powerful tile");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_GreatPerson, "Tile.Category.GreatPerson", "A one-use tile with an immediate effect");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Category_Ship, "Tile.Category.Ship", "A tile Built on River or Coast that takes a Storehouse Sector's Wares");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Tile_Trait, "Tile.Trait", "Parent of tile trait tags; children are defined as content");
 }

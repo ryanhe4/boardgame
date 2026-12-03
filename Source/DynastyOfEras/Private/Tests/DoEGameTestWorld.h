@@ -10,6 +10,7 @@
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
+#include "Data/DoEWareDefinition.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -37,6 +38,15 @@ namespace DoE::Test
 		static constexpr int32 TilesPerEra = 30;
 		/** Every Era brings this many copies of the Shrine tile to its Black Market: one more than it deals. */
 		static constexpr int32 BlackMarketTilesPerEra = 9;
+		/** Copies of each of the twelve Ware kinds (Ware<Number>A and Ware<Number>B, two per number): 24, enough for every Round. */
+		static constexpr int32 WareCopies = 2;
+
+		/** The number of a test Ware kind, named Ware<Number>A or Ware<Number>B; 0 for any other name. */
+		static int32 WareNumberOf(FName WareType)
+		{
+			const FString Name = WareType.ToString();
+			return Name.Len() == 6 && Name.StartsWith(TEXT("Ware")) ? FCString::Atoi(*Name.Mid(4, 1)) : 0;
+		}
 
 		explicit FDoEGameTestWorld(int32 NumPlayers, int32 Seed = 7)
 		{
@@ -311,6 +321,16 @@ namespace DoE::Test
 			// No mesh, as in a clone without the third-party Leader assets.
 			GameMode->LeaderDefinition = NewObject<UDoELeaderDefinition>(GameMode);
 			GameMode->GameRules = NewObject<UDoEGameRulesDefinition>(GameMode);
+			for (int32 Number = 1; Number <= 6; ++Number)
+			{
+				for (const TCHAR* Suffix : { TEXT("A"), TEXT("B") })
+				{
+					UDoEWareDefinition* Ware = NewObject<UDoEWareDefinition>(GameMode, *FString::Printf(TEXT("Ware%d%s"), Number, Suffix));
+					Ware->Number = Number;
+					Ware->Count = WareCopies;
+					GameMode->GameRules->WareTypes.Add(Ware);
+				}
+			}
 			GameMode->PlayerColors = NewObject<UDoEPlayerColorsDefinition>(GameMode);
 			GameMode->PlayerColors->Colors = { FLinearColor::Red, FLinearColor::Green, FLinearColor::Blue, FLinearColor::Yellow };
 		}

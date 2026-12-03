@@ -7,6 +7,7 @@
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
+#include "Data/DoEWareDefinition.h"
 #include "DynastyOfEras.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
@@ -105,8 +106,25 @@ bool ADoEGameMode::StartDynastyGame()
 	}
 
 	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	TArray<FWareSpec> WareSpecs;
+	for (const UDoEWareDefinition* Ware : RulesData->WareTypes)
+	{
+		if (Ware == nullptr)
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Ware kind in the game rules is missing"), *GetName());
+			return false;
+		}
+		WareSpecs.Add(Ware->ToWareSpec());
+	}
+	const FString WareProblem = FindWareTypesProblem(WareSpecs);
+	if (!WareProblem.IsEmpty())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: %s"), *GetName(), *WareProblem);
+		return false;
+	}
+
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
-	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds);
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds, WareSpecs);
 	if (!Started.IsSet())
 	{
 		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players, these Eras and a Play Order Track of %d places"),
@@ -118,6 +136,7 @@ bool ADoEGameMode::StartDynastyGame()
 	TileDefinitions = MoveTemp(Tiles);
 	ScoringRules = Scoring->ToScoringRules();
 	GreatPersonRules = RulesData->ToGreatPersonRules();
+	SellRules = RulesData->ToSellRules();
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -418,6 +437,18 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		const int32 KeptOnTop = Track.GetKeptOnTop(Place);
 		Mirror.KeptOnTop = Players.IsValidIndex(KeptOnTop) ? Players[KeptOnTop].Get() : nullptr;
 	}
+	for (int32 Sector = 1; Sector <= FGameFlow::NumStorehouseSectors; ++Sector)
+	{
+		FDoEStorehouseSector& Mirror = Progress.Storehouse.AddDefaulted_GetRef();
+		for (const FWare& Ware : Flow->GetStorehouseSector(Sector))
+		{
+			Mirror.Wares.Add(FDoEWare::FromRules(Ware));
+		}
+	}
+	Progress.StorehousePlacedSector = Flow->GetStorehousePlacedSector();
+	const int32 PlacedBy = Flow->GetStorehousePlacedBy();
+	Progress.StorehousePlacedBy = Players.IsValidIndex(PlacedBy) ? Players[PlacedBy].Get() : nullptr;
+	Progress.SellVictoryPointsPerWare = GetSellVictoryPointsPerWare();
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)
@@ -496,6 +527,30 @@ bool ADoEGameMode::TakeBlackMarketTile(const ADoEPlayerState& Player, FName Tile
 	Players[Index]->SetPurchasedThisRound(true);
 	GetDoEGameState()->SetBlackMarket(MakeBlackMarket());
 	return true;
+}
+
+TConstArrayView<FWare> ADoEGameMode::GetStorehouseSector(int32 Sector) const
+{
+	return Flow.IsSet() ? Flow->GetStorehouseSector(Sector) : TConstArrayView<FWare>();
+}
+
+TArray<FWare> ADoEGameMode::TakeStorehouseSector(int32 Sector)
+{
+	// The Storehouse mirror is published with the progress, which every action goes on to publish.
+	return Flow.IsSet() ? Flow->TakeStorehouseSector(Sector) : TArray<FWare>();
+}
+
+const UDoEWareDefinition* ADoEGameMode::FindWareDefinition(FName WareId) const
+{
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	for (const UDoEWareDefinition* Ware : RulesData->WareTypes)
+	{
+		if (Ware && Ware->GetWareId() == WareId)
+		{
+			return Ware;
+		}
+	}
+	return nullptr;
 }
 
 const UDoETileDefinition* ADoEGameMode::FindTileDefinition(FName TileId) const

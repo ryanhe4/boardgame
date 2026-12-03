@@ -1,10 +1,12 @@
 #include "Presentation/DoEActionComposer.h"
 
 #include "AbilitySystemComponent.h"
+#include "Algo/Count.h"
 #include "Data/DoETileDefinition.h"
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
+#include "GAS/DoEActionAbilities.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionHost.h"
 #include "GAS/DoEAttributeSet.h"
@@ -39,7 +41,7 @@ namespace
 
 	/** The actions an Action Die (or a Free Action's value) pays for, as their buttons are laid out. */
 	const EDoEComposedAction DieActions[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
-		EDoEComposedAction::Grow };
+		EDoEComposedAction::Grow, EDoEComposedAction::Sell };
 }
 
 FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
@@ -105,6 +107,7 @@ bool UDoEActionComposer::TryBind()
 		.AddUObject(this, &UDoEActionComposer::HandleGoldenAgePendingChanged);
 	Player->OnHoldingAreaChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
+	Player->OnStockpileChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
@@ -240,13 +243,19 @@ FGameplayTag UDoEActionComposer::GetConfirmEventTag() const
 	case EDoEComposerTask::GoldenAge: return DoE::Tags::Event_Action_ClaimGoldenAge;
 	default: break;
 	}
-	switch (ChosenAction)
+	return GetActionEventTag(ChosenAction);
+}
+
+FGameplayTag UDoEActionComposer::GetActionEventTag(EDoEComposedAction Action)
+{
+	switch (Action)
 	{
 	case EDoEComposedAction::Acquire: return DoE::Tags::Event_Action_Acquire;
 	case EDoEComposedAction::Build: return DoE::Tags::Event_Action_Build;
 	case EDoEComposedAction::Trade: return DoE::Tags::Event_Action_Trade;
 	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
 	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
+	case EDoEComposedAction::Sell: return DoE::Tags::Event_Action_Sell;
 	default: return FGameplayTag();
 	}
 }
@@ -280,10 +289,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	}
 	if (Task == EDoEComposerTask::FreeAction)
 	{
-		// A Free Action pays with the value chosen in place of a die, and only for an action an Action Die could pay.
-		if (!SpendsActionDie(Action))
+		// A Free Action pays with the value chosen in place of a die, for the actions the server lets it pay for.
+		const EDoEActionRejection FreeActionPays = DoE::GAS::CheckFreeActionPays(GetActionEventTag(Action));
+		if (FreeActionPays != EDoEActionRejection::None)
 		{
-			return FDoEComposerOption::Rejected(EDoEActionRejection::NotAFreeAction);
+			return FDoEComposerOption::Rejected(FreeActionPays);
 		}
 		if (FreeActionValue == 0)
 		{
@@ -320,6 +330,10 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	case EDoEComposedAction::Build:
 		// Which tile and where are judged once chosen (GetConfirmOption): a tile to Build is all it needs to start.
 		return HasHoldingAreaTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::HoldingAreaEmpty);
+	case EDoEComposedAction::Sell:
+		// The action value and the Stockpile settle whether any kind can be sold, by the server's rule; which one is
+		// chosen after (GetConfirmOption).
+		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
 	default:
 		// Purchase is turned on by its own ticket (#121).
 		return FDoEComposerOption::Off();
@@ -393,7 +407,32 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 		}
+		if (NeedsStorehouseSector())
+		{
+			if (ChosenStorehouseSector == 0)
+			{
+				return FDoEComposerOption::Blocked(EDoEComposerBlock::NoStorehouseSectorChosen);
+			}
+			const FDoEComposerOption Sector = GetStorehouseSectorOption(ChosenStorehouseSector);
+			if (!Sector.bEnabled)
+			{
+				return Sector;
+			}
+			// The Storehouse or the Stockpile may have changed since the kept kinds were chosen: the rules judge them again.
+			if (NeedsKeptWareTypes() && KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
+			{
+				return FDoEComposerOption::Blocked(EDoEComposerBlock::KeptWareTypesNotChosen);
+			}
+			return FromRejection(DoE::Rules::CheckStorehouseTake(ChosenStorehouseSector, GetChosenSectorWares(), GetPlayer()->GetStockpile(),
+				GetRequestKeptWareTypes()));
+		}
 		return Action;
+	}
+	case EDoEComposedAction::Sell:
+	{
+		const FName Kind = GetChosenSoldWareKind();
+		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen)
+			: FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind));
 	}
 	default:
 		return Action;
@@ -494,6 +533,102 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 int32 UDoEActionComposer::GetGrowPreview() const
 {
 	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain().Population : 0;
+}
+
+FDoESellPreview UDoEActionComposer::GetSellPreview() const
+{
+	FDoESellPreview Preview;
+	if (ChosenAction != EDoEComposedAction::Sell || !GetActionOption(EDoEComposedAction::Sell).bEnabled)
+	{
+		return Preview;
+	}
+	const FName Kind = GetChosenSoldWareKind();
+	if (Kind.IsNone() || DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind) != DoE::Rules::EActionRejection::None)
+	{
+		return Preview;
+	}
+	Preview.Wares = GetPlayer()->GetStockpile().CountOfKind(Kind);
+	const DoE::Rules::FPlayerStock Gain = DoE::Rules::SellGain(Preview.Wares, GetGameState()->GetProgress().SellVictoryPointsPerWare);
+	Preview.Gold = Gain.Resources.Gold;
+	Preview.VictoryPoints = Gain.VictoryPoints;
+	return Preview;
+}
+
+FName UDoEActionComposer::FindFirstSellableKind() const
+{
+	const int32 Value = GetActionValue();
+	const ADoEPlayerState* Player = GetPlayer();
+	for (int32 Slot = 1; Player && Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
+	{
+		const DoE::Rules::FStockpileSlot Held = Player->GetStockpile().GetSlot(Slot);
+		if (!Held.IsEmpty() && Held.Number == Value)
+		{
+			return Held.Type;
+		}
+	}
+	return NAME_None;
+}
+
+TArray<FDoESellKindChoice> UDoEActionComposer::GetSoldWareKindChoices() const
+{
+	TArray<FDoESellKindChoice> Choices;
+	if (ChosenAction != EDoEComposedAction::Sell || !GetActionOption(EDoEComposedAction::Sell).bEnabled)
+	{
+		return Choices;
+	}
+	const int32 Value = GetActionValue();
+	const int32 VictoryPointsPerWare = GetGameState()->GetProgress().SellVictoryPointsPerWare;
+	for (int32 Slot = 1; Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
+	{
+		const DoE::Rules::FStockpileSlot Held = GetPlayer()->GetStockpile().GetSlot(Slot);
+		if (Held.IsEmpty() || Held.Number != Value)
+		{
+			continue;
+		}
+		FDoESellKindChoice& Choice = Choices.AddDefaulted_GetRef();
+		Choice.WareType = Held.Type;
+		Choice.Number = Held.Number;
+		Choice.Count = Held.Count;
+		const DoE::Rules::FPlayerStock Gain = DoE::Rules::SellGain(Held.Count, VictoryPointsPerWare);
+		Choice.VictoryPoints = Gain.VictoryPoints;
+		Choice.Gold = Gain.Resources.Gold;
+	}
+	// A lone match is the kind to sell without a choice.
+	const FName Chosen = Choices.Num() == 1 ? Choices[0].WareType : ChosenSoldWareKind;
+	for (FDoESellKindChoice& Choice : Choices)
+	{
+		Choice.bChosen = Choice.WareType == Chosen;
+	}
+	return Choices;
+}
+
+bool UDoEActionComposer::NeedsSoldWareKind() const
+{
+	return GetSoldWareKindChoices().Num() > 1;
+}
+
+FName UDoEActionComposer::GetChosenSoldWareKind() const
+{
+	for (const FDoESellKindChoice& Choice : GetSoldWareKindChoices())
+	{
+		if (Choice.bChosen)
+		{
+			return Choice.WareType;
+		}
+	}
+	return NAME_None;
+}
+
+bool UDoEActionComposer::ChooseSoldWareKind(FName WareType)
+{
+	if (bAwaitingResult || WareType.IsNone()
+		|| !GetSoldWareKindChoices().ContainsByPredicate([WareType](const FDoESellKindChoice& Choice) { return Choice.WareType == WareType; }))
+	{
+		return false;
+	}
+	ChosenSoldWareKind = WareType;
+	NoteChoiceChanged();
+	return true;
 }
 
 DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Good, int32 Delta) const
@@ -747,8 +882,10 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (ChosenHoldingAreaSlot != SlotIndex)
 	{
 		ChosenHoldingAreaSlot = SlotIndex;
-		// A new tile to Build drops the hex chosen for the last one.
+		// A new tile to Build drops the hex, Storehouse Sector and kept Ware kinds chosen for the last one.
 		ChosenHex.Reset();
+		ChosenStorehouseSector = 0;
+		KeptWareTypes.Reset();
 	}
 	NoteChoiceChanged();
 	return true;
@@ -794,6 +931,162 @@ bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
 		return false;
 	}
 	ChosenHex = FIntPoint(Q, R);
+	NoteChoiceChanged();
+	return true;
+}
+
+TOptional<DoE::Rules::FTileSpec> UDoEActionComposer::GetChosenBuildTileSpec() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenHoldingAreaSlot == 0 || !Player)
+	{
+		return {};
+	}
+	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
+	return Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+}
+
+bool UDoEActionComposer::NeedsStorehouseSector() const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return false;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec();
+	return Spec.IsSet() && Spec->bTakesStorehouseSector;
+}
+
+FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	if (ChosenHoldingAreaSlot == 0)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+	}
+	if (!NeedsStorehouseSector())
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NotAShip);
+	}
+	if (!ChosenHex.IsSet())
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
+	}
+	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three kinds. Judged
+	// without its Wares, the rules check only the Sector.
+	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, {}, GetPlayer()->GetStockpile()));
+}
+
+TArray<DoE::Rules::FWare> UDoEActionComposer::GetChosenSectorWares() const
+{
+	TArray<DoE::Rules::FWare> Wares;
+	const ADoEGameState* GameState = GetGameState();
+	if (ChosenStorehouseSector == 0 || !GameState)
+	{
+		return Wares;
+	}
+	for (const FDoEWare& Ware : GameState->GetStorehouseSector(ChosenStorehouseSector))
+	{
+		Wares.Add(Ware.ToRules());
+	}
+	return Wares;
+}
+
+bool UDoEActionComposer::NeedsKeptWareTypes() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	return Player && NeedsStorehouseSector() && ChosenStorehouseSector != 0 && Player->GetStockpile().MustChooseKept(GetChosenSectorWares());
+}
+
+TArray<FDoEWareKeepChoice> UDoEActionComposer::GetWareKeepChoices() const
+{
+	TArray<FDoEWareKeepChoice> Choices;
+	if (!NeedsKeptWareTypes())
+	{
+		return Choices;
+	}
+	const DoE::Rules::FStockpile& Stockpile = GetPlayer()->GetStockpile();
+	const TArray<DoE::Rules::FWare> Incoming = GetChosenSectorWares();
+	for (const DoE::Rules::FWare& Kind : Stockpile.ListTypesWith(Incoming))
+	{
+		FDoEWareKeepChoice& Choice = Choices.AddDefaulted_GetRef();
+		Choice.WareType = Kind.Type;
+		Choice.Number = Kind.Number;
+		Choice.HeldCount = Stockpile.CountOfKind(Kind.Type);
+		Choice.IncomingCount = Algo::CountIf(Incoming, [&Kind](const DoE::Rules::FWare& Ware) { return Ware.Type == Kind.Type; });
+		Choice.bKept = KeptWareTypes.Contains(Kind.Type);
+	}
+	return Choices;
+}
+
+bool UDoEActionComposer::ToggleKeptWareType(FName WareType)
+{
+	if (bAwaitingResult || !NeedsKeptWareTypes())
+	{
+		return false;
+	}
+	if (KeptWareTypes.Remove(WareType) > 0)
+	{
+		NoteChoiceChanged();
+		return true;
+	}
+	const bool bListed = GetWareKeepChoices().ContainsByPredicate([WareType](const FDoEWareKeepChoice& Choice) { return Choice.WareType == WareType; });
+	if (!bListed || KeptWareTypes.Num() >= DoE::Rules::FStockpile::NumSlots)
+	{
+		return false;
+	}
+	KeptWareTypes.Add(WareType);
+	NoteChoiceChanged();
+	return true;
+}
+
+TArray<FDoEWareCount> UDoEActionComposer::GetDroppedWares() const
+{
+	TArray<FDoEWareCount> Dropped;
+	if (!NeedsKeptWareTypes() || KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
+	{
+		return Dropped;
+	}
+	for (const FDoEWareKeepChoice& Choice : GetWareKeepChoices())
+	{
+		if (!Choice.bKept)
+		{
+			Dropped.Add({ Choice.WareType, Choice.Number, Choice.HeldCount + Choice.IncomingCount });
+		}
+	}
+	return Dropped;
+}
+
+TArray<FName> UDoEActionComposer::GetRequestKeptWareTypes() const
+{
+	return NeedsKeptWareTypes() ? KeptWareTypes : TArray<FName>();
+}
+
+bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
+{
+	const FDoEComposerOption Option = GetStorehouseSectorOption(Sector);
+	if (!Option.bEnabled)
+	{
+		// A click on the Storehouse while a Ship's Build is chosen: say why it was not taken.
+		if (NeedsStorehouseSector())
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	if (ChosenStorehouseSector != Sector)
+	{
+		// Another Sector brings other kinds to keep.
+		ChosenStorehouseSector = Sector;
+		KeptWareTypes.Reset();
+	}
 	NoteChoiceChanged();
 	return true;
 }
@@ -852,6 +1145,19 @@ void UDoEActionComposer::Back()
 	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{
 		ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	}
+	else if (!KeptWareTypes.IsEmpty())
+	{
+		KeptWareTypes.Reset();
+	}
+	else if (!ChosenSoldWareKind.IsNone() && NeedsSoldWareKind())
+	{
+		// A lone match is never chosen by the Player, so Back goes past it to the action.
+		ChosenSoldWareKind = NAME_None;
+	}
+	else if (ChosenStorehouseSector != 0)
+	{
+		ChosenStorehouseSector = 0;
 	}
 	else if (ChosenHex.IsSet())
 	{
@@ -938,6 +1244,11 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		{
 			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
 		}
+		Request.StorehouseSector = static_cast<uint8>(ChosenStorehouseSector);
+		Request.KeptWareTypes = GetRequestKeptWareTypes();
+		break;
+	case EDoEComposedAction::Sell:
+		Request.SoldWareKind = GetChosenSoldWareKind();
 		break;
 	default:
 		break;
@@ -1034,6 +1345,9 @@ void UDoEActionComposer::ClearTargets()
 	ChosenMarketTile = NAME_None;
 	ChosenHoldingAreaSlot = 0;
 	ChosenHex.Reset();
+	ChosenStorehouseSector = 0;
+	KeptWareTypes.Reset();
+	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
 	TradeFor = EDoETradeFor::Gold;
 }

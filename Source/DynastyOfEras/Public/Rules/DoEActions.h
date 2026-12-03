@@ -6,6 +6,7 @@
 #include "Rules/DoERuleModifiers.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
+#include "Rules/DoEWares.h"
 
 /**
  * Every reason the action rules refuse a request, as X(Name) entries in DoE::Rules::EActionRejection order.
@@ -52,7 +53,13 @@
 	/** A Great Person waits for the Player's choice: every other action waits until it is made. */ X(GreatPersonChoicePending) \
 	/* Purchase */ \
 	/** The Player already Purchased once this Round. */ X(AlreadyPurchasedThisRound) \
-	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket)
+	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket) \
+	/* Ship */ \
+	/** A Ship's Build names no Storehouse Sector 1-6. */ X(InvalidStorehouseSector) \
+	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
+	/* Sell */ \
+	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind)
 
 namespace DoE::Rules
 {
@@ -67,6 +74,8 @@ namespace DoE::Rules
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
 	inline constexpr int32 VictoryPointsPerTradedGood = 1;
+	/** The Gold one Sell gives, however many Wares it sells. */
+	inline constexpr int32 GoldPerSell = 1;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
@@ -139,6 +148,29 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API FPlayerStock TradeCost(const FTradeRequest& Request);
 	/** What a Trade gains. */
 	DYNASTYOFERAS_API FPlayerStock TradeGain(const FTradeRequest& Request);
+
+	/** The Victory Points one sold Ware gives, by the number of Players: content (ADR-0002), from the game's rules data. */
+	struct FSellRules
+	{
+		int32 TwoPlayers = 0;
+		int32 ThreePlayers = 0;
+		int32 FourPlayers = 0;
+
+		/** The Victory Points per Ware in a game of NumPlayers; fewer than 3 count as 2, more than 4 as 4. */
+		int32 VictoryPointsPerWare(int32 NumPlayers) const
+		{
+			return NumPlayers <= 2 ? TwoPlayers : NumPlayers == 3 ? ThreePlayers : FourPlayers;
+		}
+	};
+
+	/**
+	 * Whether a Sell of kind SoldKind with the given Action Die value is allowed (GLOSSARY: Sell): the Stockpile holds at
+	 * least one Ware of that number (NoWaresOfNumber, judged first), and SoldKind is named, held, and of that number
+	 * (InvalidSoldWareKind). Every Ware of that kind is sold; other kinds of the same number stay.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
+	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
+	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
 	/** What a Grow gains. */
 	DYNASTYOFERAS_API FPlayerStock GrowGain();
@@ -293,6 +325,15 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers);
+
+	/**
+	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile, keeping the Ware
+	 * kinds Kept: the Sector is 1 to 6 (InvalidStorehouseSector), and Kept names exactly three different kinds of
+	 * those held and taken when they make more than three, and none otherwise (FStockpile::IsValidKept;
+	 * InvalidKeptWareTypes). An empty Sector is allowed.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
+		TConstArrayView<FName> Kept = {});
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,

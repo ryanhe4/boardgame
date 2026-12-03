@@ -42,6 +42,7 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ BuildButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBuildClicked) },
 		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
 		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
+		{ SellButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleSellClicked) },
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
 		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
@@ -94,6 +95,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	BuildButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Build));
 	TradeButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Trade));
 	GrowButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Grow));
+	SellButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Sell));
 
 	UHorizontalBox* ConfirmRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	Root->AddChildToVerticalBox(ConfirmRow)->SetPadding(RowPadding);
@@ -113,7 +115,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 
 	BuildDefaultTradeLayout(*Root);
 
-	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &ReasonText, &ActionsReasonText };
+	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
 	for (TObjectPtr<UTextBlock>* Line : Lines)
 	{
 		*Line = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -363,7 +365,8 @@ void UDoEActionDiceWidget::RefreshComposer()
 		ShowOption(this->*DieButtons[DieIndex - 1], Composer ? Composer->GetDieOption(DieIndex) : Off, Composer && Composer->GetChosenDie() == DieIndex);
 	}
 	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
-		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow } };
+		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow },
+		{ SellButton, EDoEComposedAction::Sell } };
 	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
 	{
 		ShowOption(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
@@ -400,6 +403,20 @@ void UDoEActionDiceWidget::RefreshComposer()
 			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Grow.Preview")), Arguments);
 		}
 		GrowPreviewText->SetText(Preview);
+	}
+	if (SellPreviewText)
+	{
+		FText Preview;
+		const FDoESellPreview Sell = Composer ? Composer->GetSellPreview() : FDoESellPreview();
+		if (Sell.Wares != 0)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Wares"), Sell.Wares);
+			Arguments.Add(TEXT("VictoryPoints"), Sell.VictoryPoints);
+			Arguments.Add(TEXT("Gold"), Sell.Gold);
+			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Sell.Preview")), Arguments);
+		}
+		SellPreviewText->SetText(Preview);
 	}
 	RefreshTrade();
 	RefreshDieAdjustment();
@@ -618,6 +635,11 @@ void UDoEActionDiceWidget::HandleTradeClicked()
 void UDoEActionDiceWidget::HandleGrowClicked()
 {
 	HandleActionClicked(EDoEComposedAction::Grow);
+}
+
+void UDoEActionDiceWidget::HandleSellClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Sell);
 }
 
 void UDoEActionDiceWidget::HandleConfirmClicked()

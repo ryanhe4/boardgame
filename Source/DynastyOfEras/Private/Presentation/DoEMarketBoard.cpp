@@ -5,6 +5,7 @@
 #include "Data/DoETileDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Game/DoEGameState.h"
+#include "Presentation/DoEHudWidget.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGameFlow.h"
 #include "UObject/ConstructorHelpers.h"
@@ -54,6 +55,11 @@ ADoEMarketBoard::ADoEMarketBoard()
 	BlackMarketLook = SectorLook;
 	BlackMarketLook.Scale = FVector(3.0, 5.2, 0.1);
 	BlackMarketLook.Tint = FLinearColor(0.3f, 0.08f, 0.12f);
+	// A shallow strip per Storehouse Sector, for one line of Wares: 50 deep, 235 wide, six of them fill the corner
+	// between Sector 2 and Sector 4.
+	StorehouseLook = SectorLook;
+	StorehouseLook.Scale = FVector(0.5, 2.35, 0.1);
+	StorehouseLook.Tint = FLinearColor(0.15f, 0.2f, 0.25f);
 }
 
 void ADoEMarketBoard::ShowMarketOf(ADoEGameState* GameState)
@@ -64,12 +70,15 @@ void ADoEMarketBoard::ShowMarketOf(ADoEGameState* GameState)
 		{
 			ShownGameState->OnMarketChanged.RemoveDynamic(this, &ADoEMarketBoard::Refresh);
 			ShownGameState->OnBlackMarketChanged.RemoveDynamic(this, &ADoEMarketBoard::Refresh);
+			ShownGameState->OnProgressChanged.RemoveDynamic(this, &ADoEMarketBoard::RefreshStorehouse);
 		}
 		ShownGameState = GameState;
 		if (ShownGameState)
 		{
 			ShownGameState->OnMarketChanged.AddDynamic(this, &ADoEMarketBoard::Refresh);
 			ShownGameState->OnBlackMarketChanged.AddDynamic(this, &ADoEMarketBoard::Refresh);
+			// The Storehouse is part of the progress.
+			ShownGameState->OnProgressChanged.AddDynamic(this, &ADoEMarketBoard::RefreshStorehouse);
 		}
 	}
 	Refresh();
@@ -81,6 +90,7 @@ void ADoEMarketBoard::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ShownGameState->OnMarketChanged.RemoveDynamic(this, &ADoEMarketBoard::Refresh);
 		ShownGameState->OnBlackMarketChanged.RemoveDynamic(this, &ADoEMarketBoard::Refresh);
+		ShownGameState->OnProgressChanged.RemoveDynamic(this, &ADoEMarketBoard::RefreshStorehouse);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -198,6 +208,19 @@ bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, 
 	return false;
 }
 
+bool ADoEMarketBoard::FindStorehouseSectorOfComponent(const UPrimitiveComponent* Component, int32& OutSector) const
+{
+	for (int32 Sector = 1; Component && Sector <= Storehouse.Num(); ++Sector)
+	{
+		if (Storehouse[Sector - 1].Base == Component)
+		{
+			OutSector = Sector;
+			return true;
+		}
+	}
+	return false;
+}
+
 FText ADoEMarketBoard::GetBlackMarketLabelText() const
 {
 	return BlackMarket.Label ? BlackMarket.Label->Text : FText::GetEmpty();
@@ -294,9 +317,107 @@ void ADoEMarketBoard::RefreshBlackMarket()
 	}
 }
 
+TArray<FDoEWare> ADoEMarketBoard::GetStorehouseWaresShown(int32 Sector) const
+{
+	return Storehouse.IsValidIndex(Sector - 1) ? Storehouse[Sector - 1].Wares : TArray<FDoEWare>();
+}
+
+FText ADoEMarketBoard::GetStorehouseLabelText(int32 Sector) const
+{
+	return Storehouse.IsValidIndex(Sector - 1) && Storehouse[Sector - 1].Label ? Storehouse[Sector - 1].Label->Text : FText::GetEmpty();
+}
+
+FBox ADoEMarketBoard::GetStorehouseWorldBounds(int32 Sector) const
+{
+	FBox Bounds(ForceInit);
+	if (Storehouse.IsValidIndex(Sector - 1))
+	{
+		const FDoEStorehouseSectorVisual& Visual = Storehouse[Sector - 1];
+		if (Visual.Base)
+		{
+			Bounds += Visual.Base->Bounds.GetBox();
+		}
+		if (Visual.Label)
+		{
+			Bounds += Visual.Label->Bounds.GetBox();
+		}
+	}
+	return Bounds;
+}
+
+FVector ADoEMarketBoard::GetStorehouseLocalLocation(int32 Sector) const
+{
+	// A column in the empty north-east corner of the E layout, between Sector 2 (west of it) and Sector 4 (south of it),
+	// so the Market's footprint, which the Roll Gathering stands around, does not grow. Read from the south like the
+	// Market: Sector 1 farthest (+X), against the far row's north edge.
+	const double FarRowNorthX = Depth(BlackMarketLook) / 2.0 + Depth(SectorLook) + SectorGap;
+	const double FarRowEastY = SectorPairSpacing / 2.0 + Width(SectorLook) / 2.0;
+	const double MarketEastY = Width(BlackMarketLook) / 2.0 + Width(SectorLook) + SectorGap;
+	const double ColumnY = (FarRowEastY + MarketEastY) / 2.0;
+	const double Step = Depth(StorehouseLook) + StorehouseGap;
+	const double FirstX = FarRowNorthX - StorehouseGap - Depth(StorehouseLook) / 2.0;
+	return FVector(FirstX - (Sector - 1) * Step, ColumnY, 0.0);
+}
+
+FText ADoEMarketBoard::MakeStorehouseLabel(int32 Sector, const TArray<FDoEWare>& Wares, bool bPlacedHere) const
+{
+	TArray<FText> Shown;
+	for (int32 Index = 0; Index < Wares.Num(); ++Index)
+	{
+		const FText Ware = UDoEHudWidget::FormatWare(this, Wares[Index].WareType, Wares[Index].Number);
+		// This Era's Ware is the last one in the Sector it was placed in.
+		const bool bNew = bPlacedHere && Index == Wares.Num() - 1;
+		Shown.Add(bNew ? FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseNewWare", "[{0}]"), Ware) : Ware);
+	}
+	return FText::Format(NSLOCTEXT("DoEMarketBoard", "StorehouseLabel", "{0}: {1}"), FText::AsNumber(Sector),
+		FText::Join(FText::FromString(TEXT(", ")), Shown));
+}
+
+void ADoEMarketBoard::RefreshStorehouse()
+{
+	const int32 NumStorehouseSectors = DoE::Rules::FGameFlow::NumStorehouseSectors;
+	if (Storehouse.Num() < NumStorehouseSectors)
+	{
+		Storehouse.SetNum(NumStorehouseSectors);
+	}
+	const int32 PlacedSector = ShownGameState ? ShownGameState->GetProgress().StorehousePlacedSector : 0;
+	for (int32 Sector = 1; Sector <= NumStorehouseSectors; ++Sector)
+	{
+		FDoEStorehouseSectorVisual& Visual = Storehouse[Sector - 1];
+		const FVector Center = GetStorehouseLocalLocation(Sector);
+		if (!Visual.Base)
+		{
+			Visual.Base = DoE::Presentation::AddMeshComponent(*this, StorehouseLook, FTransform(FQuat::Identity, Center, StorehouseLook.Scale));
+			// The plate is what a click on the Sector hits, to choose it for a Ship (FindStorehouseSectorOfComponent).
+			Visual.Base->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Visual.Base->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Visual.Base->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+			Visual.Label = DoE::Presentation::AddLabelComponent(*this, MakeStorehouseLabel(Sector, {}, false),
+				Center + FVector(0.0, 0.0, DoE::Presentation::HalfHeight(StorehouseLook) + 1.0), StorehouseLabelTextSize, LabelColor);
+		}
+		const TArray<FDoEWare> Wanted = ShownGameState ? ShownGameState->GetStorehouseSector(Sector) : TArray<FDoEWare>();
+		const bool bWasPlacedHere = ShownStorehousePlacedSector == Sector;
+		const bool bPlacedHere = PlacedSector == Sector;
+		if (Wanted != Visual.Wares || bWasPlacedHere != bPlacedHere)
+		{
+			Visual.Wares = Wanted;
+			Visual.Label->SetText(MakeStorehouseLabel(Sector, Wanted, bPlacedHere));
+		}
+		if (bWasPlacedHere != bPlacedHere && StorehouseLook.Material && Visual.Base->GetNumMaterials() > 0)
+		{
+			if (UMaterialInstanceDynamic* Instance = Visual.Base->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				Instance->SetVectorParameterValue(TEXT("Color"), bPlacedHere ? StorehousePlacedTint : StorehouseLook.Tint);
+			}
+		}
+	}
+	ShownStorehousePlacedSector = PlacedSector;
+}
+
 void ADoEMarketBoard::Refresh()
 {
 	RefreshBlackMarket();
+	RefreshStorehouse();
 	for (int32 Sector = 1; Sector <= NumSectors; ++Sector)
 	{
 		FDoEMarketSectorVisual& Visual = FindOrAddSector(Sector);

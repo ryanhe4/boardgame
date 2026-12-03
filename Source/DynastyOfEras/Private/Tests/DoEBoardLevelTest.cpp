@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameMapsSettings.h"
+#include "Data/DoEGameRulesDefinition.h"
 #include "Game/DoEGameMode.h"
 #include "Game/DoEPlayerController.h"
 #include "Presentation/DoEBoardView.h"
@@ -55,6 +56,9 @@ bool FDoEBoardLevelTest::RunTest(const FString& Parameters)
 	const ADoEGameMode* GameMode = GetDefault<ADoEGameMode>(const_cast<UClass*>(GameModeClass));
 	TestEqual(TEXT("A game starts once two Players have joined"), GameMode->AutoStartPlayerCount, 2);
 	TestEqual(TEXT("Players get the Blueprint PlayerController"), PathOf(GameMode->PlayerControllerClass), FString(PlayerControllerBlueprint));
+	TestEqual(TEXT("The game plays by the standard game rules, which list the Ware kinds"),
+		GameMode->GameRules ? GameMode->GameRules->GetPathName() : FString(),
+		FString(TEXT("/Game/Data/Rules/DA_GameRules_Standard.DA_GameRules_Standard")));
 	TestNull(TEXT("No pawn is spawned, since the board view is the camera"), GameMode->DefaultPawnClass.Get());
 
 	const UClass* ControllerClass = LoadClass<ADoEPlayerController>(nullptr, PlayerControllerBlueprint);

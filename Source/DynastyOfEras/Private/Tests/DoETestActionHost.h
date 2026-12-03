@@ -37,6 +37,18 @@ public:
 		return true;
 	}
 
+	virtual TConstArrayView<DoE::Rules::FWare> GetStorehouseSector(int32 Sector) const override
+	{
+		return Sector >= 1 && Sector <= 6 ? TConstArrayView<DoE::Rules::FWare>(Storehouse[Sector - 1]) : TConstArrayView<DoE::Rules::FWare>();
+	}
+
+	virtual TArray<DoE::Rules::FWare> TakeStorehouseSector(int32 Sector) override
+	{
+		return Sector >= 1 && Sector <= 6 ? MoveTemp(Storehouse[Sector - 1]) : TArray<DoE::Rules::FWare>();
+	}
+
+	virtual int32 GetSellVictoryPointsPerWare() const override { return SellVictoryPointsPerWare; }
+
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const override
 	{
 		const TObjectPtr<UDoETileDefinition>* Found = Tiles.Find(TileId);
@@ -115,6 +127,8 @@ public:
 
 	TArray<FName> Market[6];
 	TArray<FName> BlackMarket;
+	TArray<DoE::Rules::FWare> Storehouse[6];
+	int32 SellVictoryPointsPerWare = 0;
 	bool bPurchasedThisRound = false;
 	DoE::Rules::EEra Era = DoE::Rules::EEra::Ancient;
 	/** No scoring numbers by default, so a Build scores only its tile's own Victory Points. */

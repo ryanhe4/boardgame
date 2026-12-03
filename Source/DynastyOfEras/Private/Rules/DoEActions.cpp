@@ -134,6 +134,34 @@ namespace DoE::Rules
 		return EActionRejection::NoConnectingNeighbor;
 	}
 
+	EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
+		TConstArrayView<FName> Kept)
+	{
+		if (!IsStorehouseSector(Sector))
+		{
+			return EActionRejection::InvalidStorehouseSector;
+		}
+		return Stockpile.IsValidKept(SectorWares, Kept) ? EActionRejection::None : EActionRejection::InvalidKeptWareTypes;
+	}
+
+	EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind)
+	{
+		if (Stockpile.CountNumbered(DieValue) == 0)
+		{
+			return EActionRejection::NoWaresOfNumber;
+		}
+		const TOptional<int32> Number = SoldKind.IsNone() ? TOptional<int32>() : Stockpile.FindNumberOfKind(SoldKind);
+		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
+	}
+
+	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)
+	{
+		FPlayerStock Gain;
+		Gain.VictoryPoints = NumWares * VictoryPointsPerWare;
+		Gain.Resources.Gold = GoldPerSell;
+		return Gain;
+	}
+
 	EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue)
 	{
 		if (Request.Food < 0 || Request.Materials < 0 || Request.Luxuries < 0 || Request.NumGoods() == 0)

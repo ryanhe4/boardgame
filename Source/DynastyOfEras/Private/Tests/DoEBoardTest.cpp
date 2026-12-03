@@ -32,7 +32,7 @@ bool FDoETerritoryBoardShowsTerritoryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The Capital shows no Tile Value"), Board->GetTileValueTextAt(0, 0).IsEmpty());
 
 	Player->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 
 	TestEqual(TEXT("A Built tile is drawn as soon as the Territory changes"), Board->GetNumTilesShown(), 2);
 	TestTrue(TEXT("The Farm is drawn on its hex"), Board->IsTileShownAt(1, 0));
@@ -65,13 +65,13 @@ bool FDoETerritoryBoardShowsUpgradeMarksTest::RunTest(const FString& Parameters)
 
 	Player->GetMutableTerritory()->MarkUpgrade(FHex(1, 0));
 	Player->GetMutableTerritory()->MarkUpgrade(FHex(0, 1));
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	TestEqual(TEXT("Both marks are highlighted as soon as the Territory changes"), Board->GetNumUpgradeMarksShown(), 2);
 	TestTrue(TEXT("The marked hex is highlighted"), Board->IsUpgradeMarkShownAt(1, 0));
 	TestFalse(TEXT("An unmarked hex is not"), Board->IsUpgradeMarkShownAt(-1, 0));
 
 	Player->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
-	Player->PublishTerritoryAndHoldingArea();
+	Player->PublishPlayerMirrors();
 	TestTrue(TEXT("The highlight stays under a tile Built on the mark"), Board->IsUpgradeMarkShownAt(1, 0));
 
 	Board->ShowTerritoryOf(Test.Waiting());
@@ -95,11 +95,11 @@ bool FDoETerritoryBoardSwitchPlayerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The board reports the Player it shows"), Board->GetShownPlayer() == Waiting);
 
 	Active->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
-	Active->PublishTerritoryAndHoldingArea();
+	Active->PublishPlayerMirrors();
 	TestFalse(TEXT("Another Player's Build is not drawn"), Board->IsTileShownAt(1, 0));
 
 	Waiting->GetMutableTerritory()->PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 5));
-	Waiting->PublishTerritoryAndHoldingArea();
+	Waiting->PublishPlayerMirrors();
 	TestTrue(TEXT("The shown Player's Build is drawn"), Board->IsTileShownAt(-1, 0));
 	return true;
 }
@@ -570,7 +570,7 @@ bool FDoEBoardViewLeaderStandsOnLeaderHexTest::RunTest(const FString& Parameters
 	ADoEPlayerState* Builder = FDoEGameTestWorld::PlayerOf(Test.Controllers[1]);
 	Builder->GetMutableTerritory()->PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 	Builder->GetMutableTerritory()->MoveLeader(FHex(1, 0));
-	Builder->PublishTerritoryAndHoldingArea();
+	Builder->PublishPlayerMirrors();
 	TickView(*View, 1.f);
 
 	const ADoETerritoryBoard* BuilderBoard = View->GetTerritoryBoardOf(Builder);
@@ -616,7 +616,7 @@ namespace
 	{
 		Player.GetMutableTerritory()->PlaceTile(FHex(Q, R), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 		Player.GetMutableTerritory()->MoveLeader(FHex(Q, R));
-		Player.PublishTerritoryAndHoldingArea();
+		Player.PublishPlayerMirrors();
 	}
 
 	/** How far the Leader is, across the board, from the center of hex (Q, R). */

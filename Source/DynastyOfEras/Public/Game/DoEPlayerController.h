@@ -13,6 +13,8 @@ class UDoEActionDiceWidget;
 class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
 class UDoEFreeActionWidget;
+class UDoEWareKeepWidget;
+class UDoESellKindWidget;
 class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
@@ -80,6 +82,22 @@ public:
 	/** The local player's Free Action panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
+
+	/** The panel for choosing the three Ware kinds to keep when a Ship's Sector overflows the Stockpile (#143). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEWareKeepWidget> WareKeepClass;
+
+	/** The local player's Ware keep panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEWareKeepWidget* GetWareKeepWidget() const { return WareKeepWidget; }
+
+	/** The panel for choosing the Ware kind to sell when a Sell matches two held kinds (#144). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoESellKindWidget> SellKindClass;
+
+	/** The local player's Sell kind panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoESellKindWidget* GetSellKindWidget() const { return SellKindWidget; }
 
 	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -160,6 +178,12 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEWareKeepWidget> WareKeepWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoESellKindWidget> SellKindWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

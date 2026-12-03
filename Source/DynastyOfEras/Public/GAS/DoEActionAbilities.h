@@ -150,8 +150,34 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Sell (GLOSSARY): spends an Action Die to sell every Ware of one kind (the request's SoldWareKind) whose number is the
+ * die's (adjusted) value from the Stockpile at once, for the game's Victory Points per Ware (by the number of Players)
+ * and DoE::Rules::GoldPerSell Gold; other kinds of that number stay. NoWaresOfNumber when the Stockpile holds none of
+ * that number, InvalidSoldWareKind when the kind is not named, not held or of another number. A Bonus Lap turn may Sell; a Free Action may not (NoSellAsFreeAction).
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoESellAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoESellAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the four actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
+	/** Every action Ability a Player is granted: the five actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
+
+	/**
+	 * Why a Free Action cannot pay for the action Ability triggered by ActionEventTag, or None if it can
+	 * (UDoEActionAbility::CheckFreeActionPays); NotAFreeAction for a tag no action Ability has.
+	 */
+	DYNASTYOFERAS_API EDoEActionRejection CheckFreeActionPays(const FGameplayTag& ActionEventTag);
 }

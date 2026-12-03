@@ -56,8 +56,11 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasChoice = GoldenAgeChoice != EDoEGoldenAgeChoice::None;
 	uint8 bFree = bFreeAction;
 	uint8 bHasGreatPersonChoice = GreatPersonChoice != EDoEGreatPersonChoice::None;
+	uint8 bHasStorehouseSector = HasStorehouseSector();
+	uint8 bHasKeptWareTypes = !KeptWareTypes.IsEmpty();
+	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -113,6 +116,34 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		Ar << GreatPersonChoice;
 	}
+	if (bHasStorehouseSector)
+	{
+		Ar << StorehouseSector;
+	}
+	if (bHasKeptWareTypes)
+	{
+		// A valid request keeps three kinds; a few more travel too, so the rules, not the wire, refuse a wrong count.
+		constexpr int32 MaxKeptWareTypes = 8;
+		uint8 NumKept = static_cast<uint8>(FMath::Min(KeptWareTypes.Num(), MaxKeptWareTypes));
+		Ar << NumKept;
+		if (Ar.IsLoading())
+		{
+			if (NumKept > MaxKeptWareTypes)
+			{
+				Ar.SetError();
+				NumKept = 0;
+			}
+			KeptWareTypes.SetNum(NumKept);
+		}
+		for (int32 Index = 0; Index < NumKept; ++Index)
+		{
+			UPackageMap::StaticSerializeName(Ar, KeptWareTypes[Index]);
+		}
+	}
+	if (bHasSoldWareKind)
+	{
+		UPackageMap::StaticSerializeName(Ar, SoldWareKind);
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -144,6 +175,18 @@ FString FDoEActionTargetData::ToString() const
 	if (bHasTargetHex)
 	{
 		Result += FString::Printf(TEXT(" TargetHex=(%d, %d)"), TargetHexQ, TargetHexR);
+	}
+	if (HasStorehouseSector())
+	{
+		Result += FString::Printf(TEXT(" StorehouseSector=%d"), StorehouseSector);
+	}
+	if (!KeptWareTypes.IsEmpty())
+	{
+		Result += TEXT(" KeptWareTypes=") + FString::JoinBy(KeptWareTypes, TEXT(","), [](FName Type) { return Type.ToString(); });
+	}
+	if (!SoldWareKind.IsNone())
+	{
+		Result += TEXT(" SoldWareKind=") + SoldWareKind.ToString();
 	}
 	if (HasTrade())
 	{

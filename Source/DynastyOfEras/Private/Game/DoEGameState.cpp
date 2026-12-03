@@ -26,6 +26,11 @@ TArray<FName> ADoEGameState::GetMarketSector(int32 Sector) const
 	return Market.IsValidIndex(Sector - 1) ? Market[Sector - 1].Tiles : TArray<FName>();
 }
 
+TArray<FDoEWare> ADoEGameState::GetStorehouseSector(int32 Sector) const
+{
+	return Progress.Storehouse.IsValidIndex(Sector - 1) ? Progress.Storehouse[Sector - 1].Wares : TArray<FDoEWare>();
+}
+
 float ADoEGameState::GetTurnSecondsRemaining() const
 {
 	if (Progress.TurnDeadline <= 0.0)

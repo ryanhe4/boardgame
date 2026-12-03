@@ -132,6 +132,15 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	{
 		return ToActionRejection(Placement);
 	}
+	if (Tile.Spec->bTakesStorehouseSector)
+	{
+		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Player.GetActionHost()->GetStorehouseSector(Data.StorehouseSector),
+			Player.GetStockpile(), Data.KeptWareTypes);
+		if (Take != EActionRejection::None)
+		{
+			return ToActionRejection(Take);
+		}
+	}
 
 	FPlayerStock TileCost;
 	TileCost.Resources = Tile.Spec->Cost;
@@ -181,6 +190,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	{
 		// Turn state, not a GameplayEffect (ADR-0005, ADR-0007).
 		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/false);
+	}
+	if (Tile.Spec->bTakesStorehouseSector)
+	{
+		// CheckAction found the kept kinds valid, so the Stockpile takes the Sector, dropping every other kind.
+		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -385,9 +399,40 @@ void UDoEPurchaseAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionT
 	ApplyPurchase(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
 }
 
+UDoESellAbility::UDoESellAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Sell;
+	FreeActionRejection = EActionRejection::NoSellAsFreeAction;
+}
+
+EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
+}
+
+void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const int32 NumWares = Player.GetMutableStockpile().TakeKind(Data.SoldWareKind);
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
+}
+
+EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEventTag)
+{
+	for (const TSubclassOf<UDoEActionAbility>& AbilityClass : GetActionAbilityClasses())
+	{
+		const UDoEActionAbility* Ability = AbilityClass ? AbilityClass->GetDefaultObject<UDoEActionAbility>() : nullptr;
+		if (Ability && Ability->GetActionEventTag() == ActionEventTag)
+		{
+			return ToActionRejection(Ability->CheckFreeActionPays());
+		}
+	}
+	return ToActionRejection(EActionRejection::NotAFreeAction);
+}
+
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass() };
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass() };
 }

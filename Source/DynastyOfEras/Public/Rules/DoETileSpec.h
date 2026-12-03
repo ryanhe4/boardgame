@@ -111,6 +111,8 @@ namespace DoE::Rules
 		int32 FreeActions = 0;
 		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
 		bool bAdvancesOnPlayOrderTrack = false;
+		/** Whether the tile's Build Effect takes every Ware of a Storehouse Sector the Player chooses into their Stockpile: a Ship's. */
+		bool bTakesStorehouseSector = false;
 		/** For a Wonder: how many empty neighboring hexes it gives an Upgrade mark when Built, 1 or 2 (ADR-0006). 0 for other tiles. */
 		int32 UpgradeMarks = 0;
 		int32 Culture = 0;

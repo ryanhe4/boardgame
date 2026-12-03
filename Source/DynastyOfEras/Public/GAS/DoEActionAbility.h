@@ -36,6 +36,16 @@ public:
 	 */
 	bool AffectsTurn() const { return bAffectsTurn; }
 
+	/** The Event.Action.* tag that triggers this Ability. */
+	const FGameplayTag& GetActionEventTag() const { return ActionEventTag; }
+
+	/**
+	 * Why a Free Action cannot pay for this action in place of an Action Die, or None if it can: NotAFreeAction for an
+	 * action that spends no Action Die, otherwise FreeActionRejection. The server judges a Free Action request by it,
+	 * and the Action Composer turns actions off by it.
+	 */
+	DoE::Rules::EActionRejection CheckFreeActionPays() const;
+
 	virtual void PostInitProperties() override;
 	virtual void PostLoad() override;
 #if WITH_EDITOR
@@ -73,8 +83,14 @@ protected:
 	/** Carries out a request CheckAction allowed, after its cost is paid and its Action Die spent. */
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) {}
 
-	/** Whether the action is paid for by an Action Die. True for the four actions, which a Free Action can pay for instead. */
+	/** Whether the action is paid for by an Action Die. True for the five actions; a Free Action can pay for any of them but Sell instead (FreeActionRejection). */
 	bool bSpendsActionDie = true;
+
+	/**
+	 * Why a Free Action may not pay for this action in place of an Action Die, or None if it may (CheckFreeActionPays).
+	 * Sell sets NoSellAsFreeAction: such a request is refused before the Free Action is judged.
+	 */
+	DoE::Rules::EActionRejection FreeActionRejection = DoE::Rules::EActionRejection::None;
 
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;

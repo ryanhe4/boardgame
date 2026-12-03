@@ -9,6 +9,7 @@
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
+#include "Data/DoEWareDefinition.h"
 #include "Engine/AssetManagerSettings.h"
 #include "UObject/Package.h"
 
@@ -30,6 +31,7 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		{ TEXT("ScoringDefinition"), UDoEScoringDefinition::StaticClass() },
 		{ TEXT("GameRulesDefinition"), UDoEGameRulesDefinition::StaticClass() },
 		{ TEXT("PlayerColors"), UDoEPlayerColorsDefinition::StaticClass() },
+		{ TEXT("WareDefinition"), UDoEWareDefinition::StaticClass() },
 	};
 
 	const UAssetManagerSettings* Settings = GetDefault<UAssetManagerSettings>();

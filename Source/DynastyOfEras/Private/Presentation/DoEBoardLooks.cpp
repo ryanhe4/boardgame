@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Data/DoETileDefinition.h"
+#include "Data/DoEWareDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/AssetManager.h"
@@ -30,31 +31,57 @@ FDoEMeshLook FDoETileLooks::Resolve(const UDoETileDefinition* Definition, EDoETi
 
 namespace DoE::Presentation
 {
+	namespace
+	{
+		/**
+		 * The definition with id Id, for drawing: what the GameMode found for the game on the server (FromGameMode),
+		 * otherwise the one the Asset Manager has registered as PrimaryAssetType (loaded on demand). Null if neither knows it.
+		 */
+		template <typename TDefinition, typename FFromGameMode>
+		const TDefinition* FindDefinition(const UObject* WorldContext, FName Id, const TCHAR* PrimaryAssetType, FFromGameMode FromGameMode)
+		{
+			if (Id.IsNone())
+			{
+				return nullptr;
+			}
+			const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+			if (const ADoEGameMode* GameMode = World ? World->GetAuthGameMode<ADoEGameMode>() : nullptr)
+			{
+				if (const TDefinition* Definition = FromGameMode(*GameMode))
+				{
+					return Definition;
+				}
+			}
+			if (!UAssetManager::IsInitialized())
+			{
+				return nullptr;
+			}
+			const FPrimaryAssetId AssetId(PrimaryAssetType, Id);
+			if (UObject* Loaded = UAssetManager::Get().GetPrimaryAssetObject(AssetId))
+			{
+				return Cast<TDefinition>(Loaded);
+			}
+			const FSoftObjectPath Path = UAssetManager::Get().GetPrimaryAssetPath(AssetId);
+			return Path.IsValid() ? Cast<TDefinition>(Path.TryLoad()) : nullptr;
+		}
+	}
+
 	const UDoETileDefinition* FindTileDefinition(const UObject* WorldContext, FName TileId)
 	{
-		if (TileId.IsNone())
-		{
-			return nullptr;
-		}
-		const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-		if (const ADoEGameMode* GameMode = World ? World->GetAuthGameMode<ADoEGameMode>() : nullptr)
-		{
-			if (const UDoETileDefinition* Definition = GameMode->FindTileDefinition(TileId))
-			{
-				return Definition;
-			}
-		}
-		if (!UAssetManager::IsInitialized())
-		{
-			return nullptr;
-		}
-		const FPrimaryAssetId AssetId(TEXT("TileDefinition"), TileId);
-		if (UObject* Loaded = UAssetManager::Get().GetPrimaryAssetObject(AssetId))
-		{
-			return Cast<UDoETileDefinition>(Loaded);
-		}
-		const FSoftObjectPath Path = UAssetManager::Get().GetPrimaryAssetPath(AssetId);
-		return Path.IsValid() ? Cast<UDoETileDefinition>(Path.TryLoad()) : nullptr;
+		return FindDefinition<UDoETileDefinition>(WorldContext, TileId, TEXT("TileDefinition"),
+			[TileId](const ADoEGameMode& GameMode) { return GameMode.FindTileDefinition(TileId); });
+	}
+
+	const UDoEWareDefinition* FindWareDefinition(const UObject* WorldContext, FName WareType)
+	{
+		return FindDefinition<UDoEWareDefinition>(WorldContext, WareType, TEXT("WareDefinition"),
+			[WareType](const ADoEGameMode& GameMode) { return GameMode.FindWareDefinition(WareType); });
+	}
+
+	FText GetWareDisplayName(const UObject* WorldContext, FName WareType)
+	{
+		const UDoEWareDefinition* Definition = FindWareDefinition(WorldContext, WareType);
+		return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(WareType);
 	}
 
 	void ApplyMaterial(UMeshComponent& Component, const FDoEMeshLook& Look)
@@ -144,6 +171,7 @@ namespace DoE::Presentation
 			{ EDoETileCategory::Building, FLinearColor(0.3f, 0.3f, 0.9f) },
 			{ EDoETileCategory::Wonder, FLinearColor(0.7f, 0.2f, 0.8f) },
 			{ EDoETileCategory::GreatPerson, FLinearColor(1.f, 1.f, 1.f) },
+			{ EDoETileCategory::Ship, FLinearColor(0.15f, 0.6f, 0.75f) },
 		};
 		for (const TPair<EDoETileCategory, FLinearColor>& Category : CategoryColors)
 		{
