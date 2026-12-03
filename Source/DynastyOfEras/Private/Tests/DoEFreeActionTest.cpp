@@ -27,6 +27,19 @@ namespace
 		return Test.GameMode->Eras[0]->MarketTiles[0].Tile;
 	}
 
+	/** The first Market Sector that offers a Farm, or INDEX_NONE if none does. */
+	int32 FindFarmSector(const FDoEGameTestWorld& Test)
+	{
+		for (int32 Sector = 1; Sector <= 6; ++Sector)
+		{
+			if (Test.GameState->GetMarketSector(Sector).Contains(FName(TEXT("Farm"))))
+			{
+				return Sector;
+			}
+		}
+		return INDEX_NONE;
+	}
+
 	/** A Free Action request with the chosen value. */
 	FDoEActionTargetData FreeAction(int32 Value)
 	{
@@ -132,10 +145,10 @@ bool FDoEFreeActionAcquireTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Village = AddVillage(Test);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	int32 Sector = 1;
-	while (!Test.GameState->GetMarketSector(Sector).Contains(FName(TEXT("Farm"))))
+	const int32 Sector = FindFarmSector(Test);
+	if (!TestTrue(TEXT("The Market offers a Farm"), Sector != INDEX_NONE))
 	{
-		++Sector;
+		return false;
 	}
 	BuildWithDie(Test, Village);
 
@@ -150,6 +163,56 @@ bool FDoEFreeActionAcquireTest::RunTest(const FString& Parameters)
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).IsActivated());
 	TestEqual(TEXT("The Farm is in the Holding Area"), Player->GetHoldingArea().GetSlot(1), FName(TEXT("Farm")));
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionBonusLapNoAcquireTest, "DynastyOfEras.Game.GameMode.FreeAction.BonusLapFreeActionCannotAcquire",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionBonusLapNoAcquireTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	FDoEGameTestWorld::RollGoldenAge(Player);
+	FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::BonusLap);
+	// Lap 1 and Lap 2 for both Players.
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	if (!TestTrue(TEXT("The Player who chose it takes the Bonus Lap turn"), Test.Active() == Player && Player->IsBonusLapTurn()))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("The Bonus Lap turn Builds a Settlement with the new die"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The Settlement gives a Free Action"), FreeActionsLeft(Test), 1);
+
+	const int32 Sector = FindFarmSector(Test);
+	if (!TestTrue(TEXT("The Market offers a Farm"), Sector != INDEX_NONE))
+	{
+		return false;
+	}
+	const int32 SectorTilesBefore = Test.GameState->GetMarketSector(Sector).Num();
+	FDoEActionTargetData Acquire = FreeAction(Sector);
+	Acquire.MarketSector = Sector;
+	Acquire.MarketTile = TEXT("Farm");
+	TestEqual(TEXT("A Bonus Lap Free Action cannot Acquire"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Acquire, Acquire.MakeHandle()).Rejection, EDoEActionRejection::NoAcquireInBonusLap);
+	TestEqual(TEXT("The Market keeps its tiles"), Test.GameState->GetMarketSector(Sector).Num(), SectorTilesBefore);
+	TestEqual(TEXT("The Holding Area stays empty"), Player->GetHoldingArea().GetSlot(1), FName());
+	TestEqual(TEXT("The Free Action is kept"), FreeActionsLeft(Test), 1);
+	TestTrue(TEXT("The turn stays"), Test.Active() == Player);
+
+	const float PopulationBefore = PopulationOf(Player);
+	TestTrue(TEXT("The same Free Action Grows"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeAction(4).MakeHandle()).IsActivated());
+	TestEqual(TEXT("The Grow gains Population"), PopulationOf(Player), PopulationBefore + 2.f);
+	TestEqual(TEXT("The Round ends after the Bonus Lap"), Test.GameState->GetProgress().Round, 2);
 	return true;
 }
 
