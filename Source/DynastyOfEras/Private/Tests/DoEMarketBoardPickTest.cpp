@@ -126,4 +126,42 @@ bool FDoEMarketBoardTileOfComponentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardBlackMarketTileOfComponentTest, "DynastyOfEras.Presentation.MarketBoard.FindsTheBlackMarketTileOfAClickedComponent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEMarketBoardBlackMarketTileOfComponentTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
+	Board->ShowMarketOf(Test.GameState);
+
+	TMap<FName, int32> Found;
+	TInlineComponentArray<UStaticMeshComponent*> Meshes(Board);
+	for (UStaticMeshComponent* Mesh : Meshes)
+	{
+		FName TileId;
+		if (Board->FindBlackMarketTileOfComponent(Mesh, TileId))
+		{
+			++Found.FindOrAdd(TileId);
+			int32 Sector = 0;
+			FName SectorTile;
+			TestFalse(TEXT("A Black Market tile is no Market Sector tile"), Board->FindTileOfComponent(Mesh, Sector, SectorTile));
+		}
+	}
+	TMap<FName, int32> Shown;
+	for (const FName TileId : Test.GameState->GetBlackMarket())
+	{
+		++Shown.FindOrAdd(TileId);
+	}
+	TestEqual(TEXT("Every Black Market tile drawn, and nothing else, is found"), Found.Num(), Shown.Num());
+	for (const TPair<FName, int32>& Tile : Shown)
+	{
+		TestEqual(FString::Printf(TEXT("Each %s is found"), *Tile.Key.ToString()), Found.FindRef(Tile.Key), Tile.Value);
+	}
+	FName TileId;
+	TestFalse(TEXT("No component is no tile"), Board->FindBlackMarketTileOfComponent(nullptr, TileId));
+	return true;
+}
+
 #endif

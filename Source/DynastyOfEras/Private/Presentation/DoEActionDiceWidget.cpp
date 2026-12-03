@@ -16,6 +16,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Rules/DoEEconomy.h"
 
 namespace
 {
@@ -43,6 +44,7 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
 		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
 		{ SellButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleSellClicked) },
+		{ PurchaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandlePurchaseClicked) },
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
 		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
@@ -96,6 +98,14 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	TradeButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Trade));
 	GrowButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Grow));
 	SellButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Sell));
+	// Purchase spends no die, so it stands apart at the end of the row, with its price.
+	FFormatNamedArguments PurchaseArguments;
+	PurchaseArguments.Add(TEXT("Action"), UDoEActionComposer::GetActionLabel(EDoEComposedAction::Purchase));
+	// The price the composer judges a Purchase by (DoE::Rules::PurchaseCost), so the button and the judgement never part.
+	PurchaseArguments.Add(TEXT("Gold"), DoE::Rules::PurchaseCost().Resources.Gold);
+	ActionRow->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass()))->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
+	PurchaseButton = AddTextButton(*WidgetTree, *ActionRow,
+		FText::Format(UDoEActionComposer::GetComposerText(TEXT("Button.Purchase")), PurchaseArguments));
 
 	UHorizontalBox* ConfirmRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	Root->AddChildToVerticalBox(ConfirmRow)->SetPadding(RowPadding);
@@ -344,6 +354,16 @@ FText UDoEActionDiceWidget::GetShownReason() const
 	return ReasonText ? ReasonText->GetText() : FText::GetEmpty();
 }
 
+bool UDoEActionDiceWidget::IsPurchaseShownEnabled() const
+{
+	return PurchaseButton && PurchaseButton->GetIsEnabled();
+}
+
+FText UDoEActionDiceWidget::GetShownPurchaseReason() const
+{
+	return PurchaseButton ? PurchaseButton->GetToolTipText() : FText::GetEmpty();
+}
+
 FText UDoEActionDiceWidget::GetShownActionsReason() const
 {
 	return ActionsReasonText ? ActionsReasonText->GetText() : FText::GetEmpty();
@@ -366,7 +386,7 @@ void UDoEActionDiceWidget::RefreshComposer()
 	}
 	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
 		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow },
-		{ SellButton, EDoEComposedAction::Sell } };
+		{ SellButton, EDoEComposedAction::Sell }, { PurchaseButton, EDoEComposedAction::Purchase } };
 	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
 	{
 		ShowOption(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
@@ -640,6 +660,11 @@ void UDoEActionDiceWidget::HandleGrowClicked()
 void UDoEActionDiceWidget::HandleSellClicked()
 {
 	HandleActionClicked(EDoEComposedAction::Sell);
+}
+
+void UDoEActionDiceWidget::HandlePurchaseClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Purchase);
 }
 
 void UDoEActionDiceWidget::HandleConfirmClicked()

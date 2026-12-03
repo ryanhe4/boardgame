@@ -104,7 +104,8 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Choosing 4 is taken"), Composer->ChooseFreeActionValue(4));
 	TestEqual(TEXT("It is the chosen value"), Composer->GetFreeActionValue(), 4);
 	TestEqual(TEXT("The action is judged with it"), Composer->GetActionValue(), 4);
-	TestFalse(TEXT("Purchase is no Free Action"), Composer->GetActionOption(EDoEComposedAction::Purchase).bEnabled);
+	TestNotEqual(TEXT("A Free Action does not pay for a Purchase, so it does not turn Purchase off"),
+		Composer->GetActionOption(EDoEComposedAction::Purchase).Rejection, EDoEActionRejection::NotAFreeAction);
 	FreeActionComposerSetFood(Player, 5);
 	TestTrue(TEXT("Trade, which uses the value, is chosen"), Composer->ChooseAction(EDoEComposedAction::Trade));
 	const FDoEComposerOption Adjust = Composer->GetDieAdjustOption(1);

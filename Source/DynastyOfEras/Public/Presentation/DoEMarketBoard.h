@@ -126,6 +126,13 @@ public:
 	bool FindTileOfComponent(const UPrimitiveComponent* Component, int32& OutSector, FName& OutTileId) const;
 
 	/**
+	 * Which Black Market tile Component draws: its tile id. False for anything else, such as the Black Market's plate or a
+	 * Market Sector tile. The local Player's controller uses it on the component under the cursor to choose the tile a
+	 * Purchase takes (#121).
+	 */
+	bool FindBlackMarketTileOfComponent(const UPrimitiveComponent* Component, FName& OutTileId) const;
+
+	/**
 	 * Which Storehouse Sector (1 to 6) Component is the plate of. False for anything else. The local Player's controller
 	 * uses it on the component under the cursor to choose the Sector a Ship takes (#142).
 	 */

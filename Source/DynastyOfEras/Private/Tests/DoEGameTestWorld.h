@@ -20,6 +20,7 @@
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
+#include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
@@ -216,6 +217,54 @@ namespace DoE::Test
 			Doubles[0] = Value;
 			Doubles[1] = Value;
 			Player->ApplyActionDiceRoll(Doubles);
+		}
+
+		/**
+		 * Starts a two-Player game in which the first Player rolls a Golden Age and takes it as a Bonus Lap, then plays Lap
+		 * 1 and Lap 2 of both Players with Grow. OnChoosersLap2Turn, if set, runs at the start of the first Player's Lap 2
+		 * turn; returning false stops there. Returns the first Player, now on their Bonus Lap turn, or nullptr if the game
+		 * did not get there.
+		 */
+		ADoEPlayerState* PlayToBonusLap(TFunction<bool(ADoEPlayerState*)> OnChoosersLap2Turn = nullptr) const
+		{
+			StartGame();
+			ADoEPlayerState* Chooser = Active();
+			RollGoldenAge(Chooser);
+			ClaimGoldenAge(Chooser, EDoEGoldenAgeChoice::BonusLap);
+			for (int32 Turn = 0; Turn < 4; ++Turn)
+			{
+				// Turn 2 is the first Player's Lap 2 turn.
+				if (Turn == 2 && OnChoosersLap2Turn && !OnChoosersLap2Turn(Chooser))
+				{
+					return nullptr;
+				}
+				GrowActive();
+			}
+			return Active() == Chooser && Chooser->IsBonusLapTurn() ? Chooser : nullptr;
+		}
+
+		/** Gives the Player Gold more Gold (takes it, if negative). */
+		static void GiveGold(ADoEPlayerState* Player, int32 Gold)
+		{
+			DoE::Rules::FPlayerStock Change;
+			Change.Resources.Gold = Gold;
+			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Change);
+		}
+
+		static float GoldOf(const ADoEPlayerState* Player)
+		{
+			return Attribute(Player, UDoEAttributeSet::GetGoldAttribute());
+		}
+
+		/** Fills every Holding Area slot of the Player with a Farm and publishes it. */
+		static void FillHoldingArea(ADoEPlayerState* Player)
+		{
+			const int32 Slots = Player->GetRuleModifiers().HoldingAreaSlots;
+			for (int32 Slot = 1; Slot <= Slots; ++Slot)
+			{
+				Player->GetMutableHoldingArea().Add(TEXT("Farm"), Slots);
+			}
+			Player->PublishPlayerMirrors();
 		}
 
 		/**

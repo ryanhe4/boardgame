@@ -31,6 +31,9 @@ class UWidget;
  * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
  * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
  * "GrowPreviewText" what a chosen Grow gains, "SellPreviewText" what a chosen Sell sells and gains.
+ *
+ * Beside the actions, "PurchaseButton" chooses a Black Market Purchase (#121), which spends no die: it is on only while
+ * a Purchase is open (the Player's turn, no Purchase yet this Round, the Gold to pay), and its tooltip says why not.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
@@ -81,6 +84,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetShownReason() const;
+
+	/** Whether the Purchase button is now drawn on (UDoEActionComposer::GetActionOption for Purchase). */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Purchase")
+	bool IsPurchaseShownEnabled() const;
+
+	/** Why the Purchase button is now drawn off, as its tooltip gives it; empty while it is on. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Purchase")
+	FText GetShownPurchaseReason() const;
 
 	/** The lines now drawn with why the dice and actions are off (UDoEActionComposer::GetActionsReasonText). */
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
@@ -148,6 +159,10 @@ protected:
 	/** Optional in a Widget Blueprint child: chooses Sell (#144). */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> SellButton;
+
+	/** Optional in a Widget Blueprint child: chooses a Black Market Purchase (#121), which spends no die. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> PurchaseButton;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> ConfirmButton;
@@ -313,6 +328,8 @@ private:
 	void HandleGrowClicked();
 	UFUNCTION()
 	void HandleSellClicked();
+	UFUNCTION()
+	void HandlePurchaseClicked();
 	UFUNCTION()
 	void HandleConfirmClicked();
 	UFUNCTION()

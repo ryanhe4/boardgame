@@ -39,7 +39,8 @@ enum class EDoEComposerTask : uint8
 
 /**
  * An action (or a choice that is not one) the composer can put together. Acquire, Build, Trade, Grow and Sell are paid by
- * an Action Die; Purchase (#121) is the place for a choice that spends no die, offered in the same step.
+ * an Action Die; Purchase (#121) is not an action: it spends neither a die nor a Free Action, only Gold, and is offered
+ * in the same step, beside them.
  */
 UENUM(BlueprintType)
 enum class EDoEComposedAction : uint8
@@ -49,7 +50,7 @@ enum class EDoEComposedAction : uint8
 	Build,
 	Trade,
 	Grow,
-	/** A Black Market Purchase (#121): no Action Die pays for it. */
+	/** A Black Market Purchase (#121): no Action Die or Free Action pays for it, so it needs neither chosen. */
 	Purchase,
 	/**
 	 * Sell (#144): every Ware of one kind whose number is the Action Die value, chosen when two kinds match. Needs a real
@@ -97,6 +98,10 @@ enum class EDoEComposerBlock : uint8
 	KeptWareTypesNotChosen,
 	/** Two held Ware kinds match the Sell's value: confirming needs the one to sell chosen. */
 	SoldWareKindNotChosen,
+	/** Confirming a Purchase (#121) needs a Black Market tile chosen first. */
+	NoBlackMarketTileChosen,
+	/** The Black Market holds no tile (all bought this Era): Purchase is off until the next Era deals it again. */
+	BlackMarketEmpty,
 };
 
 /** A good a Trade can pay with. */
@@ -337,8 +342,23 @@ public:
 	bool ChooseMarketTile(int32 Sector, FName TileId);
 
 	/**
+	 * Chooses the Black Market tile TileId for the chosen Purchase (#121), as a click on the Black Market does. Only a
+	 * tile the Black Market holds can be chosen (GetBlackMarketTileOption); a refused click's reason is shown
+	 * (GetReasonText). Choosing a tile drops any slot chosen to discard. The chosen tile is GetChosenBlackMarketTile.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Purchase")
+	bool ChooseBlackMarketTile(FName TileId);
+
+	/**
+	 * Whether the Black Market tile TileId can be chosen for the chosen Purchase, and why not: Purchase not chosen (or
+	 * off, with its reason), or a tile the Black Market does not hold (TileNotInBlackMarket).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Purchase")
+	FDoEComposerOption GetBlackMarketTileOption(FName TileId) const;
+
+	/**
 	 * Chooses Holding Area slot SlotIndex (from 1) for the chosen action, as a click on the HUD's slot does: for an
-	 * Acquire into a full Holding Area, the slot whose tile is discarded; for a Build, the tile to Build, which must be
+	 * Acquire or a Purchase into a full Holding Area, the slot whose tile is discarded; for a Build, the tile to Build, which must be
 	 * there (a new tile drops the hex chosen for the last one). A refused click's reason is shown (GetReasonText).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -498,9 +518,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	int32 GetChosenMarketSector() const { return ChosenMarketSector; }
 
-	/** The chosen Market tile's id; None while none is. */
+	/** The chosen Market tile's id (an Acquire's); None while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FName GetChosenMarketTile() const { return ChosenMarketTile; }
+
+	/** The chosen Black Market tile's id (a Purchase's); None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Purchase")
+	FName GetChosenBlackMarketTile() const { return ChosenBlackMarketTile; }
 
 	/** The chosen Holding Area slot, from 1; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -738,6 +762,22 @@ private:
 	/** Whether a choice the turn cannot go on without (a Great Person, a Golden Age) waits: every action is off until it is made. */
 	FDoEComposerOption JudgePendingChoices() const;
 
+	/**
+	 * Whether a Purchase is open now, by the replicated state, judged as the server does (UDoEPurchaseAbility): the
+	 * Player's turn (TurnNotActive otherwise), no Great Person or Golden Age choice waiting, no request on its way, no
+	 * Purchase yet this Round, a tile in the Black Market and the Gold (DoE::Rules::PurchaseCost). Needs no die or value.
+	 */
+	FDoEComposerOption JudgePurchaseOpen() const;
+
+	/**
+	 * Whether the chosen Acquire or Purchase has its tile: a Market tile (NoMarketTileChosen) or a Black Market tile
+	 * (NoBlackMarketTileChosen).
+	 */
+	FDoEComposerOption JudgeTileChosen() const;
+
+	/** Whether the Black Market tile TileId can be Purchased, discarding DiscardSlot from HoldingArea (CheckPurchase). */
+	FDoEComposerOption JudgePurchase(FName TileId, int32 DiscardSlot, const DoE::Rules::FHoldingArea& HoldingArea) const;
+
 	/** Whether the Market tile TileId in Sector can be Acquired with the action value, discarding DiscardSlot from HoldingArea. */
 	FDoEComposerOption JudgeAcquire(int32 Sector, FName TileId, int32 DiscardSlot, const DoE::Rules::FHoldingArea& HoldingArea) const;
 
@@ -746,6 +786,12 @@ private:
 
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
+
+	/** Whether the action, taken during a Free Action, spends it (all but Purchase, which is no action). */
+	static bool SpendsFreeAction(EDoEComposedAction Action);
+
+	/** Whether the action takes a Holding Area slot: the slot to discard for an Acquire or a Purchase, the tile for a Build. */
+	static bool UsesHoldingAreaSlot(EDoEComposedAction Action);
 
 	/** The Event.Action.* tag of the action Ability that carries out Action; empty for None. */
 	static FGameplayTag GetActionEventTag(EDoEComposedAction Action);
@@ -771,7 +817,7 @@ private:
 	/** Whether the chosen Trade, with Delta more of Good, is allowed and affordable; why not otherwise. */
 	FDoEComposerOption JudgeTrade(EDoETradeGood Good = EDoETradeGood::Food, int32 Delta = 0) const;
 
-	/** Whether the Player's Holding Area is full, so an Acquire must discard. */
+	/** Whether the Player's Holding Area is full, so an Acquire or a Purchase must discard. */
 	bool IsHoldingAreaFull() const;
 
 	/** The rules of the tile in the chosen Holding Area slot; unset while none is chosen or it has no valid definition. */
@@ -789,7 +835,7 @@ private:
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
 
-	/** Drops the chosen action's targets: the Market tile, the Holding Area slot, the hex and the Trade. */
+	/** Drops the chosen action's targets: the Market or Black Market tile, the Holding Area slot, the hex and the Trade. */
 	void ClearTargets();
 
 	/** Drops every choice and any reason shown, and the wait for a result. */
@@ -830,6 +876,17 @@ private:
 	UFUNCTION()
 	void HandleHoldingsChanged(ADoEPlayerState* Player);
 
+	/** The Player's Gold changed: whether a Purchase (and a Trade's or adjustment's cost) is affordable may have changed. */
+	void HandleGoldChanged(const struct FOnAttributeChangeData& Change);
+
+	/**
+	 * Whether the Player has Purchased this Round changed: a Purchase that went through (the request's effect, as it
+	 * spends no die) ends the Purchase chosen. The die (or Free Action value) chosen before it stays, so the turn goes on
+	 * from there.
+	 */
+	UFUNCTION()
+	void HandlePurchasedChanged(ADoEPlayerState* Player);
+
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerController> Controller;
 
@@ -848,6 +905,7 @@ private:
 	EDoEComposedAction ChosenAction = EDoEComposedAction::None;
 	int32 ChosenMarketSector = 0;
 	FName ChosenMarketTile;
+	FName ChosenBlackMarketTile;
 	int32 ChosenHoldingAreaSlot = 0;
 	TOptional<FIntPoint> ChosenHex;
 	/** The Storehouse Sector a Ship's Build takes, 1 to 6; 0 while none is chosen. */
