@@ -59,7 +59,7 @@
 	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
-	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction)
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind)
 
 namespace DoE::Rules
 {
@@ -163,8 +163,12 @@ namespace DoE::Rules
 		}
 	};
 
-	/** Whether a Sell with the given Action Die value is allowed: the Stockpile holds at least one Ware of that number. */
-	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile);
+	/**
+	 * Whether a Sell of kind SoldKind with the given Action Die value is allowed (GLOSSARY: Sell): the Stockpile holds at
+	 * least one Ware of that number (NoWaresOfNumber, judged first), and SoldKind is named, held, and of that number
+	 * (InvalidSoldWareKind). Every Ware of that kind is sold; other kinds of the same number stay.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 

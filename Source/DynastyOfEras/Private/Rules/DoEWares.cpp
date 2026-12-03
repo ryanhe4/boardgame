@@ -159,17 +159,30 @@ namespace DoE::Rules
 		return Count;
 	}
 
-	int32 FStockpile::TakeNumbered(int32 Number)
+	TOptional<int32> FStockpile::FindNumberOfKind(FName Kind) const
 	{
-		const int32 Count = CountNumbered(Number);
-		for (FStockpileSlot& Slot : Slots)
+		for (const FStockpileSlot& Slot : Slots)
 		{
-			if (!Slot.IsEmpty() && Slot.Number == Number)
+			if (!Slot.IsEmpty() && Slot.Type == Kind)
 			{
-				Slot = FStockpileSlot();
+				return Slot.Number;
 			}
 		}
-		return Count;
+		return {};
+	}
+
+	int32 FStockpile::TakeKind(FName Kind)
+	{
+		for (FStockpileSlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.Type == Kind)
+			{
+				const int32 Count = Slot.Count;
+				Slot = FStockpileSlot();
+				return Count;
+			}
+		}
+		return 0;
 	}
 
 	FStockpile FStockpile::FromSlots(TConstArrayView<FStockpileSlot> InSlots)

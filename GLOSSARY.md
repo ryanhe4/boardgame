@@ -69,7 +69,7 @@ An action that converts resources the **Player** holds into gold or **Victory Po
 _Avoid_: Ship, market (as a verb), Sell (when meaning Trade)
 
 **Sell**:
-An action that spends an **Action Die** to sell every **Ware** in the **Player**'s **Stockpile** whose number matches the die value, all at once. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
+An action that spends an **Action Die** to sell every **Ware** of one kind in the **Player**'s **Stockpile** whose number matches the die value, all at once. When two kinds of that number are held, the Player chooses one; the other stays. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
 _Avoid_: Trade (when meaning Sell), ship, cash in
 
 **Grow**:
