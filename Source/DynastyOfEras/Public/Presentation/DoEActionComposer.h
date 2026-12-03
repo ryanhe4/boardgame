@@ -370,6 +370,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	bool NeedsStorehouseSector() const;
 
+	/**
+	 * Whether what the Player is choosing now is on the Market board, so it should be in view: an Acquire, a Black
+	 * Market Purchase, or a Ship's Build once its hex is chosen (its Storehouse Sector is next). False while nothing is
+	 * being composed.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	bool NeedsMarketInView() const;
+
 	/** The Storehouse Sector chosen for a Ship's Build, 1 to 6; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	int32 GetChosenStorehouseSector() const { return ChosenStorehouseSector; }

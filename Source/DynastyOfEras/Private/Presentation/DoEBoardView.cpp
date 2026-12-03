@@ -6,7 +6,9 @@
 #include "Game/DoEPlayerState.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/DoEAttributeSet.h"
+#include "Game/DoEPlayerController.h"
 #include "GameFramework/PlayerController.h"
+#include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoELeaderView.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoERollGatheringDie.h"
@@ -38,6 +40,7 @@ void ADoEBoardView::BeginPlay()
 	ApplyCameraFieldOfView();
 	PutUpChosenOutline();
 	TryBindGameState();
+	TryBindComposer();
 	MoveTowardsFocus(-1.f);
 }
 
@@ -59,6 +62,10 @@ void ADoEBoardView::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		GameState->OnPlayOrderChanged.RemoveDynamic(this, &ADoEBoardView::HandlePlayOrderChanged);
 		GameState->OnRoundRolled.RemoveDynamic(this, &ADoEBoardView::StartRollGathering);
+	}
+	if (Composer)
+	{
+		Composer->OnChanged.RemoveDynamic(this, &ADoEBoardView::HandleComposerChanged);
 	}
 	DestroyDice();
 	for (ADoETerritoryBoard* Board : TerritoryBoards)
@@ -266,7 +273,35 @@ FVector ADoEBoardView::GetFocusPoint() const
 {
 	// The Territory's center on the board's surface: the top of its center hex.
 	const ADoETerritoryBoard* Board = GetTerritoryBoardOf(FocusedPlayer);
-	return Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
+	const FVector TerritoryCenter = Board ? Board->GetHexWorldLocation(0, 0) : GetActorLocation();
+	if (bMarketInView && MarketBoard)
+	{
+		// The Market's center, as high as the Territory's surface, so the camera slides level between the two.
+		const FVector MarketCenter = MarketBoard->GetActorLocation();
+		return FVector(MarketCenter.X, MarketCenter.Y, TerritoryCenter.Z);
+	}
+	return TerritoryCenter;
+}
+
+void ADoEBoardView::TryBindComposer()
+{
+	if (Composer)
+	{
+		return;
+	}
+	// The owner's alone, made for the local player only: no other Player's composing moves this camera.
+	ADoEPlayerController* Viewer = Cast<ADoEPlayerController>(GetOwner());
+	Composer = Viewer ? Viewer->GetActionComposer() : nullptr;
+	if (Composer)
+	{
+		Composer->OnChanged.AddDynamic(this, &ADoEBoardView::HandleComposerChanged);
+		HandleComposerChanged();
+	}
+}
+
+void ADoEBoardView::HandleComposerChanged()
+{
+	bMarketInView = Composer && Composer->NeedsMarketInView();
 }
 
 void ADoEBoardView::ApplyCameraFieldOfView()
@@ -574,6 +609,7 @@ void ADoEBoardView::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	TryBindComposer();
 	LayOutTerritories();
 	if (bRollGatheringPlaying)
 	{

@@ -6,6 +6,7 @@
 
 class ADoEGameState;
 class ADoEMarketBoard;
+class UDoEActionComposer;
 class ADoEPlayerState;
 class ADoERollGatheringDie;
 class ADoETerritoryBoard;
@@ -128,6 +129,9 @@ struct DYNASTYOFERAS_API FDoERollGatheringDice
  * The camera is never turned: it looks north from the south, starting on the viewer's own Territory (their Territory
  * at the bottom of the screen, the Market above), and FocusTerritory only slides it to another Player's. It looks
  * CameraPitch down at the focused Territory's center from CameraDistance away, so that center is the screen's center.
+ * While the viewer's own action composer needs the Market in view (UDoEActionComposer::NeedsMarketInView: an Acquire,
+ * a Purchase, a Ship's Storehouse Sector), it slides the same way to the Market's center instead, and back to the focused
+ * Territory once that step is over; the focused Player stays as it was.
  * Everything here reads replicated state and animates on its own Tick, so no rule ever waits for it: the next turn can start
  * while the camera or a new tile still moves.
  */
@@ -317,7 +321,15 @@ private:
 	/** Focuses Player's Territory; false, changing nothing, for null or a Player with no Territory drawn. */
 	bool SetFocus(ADoEPlayerState* Player);
 
+	/** The point the camera looks at: the focused Territory's center, or the Market's during a Market step, on the board's surface. */
 	FVector GetFocusPoint() const;
+
+	/** Follows the owning PlayerController's action composer once it has one; called from BeginPlay and again until then. */
+	void TryBindComposer();
+
+	/** The viewer's action composer changed: re-reads whether its step needs the Market in view. */
+	UFUNCTION()
+	void HandleComposerChanged();
 
 	/** Gives the camera CameraVerticalFOV on any screen shape. */
 	void ApplyCameraFieldOfView();
@@ -349,6 +361,13 @@ private:
 
 	/** Set once the viewer picks a Territory with FocusTerritory; until then the camera follows their own. */
 	bool bViewerChoseFocus = false;
+
+	/** The owning PlayerController's action composer, once bound: only the viewer's own composing moves this camera. */
+	UPROPERTY()
+	TObjectPtr<UDoEActionComposer> Composer;
+
+	/** Whether the composer's step needs the Market in view, so the camera looks at the Market's center. */
+	bool bMarketInView = false;
 
 	/**
 	 * Where the camera is now and the point it looks at, gliding towards where the focus or the Roll Gathering puts them.

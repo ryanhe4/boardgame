@@ -956,6 +956,22 @@ bool UDoEActionComposer::NeedsStorehouseSector() const
 	return Spec.IsSet() && Spec->bTakesStorehouseSector;
 }
 
+bool UDoEActionComposer::NeedsMarketInView() const
+{
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Acquire:
+	case EDoEComposedAction::Purchase:
+		return true;
+	case EDoEComposedAction::Build:
+		// The hex is chosen on the Territory first; the Market stays in view through the Sector (and the kept Ware
+		// kinds) until the Build is confirmed, as an Acquire's does after its tile.
+		return ChosenHex.IsSet() && NeedsStorehouseSector();
+	default:
+		return false;
+	}
+}
+
 FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) const
 {
 	if (ChosenAction != EDoEComposedAction::Build)
