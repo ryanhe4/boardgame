@@ -208,6 +208,17 @@ bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, 
 	return false;
 }
 
+bool ADoEMarketBoard::FindBlackMarketTileOfComponent(const UPrimitiveComponent* Component, FName& OutTileId) const
+{
+	const int32 Index = Component ? BlackMarket.TileMeshes.IndexOfByKey(Component) : INDEX_NONE;
+	if (Index == INDEX_NONE || !BlackMarket.TileIds.IsValidIndex(Index))
+	{
+		return false;
+	}
+	OutTileId = BlackMarket.TileIds[Index];
+	return true;
+}
+
 bool ADoEMarketBoard::FindStorehouseSectorOfComponent(const UPrimitiveComponent* Component, int32& OutSector) const
 {
 	for (int32 Sector = 1; Component && Sector <= Storehouse.Num(); ++Sector)

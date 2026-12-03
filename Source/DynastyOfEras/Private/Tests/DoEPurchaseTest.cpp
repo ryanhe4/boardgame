@@ -186,6 +186,43 @@ bool FDoEPurchaseRejectionsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPurchaseFullHoldingAreaTest, "DynastyOfEras.Game.GameMode.Purchase.DiscardsFromAFullHoldingArea",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPurchaseFullHoldingAreaTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	GiveGold(Player, 10);
+	const int32 Slots = Player->GetRuleModifiers().HoldingAreaSlots;
+	for (int32 Slot = 1; Slot <= Slots; ++Slot)
+	{
+		Player->GetMutableHoldingArea().Add(TEXT("Farm"), Slots);
+	}
+	const float GoldBefore = GoldOf(Player);
+
+	TestEqual(TEXT("A full Holding Area without a slot to discard is refused"), Purchase(Player, TEXT("Shrine"), 0).Rejection,
+		EDoEActionRejection::HoldingAreaFull);
+	TestEqual(TEXT("A slot the Holding Area does not have is refused"), Purchase(Player, TEXT("Shrine"), Slots + 1).Rejection,
+		EDoEActionRejection::InvalidDiscardSlot);
+	TestEqual(TEXT("The refusals left the Gold alone"), GoldOf(Player), GoldBefore);
+	TestEqual(TEXT("The refusals left the Black Market alone"), Test.GameState->GetBlackMarket().Num(), 8);
+	TestFalse(TEXT("The refusals used up no Purchase"), Player->HasPurchasedThisRound());
+
+	TestTrue(TEXT("Naming a slot to discard, the Purchase goes ahead"), Purchase(Player, TEXT("Shrine"), 1).IsActivated());
+	const TArray<FName> Held = Player->GetHoldingAreaSlots();
+	TestEqual(TEXT("The Holding Area stays full"), Held.Num(), Slots);
+	TestEqual(TEXT("The discarded Farm is gone and the Shrine came in"), Held.FilterByPredicate([](FName Id) { return Id == TEXT("Farm"); }).Num(),
+		Slots - 1);
+	TestTrue(TEXT("The Shrine is held"), Held.Contains(FName(TEXT("Shrine"))));
+	TestEqual(TEXT("The Purchase costs 2 Gold"), GoldOf(Player), GoldBefore - 2.f);
+	TestEqual(TEXT("The Black Market lost the tile"), Test.GameState->GetBlackMarket().Num(), 7);
+	TestTrue(TEXT("A Purchase does not end the turn"), Test.Active() == Player);
+	TestTrue(TEXT("The Player still acts with an Action Die in the same turn"), Test.GrowActive().IsActivated());
+	return true;
+}
+
 namespace
 {
 	/**

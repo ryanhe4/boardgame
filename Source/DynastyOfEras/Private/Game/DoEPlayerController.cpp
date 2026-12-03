@@ -139,6 +139,12 @@ void ADoEPlayerController::HandleBoardClicked()
 				ActionComposer->ChooseMarketTile(Sector, TileId);
 				return;
 			}
+			// A Black Market tile (#121): the tile a Purchase takes.
+			if (MarketBoard->FindBlackMarketTileOfComponent(Hit.GetComponent(), TileId))
+			{
+				ActionComposer->ChooseBlackMarketTile(TileId);
+				return;
+			}
 			// A Storehouse Sector's plate (#142): the Sector a Ship's Build takes.
 			if (MarketBoard->FindStorehouseSectorOfComponent(Hit.GetComponent(), Sector))
 			{

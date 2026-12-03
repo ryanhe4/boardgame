@@ -56,7 +56,13 @@ void ADoEPlayerState::SetPurchasedThisRound(bool bPurchased)
 	{
 		bPurchasedThisRound = bPurchased;
 		ForceNetUpdate();
+		OnPurchasedThisRoundChanged.Broadcast(this);
 	}
+}
+
+void ADoEPlayerState::OnRep_PurchasedThisRound()
+{
+	OnPurchasedThisRoundChanged.Broadcast(this);
 }
 
 bool ADoEPlayerState::KeepInPantheon(FName GreatPersonId, const FDoEGreatPersonPassive& Passive)
