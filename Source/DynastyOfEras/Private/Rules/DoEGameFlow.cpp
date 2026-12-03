@@ -272,6 +272,15 @@ namespace DoE::Rules
 		return Storehouse[Sector - 1];
 	}
 
+	TArray<FWare> FGameFlow::TakeStorehouseSector(int32 Sector)
+	{
+		if (bGameOver || Sector < 1 || Sector > NumStorehouseSectors)
+		{
+			return {};
+		}
+		return MoveTemp(Storehouse[Sector - 1]);
+	}
+
 	void FGameFlow::PlaceStorehouseWare()
 	{
 		if (WarePile.IsEmpty())

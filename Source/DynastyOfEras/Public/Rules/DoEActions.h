@@ -6,6 +6,7 @@
 #include "Rules/DoERuleModifiers.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
+#include "Rules/DoEWares.h"
 
 /**
  * Every reason the action rules refuse a request, as X(Name) entries in DoE::Rules::EActionRejection order.
@@ -52,7 +53,10 @@
 	/** A Great Person waits for the Player's choice: every other action waits until it is made. */ X(GreatPersonChoicePending) \
 	/* Purchase */ \
 	/** The Player already Purchased once this Round. */ X(AlreadyPurchasedThisRound) \
-	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket)
+	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket) \
+	/* Ship */ \
+	/** A Ship's Build names no Storehouse Sector 1-6. */ X(InvalidStorehouseSector) \
+	/** The Storehouse Sector's Wares would make more than three types in the Stockpile. */ X(StockpileOverflow)
 
 namespace DoE::Rules
 {
@@ -293,6 +297,12 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers);
+
+	/**
+	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile: the Sector is 1 to
+	 * 6, and the Stockpile can take all of its Wares (FStockpile::CanTake). An empty Sector is allowed.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile);
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,

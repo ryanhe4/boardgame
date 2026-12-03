@@ -39,4 +39,63 @@ namespace DoE::Rules
 		}
 		return FString();
 	}
+
+	int32 FStockpile::CountTypesAfterTaking(TConstArrayView<FWare> Incoming) const
+	{
+		TSet<FName> Types;
+		for (const FStockpileSlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty())
+			{
+				Types.Add(Slot.Type);
+			}
+		}
+		for (const FWare& Ware : Incoming)
+		{
+			Types.Add(Ware.Type);
+		}
+		return Types.Num();
+	}
+
+	bool FStockpile::Take(TConstArrayView<FWare> Incoming)
+	{
+		if (!CanTake(Incoming))
+		{
+			return false;
+		}
+		for (const FWare& Ware : Incoming)
+		{
+			FStockpileSlot* Target = nullptr;
+			for (FStockpileSlot& Slot : Slots)
+			{
+				if (!Slot.IsEmpty() && Slot.Type == Ware.Type)
+				{
+					Target = &Slot;
+					break;
+				}
+			}
+			for (int32 Index = 0; Target == nullptr && Index < NumSlots; ++Index)
+			{
+				if (Slots[Index].IsEmpty())
+				{
+					Target = &Slots[Index];
+					Target->Type = Ware.Type;
+					Target->Number = Ware.Number;
+				}
+			}
+			// CanTake left a slot for every type.
+			++Target->Count;
+		}
+		return true;
+	}
+
+	FStockpile FStockpile::FromSlots(TConstArrayView<FStockpileSlot> InSlots)
+	{
+		FStockpile Stockpile;
+		for (int32 Index = 0; Index < NumSlots && Index < InSlots.Num(); ++Index)
+		{
+			Stockpile.Slots[Index] = InSlots[Index].Count > 0 ? InSlots[Index] : FStockpileSlot();
+		}
+		return Stockpile;
+	}
 }

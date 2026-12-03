@@ -56,8 +56,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasChoice = GoldenAgeChoice != EDoEGoldenAgeChoice::None;
 	uint8 bFree = bFreeAction;
 	uint8 bHasGreatPersonChoice = GreatPersonChoice != EDoEGreatPersonChoice::None;
+	uint8 bHasStorehouseSector = HasStorehouseSector();
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice })
+		&bHasGreatPersonChoice, &bHasStorehouseSector })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -113,6 +114,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		Ar << GreatPersonChoice;
 	}
+	if (bHasStorehouseSector)
+	{
+		Ar << StorehouseSector;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -144,6 +149,10 @@ FString FDoEActionTargetData::ToString() const
 	if (bHasTargetHex)
 	{
 		Result += FString::Printf(TEXT(" TargetHex=(%d, %d)"), TargetHexQ, TargetHexR);
+	}
+	if (HasStorehouseSector())
+	{
+		Result += FString::Printf(TEXT(" StorehouseSector=%d"), StorehouseSector);
 	}
 	if (HasTrade())
 	{

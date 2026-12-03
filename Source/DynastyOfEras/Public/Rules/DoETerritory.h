@@ -26,6 +26,8 @@ namespace DoE::Rules
 		Building,
 		Wonder,
 		GreatPerson,
+		/** Built only on River or Coast; its Build Effect takes a Storehouse Sector's Wares into the Stockpile (GLOSSARY: Ship). */
+		Ship,
 	};
 
 	/** A tile placed on a Territory hex. */
