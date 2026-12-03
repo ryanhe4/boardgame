@@ -223,4 +223,80 @@ bool FDoEPurchaseFullHoldingAreaTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/**
+	 * Gives the first Player a Golden Age taken as a Bonus Lap, then plays Lap 1 and Lap 2 of both Players with Grow. When
+	 * bPurchaseInLap2 is set, the first Player Purchases at the start of their Lap 2 turn. Returns the first Player, now on
+	 * their Bonus Lap turn, or nullptr if the game did not get there.
+	 */
+	ADoEPlayerState* PlayToBonusLap(FDoEGameTestWorld& Test, bool bPurchaseInLap2)
+	{
+		Test.StartGame();
+		ADoEPlayerState* Chooser = Test.Active();
+		GiveGold(Chooser, 10);
+		FDoEGameTestWorld::RollGoldenAge(Chooser);
+		FDoEGameTestWorld::ClaimGoldenAge(Chooser, EDoEGoldenAgeChoice::BonusLap);
+		for (int32 Turn = 0; Turn < 4; ++Turn)
+		{
+			if (bPurchaseInLap2 && Turn == 2 && Purchase(Chooser).IsActivated() == false)
+			{
+				return nullptr;
+			}
+			Test.GrowActive();
+		}
+		return Test.Active() == Chooser && Chooser->IsBonusLapTurn() ? Chooser : nullptr;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPurchaseBonusLapTest, "DynastyOfEras.Game.GameMode.Purchase.BonusLapTurnCanPurchase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPurchaseBonusLapTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Chooser = PlayToBonusLap(Test, false);
+	if (!TestNotNull(TEXT("The Player who chose the Bonus Lap takes the Bonus Lap turn"), Chooser))
+	{
+		return false;
+	}
+	TestFalse(TEXT("The Player has not Purchased this Round"), Chooser->HasPurchasedThisRound());
+	const float GoldBefore = GoldOf(Chooser);
+
+	TestTrue(TEXT("The Bonus Lap turn Purchases a Black Market tile"), Purchase(Chooser).IsActivated());
+	TestEqual(TEXT("The Purchase costs 2 Gold"), GoldOf(Chooser), GoldBefore - 2.f);
+	TestEqual(TEXT("The tile goes into the Holding Area"), Chooser->GetHoldingAreaSlots()[0], FName(TEXT("Shrine")));
+	TestEqual(TEXT("The published Black Market lost the tile"), Test.GameState->GetBlackMarket().Num(), 7);
+	TestTrue(TEXT("The Purchase keeps the Bonus Lap turn"), Test.Active() == Chooser && Chooser->IsBonusLapTurn());
+	TestFalse(TEXT("The Purchase spends no new Action Die"), Test.HasTag(Chooser, DoE::Tags::State_ActionDie_1_Used));
+	TestEqual(TEXT("The Bonus Lap still refuses a Purchase made twice"), Purchase(Chooser).Rejection,
+		EDoEActionRejection::AlreadyPurchasedThisRound);
+
+	TestTrue(TEXT("The Bonus Lap turn still acts with its new Action Die"), Test.GrowActive().IsActivated());
+	TestEqual(TEXT("The Round ends after the Bonus Lap"), Test.GameState->GetProgress().Round, 2);
+	TestFalse(TEXT("The Purchase is cleared once the Bonus Lap's Round is over"), Chooser->HasPurchasedThisRound());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPurchaseBonusLapAlreadyTest, "DynastyOfEras.Game.GameMode.Purchase.BonusLapRefusedAfterLapPurchase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPurchaseBonusLapAlreadyTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Chooser = PlayToBonusLap(Test, true);
+	if (!TestNotNull(TEXT("The Player who Purchased in Lap 2 takes the Bonus Lap turn"), Chooser))
+	{
+		return false;
+	}
+	const float GoldBefore = GoldOf(Chooser);
+
+	TestEqual(TEXT("The Bonus Lap belongs to the Round, so a second Purchase is refused"), Purchase(Chooser).Rejection,
+		EDoEActionRejection::AlreadyPurchasedThisRound);
+	TestEqual(TEXT("The refusal leaves the Gold alone"), GoldOf(Chooser), GoldBefore);
+	TestEqual(TEXT("The refusal leaves the Black Market alone"), Test.GameState->GetBlackMarket().Num(), 7);
+	TestTrue(TEXT("The Bonus Lap turn still acts with its new Action Die"), Test.GrowActive().IsActivated());
+	return true;
+}
+
 #endif
