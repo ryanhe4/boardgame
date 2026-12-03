@@ -92,6 +92,52 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("Its Build Effect keeps the Gold saved before the field was renamed"), TradingPost->BuildEffect.Gold, 2);
 	}
+	const UDoETileDefinition* Ship = LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_Ship.DA_Tile_Ship"));
+	if (TestNotNull(TEXT("The Ship loads"), Ship))
+	{
+		TestEqual(TEXT("It is a Ship"), Ship->Category, EDoETileCategory::Ship);
+		TestTrue(TEXT("A Ship is Built only on River and Coast"), Ship->AllowedTerrain.Num() == 2 && Ship->AllowedTerrain.Contains(EDoETerrain::River)
+			&& Ship->AllowedTerrain.Contains(EDoETerrain::Coast));
+		TestTrue(TEXT("A Ship advances its Player on the Play Order Track"), Ship->bAdvancesOnPlayOrderTrack);
+		const TOptional<DoE::Rules::FTileSpec> ShipSpec = Ship->ToTileSpec();
+		if (TestTrue(TEXT("The Ship converts for the rule core"), ShipSpec.IsSet()))
+		{
+			TestTrue(TEXT("A Ship takes a Storehouse Sector"), ShipSpec->bTakesStorehouseSector);
+		}
+		bool bShipInAMarket = false;
+		for (const UDoEEraDefinition* Era : Test.GameMode->Eras)
+		{
+			for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+			{
+				bShipInAMarket |= Entry.Tile == Ship && Entry.Count >= 1;
+			}
+		}
+		TestTrue(TEXT("At least one Era's Market brings Ships"), bShipInAMarket);
+	}
+
+	UDoEGameRulesDefinition* GameRules =
+		LoadObject<UDoEGameRulesDefinition>(nullptr, TEXT("/Game/Data/Rules/DA_GameRules_Standard.DA_GameRules_Standard"));
+	if (!TestNotNull(TEXT("The standard game rules load"), GameRules))
+	{
+		return false;
+	}
+	TArray<DoE::Rules::FWareSpec> WareSpecs;
+	int32 NumWares = 0;
+	for (const UDoEWareDefinition* Ware : GameRules->WareTypes)
+	{
+		if (TestNotNull(TEXT("Every listed Ware kind loads"), Ware))
+		{
+			WareSpecs.Add(Ware->ToWareSpec());
+			NumWares += Ware->Count;
+		}
+	}
+	TestEqual(TEXT("Twelve Ware kinds, two per number, each with at least one copy"), DoE::Rules::FindWareTypesProblem(WareSpecs), FString());
+	TestTrue(TEXT("The Ware pile lasts one Ware per Era"), NumWares >= UE_ARRAY_COUNT(StandardEras));
+	TestEqual(TEXT("Sell pays 3 Victory Points a Ware with two Players"), GameRules->SellVictoryPointsTwoPlayers, 3);
+	TestEqual(TEXT("Sell pays 4 Victory Points a Ware with three Players"), GameRules->SellVictoryPointsThreePlayers, 4);
+	TestEqual(TEXT("Sell pays 5 Victory Points a Ware with four Players"), GameRules->SellVictoryPointsFourPlayers, 5);
+	Test.GameMode->GameRules = GameRules;
+
 	Test.GameMode->TerritoryMap = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
 	Test.GameMode->Scoring = LoadObject<UDoEScoringDefinition>(nullptr, TEXT("/Game/Data/DA_Scoring_Standard.DA_Scoring_Standard"));
 
