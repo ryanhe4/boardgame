@@ -10,15 +10,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player and returns its composer. */
-	UDoEActionComposer* AcquireComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	int32 AcquireComposerDieValueOf(const ADoEPlayerState* Player, int32 DieIndex)
 	{
 		return FMath::RoundToInt32(FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::FindActionDie(DieIndex)->Value));
@@ -33,7 +24,7 @@ bool FDoEAcquireComposerHighlightTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = AcquireComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	const int32 DieValue = AcquireComposerDieValueOf(First, 2);
 
 	TestTrue(TEXT("No Sector is highlighted before Acquire is chosen"), Composer->GetHighlightedMarketSectors().IsEmpty());
@@ -55,7 +46,7 @@ bool FDoEAcquireComposerOtherSectorTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = AcquireComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	const int32 OtherSector = AcquireComposerDieValueOf(First, 1) % 6 + 1;
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Acquire);
@@ -66,9 +57,13 @@ bool FDoEAcquireComposerOtherSectorTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("The reason is shown"), UDoEActionComposer::GetOptionReasonText(Tile).IsEmpty());
 	TestFalse(TEXT("Choosing it is refused"), Composer->ChooseMarketTile(OtherSector, TEXT("Farm")));
 	TestEqual(TEXT("No tile is chosen"), Composer->GetChosenMarketSector(), 0);
+	TestEqual(TEXT("The refused click's reason is the one shown"), Composer->GetReasonText().ToString(),
+		UDoEActionComposer::GetRejectionText(EDoEActionRejection::SectorDoesNotMatchDie).ToString());
 	const FDoEComposerOption Confirm = Composer->GetConfirmOption();
 	TestFalse(TEXT("Confirm is off without a tile"), Confirm.bEnabled);
 	TestEqual(TEXT("Because no tile is chosen"), Confirm.Block, EDoEComposerBlock::NoMarketTileChosen);
+	Composer->ChooseMarketTile(AcquireComposerDieValueOf(First, 1), TEXT("Farm"));
+	TestTrue(TEXT("A choice taken drops the refused click's reason"), Composer->GetReasonText().IsEmpty());
 	return true;
 }
 
@@ -80,7 +75,7 @@ bool FDoEAcquireComposerConfirmTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = AcquireComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	const int32 Sector = AcquireComposerDieValueOf(First, 1);
 	const int32 TilesBefore = Test.GameState->GetMarketSector(Sector).Num();
 	Composer->ChooseDie(1);
@@ -109,7 +104,7 @@ bool FDoEAcquireComposerDiscardTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = AcquireComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	const int32 NumSlots = First->GetRuleModifiers().HoldingAreaSlots;
 	First->GetMutableHoldingArea().Add(TEXT("Temple"), NumSlots);
 	First->GetMutableHoldingArea().Add(TEXT("Mine"), NumSlots);
@@ -148,7 +143,7 @@ bool FDoEAcquireComposerRoomTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = AcquireComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	First->GetMutableHoldingArea().Add(TEXT("Temple"), First->GetRuleModifiers().HoldingAreaSlots);
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Acquire);

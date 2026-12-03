@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
 #include "GAS/DoEActionTargetData.h"
+#include "Presentation/DoEComposerPanelWidget.h"
 #include "DoEGoldenAgeChoiceWidget.generated.h"
 
 class UButton;
-class UDoEActionComposer;
 class UTextBlock;
 
 /**
@@ -17,18 +16,14 @@ class UTextBlock;
  * and "ReasonText" and Buttons named "GoldButton", "BonusLapButton" and "ConfirmButton".
  */
 UCLASS(Blueprintable)
-class DYNASTYOFERAS_API UDoEGoldenAgeChoiceWidget : public UUserWidget
+class DYNASTYOFERAS_API UDoEGoldenAgeChoiceWidget : public UDoEComposerPanelWidget
 {
 	GENERATED_BODY()
 
 public:
-	/** Makes this the panel of Composer's Golden Age choice; null hides it. */
-	UFUNCTION(BlueprintCallable, Category = "Golden Age")
-	void SetActionComposer(UDoEActionComposer* Composer);
-
 	/** Whether the panel is on screen: while a Golden Age waits for the local Player's choice. */
 	UFUNCTION(BlueprintPure, Category = "Golden Age")
-	bool IsChoiceShown() const;
+	bool IsChoiceShown() const { return IsPanelShown(); }
 
 	/** The title drawn. */
 	UFUNCTION(BlueprintPure, Category = "Golden Age")
@@ -55,7 +50,8 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
-	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual EDoEComposerTask GetPanelTask() const override { return EDoEComposerTask::GoldenAge; }
+	virtual void RefreshPanel(bool bShown) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TitleText;
@@ -77,22 +73,13 @@ protected:
 
 private:
 	void BuildDefaultLayout();
-	void BindButtons();
 
 	/** The button of Choice; null for None or when the layout has none. */
 	UButton* GetChoiceButton(EDoEGoldenAgeChoice Choice) const;
-
-	/** Reads the composer's Golden Age choice into the panel. */
-	UFUNCTION()
-	void RefreshComposer();
 
 	UFUNCTION()
 	void HandleGoldClicked();
 	UFUNCTION()
 	void HandleBonusLapClicked();
-	UFUNCTION()
-	void HandleConfirmClicked();
-
-	UPROPERTY()
-	TObjectPtr<UDoEActionComposer> ActionComposer;
+	void HandleChoiceClicked(EDoEGoldenAgeChoice Choice);
 };

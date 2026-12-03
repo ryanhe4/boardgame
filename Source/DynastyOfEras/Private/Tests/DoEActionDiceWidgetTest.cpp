@@ -15,9 +15,7 @@ namespace
 	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and puts up the Action Dice panel for it. */
 	UDoEActionDiceWidget* MakeDiceWidgetFor(ADoEPlayerController* Controller)
 	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
+		FDoEGameTestWorld::MakeLocal(Controller);
 		return CreateWidget<UDoEActionDiceWidget>(Controller, UDoEActionDiceWidget::StaticClass());
 	}
 
@@ -200,6 +198,68 @@ bool FDoEActionDiceWidgetShowHideTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A hidden panel still follows the dice"), Widget->GetShownDieValue(1), 4);
 	Widget->ShowActionDice();
 	TestTrue(TEXT("ShowActionDice shows it again"), Widget->AreActionDiceShown());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetActionReasonsTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsWhyEachActionIsOff",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetActionReasonsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	ADoEPlayerController* Controller = Test.ControllerOf(Player);
+	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Controller);
+	UDoEActionComposer* Composer = Controller->GetActionComposer();
+	Widget->SetActionComposer(Composer);
+	const FString HoldingAreaEmpty = UDoEActionComposer::GetBlockText(EDoEComposerBlock::HoldingAreaEmpty).ToString();
+
+	Composer->ChooseDie(1);
+	TestTrue(TEXT("The reason line says why Build is off"), Widget->GetShownActionsReason().ToString().Contains(HoldingAreaEmpty));
+	// A tile arrives in the Holding Area with no choice made: the panel follows it.
+	Player->GetMutableHoldingArea().Add(Test.GameMode->Eras[0]->MarketTiles[0].Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+	Player->PublishTerritoryAndHoldingArea();
+	TestFalse(TEXT("Once a tile is held, Build's reason is gone"), Widget->GetShownActionsReason().ToString().Contains(HoldingAreaEmpty));
+
+	Composer->Cancel();
+	FDoEGameTestWorld::RollGoldenAge(Player);
+	TestTrue(TEXT("A Golden Age waiting is shown as the reason the dice are off"), Widget->GetShownActionsReason().ToString().Contains(
+		UDoEActionComposer::GetRejectionText(EDoEActionRejection::GoldenAgeChoicePending).ToString()));
+	Composer->ChooseGoldenAge(EDoEGoldenAgeChoice::BonusLap);
+	Composer->Confirm();
+	// Lap 1 and Lap 2 for both Players.
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	if (!TestTrue(TEXT("The Player takes a Bonus Lap turn"), Test.Active() == Player && Player->IsBonusLapTurn()))
+	{
+		return false;
+	}
+	Composer->ChooseDie(1);
+	TestTrue(TEXT("The reason line says why Acquire is off in a Bonus Lap"), Widget->GetShownActionsReason().ToString().Contains(
+		UDoEActionComposer::GetRejectionText(EDoEActionRejection::NoAcquireInBonusLap).ToString()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDiceWidgetGrowPreviewTest, "DynastyOfEras.Presentation.ActionDiceWidget.ShowsWhatAGrowGains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDiceWidgetGrowPreviewTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerController* Controller = Test.ControllerOf(Test.Active());
+	UDoEActionDiceWidget* Widget = MakeDiceWidgetFor(Controller);
+	UDoEActionComposer* Composer = Controller->GetActionComposer();
+	Widget->SetActionComposer(Composer);
+	TestTrue(TEXT("No Grow line before Grow is chosen"), Widget->GetShownGrowPreview().IsEmpty());
+	Composer->ChooseDie(1);
+	Composer->ChooseAction(EDoEComposedAction::Grow);
+	const FString Line = Widget->GetShownGrowPreview().ToString();
+	TestTrue(TEXT("The Grow line says how much Population"), Line.Contains(TEXT("2")));
+	TestTrue(TEXT("Written in Korean"), Line.Contains(TEXT("\uC778\uAD6C")));
 	return true;
 }
 

@@ -1,43 +1,20 @@
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
-#include "Internationalization/StringTable.h"
-#include "Internationalization/StringTableRegistry.h"
-#include "Presentation/DoEActionComposer.h"
 
 namespace
 {
-	/** The Korean String Table of the panel, read from a CSV in Content so it needs no asset. */
-	const FName GreatPersonStringTable(TEXT("DoEGreatPersonChoice"));
-
 	const EDoEGreatPersonChoice GreatPersonPanelChoices[] = { EDoEGreatPersonChoice::Gold, EDoEGreatPersonChoice::Population,
 		EDoEGreatPersonChoice::Pantheon, EDoEGreatPersonChoice::UseNow };
-
-	UButton* AddGreatPersonButton(UWidgetTree& Tree, UHorizontalBox& Box, const FText& Label)
-	{
-		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass());
-		UTextBlock* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Text->SetText(Label);
-		Button->AddChild(Text);
-		Box.AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-		return Button;
-	}
 }
 
 FText UDoEGreatPersonChoiceWidget::GetGreatPersonText(const TCHAR* Key)
 {
-	if (!FStringTableRegistry::Get().FindStringTable(GreatPersonStringTable).IsValid())
-	{
-		LOCTABLE_FROMFILE_GAME("DoEGreatPersonChoice", "DoEGreatPersonChoice", "Localization/StringTables/GreatPersonChoice.csv");
-	}
-	return FText::FromStringTable(GreatPersonStringTable, Key);
+	return DoE::Presentation::FromStringTableFile(TEXT("DoEGreatPersonChoice"), TEXT("Localization/StringTables/GreatPersonChoice.csv"), Key);
 }
 
 FText UDoEGreatPersonChoiceWidget::GetChoiceLabel(EDoEGreatPersonChoice Choice)
@@ -57,7 +34,13 @@ void UDoEGreatPersonChoiceWidget::NativeOnInitialized()
 	{
 		BuildDefaultLayout();
 	}
-	BindButtons();
+	const TPair<UButton*, FName> Clicks[] = {
+		{ GoldButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleGoldClicked) },
+		{ PopulationButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandlePopulationClicked) },
+		{ PantheonButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandlePantheonClicked) },
+		{ UseNowButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleUseNowClicked) },
+		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleConfirmClicked) } };
+	DoE::Presentation::BindClicks(*this, Clicks);
 	if (TimeoutText)
 	{
 		TimeoutText->SetText(GetGreatPersonText(TEXT("TimeoutNotice")));
@@ -65,86 +48,20 @@ void UDoEGreatPersonChoiceWidget::NativeOnInitialized()
 	RefreshComposer();
 }
 
-void UDoEGreatPersonChoiceWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
-{
-	Super::NativeTick(MyGeometry, InDeltaTime);
-	if (ActionComposer)
-	{
-		// On a client the Player and the game can arrive after the panel; the composer fires OnChanged once it binds.
-		ActionComposer->TryBind();
-	}
-}
-
 void UDoEGreatPersonChoiceWidget::BuildDefaultLayout()
 {
 	// No Widget Blueprint layout: a box in the middle of the screen.
-	UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
-	WidgetTree->RootWidget = Root;
-	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Frame->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.7f));
-	Frame->SetPadding(FMargin(16.f));
-	UVerticalBoxSlot* FrameSlot = Root->AddChildToVerticalBox(Frame);
-	FrameSlot->SetHorizontalAlignment(HAlign_Center);
-	FrameSlot->SetVerticalAlignment(VAlign_Center);
-	FrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-
-	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Frame->SetContent(Column);
-	const FMargin RowPadding(0.f, 0.f, 0.f, 8.f);
-	TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(TitleText)->SetPadding(RowPadding);
-	LeftText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(LeftText)->SetPadding(RowPadding);
-
-	UHorizontalBox* ChoiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Column->AddChildToVerticalBox(ChoiceRow)->SetPadding(RowPadding);
-	GoldButton = AddGreatPersonButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Gold));
-	PopulationButton = AddGreatPersonButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Population));
-	PantheonButton = AddGreatPersonButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Pantheon));
-	UseNowButton = AddGreatPersonButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::UseNow));
-
-	TimeoutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(TimeoutText)->SetPadding(RowPadding);
-
-	UHorizontalBox* ConfirmRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Column->AddChildToVerticalBox(ConfirmRow)->SetPadding(RowPadding);
-	ConfirmButton = AddGreatPersonButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Confirm")));
-
-	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(ReasonText);
-}
-
-void UDoEGreatPersonChoiceWidget::BindButtons()
-{
-	const TPair<UButton*, FName> Bindings[] = {
-		{ GoldButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleGoldClicked) },
-		{ PopulationButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandlePopulationClicked) },
-		{ PantheonButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandlePantheonClicked) },
-		{ UseNowButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleUseNowClicked) },
-		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEGreatPersonChoiceWidget, HandleConfirmClicked) } };
-	for (const TPair<UButton*, FName>& Binding : Bindings)
-	{
-		if (Binding.Key)
-		{
-			FScriptDelegate Delegate;
-			Delegate.BindUFunction(this, Binding.Value);
-			Binding.Key->OnClicked.AddUnique(Delegate);
-		}
-	}
-}
-
-void UDoEGreatPersonChoiceWidget::SetActionComposer(UDoEActionComposer* Composer)
-{
-	if (ActionComposer)
-	{
-		ActionComposer->OnChanged.RemoveDynamic(this, &UDoEGreatPersonChoiceWidget::RefreshComposer);
-	}
-	ActionComposer = Composer;
-	if (ActionComposer)
-	{
-		ActionComposer->OnChanged.AddUniqueDynamic(this, &UDoEGreatPersonChoiceWidget::RefreshComposer);
-	}
-	RefreshComposer();
+	UVerticalBox* Column = BuildDefaultFrame(true);
+	TitleText = AddTextLine(*Column);
+	LeftText = AddTextLine(*Column);
+	UHorizontalBox* ChoiceRow = AddButtonRow(*Column);
+	GoldButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Gold));
+	PopulationButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Population));
+	PantheonButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::Pantheon));
+	UseNowButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGreatPersonChoice::UseNow));
+	TimeoutText = AddTextLine(*Column);
+	ConfirmButton = DoE::Presentation::AddTextButton(*WidgetTree, *AddButtonRow(*Column), UDoEActionComposer::GetComposerText(TEXT("Button.Confirm")));
+	ReasonText = AddTextLine(*Column);
 }
 
 UButton* UDoEGreatPersonChoiceWidget::GetChoiceButton(EDoEGreatPersonChoice Choice) const
@@ -159,12 +76,9 @@ UButton* UDoEGreatPersonChoiceWidget::GetChoiceButton(EDoEGreatPersonChoice Choi
 	}
 }
 
-void UDoEGreatPersonChoiceWidget::RefreshComposer()
+void UDoEGreatPersonChoiceWidget::RefreshPanel(bool bShown)
 {
 	const UDoEActionComposer* Composer = ActionComposer;
-	const bool bShown = Composer && Composer->GetTask() == EDoEComposerTask::GreatPerson;
-	SetVisibility(bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-
 	if (TitleText)
 	{
 		FFormatNamedArguments Arguments;
@@ -177,45 +91,13 @@ void UDoEGreatPersonChoiceWidget::RefreshComposer()
 		Arguments.Add(TEXT("Count"), bShown ? Composer->GetGreatPeopleLeftToChoose() : 0);
 		LeftText->SetText(bShown ? FText::Format(GetGreatPersonText(TEXT("Left")), Arguments) : FText::GetEmpty());
 	}
-	const FDoEComposerOption Off = FDoEComposerOption::Off();
 	for (const EDoEGreatPersonChoice Choice : GreatPersonPanelChoices)
 	{
-		if (UButton* Button = GetChoiceButton(Choice))
-		{
-			const FDoEComposerOption Option = Composer ? Composer->GetGreatPersonOption(Choice) : Off;
-			Button->SetIsEnabled(Option.bEnabled);
-			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
-			// The chosen one stands out.
-			const bool bChosen = Composer && Composer->GetChosenGreatPersonChoice() == Choice;
-			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
-		}
+		// The chosen one stands out.
+		DoE::Presentation::ShowOption(GetChoiceButton(Choice), Composer ? Composer->GetGreatPersonOption(Choice) : FDoEComposerOption::Off(),
+			Composer && Composer->GetChosenGreatPersonChoice() == Choice);
 	}
-	const FDoEComposerOption Confirm = Composer ? Composer->GetConfirmOption() : Off;
-	if (ConfirmButton)
-	{
-		ConfirmButton->SetIsEnabled(Confirm.bEnabled);
-		ConfirmButton->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Confirm));
-	}
-	if (ReasonText)
-	{
-		FText Reason;
-		if (bShown && Composer->GetLastRejection() != EDoEActionRejection::None)
-		{
-			Reason = Composer->GetLastRejectionText();
-		}
-		else if (bShown)
-		{
-			Reason = UDoEActionComposer::GetOptionReasonText(Confirm);
-		}
-		ReasonText->SetText(Reason);
-	}
-}
-
-bool UDoEGreatPersonChoiceWidget::IsChoiceShown() const
-{
-	// Read from the property, not the Slate widget, which does not exist until the panel is drawn.
-	const ESlateVisibility Shown = GetVisibility();
-	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+	RefreshConfirm(ConfirmButton, ReasonText, bShown);
 }
 
 FText UDoEGreatPersonChoiceWidget::GetShownTitle() const
@@ -271,12 +153,4 @@ void UDoEGreatPersonChoiceWidget::HandlePantheonClicked()
 void UDoEGreatPersonChoiceWidget::HandleUseNowClicked()
 {
 	HandleChoiceClicked(EDoEGreatPersonChoice::UseNow);
-}
-
-void UDoEGreatPersonChoiceWidget::HandleConfirmClicked()
-{
-	if (ActionComposer)
-	{
-		ActionComposer->Confirm();
-	}
 }

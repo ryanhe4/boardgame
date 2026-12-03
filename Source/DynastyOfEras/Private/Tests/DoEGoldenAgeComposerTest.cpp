@@ -11,15 +11,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player, as on the machine of the human it belongs to, and returns its composer. */
-	UDoEActionComposer* GoldenAgeComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	int32 GoldenAgeComposerGoldOf(const ADoEPlayerState* Player)
 	{
 		return DoE::GAS::GetStock(*Player->GetAbilitySystemComponent()).Resources.Gold;
@@ -34,7 +25,7 @@ bool FDoEGoldenAgeComposerFirstTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GoldenAgeComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	TestEqual(TEXT("Without a Golden Age the Player acts with an Action Die"), Composer->GetTask(), EDoEComposerTask::ActionDie);
 	TestEqual(TEXT("No Golden Age choice is on"), Composer->GetGoldenAgeOption(EDoEGoldenAgeChoice::Gold).Block, EDoEComposerBlock::NoInput);
 
@@ -57,7 +48,7 @@ bool FDoEGoldenAgeComposerFirstTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Because the Golden Age waits"), Grow.Rejection, EDoEActionRejection::GoldenAgeChoicePending);
 	TestEqual(TEXT("Confirm waits for a choice"), Composer->GetConfirmOption().Block, EDoEComposerBlock::NoChoiceMade);
 	TestEqual(TEXT("The other Player's composer takes no input"),
-		GoldenAgeComposerOf(Test.ControllerOf(Test.Waiting()))->GetTask(), EDoEComposerTask::None);
+		FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Test.Waiting()))->GetTask(), EDoEComposerTask::None);
 	return true;
 }
 
@@ -69,7 +60,7 @@ bool FDoEGoldenAgeComposerGoldTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GoldenAgeComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	FDoEGameTestWorld::RollGoldenAge(Player);
 	const int32 GoldBefore = GoldenAgeComposerGoldOf(Player);
 
@@ -97,7 +88,7 @@ bool FDoEGoldenAgeComposerBonusLapTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GoldenAgeComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	FDoEGameTestWorld::RollGoldenAge(Player);
 	const int32 GoldBefore = GoldenAgeComposerGoldOf(Player);
 
@@ -116,6 +107,8 @@ bool FDoEGoldenAgeComposerBonusLapTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It claims the Golden Age"), InFlight[0].Key == DoE::Tags::Event_Action_ClaimGoldenAge);
 	TestEqual(TEXT("Confirm is off meanwhile"), Composer->GetConfirmOption().Block, EDoEComposerBlock::AwaitingResult);
 	TestFalse(TEXT("No other choice is taken meanwhile"), Composer->ChooseGoldenAge(EDoEGoldenAgeChoice::Gold));
+	TestEqual(TEXT("Each choice says a result is awaited"), Composer->GetGoldenAgeOption(EDoEGoldenAgeChoice::Gold).Block,
+		EDoEComposerBlock::AwaitingResult);
 	Test.ControllerOf(Player)->ServerRequestAction(InFlight[0].Key, InFlight[0].Value);
 	Composer->SetRequestSender(nullptr);
 
@@ -136,7 +129,7 @@ bool FDoEGoldenAgeComposerBackTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GoldenAgeComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	FDoEGameTestWorld::RollGoldenAge(Player);
 
 	Composer->ChooseGoldenAge(EDoEGoldenAgeChoice::BonusLap);
@@ -161,7 +154,7 @@ bool FDoEBonusLapComposerTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = GoldenAgeComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	FDoEGameTestWorld::RollGoldenAge(Player);
 	Composer->ChooseGoldenAge(EDoEGoldenAgeChoice::BonusLap);
 	Composer->Confirm();

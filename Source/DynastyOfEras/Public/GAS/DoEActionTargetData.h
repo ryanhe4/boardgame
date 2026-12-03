@@ -59,8 +59,8 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	uint8 ActionDie = 1;
 
 	/**
-	 * Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most 3 either way. Each step
-	 * costs Population: Gold never adjusts a die.
+	 * Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most DoE::Rules::MaxDieSteps
+	 * either way. Each step costs Population: Gold never adjusts a die.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	int32 DieSteps = 0;

@@ -1,38 +1,38 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "Presentation/DoEComposerPanelWidget.h"
 #include "DoEFreeActionWidget.generated.h"
 
 class UButton;
-class UDoEActionComposer;
 class UTextBlock;
 
 /**
  * The Free Action panel (#135): shown while the local player's action composer has a Free Action to use
- * (EDoEComposerTask::FreeAction), hidden otherwise. It shows how many Free Actions are left, offers the values 1 to 6
- * to act with in place of an Action Die (the chosen one stands out), a Decline button, and a notice that a Free Action
- * not used in time is lost; the HUD's turn timer counts each Free Action's own time. The action, its targets and
- * Confirm are chosen on the Action Dice panel as for an Action Die. A Widget Blueprint child may lay it out itself with
- * Text Blocks named "LeftText" and "TimeoutText" and Buttons named "Value1Button" to "Value6Button" and "DeclineButton".
+ * (EDoEComposerTask::FreeAction), hidden otherwise. It shows how many Free Actions are left and the seconds the current
+ * one has left (each Free Action restarts the turn's TurnDeadline), offers the values 1 to 6 to act with in place of an
+ * Action Die (the chosen one stands out), a Decline button, and a notice that a Free Action not used in time is lost.
+ * The action, its targets and Confirm are chosen on the Action Dice panel as for an Action Die. A Widget Blueprint child
+ * may lay it out itself with Text Blocks named "LeftText", "TimerText" and "TimeoutText" and Buttons named
+ * "Value1Button" to "Value6Button" and "DeclineButton".
  */
 UCLASS(Blueprintable)
-class DYNASTYOFERAS_API UDoEFreeActionWidget : public UUserWidget
+class DYNASTYOFERAS_API UDoEFreeActionWidget : public UDoEComposerPanelWidget
 {
 	GENERATED_BODY()
 
 public:
-	/** Makes this the panel of Composer's Free Action; null hides it. */
-	UFUNCTION(BlueprintCallable, Category = "Free Action")
-	void SetActionComposer(UDoEActionComposer* Composer);
-
-	/** Whether the panel is on screen: while the local Player has a Free Action to use. */
-	UFUNCTION(BlueprintPure, Category = "Free Action")
-	bool IsPanelShown() const;
-
 	/** The line now drawn with the Free Actions left; empty while hidden. */
 	UFUNCTION(BlueprintPure, Category = "Free Action")
 	FText GetShownLeftText() const;
+
+	/** The seconds the current Free Action has left, rounded up; 0 while hidden. */
+	UFUNCTION(BlueprintPure, Category = "Free Action")
+	int32 GetShownSecondsLeft() const;
+
+	/** The timer line now drawn; empty while hidden. */
+	UFUNCTION(BlueprintPure, Category = "Free Action")
+	FText GetShownTimerText() const;
 
 	/** The timeout notice drawn. */
 	UFUNCTION(BlueprintPure, Category = "Free Action")
@@ -56,9 +56,14 @@ public:
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual EDoEComposerTask GetPanelTask() const override { return EDoEComposerTask::FreeAction; }
+	virtual void RefreshPanel(bool bShown) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> LeftText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TimerText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TimeoutText;
@@ -86,14 +91,12 @@ protected:
 
 private:
 	void BuildDefaultLayout();
-	void BindButtons();
 
 	/** The button of value Value (1 to 6); null for another value or when the layout has none. */
 	UButton* GetValueButton(int32 Value) const;
 
-	/** Reads the composer's Free Action into the panel. */
-	UFUNCTION()
-	void RefreshComposer();
+	/** Draws the seconds left, when they changed since last drawn. */
+	void RefreshTimer();
 
 	UFUNCTION()
 	void HandleValue1Clicked();
@@ -111,8 +114,8 @@ private:
 	void HandleDeclineClicked();
 	void HandleValueClicked(int32 Value);
 
-	UPROPERTY()
-	TObjectPtr<UDoEActionComposer> ActionComposer;
-
 	int32 ShownValue = 0;
+
+	/** The seconds last drawn on TimerText; -1 before any. */
+	int32 DrawnSeconds = -1;
 };

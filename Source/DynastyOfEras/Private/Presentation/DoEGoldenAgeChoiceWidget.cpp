@@ -1,43 +1,20 @@
 #include "Presentation/DoEGoldenAgeChoiceWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
-#include "Internationalization/StringTable.h"
-#include "Internationalization/StringTableRegistry.h"
-#include "Presentation/DoEActionComposer.h"
 #include "Rules/DoEActions.h"
 
 namespace
 {
-	/** The Korean String Table of the panel, read from a CSV in Content so it needs no asset. */
-	const FName GoldenAgeStringTable(TEXT("DoEGoldenAgeChoice"));
-
 	const EDoEGoldenAgeChoice GoldenAgePanelChoices[] = { EDoEGoldenAgeChoice::Gold, EDoEGoldenAgeChoice::BonusLap };
-
-	UButton* AddGoldenAgeButton(UWidgetTree& Tree, UHorizontalBox& Box, const FText& Label)
-	{
-		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass());
-		UTextBlock* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Text->SetText(Label);
-		Button->AddChild(Text);
-		Box.AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-		return Button;
-	}
 }
 
 FText UDoEGoldenAgeChoiceWidget::GetGoldenAgeText(const TCHAR* Key)
 {
-	if (!FStringTableRegistry::Get().FindStringTable(GoldenAgeStringTable).IsValid())
-	{
-		LOCTABLE_FROMFILE_GAME("DoEGoldenAgeChoice", "DoEGoldenAgeChoice", "Localization/StringTables/GoldenAgeChoice.csv");
-	}
-	return FText::FromStringTable(GoldenAgeStringTable, Key);
+	return DoE::Presentation::FromStringTableFile(TEXT("DoEGoldenAgeChoice"), TEXT("Localization/StringTables/GoldenAgeChoice.csv"), Key);
 }
 
 FText UDoEGoldenAgeChoiceWidget::GetChoiceLabel(EDoEGoldenAgeChoice Choice)
@@ -64,7 +41,11 @@ void UDoEGoldenAgeChoiceWidget::NativeOnInitialized()
 	{
 		BuildDefaultLayout();
 	}
-	BindButtons();
+	const TPair<UButton*, FName> Clicks[] = {
+		{ GoldButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleGoldClicked) },
+		{ BonusLapButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleBonusLapClicked) },
+		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleConfirmClicked) } };
+	DoE::Presentation::BindClicks(*this, Clicks);
 	if (TitleText)
 	{
 		TitleText->SetText(GetGoldenAgeText(TEXT("Title")));
@@ -76,80 +57,17 @@ void UDoEGoldenAgeChoiceWidget::NativeOnInitialized()
 	RefreshComposer();
 }
 
-void UDoEGoldenAgeChoiceWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
-{
-	Super::NativeTick(MyGeometry, InDeltaTime);
-	if (ActionComposer)
-	{
-		// On a client the Player and the game can arrive after the panel; the composer fires OnChanged once it binds.
-		ActionComposer->TryBind();
-	}
-}
-
 void UDoEGoldenAgeChoiceWidget::BuildDefaultLayout()
 {
 	// No Widget Blueprint layout: a box in the middle of the screen.
-	UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
-	WidgetTree->RootWidget = Root;
-	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Frame->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.7f));
-	Frame->SetPadding(FMargin(16.f));
-	UVerticalBoxSlot* FrameSlot = Root->AddChildToVerticalBox(Frame);
-	FrameSlot->SetHorizontalAlignment(HAlign_Center);
-	FrameSlot->SetVerticalAlignment(VAlign_Center);
-	FrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-
-	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Frame->SetContent(Column);
-	const FMargin RowPadding(0.f, 0.f, 0.f, 8.f);
-	TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(TitleText)->SetPadding(RowPadding);
-
-	UHorizontalBox* ChoiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Column->AddChildToVerticalBox(ChoiceRow)->SetPadding(RowPadding);
-	GoldButton = AddGoldenAgeButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGoldenAgeChoice::Gold));
-	BonusLapButton = AddGoldenAgeButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGoldenAgeChoice::BonusLap));
-
-	TimeoutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(TimeoutText)->SetPadding(RowPadding);
-
-	UHorizontalBox* ConfirmRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Column->AddChildToVerticalBox(ConfirmRow)->SetPadding(RowPadding);
-	ConfirmButton = AddGoldenAgeButton(*WidgetTree, *ConfirmRow, UDoEActionComposer::GetComposerText(TEXT("Button.Confirm")));
-
-	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Column->AddChildToVerticalBox(ReasonText);
-}
-
-void UDoEGoldenAgeChoiceWidget::BindButtons()
-{
-	const TPair<UButton*, FName> Bindings[] = {
-		{ GoldButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleGoldClicked) },
-		{ BonusLapButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleBonusLapClicked) },
-		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEGoldenAgeChoiceWidget, HandleConfirmClicked) } };
-	for (const TPair<UButton*, FName>& Binding : Bindings)
-	{
-		if (Binding.Key)
-		{
-			FScriptDelegate Delegate;
-			Delegate.BindUFunction(this, Binding.Value);
-			Binding.Key->OnClicked.AddUnique(Delegate);
-		}
-	}
-}
-
-void UDoEGoldenAgeChoiceWidget::SetActionComposer(UDoEActionComposer* Composer)
-{
-	if (ActionComposer)
-	{
-		ActionComposer->OnChanged.RemoveDynamic(this, &UDoEGoldenAgeChoiceWidget::RefreshComposer);
-	}
-	ActionComposer = Composer;
-	if (ActionComposer)
-	{
-		ActionComposer->OnChanged.AddUniqueDynamic(this, &UDoEGoldenAgeChoiceWidget::RefreshComposer);
-	}
-	RefreshComposer();
+	UVerticalBox* Column = BuildDefaultFrame(true);
+	TitleText = AddTextLine(*Column);
+	UHorizontalBox* ChoiceRow = AddButtonRow(*Column);
+	GoldButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGoldenAgeChoice::Gold));
+	BonusLapButton = DoE::Presentation::AddTextButton(*WidgetTree, *ChoiceRow, GetChoiceLabel(EDoEGoldenAgeChoice::BonusLap));
+	TimeoutText = AddTextLine(*Column);
+	ConfirmButton = DoE::Presentation::AddTextButton(*WidgetTree, *AddButtonRow(*Column), UDoEActionComposer::GetComposerText(TEXT("Button.Confirm")));
+	ReasonText = AddTextLine(*Column);
 }
 
 UButton* UDoEGoldenAgeChoiceWidget::GetChoiceButton(EDoEGoldenAgeChoice Choice) const
@@ -162,51 +80,16 @@ UButton* UDoEGoldenAgeChoiceWidget::GetChoiceButton(EDoEGoldenAgeChoice Choice) 
 	}
 }
 
-void UDoEGoldenAgeChoiceWidget::RefreshComposer()
+void UDoEGoldenAgeChoiceWidget::RefreshPanel(bool bShown)
 {
 	const UDoEActionComposer* Composer = ActionComposer;
-	const bool bShown = Composer && Composer->GetTask() == EDoEComposerTask::GoldenAge;
-	SetVisibility(bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-
-	const FDoEComposerOption Off = FDoEComposerOption::Off();
 	for (const EDoEGoldenAgeChoice Choice : GoldenAgePanelChoices)
 	{
-		if (UButton* Button = GetChoiceButton(Choice))
-		{
-			const FDoEComposerOption Option = Composer ? Composer->GetGoldenAgeOption(Choice) : Off;
-			Button->SetIsEnabled(Option.bEnabled && !Composer->IsAwaitingResult());
-			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
-			// The chosen one stands out.
-			const bool bChosen = Composer && Composer->GetChosenGoldenAgeChoice() == Choice;
-			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
-		}
+		// The chosen one stands out.
+		DoE::Presentation::ShowOption(GetChoiceButton(Choice), Composer ? Composer->GetGoldenAgeOption(Choice) : FDoEComposerOption::Off(),
+			Composer && Composer->GetChosenGoldenAgeChoice() == Choice);
 	}
-	const FDoEComposerOption Confirm = Composer ? Composer->GetConfirmOption() : Off;
-	if (ConfirmButton)
-	{
-		ConfirmButton->SetIsEnabled(Confirm.bEnabled);
-		ConfirmButton->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Confirm));
-	}
-	if (ReasonText)
-	{
-		FText Reason;
-		if (bShown && Composer->GetLastRejection() != EDoEActionRejection::None)
-		{
-			Reason = Composer->GetLastRejectionText();
-		}
-		else if (bShown)
-		{
-			Reason = UDoEActionComposer::GetOptionReasonText(Confirm);
-		}
-		ReasonText->SetText(Reason);
-	}
-}
-
-bool UDoEGoldenAgeChoiceWidget::IsChoiceShown() const
-{
-	// Read from the property, not the Slate widget, which does not exist until the panel is drawn.
-	const ESlateVisibility Shown = GetVisibility();
-	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+	RefreshConfirm(ConfirmButton, ReasonText, bShown);
 }
 
 FText UDoEGoldenAgeChoiceWidget::GetShownTitle() const
@@ -230,26 +113,20 @@ FText UDoEGoldenAgeChoiceWidget::GetShownReason() const
 	return ReasonText ? ReasonText->GetText() : FText::GetEmpty();
 }
 
-void UDoEGoldenAgeChoiceWidget::HandleGoldClicked()
+void UDoEGoldenAgeChoiceWidget::HandleChoiceClicked(EDoEGoldenAgeChoice Choice)
 {
 	if (ActionComposer)
 	{
-		ActionComposer->ChooseGoldenAge(EDoEGoldenAgeChoice::Gold);
+		ActionComposer->ChooseGoldenAge(Choice);
 	}
+}
+
+void UDoEGoldenAgeChoiceWidget::HandleGoldClicked()
+{
+	HandleChoiceClicked(EDoEGoldenAgeChoice::Gold);
 }
 
 void UDoEGoldenAgeChoiceWidget::HandleBonusLapClicked()
 {
-	if (ActionComposer)
-	{
-		ActionComposer->ChooseGoldenAge(EDoEGoldenAgeChoice::BonusLap);
-	}
-}
-
-void UDoEGoldenAgeChoiceWidget::HandleConfirmClicked()
-{
-	if (ActionComposer)
-	{
-		ActionComposer->Confirm();
-	}
+	HandleChoiceClicked(EDoEGoldenAgeChoice::BonusLap);
 }

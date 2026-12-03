@@ -12,15 +12,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player and returns its composer. */
-	UDoEActionComposer* TradeComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	/** Gives the Player exactly these goods, and Action Die 1 the value Die1. */
 	void TradeComposerSetUp(ADoEPlayerState* Player, int32 Die1, int32 Food, int32 Materials, int32 Luxuries)
 	{
@@ -60,7 +51,7 @@ bool FDoETradeComposerLimitsTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = TradeComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	TradeComposerSetUp(First, 3, 2, 5, 0);
 
 	TestFalse(TEXT("No amount can change before Trade is chosen"), Composer->IncreaseTradeGood(EDoETradeGood::Food));
@@ -109,7 +100,7 @@ bool FDoETradeComposerConfirmTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = TradeComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	TradeComposerSetUp(First, 4, 3, 0, 2);
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Trade);
@@ -147,7 +138,7 @@ bool FDoETradeComposerNoGoodsTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = TradeComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	TradeComposerSetUp(First, 5, 0, 0, 0);
 	Composer->ChooseDie(1);
 
@@ -168,7 +159,7 @@ bool FDoETradeComposerWidgetTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(First);
-	UDoEActionComposer* Composer = TradeComposerOf(Controller);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
 	UDoEActionDiceWidget* Widget = CreateWidget<UDoEActionDiceWidget>(Controller, UDoEActionDiceWidget::StaticClass());
 	Widget->SetActionComposer(Composer);
 	TradeComposerSetUp(First, 6, 4, 0, 0);

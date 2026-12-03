@@ -11,6 +11,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Game/DoEPlayerState.h"
 #include "Presentation/DoEBoardView.h"
+#include "Presentation/DoEComposerPanelWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "GAS/DoEAttributeSet.h"
 #include "Internationalization/StringTable.h"
@@ -23,11 +24,7 @@ namespace
 
 	FText FromDiceStringTable(const TCHAR* Key)
 	{
-		if (!FStringTableRegistry::Get().FindStringTable(DiceStringTable).IsValid())
-		{
-			LOCTABLE_FROMFILE_GAME("DoEActionDice", "DoEActionDice", "Localization/StringTables/ActionDice.csv");
-		}
-		return FText::FromStringTable(DiceStringTable, Key);
+		return DoE::Presentation::FromStringTableFile(DiceStringTable, TEXT("Localization/StringTables/ActionDice.csv"), Key);
 	}
 }
 
@@ -38,7 +35,27 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 	{
 		BuildDefaultLayout();
 	}
-	BindButtons();
+	const TPair<UButton*, FName> Clicks[] = {
+		{ Die1Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie1Clicked) },
+		{ Die2Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie2Clicked) },
+		{ AcquireButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleAcquireClicked) },
+		{ BuildButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBuildClicked) },
+		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
+		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
+		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
+		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
+		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
+		{ DieDownButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieDownClicked) },
+		{ DieUpButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieUpClicked) },
+		{ FoodDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodDecreaseClicked) },
+		{ FoodIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodIncreaseClicked) },
+		{ MaterialsDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsDecreaseClicked) },
+		{ MaterialsIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsIncreaseClicked) },
+		{ LuxuriesDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesDecreaseClicked) },
+		{ LuxuriesIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesIncreaseClicked) },
+		{ TradeGoldButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeGoldClicked) },
+		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) } };
+	DoE::Presentation::BindClicks(*this, Clicks);
 	// Shown from the start until Roll Gathering (#107) decides when it appears.
 	ShowActionDice();
 	// Bound here as well as in NativeConstruct, so the panel reads the dice even before it is drawn.
@@ -46,19 +63,7 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 	RefreshComposer();
 }
 
-namespace
-{
-	/** A button holding a text, added to Box. */
-	UButton* AddTextButton(UWidgetTree& Tree, UHorizontalBox& Box, const FText& Label)
-	{
-		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass());
-		UTextBlock* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		Text->SetText(Label);
-		Button->AddChild(Text);
-		Box.AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-		return Button;
-	}
-}
+using DoE::Presentation::AddTextButton;
 
 void UDoEActionDiceWidget::BuildDefaultLayout()
 {
@@ -108,10 +113,14 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 
 	BuildDefaultTradeLayout(*Root);
 
-	ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	UVerticalBoxSlot* ReasonSlot = Root->AddChildToVerticalBox(ReasonText);
-	ReasonSlot->SetHorizontalAlignment(HAlign_Left);
-	ReasonSlot->SetPadding(RowPadding);
+	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &ReasonText, &ActionsReasonText };
+	for (TObjectPtr<UTextBlock>* Line : Lines)
+	{
+		*Line = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		UVerticalBoxSlot* LineSlot = Root->AddChildToVerticalBox(*Line);
+		LineSlot->SetHorizontalAlignment(HAlign_Left);
+		LineSlot->SetPadding(RowPadding);
+	}
 }
 
 void UDoEActionDiceWidget::BuildDefaultTradeLayout(UVerticalBox& Root)
@@ -142,39 +151,6 @@ void UDoEActionDiceWidget::BuildDefaultTradeLayout(UVerticalBox& Root)
 	TradePreviewText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	UHorizontalBoxSlot* PreviewSlot = ForRow->AddChildToHorizontalBox(TradePreviewText);
 	PreviewSlot->SetVerticalAlignment(VAlign_Center);
-}
-
-void UDoEActionDiceWidget::BindButtons()
-{
-	const TPair<UButton*, FName> Bindings[] = {
-		{ Die1Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie1Clicked) },
-		{ Die2Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDie2Clicked) },
-		{ AcquireButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleAcquireClicked) },
-		{ BuildButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBuildClicked) },
-		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
-		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
-		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
-		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
-		{ CancelButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleCancelClicked) },
-		{ DieDownButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieDownClicked) },
-		{ DieUpButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleDieUpClicked) },
-		{ FoodDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodDecreaseClicked) },
-		{ FoodIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleFoodIncreaseClicked) },
-		{ MaterialsDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsDecreaseClicked) },
-		{ MaterialsIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsIncreaseClicked) },
-		{ LuxuriesDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesDecreaseClicked) },
-		{ LuxuriesIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesIncreaseClicked) },
-		{ TradeGoldButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeGoldClicked) },
-		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) } };
-	for (const TPair<UButton*, FName>& Binding : Bindings)
-	{
-		if (Binding.Key)
-		{
-			FScriptDelegate Delegate;
-			Delegate.BindUFunction(this, Binding.Value);
-			Binding.Key->OnClicked.AddUnique(Delegate);
-		}
-	}
 }
 
 void UDoEActionDiceWidget::NativeConstruct()
@@ -366,34 +342,38 @@ FText UDoEActionDiceWidget::GetShownReason() const
 	return ReasonText ? ReasonText->GetText() : FText::GetEmpty();
 }
 
+FText UDoEActionDiceWidget::GetShownActionsReason() const
+{
+	return ActionsReasonText ? ActionsReasonText->GetText() : FText::GetEmpty();
+}
+
+FText UDoEActionDiceWidget::GetShownGrowPreview() const
+{
+	return GrowPreviewText ? GrowPreviewText->GetText() : FText::GetEmpty();
+}
+
 void UDoEActionDiceWidget::RefreshComposer()
 {
-	auto Show = [](UButton* Button, const FDoEComposerOption& Option, bool bChosen)
-	{
-		if (Button)
-		{
-			Button->SetIsEnabled(Option.bEnabled);
-			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
-			// The chosen die and action stand out.
-			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
-		}
-	};
+	// The chosen die and action stand out.
+	using DoE::Presentation::ShowOption;
 	const UDoEActionComposer* Composer = ActionComposer;
 	const FDoEComposerOption Off = FDoEComposerOption::Off();
 	for (int32 DieIndex = 1; DieIndex <= DoE::Rules::ActionDicePerPlayer; ++DieIndex)
 	{
-		Show(this->*DieButtons[DieIndex - 1], Composer ? Composer->GetDieOption(DieIndex) : Off, Composer && Composer->GetChosenDie() == DieIndex);
+		ShowOption(this->*DieButtons[DieIndex - 1], Composer ? Composer->GetDieOption(DieIndex) : Off, Composer && Composer->GetChosenDie() == DieIndex);
 	}
 	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
 		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow } };
 	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
 	{
-		Show(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
+		ShowOption(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
 	}
 	const FDoEComposerOption Confirm = Composer ? Composer->GetConfirmOption() : Off;
-	Show(ConfirmButton, Confirm, false);
+	ShowOption(ConfirmButton, Confirm);
 	const bool bHasInput = Composer && Composer->GetTask() != EDoEComposerTask::None;
-	const bool bHasChoice = bHasInput && (Composer->GetChosenDie() != 0 || Composer->GetChosenAction() != EDoEComposedAction::None);
+	// Back and Cancel do nothing while a request is on its way.
+	const bool bHasChoice = bHasInput && !Composer->IsAwaitingResult()
+		&& (Composer->GetChosenDie() != 0 || Composer->GetChosenAction() != EDoEComposedAction::None || Composer->GetFreeActionValue() != 0);
 	if (BackButton)
 	{
 		BackButton->SetIsEnabled(bHasChoice);
@@ -404,17 +384,22 @@ void UDoEActionDiceWidget::RefreshComposer()
 	}
 	if (ReasonText)
 	{
-		// Off turn the whole panel is off, so the line stays quiet.
-		FText Reason;
-		if (Composer && Composer->GetLastRejection() != EDoEActionRejection::None)
+		ReasonText->SetText(Composer ? Composer->GetReasonText() : FText::GetEmpty());
+	}
+	if (ActionsReasonText)
+	{
+		ActionsReasonText->SetText(Composer ? Composer->GetActionsReasonText() : FText::GetEmpty());
+	}
+	if (GrowPreviewText)
+	{
+		FText Preview;
+		if (Composer && Composer->GetGrowPreview() != 0)
 		{
-			Reason = Composer->GetLastRejectionText();
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Amount"), Composer->GetGrowPreview());
+			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Grow.Preview")), Arguments);
 		}
-		else if (bHasInput)
-		{
-			Reason = UDoEActionComposer::GetOptionReasonText(Confirm);
-		}
-		ReasonText->SetText(Reason);
+		GrowPreviewText->SetText(Preview);
 	}
 	RefreshTrade();
 	RefreshDieAdjustment();
@@ -427,20 +412,15 @@ void UDoEActionDiceWidget::RefreshDieAdjustment()
 	const TPair<UButton*, int32> Steps[] = { { DieDownButton, -1 }, { DieUpButton, 1 } };
 	for (const TPair<UButton*, int32>& Step : Steps)
 	{
-		if (Step.Key)
-		{
-			const FDoEComposerOption Option = Composer ? Composer->GetDieAdjustOption(Step.Value) : Off;
-			Step.Key->SetIsEnabled(Option.bEnabled);
-			Step.Key->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
-		}
+		DoE::Presentation::ShowOption(Step.Key, Composer ? Composer->GetDieAdjustOption(Step.Value) : Off);
 	}
 	if (DieAdjustText)
 	{
 		FText Shown;
-		if (Composer && Composer->GetChosenDieValue() != 0)
+		if (Composer && Composer->GetActionValue() != 0)
 		{
 			FFormatNamedArguments Arguments;
-			Arguments.Add(TEXT("Value"), Composer->GetChosenDieValue());
+			Arguments.Add(TEXT("Value"), Composer->GetActionValue());
 			Arguments.Add(TEXT("Cost"), Composer->GetDieAdjustmentCost());
 			Shown = FText::Format(UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Value")), Arguments);
 		}
@@ -477,15 +457,7 @@ void UDoEActionDiceWidget::RefreshTrade()
 	{
 		TradeChoices->SetVisibility(bTrading ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	auto ShowOption = [](UButton* Button, const FDoEComposerOption& Option, bool bChosen)
-	{
-		if (Button)
-		{
-			Button->SetIsEnabled(Option.bEnabled);
-			Button->SetToolTipText(UDoEActionComposer::GetOptionReasonText(Option));
-			Button->SetBackgroundColor(bChosen ? FLinearColor(1.f, 0.8f, 0.3f) : FLinearColor::White);
-		}
-	};
+	using DoE::Presentation::ShowOption;
 	const FDoEComposerOption Off = FDoEComposerOption::Off();
 	for (const FTradeGoodWidgets& Widgets : TradeGoods)
 	{
@@ -499,7 +471,7 @@ void UDoEActionDiceWidget::RefreshTrade()
 			Amount->SetText(FText::Format(UDoEActionComposer::GetComposerText(TEXT("Trade.Amount")), Arguments));
 		}
 	}
-	const FDoEComposerOption ForOption = bTrading && !Composer->IsAwaitingResult() ? FDoEComposerOption::On() : Off;
+	const FDoEComposerOption ForOption = Composer ? Composer->GetTradeForOption() : Off;
 	const EDoETradeFor For = Composer ? Composer->GetTradeFor() : EDoETradeFor::Gold;
 	ShowOption(TradeGoldButton, ForOption, bTrading && For == EDoETradeFor::Gold);
 	ShowOption(TradeVictoryPointsButton, ForOption, bTrading && For == EDoETradeFor::VictoryPoints);

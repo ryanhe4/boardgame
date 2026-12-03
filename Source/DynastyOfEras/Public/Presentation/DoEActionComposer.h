@@ -161,8 +161,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDoEOnComposerChanged);
  *
  * It judges with the rules core and the replicated state only, so it works on a client; the server stays final. A
  * refused request (OnActionRejected) keeps the selection and its reason; an accepted one shows only as a replicated
- * change (the chosen die Used, the turn passing or restarting), which clears the selection. While a request is on its
- * way, Confirm is off. The PlayerController makes one for its local player only (GetActionComposer).
+ * change (the request's die Used, the turn passing or restarting), which clears the selection. While a request is on
+ * its way every choice is frozen (each reports AwaitingResult, Back and Cancel do nothing), so the result, whichever
+ * comes back, belongs to the selection it was sent from. The PlayerController makes one for its local player only
+ * (GetActionComposer).
  */
 UCLASS(BlueprintType)
 class DYNASTYOFERAS_API UDoEActionComposer : public UObject
@@ -218,13 +220,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool DecreaseTradeGood(EDoETradeGood Good);
 
-	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while Trade is not the chosen action. */
+	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while GetTradeForOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool ChooseTradeFor(EDoETradeFor For);
 
 	/**
 	 * Chooses the Market tile TileId in Sector for the chosen Acquire. Only a tile of a highlighted Sector can be
-	 * chosen (GetMarketTileOption). Choosing a tile drops any slot chosen to discard.
+	 * chosen (GetMarketTileOption); a refused click's reason is shown (GetReasonText). Choosing a tile drops any slot
+	 * chosen to discard.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseMarketTile(int32 Sector, FName TileId);
@@ -232,12 +235,15 @@ public:
 	/**
 	 * Chooses Holding Area slot SlotIndex (from 1) for the chosen action, as a click on the HUD's slot does: for an
 	 * Acquire into a full Holding Area, the slot whose tile is discarded; for a Build, the tile to Build, which must be
-	 * there (a new tile drops the hex chosen for the last one).
+	 * there (a new tile drops the hex chosen for the last one). A refused click's reason is shown (GetReasonText).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHoldingAreaSlot(int32 SlotIndex);
 
-	/** Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken. */
+	/**
+	 * Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken,
+	 * and a refused click's reason is shown (GetReasonText).
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	bool ChooseHex(int32 Q, int32 R);
 
@@ -250,13 +256,13 @@ public:
 	bool AdjustDie(int32 Delta);
 
 	/**
-	 * Drops the last choice made: the Great Person or Golden Age choice, the hex, the Holding Area slot, the Market tile, the action,
-	 * then the die (and its adjustment).
+	 * Drops the last choice made: the Great Person or Golden Age choice, the hex, the Holding Area slot, the Market tile,
+	 * the action, then the Free Action value or the die (and its adjustment). Does nothing while a request is on its way.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Back();
 
-	/** Drops every choice. */
+	/** Drops every choice. Does nothing while a request is on its way: its result still belongs to them. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
 	void Cancel();
 
@@ -279,7 +285,7 @@ public:
 	 * Sectors, hexes, Trade) follows this value.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
-	int32 GetChosenDieValue() const;
+	int32 GetActionValue() const;
 
 	/** The rolled value of the chosen Action Die, before any adjustment; 0 while none is chosen. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
@@ -296,8 +302,8 @@ public:
 	/**
 	 * Whether the chosen Action Die can be adjusted by Delta (+1 or -1) more, and why not: no die chosen, past
 	 * MaxDieSteps (InvalidDieAdjustment), not enough Population (CannotAfford), or an action that ignores the die
-	 * value (Grow, Purchase: InvalidDieAdjustment). Only an Action Die is adjusted: for any task but ActionDie (a Free
-	 * Action's chosen value, a Great Person or Golden Age choice) it is off.
+	 * value (Grow, Purchase: InvalidDieAdjustment). Only a rolled Action Die is adjusted: a Free Action's chosen value
+	 * never is (FreeActionAdjusted), and while a Great Person or Golden Age choice waits it is off with that reason.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
 	FDoEComposerOption GetDieAdjustOption(int32 Delta) const;
@@ -316,7 +322,7 @@ public:
 
 	/**
 	 * The Market Sectors to highlight, ascending: while an Acquire is chosen, every Sector it may take from with the
-	 * chosen die (the die value's, and its neighbors' with a Passive that reaches them); empty otherwise. Local only.
+	 * action value (the value's, and its neighbors' with a Passive that reaches them); empty otherwise. Local only.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<int32> GetHighlightedMarketSectors() const;
@@ -338,10 +344,17 @@ public:
 
 	/**
 	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
-	 * tile can be Built on with the chosen die's value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); otherwise none.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<FIntPoint> GetHighlightedHexes() const;
+
+	/**
+	 * Whether hex (Q, R) can be chosen for the chosen Build, and why not: the rule's reason the tile cannot be Built
+	 * there with the action value (DoE::Rules::CheckBuildPlacement), or the choice still missing before it.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FDoEComposerOption GetHexOption(int32 Q, int32 R) const;
 
 	/** The Great Person (tile id) the Player chooses for now: the first of those earned this turn; None when none waits. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
@@ -386,7 +399,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetFreeActionValueOption(int32 Value) const;
 
-	/** Free Action: whether one can be declined now, and why not. */
+	/** Free Action: whether one can be declined now, and why not (NoFreeAction outside a Free Action). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetDeclineFreeActionOption() const;
 
@@ -406,6 +419,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetConfirmOption() const;
 
+	/** Grow: the Population the chosen Grow gains (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
+	int32 GetGrowPreview() const;
+
 	/** Trade: how many of Good the chosen Trade pays. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	int32 GetTradeAmount(EDoETradeGood Good) const;
@@ -414,7 +431,7 @@ public:
 	EDoETradeFor GetTradeFor() const { return TradeFor; }
 
 	/**
-	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the die value
+	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the action value
 	 * (TradeExceedsActionDie) or the Player holds no more (CannotAfford).
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
@@ -423,6 +440,10 @@ public:
 	/** Trade: whether one fewer of Good can be chosen. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoEComposerOption GetTradeDecreaseOption(EDoETradeGood Good) const;
+
+	/** Trade: whether what the goods convert into (Gold or Victory Points) can be chosen now. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
+	FDoEComposerOption GetTradeForOption() const;
 
 	/** Trade: what the chosen goods gain, as the server will judge it (TradeGain). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
@@ -439,6 +460,22 @@ public:
 	/** GetLastRejection in Korean; empty when there is none. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FText GetLastRejectionText() const;
+
+	/**
+	 * The reason line the panels show, in Korean: the server's reason for the last refused request, else why the last
+	 * board or Holding Area click was refused, else why Confirm is off; empty when none of them, or when the composer
+	 * takes no input.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FText GetReasonText() const;
+
+	/**
+	 * Why the Action Dice and actions are off, in Korean, one line each, for what GetReasonText does not already say: a
+	 * Great Person or Golden Age choice the dice wait for, and each action off for a reason of its own (such as Acquire
+	 * in a Bonus Lap, or Build with an empty Holding Area), prefixed with its label. Empty when there is none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	FText GetActionsReasonText() const;
 
 	/** The Korean text for a rule's reason, from the composer's String Table; empty for None. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -473,12 +510,45 @@ public:
 	void SetRequestSender(FRequestSender Sender) { RequestSender = MoveTemp(Sender); }
 
 private:
+	/** How many of each good the chosen Trade pays. */
+	struct FTradeAmounts
+	{
+		int32 Food = 0;
+		int32 Materials = 0;
+		int32 Luxuries = 0;
+
+		int32& operator[](EDoETradeGood Good);
+		int32 operator[](EDoETradeGood Good) const;
+	};
+
 	/** The local Player, once the controller has one. */
 	ADoEPlayerState* GetPlayer() const;
 	ADoEGameState* GetGameState() const;
 
-	/** The definition of a Great Person: the server's own, else the one the Asset Manager has registered. */
-	const class UDoETileDefinition* FindGreatPersonDefinition(FName GreatPersonId) const;
+	/** The local Player's resources and Victory Points. Only while GetPlayer is set. */
+	DoE::Rules::FPlayerStock GetStock() const;
+
+	/** A tile's definition: the server's own (a listen server, offline), else the asset the Asset Manager has registered. */
+	const class UDoETileDefinition* FindTileDefinition(FName TileId) const;
+
+	/**
+	 * The checks every choice of Task opens with: off with NoInput when the composer takes no input or Task is not the
+	 * one now; a Great Person or Golden Age choice waiting comes first (for the tasks after it) with its reason; off with
+	 * AwaitingResult while a request is on its way.
+	 */
+	FDoEComposerOption JudgeInputFor(EDoEComposerTask Task) const;
+
+	/** The task the action choices (actions, their targets) belong to now: a Free Action, else an Action Die. */
+	EDoEComposerTask GetActionTask() const;
+
+	/** Whether a choice the turn cannot go on without (a Great Person, a Golden Age) waits: every action is off until it is made. */
+	FDoEComposerOption JudgePendingChoices() const;
+
+	/** Whether the Market tile TileId in Sector can be Acquired with the action value, discarding DiscardSlot from HoldingArea. */
+	FDoEComposerOption JudgeAcquire(int32 Sector, FName TileId, int32 DiscardSlot, const DoE::Rules::FHoldingArea& HoldingArea) const;
+
+	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
+	FDoEComposerOption JudgeTradeInput() const;
 
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
@@ -489,8 +559,8 @@ private:
 	/** After an adjustment: drops the Market tile (and discard slot) and the hex the new value no longer reaches. */
 	void DropTargetsOutOfReach();
 
-	/** The Event.Action.* tag that asks the server for Action. */
-	static FGameplayTag GetEventTag(EDoEComposedAction Action);
+	/** The Event.Action.* tag that asks the server for what Confirm sends now: the task's choice, else the chosen action. */
+	FGameplayTag GetConfirmEventTag() const;
 
 	/** Sends a request the way requests leave (RequestSender, else ServerRequestAction), waiting for its result. */
 	void SendRequest(FGameplayTag EventTag, const FDoEActionTargetData& Request);
@@ -504,26 +574,23 @@ private:
 	/** Whether the chosen Trade, with Delta more of Good, is allowed and affordable; why not otherwise. */
 	FDoEComposerOption JudgeTrade(EDoETradeGood Good = EDoETradeGood::Food, int32 Delta = 0) const;
 
-	/** Drops the Trade amounts and what they convert into. */
-	void ClearTrade();
-
 	/** Whether the Player's Holding Area is full, so an Acquire must discard. */
 	bool IsHoldingAreaFull() const;
 
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
 
-	/** Drops the chosen action's targets: the Market tile, the Holding Area slot, the hex and the Trade amounts. */
+	/** Drops the chosen action's targets: the Market tile, the Holding Area slot, the hex and the Trade. */
 	void ClearTargets();
 
 	/** Drops every choice and any reason shown, and the wait for a result. */
 	void ClearSelection();
 
-	/** A choice changed: drops the last refusal's reason, which was about the choices before. */
+	/** A choice changed: drops the last refusal's reason and the refused click's, which were about the choices before. */
 	void NoteChoiceChanged();
 
-	/** Whether a choice the turn cannot go on without (a Great Person, a Golden Age) waits: every action is off until it is made. */
-	FDoEComposerOption JudgePendingChoices() const;
+	/** A board or Holding Area click was refused: keeps why, to show it (GetReasonText). */
+	void NoteClickRefused(const FDoEComposerOption& Refused);
 
 	UFUNCTION()
 	void HandleActionRejected(FGameplayTag EventTag, EDoEActionRejection Rejection);
@@ -543,6 +610,16 @@ private:
 	/** The progress changed: a Great Person chosen for (or newly earned) ends the choice made for the one shown before. */
 	UFUNCTION()
 	void HandleProgressChanged();
+
+	/**
+	 * The Market, the Player's Holding Area or Territory changed (on a client it can arrive after the result that caused
+	 * it): what is on and the highlights may have changed with it.
+	 */
+	UFUNCTION()
+	void HandleBoardChanged();
+
+	UFUNCTION()
+	void HandleHoldingsChanged(ADoEPlayerState* Player);
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerController> Controller;
@@ -565,6 +642,8 @@ private:
 	int32 ChosenHoldingAreaSlot = 0;
 	TOptional<FIntPoint> ChosenHex;
 	bool bAwaitingResult = false;
+	/** The Action Die the request awaited pays with; 0 for one that spends none. Its Used tag is the request's effect. */
+	int32 AwaitedDie = 0;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	EDoEGoldenAgeChoice ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
@@ -579,8 +658,9 @@ private:
 	/** The Great People waiting as last seen, to tell when one was chosen for. */
 	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;
+	/** Why the last board or Holding Area click was refused; on (no reason) once a choice is taken. */
+	FDoEComposerOption RefusedClick = FDoEComposerOption::On();
 
-	/** Trade amounts by EDoETradeGood: Food, Materials, Luxuries. */
-	int32 TradeAmounts[3] = {};
+	FTradeAmounts TradeAmounts;
 	EDoETradeFor TradeFor = EDoETradeFor::Gold;
 };

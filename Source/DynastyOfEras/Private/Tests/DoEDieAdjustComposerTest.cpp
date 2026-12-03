@@ -13,15 +13,6 @@ using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	/** Makes Controller the controller of a local player and returns its composer. */
-	UDoEActionComposer* DieAdjustComposerOf(ADoEPlayerController* Controller)
-	{
-		ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
-		Controller->Player = LocalPlayer;
-		LocalPlayer->PlayerController = Controller;
-		return Controller->GetActionComposer();
-	}
-
 	DoE::Rules::FPlayerStock DieAdjustStockOf(const ADoEPlayerState* Player)
 	{
 		return DoE::GAS::GetStock(*Player->GetAbilitySystemComponent());
@@ -59,8 +50,8 @@ bool FDoEDieAdjustComposerLimitsTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerState* Second = Test.Waiting();
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Test.ControllerOf(First));
-	UDoEActionComposer* OtherComposer = DieAdjustComposerOf(Test.ControllerOf(Second));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* OtherComposer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Second));
 	DieAdjustSetUp(First, 1, 6, 2);
 	DieAdjustSetUp(First, 2, 1, 2);
 
@@ -69,16 +60,16 @@ bool FDoEDieAdjustComposerLimitsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("And refused"), Composer->AdjustDie(1));
 
 	Composer->ChooseDie(1);
-	TestEqual(TEXT("The chosen die shows its rolled value"), Composer->GetChosenDieValue(), 6);
+	TestEqual(TEXT("The chosen die shows its rolled value"), Composer->GetActionValue(), 6);
 	TestEqual(TEXT("Nothing is paid yet"), Composer->GetDieAdjustmentCost(), 0);
 	TestTrue(TEXT("+1 is on"), Composer->GetDieAdjustOption(1).bEnabled);
 	TestTrue(TEXT("+1 is taken"), Composer->AdjustDie(1));
-	TestEqual(TEXT("6 + 1 wraps to 1"), Composer->GetChosenDieValue(), 1);
+	TestEqual(TEXT("6 + 1 wraps to 1"), Composer->GetActionValue(), 1);
 	TestEqual(TEXT("The rolled value stays 6"), Composer->GetChosenDieRolledValue(), 6);
 	TestEqual(TEXT("One step"), Composer->GetDieSteps(), 1);
 	TestEqual(TEXT("It costs 1 Population"), Composer->GetDieAdjustmentCost(), 1);
 	TestTrue(TEXT("+1 again"), Composer->AdjustDie(1));
-	TestEqual(TEXT("Now 2"), Composer->GetChosenDieValue(), 2);
+	TestEqual(TEXT("Now 2"), Composer->GetActionValue(), 2);
 	TestEqual(TEXT("For 2 Population"), Composer->GetDieAdjustmentCost(), 2);
 
 	const FDoEComposerOption Poor = Composer->GetDieAdjustOption(1);
@@ -90,7 +81,7 @@ bool FDoEDieAdjustComposerLimitsTest::RunTest(const FString& Parameters)
 
 	DieAdjustSetUp(First, 1, 6, 5);
 	TestTrue(TEXT("With more Population a third step is taken"), Composer->AdjustDie(1));
-	TestEqual(TEXT("Now 3"), Composer->GetChosenDieValue(), 3);
+	TestEqual(TEXT("Now 3"), Composer->GetActionValue(), 3);
 	const FDoEComposerOption Fourth = Composer->GetDieAdjustOption(1);
 	TestFalse(TEXT("A fourth step is off"), Fourth.bEnabled);
 	TestEqual(TEXT("Because 3 steps is the most"), Fourth.Rejection, EDoEActionRejection::InvalidDieAdjustment);
@@ -100,17 +91,17 @@ bool FDoEDieAdjustComposerLimitsTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("-1 is taken"), Composer->AdjustDie(-1));
 	}
-	TestEqual(TEXT("Down one step from 6"), Composer->GetChosenDieValue(), 5);
+	TestEqual(TEXT("Down one step from 6"), Composer->GetActionValue(), 5);
 	TestEqual(TEXT("A step down costs Population too"), Composer->GetDieAdjustmentCost(), 1);
 	TestFalse(TEXT("A step of 2 is no step"), Composer->AdjustDie(2));
 
 	Composer->ChooseDie(2);
 	TestEqual(TEXT("Choosing another die drops the adjustment"), Composer->GetDieSteps(), 0);
 	TestTrue(TEXT("-1 on a 1"), Composer->AdjustDie(-1));
-	TestEqual(TEXT("1 - 1 wraps to 6"), Composer->GetChosenDieValue(), 6);
+	TestEqual(TEXT("1 - 1 wraps to 6"), Composer->GetActionValue(), 6);
 	Composer->Back();
 	TestEqual(TEXT("Dropping the die drops the adjustment"), Composer->GetDieSteps(), 0);
-	TestEqual(TEXT("And there is no value"), Composer->GetChosenDieValue(), 0);
+	TestEqual(TEXT("And there is no value"), Composer->GetActionValue(), 0);
 	return true;
 }
 
@@ -122,7 +113,7 @@ bool FDoEDieAdjustComposerAcquireTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	DieAdjustSetUp(First, 1, 3, 5);
 	const int32 TilesBefore = Test.GameState->GetMarketSector(4).Num();
 
@@ -153,7 +144,7 @@ bool FDoEDieAdjustComposerBuildTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Test.ControllerOf(Player));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
 	const UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
 	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 	// A Farm of Tile Value 1 at (2, 0): with a 4 only the Capital's neighbors connect, with a 1 the Farm's do too.
@@ -180,7 +171,7 @@ bool FDoEDieAdjustComposerBuildTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("The die is adjusted down"), Composer->AdjustDie(-1));
 	}
-	TestEqual(TEXT("4 - 3 is 1"), Composer->GetChosenDieValue(), 1);
+	TestEqual(TEXT("4 - 3 is 1"), Composer->GetActionValue(), 1);
 	const TSet<FIntPoint> Highlighted(Composer->GetHighlightedHexes());
 	const TSet<FIntPoint> Buildable = BuildableWith(1);
 	TestTrue(TEXT("The highlight is what FindBuildableHexes allows with a 1"), Highlighted.Num() == Buildable.Num() && Highlighted.Includes(Buildable));
@@ -206,7 +197,7 @@ bool FDoEDieAdjustComposerTradeTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	DieAdjustSetUp(First, 1, 2, 5);
 	DoE::Rules::FPlayerStock Food;
 	Food.Resources.Food = 5;
@@ -234,7 +225,7 @@ bool FDoEDieAdjustComposerGrowTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Test.ControllerOf(First));
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(First));
 	DieAdjustSetUp(First, 1, 3, 5);
 
 	Composer->ChooseDie(1);
@@ -256,7 +247,7 @@ bool FDoEDieAdjustWidgetTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(First);
-	UDoEActionComposer* Composer = DieAdjustComposerOf(Controller);
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
 	UDoEActionDiceWidget* Widget = CreateWidget<UDoEActionDiceWidget>(Controller, UDoEActionDiceWidget::StaticClass());
 	Widget->SetActionComposer(Composer);
 	DieAdjustSetUp(First, 1, 5, 5);
