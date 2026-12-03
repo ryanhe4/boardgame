@@ -65,7 +65,7 @@ An action that places a tile from the holding area onto the **Territory**, trigg
 _Avoid_: Place, construct, play
 
 **Trade**:
-An action that converts resources the **Player** holds into gold or **Victory Points**.
+An action that converts goods the **Player** holds into **Gold**, one for one, up to the **Action Die** value in all.
 _Avoid_: Ship, market (as a verb), Sell (when meaning Trade)
 
 **Sell**:
@@ -73,8 +73,12 @@ An action that spends an **Action Die** to sell every **Ware** of one kind in th
 _Avoid_: Trade (when meaning Sell), ship, cash in
 
 **Grow**:
-An action that gains a fixed amount of **Population**, whatever the **Action Die** value.
+An action that gains a fixed amount of **Population**, whatever the **Action Die** value, plus one more for each **Food** the **Player** spends on it, up to two.
 _Avoid_: Recruit, take workers
+
+**Chop**:
+An action that clears a Forest hex next to one of the **Player**'s tiles instead of **Building** on it: it gains a fixed amount of **Materials**, places no tile, and turns the hex into Plains. Each Forest hex carries a Chop number, drawn at random at the start of the game and the same on every Player's **Territory**, and the **Action Die** must show exactly that number. A **Bonus Lap** turn may Chop, a **Free Action** may not.
+_Avoid_: Clear, harvest, log, Build (when meaning Chop)
 
 **Production**:
 The resources a placed **Development** gives its **Player** at the end of every **Era**. Other tiles produce nothing. Separate from the tile's **Build Effect**.
@@ -93,7 +97,7 @@ An action a **Build Effect** grants, taken at once without spending an **Action 
 _Avoid_: Bonus action, extra action, free build
 
 **Population**:
-Tokens a **Player** spends to adjust an **Action Die** value by ±1, one per step; the only way to adjust an Action Die. A **Grow** gains them.
+Tokens a **Player** spends to adjust an **Action Die** value by ±1, one per step. Besides a **Passive** that adjusts it, this is the only way to adjust an Action Die. A **Grow** gains them.
 _Avoid_: Workers, citizens, people
 
 ### Tiles
@@ -165,7 +169,7 @@ A **Player**'s personal board: a hex grid of **Terrain** on which they place til
 _Avoid_: Estate, domain, player board, map (when meaning one Player's board)
 
 **Terrain**:
-The land type of a hex in a **Territory** (Plains, Hills, River, Coast, Mountain). It restricts which tiles may be placed there.
+The land type of a hex in a **Territory** (Plains, Hills, River, Coast, Forest, Mountain). It restricts which tiles may be placed there: only a **Ship** or a Harbor on Coast, and no tile ever on Mountain.
 _Avoid_: Biome, land type, ground
 
 **Adjacency Bonus**:
@@ -185,7 +189,7 @@ A **Player** among the first to achieve a **City Completion** in a given **Era**
 _Avoid_: First-finisher bonus, race bonus
 
 **Victory Points**:
-The single score that decides the winner. All scoring, whatever its source, ends up as Victory Points. At the end of the game, leftover Gold and goods convert into Victory Points without being spent. A tie goes to the Player with more **City Completions**, then more **Gold**; Players still tied share the win.
+The single score that decides the winner. All scoring, whatever its source, ends up as Victory Points. At the end of the game, leftover Gold converts into Victory Points without being spent. A tie goes to the Player with more **City Completions**, then more **Gold**; Players still tied share the win.
 _Avoid_: VP (in prose), score, points (unqualified), fame
 
 **Golden Age**:
@@ -199,11 +203,11 @@ _Avoid_: Extra round, bonus round, bonus action
 ### Resources
 
 **Gold**:
-The currency spent on a **Build**'s extra costs and on a **Purchase**, and counted in end-of-game scoring. It never adjusts an **Action Die**.
+The currency spent on a **Purchase**, and on nothing else; it never adjusts an **Action Die** directly. It is counted in end-of-game scoring.
 _Avoid_: Money, coins, silverlings
 
 **Food**, **Materials**, **Luxuries**:
-The three goods produced by **Developments** and converted by **Trade**.
+The three goods produced by **Developments** and converted by **Trade**. **Materials** pay the cost of a **Wonder** or a tile carrying **Military**; every other tile costs nothing to **Build**. Goods left at the end of the game are worth nothing.
 _Avoid_: Goods (when meaning one specific type), commodities
 
 **Wares**:
@@ -215,8 +219,20 @@ A **Player**'s three slots for **Wares**, each holding any number of Wares of a 
 _Avoid_: Storage, warehouse, Holding Area (when meaning Wares)
 
 **Culture**, **Science**:
-Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**. At the end of each **Era**, the **Players** with the most Culture on their **Territory**, and separately the most Science, score Victory Points by place; tied Players share the higher place.
+Values a tile carries, mostly granted by **Buildings**. They are neither resources nor **Victory Points**, and are never spent. At the end of each **Era**, the **Players** with the most Culture on their **Territory** score Victory Points by place; tied Players share the higher place. Science scores nothing: its total on a Player's Territory earns them **Technologies**.
 _Avoid_: Culture points, science points
+
+**Military**:
+A value a tile carries, mostly granted by Barracks and Walls, counted as a total over a **Player**'s **Territory**. Like **Culture** and **Science**, it is neither a resource nor **Victory Points**, and is never spent. It protects against **Barbarians**.
+_Avoid_: Army, strength, military points
+
+**Barbarian**:
+A card revealed when each **Era** begins, naming a penalty: a loss of **Gold**, goods or **Victory Points**, never of tiles. When the Era ends, the **Players** with the least **Military** suffer it, all of them on a tie.
+_Avoid_: Raid, invasion, attack
+
+**Technology**:
+A lasting advantage a **Player** learns, not a tile: it is never in the **Market** or the **Holding Area**. Each time the Science on their **Territory** reaches the next threshold, the Player learns one Technology of their choice among those of the current or an earlier **Era** whose prerequisite they have learned. A Technology has at most one prerequisite.
+_Avoid_: Tech, research, knowledge, advance
 
 ### Participants
 
