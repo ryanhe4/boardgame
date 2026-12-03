@@ -178,10 +178,17 @@ namespace DoE::Test
 			}
 		}
 
-		/** Takes the default action for the active Player, as their turn timer would, after any Roll Gathering in the way. */
+		/**
+		 * Takes the default action for the active Player, as their turn timer would, after any Roll Gathering in the way. A
+		 * pending Golden Age choice times out first (taken as Gold), as its own shorter timer would.
+		 */
 		void TimeOutActive() const
 		{
 			FinishRollGathering();
+			if (IsValid(Active()) && Active()->IsGoldenAgePending())
+			{
+				GameMode->HandleTurnTimeout();
+			}
 			GameMode->HandleTurnTimeout();
 		}
 

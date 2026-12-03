@@ -33,10 +33,10 @@ bool FDoEWareKeepWidgetTest::RunTest(const FString& Parameters)
 	FDoEGameTestWorld Test(2);
 	UDoETileDefinition* Ship = Test.AddTile(TEXT("Ship"), EDoETileCategory::Ship);
 	Ship->AllowedTerrain = { EDoETerrain::River };
-	const FIntPoint RiverHex(1, 0);
+	const FIntPoint WareKeepRiverHex(1, 0);
 	for (FDoEMapHex& Hex : Test.GameMode->TerritoryMap->Hexes)
 	{
-		if (Hex.Q == RiverHex.X && Hex.R == RiverHex.Y)
+		if (Hex.Q == WareKeepRiverHex.X && Hex.R == WareKeepRiverHex.Y)
 		{
 			Hex.Terrain = EDoETerrain::River;
 		}
@@ -72,7 +72,7 @@ bool FDoEWareKeepWidgetTest::RunTest(const FString& Parameters)
 	Composer->ChooseDie(1);
 	Composer->ChooseAction(EDoEComposedAction::Build);
 	Composer->ChooseHoldingAreaSlot(1);
-	Composer->ChooseHex(RiverHex.X, RiverHex.Y);
+	Composer->ChooseHex(WareKeepRiverHex.X, WareKeepRiverHex.Y);
 	TestFalse(TEXT("The panel is hidden before the Sector"), Widget->IsKeepShown());
 
 	Composer->ChooseStorehouseSector(Sector);

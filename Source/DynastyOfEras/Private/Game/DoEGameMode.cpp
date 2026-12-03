@@ -17,6 +17,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameScoring.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEActions.h"
 #include "Rules/DoEEconomy.h"
 
 using namespace DoE::Rules;
@@ -271,9 +272,10 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 			Flow->JoinBonusLap(PlayerIndex);
 		}
 	}
-	if (!TryEndTurn(Player) && !bHandlingTimeout && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
+	if (!TryEndTurn(Player) && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
-		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer.
+		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer: after a
+		// Golden Age claim, that is the turn's action time.
 		PublishProgress();
 	}
 }
@@ -349,6 +351,22 @@ void ADoEGameMode::HandleTurnTimeout()
 	}
 	const int32 Active = Flow->GetActivePlayer();
 	ADoEPlayerState* Player = Players[Active];
+	if (Player->IsGoldenAgePending())
+	{
+		// A Golden Age choice that runs out of time is taken as Gold. It keeps the turn, whose action time starts now.
+		FDoEActionTargetData Claim;
+		Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
+		if (!Player->HandleActionOnServer(DoE::Tags::Event_Action_ClaimGoldenAge, Claim.MakeHandle()).IsActivated())
+		{
+			// The default choice must never stall the game: without its Ability the Gold is given directly.
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not claim their Golden Age; giving its Gold directly"),
+				*Player->GetPlayerName());
+			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), DoE::Rules::GoldenAgeGoldGain());
+			Player->SetStateTag(DoE::Tags::State_GoldenAge_Pending, false);
+			PublishProgress();
+		}
+		return;
+	}
 	if (!Flow->GetGreatPersonChoices(Active).IsEmpty())
 	{
 		// A choice that runs out of time spends the Great Person for Gold; each choice left gets its own time.
@@ -370,15 +388,6 @@ void ADoEGameMode::HandleTurnTimeout()
 		EndTurnOrPublishProgress(*Player);
 		return;
 	}
-	if (Player->IsGoldenAgePending())
-	{
-		FDoEActionTargetData Claim;
-		Claim.GoldenAgeChoice = EDoEGoldenAgeChoice::Gold;
-		// The claim keeps the turn, but the default action below ends it: no new turn timer in between.
-		TGuardValue<bool> InTimeout(bHandlingTimeout, true);
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_ClaimGoldenAge, Claim.MakeHandle());
-	}
-
 	const TOptional<int32> TimeoutDie = Flow->GetTimeoutDie(Player->GetUsedActionDice());
 	if (!TimeoutDie.IsSet())
 	{
@@ -421,7 +430,8 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		Progress.FreeActions = Flow->GetFreeActions(Active);
 		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
 	}
-	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + ActionTimeLimitSeconds : 0.0;
+	const float TimeLimit = GetTurnTimeLimit();
+	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + TimeLimit : 0.0;
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
 		Progress.RoundOrder.Add(Players[Index]);
@@ -453,7 +463,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)
 	{
-		Timers.SetTimer(TurnTimer, this, &ADoEGameMode::HandleTurnTimeout, ActionTimeLimitSeconds, false);
+		Timers.SetTimer(TurnTimer, this, &ADoEGameMode::HandleTurnTimeout, TimeLimit, false);
 	}
 	else
 	{
@@ -469,6 +479,14 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	{
 		DoEGameState->SetProgress(Progress);
 	}
+}
+
+float ADoEGameMode::GetTurnTimeLimit() const
+{
+	const int32 Active = bInRollGathering ? INDEX_NONE : Flow->GetActivePlayer();
+	// The Golden Age is chosen first (no other action goes ahead before it), with its own, shorter time.
+	return Players.IsValidIndex(Active) && Players[Active]->IsGoldenAgePending() ? GoldenAgeChoiceTimeLimitSeconds
+		: ActionTimeLimitSeconds;
 }
 
 void ADoEGameMode::PublishMarket()
