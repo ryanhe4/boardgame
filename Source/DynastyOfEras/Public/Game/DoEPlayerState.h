@@ -285,6 +285,10 @@ public:
 	/** Sets HasPurchasedThisRound. Server only. */
 	void SetPurchasedThisRound(bool bPurchased);
 
+	/** HasPurchasedThisRound changed: set by a Purchase, cleared when a Round starts. Fires on the server and on every client. */
+	UPROPERTY(BlueprintAssignable, Category = "Black Market")
+	FDoEOnPlayerHoldingsChanged OnPurchasedThisRoundChanged;
+
 	/** This Player's Seat (GLOSSARY): 0 for the first Player in the starting play order and so on; INDEX_NONE before the game starts. */
 	UFUNCTION(BlueprintPure, Category = "Seat")
 	int32 GetSeat() const { return SeatState.Seat; }
@@ -406,7 +410,10 @@ private:
 	UPROPERTY(Replicated)
 	TArray<FName> ReceivedGreatPeople;
 
-	UPROPERTY(Replicated)
+	UFUNCTION()
+	void OnRep_PurchasedThisRound();
+
+	UPROPERTY(ReplicatedUsing = OnRep_PurchasedThisRound)
 	bool bPurchasedThisRound = false;
 
 	bool bKeptOnDisconnect = false;

@@ -15,6 +15,7 @@
 #include "Internationalization/StringTableRegistry.h"
 #include "Presentation/DoEBoardLooks.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoEEconomy.h"
 #include "Rules/DoEGreatPeople.h"
 
 namespace
@@ -39,9 +40,12 @@ namespace
 		return FromRejection(ToActionRejection(Rejection));
 	}
 
-	/** The actions an Action Die (or a Free Action's value) pays for, as their buttons are laid out. */
-	const EDoEComposedAction DieActions[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
-		EDoEComposedAction::Grow, EDoEComposedAction::Sell };
+	/**
+	 * The actions as their buttons are laid out: those an Action Die (or a Free Action's value) pays for, then Purchase,
+	 * which spends neither.
+	 */
+	const EDoEComposedAction ReasonedActions[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
+		EDoEComposedAction::Grow, EDoEComposedAction::Sell, EDoEComposedAction::Purchase };
 }
 
 FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
@@ -108,11 +112,14 @@ bool UDoEActionComposer::TryBind()
 	Player->OnHoldingAreaChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnStockpileChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
+	Player->OnPurchasedThisRoundChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandlePurchasedChanged);
+	Asc->GetGameplayAttributeValueChangeDelegate(UDoEAttributeSet::GetGoldAttribute()).AddUObject(this, &UDoEActionComposer::HandleGoldChanged);
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnGameOver.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
 	GameState->OnProgressChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleProgressChanged);
 	GameState->OnMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
+	GameState->OnBlackMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
 	SeenFreeActions = GameState->GetProgress().FreeActions;
 	OnChanged.Broadcast();
@@ -287,6 +294,11 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 		return Input;
 	}
+	if (Action == EDoEComposedAction::Purchase)
+	{
+		// Not an action: neither a die nor a Free Action's value pays for it (UDoEPurchaseAbility), so neither is needed.
+		return JudgePurchaseOpen();
+	}
 	if (Task == EDoEComposerTask::FreeAction)
 	{
 		// A Free Action pays with the value chosen in place of a die, for the actions the server lets it pay for.
@@ -335,9 +347,29 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// chosen after (GetConfirmOption).
 		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
 	default:
-		// Purchase is turned on by its own ticket (#121).
 		return FDoEComposerOption::Off();
 	}
+}
+
+FDoEComposerOption UDoEActionComposer::JudgePurchaseOpen() const
+{
+	// In the server's order (CheckPurchase, then the cost): once a Round, then a tile to take, then the Gold.
+	if (GetPlayer()->HasPurchasedThisRound())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::AlreadyPurchasedThisRound);
+	}
+	if (GetGameState()->GetBlackMarket().IsEmpty())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::TileNotInBlackMarket);
+	}
+	return GetStock().Covers(DoE::Rules::PurchaseCost()) ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+}
+
+FDoEComposerOption UDoEActionComposer::JudgePurchase(FName TileId, int32 DiscardSlot, const DoE::Rules::FHoldingArea& HoldingArea) const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	return FromRejection(DoE::Rules::CheckPurchase(DoE::Rules::FPurchaseRequest{ TileId, DiscardSlot }, Player->HasPurchasedThisRound(),
+		GetGameState()->GetBlackMarket(), HoldingArea, Player->GetRuleModifiers()));
 }
 
 FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
@@ -391,6 +423,16 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDiscardSlotChosen);
 		}
 		return JudgeAcquire(ChosenMarketSector, ChosenMarketTile, ChosenHoldingAreaSlot, GetPlayer()->GetHoldingArea());
+	case EDoEComposedAction::Purchase:
+		if (ChosenMarketTile.IsNone())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBlackMarketTileChosen);
+		}
+		if (ChosenHoldingAreaSlot == 0 && IsHoldingAreaFull())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoDiscardSlotChosen);
+		}
+		return JudgePurchase(ChosenMarketTile, ChosenHoldingAreaSlot, GetPlayer()->GetHoldingArea());
 	case EDoEComposedAction::Build:
 	{
 		if (ChosenHoldingAreaSlot == 0)
@@ -840,9 +882,44 @@ bool UDoEActionComposer::ChooseMarketTile(int32 Sector, FName TileId)
 	return true;
 }
 
+FDoEComposerOption UDoEActionComposer::GetBlackMarketTileOption(FName TileId) const
+{
+	if (ChosenAction != EDoEComposedAction::Purchase)
+	{
+		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Purchase);
+		return Action.bEnabled ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen) : Action;
+	}
+	const FDoEComposerOption Action = GetActionOption(ChosenAction);
+	if (!Action.bEnabled)
+	{
+		return Action;
+	}
+	// The tile alone: an empty Holding Area leaves out the discard, which is chosen after the tile.
+	return JudgePurchase(TileId, 0, DoE::Rules::FHoldingArea());
+}
+
+bool UDoEActionComposer::ChooseBlackMarketTile(FName TileId)
+{
+	const FDoEComposerOption Option = GetBlackMarketTileOption(TileId);
+	if (!Option.bEnabled)
+	{
+		// A click on the Black Market while Purchase is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Purchase)
+		{
+			NoteClickRefused(Option);
+		}
+		return false;
+	}
+	ChosenMarketSector = 0;
+	ChosenMarketTile = TileId;
+	ChosenHoldingAreaSlot = 0;
+	NoteChoiceChanged();
+	return true;
+}
+
 FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex) const
 {
-	if (ChosenAction != EDoEComposedAction::Acquire && ChosenAction != EDoEComposedAction::Build)
+	if (ChosenAction != EDoEComposedAction::Acquire && ChosenAction != EDoEComposedAction::Build && ChosenAction != EDoEComposedAction::Purchase)
 	{
 		return FDoEComposerOption::Blocked(GetTask() == EDoEComposerTask::None ? EDoEComposerBlock::NoInput : EDoEComposerBlock::NoActionChosen);
 	}
@@ -851,13 +928,17 @@ FDoEComposerOption UDoEActionComposer::GetHoldingAreaSlotOption(int32 SlotIndex)
 	{
 		return Action;
 	}
-	if (ChosenAction == EDoEComposedAction::Acquire)
+	if (ChosenAction == EDoEComposedAction::Acquire || ChosenAction == EDoEComposedAction::Purchase)
 	{
-		if (ChosenMarketSector == 0)
+		if (ChosenAction == EDoEComposedAction::Acquire && ChosenMarketSector == 0)
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoMarketTileChosen);
 		}
-		// An Acquire discards only from a full Holding Area, and only a slot it has.
+		if (ChosenAction == EDoEComposedAction::Purchase && ChosenMarketTile.IsNone())
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBlackMarketTileChosen);
+		}
+		// An Acquire or a Purchase discards only from a full Holding Area, and only a slot it has.
 		const bool bDiscardable = IsHoldingAreaFull()
 			&& DoE::Rules::FHoldingArea::IsValidSlot(SlotIndex, GetPlayer()->GetRuleModifiers().HoldingAreaSlots);
 		return bDiscardable ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::InvalidDiscardSlot);
@@ -873,7 +954,8 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (!Option.bEnabled)
 	{
 		// A click on the HUD while an action with a slot is chosen: say why it was not taken.
-		if (ChosenAction == EDoEComposedAction::Acquire || ChosenAction == EDoEComposedAction::Build)
+		if (ChosenAction == EDoEComposedAction::Acquire || ChosenAction == EDoEComposedAction::Build
+			|| ChosenAction == EDoEComposedAction::Purchase)
 		{
 			NoteClickRefused(Option);
 		}
@@ -1183,7 +1265,7 @@ void UDoEActionComposer::Back()
 	{
 		ChosenHoldingAreaSlot = 0;
 	}
-	else if (ChosenMarketSector != 0)
+	else if (ChosenMarketSector != 0 || !ChosenMarketTile.IsNone())
 	{
 		ChosenMarketSector = 0;
 		ChosenMarketTile = NAME_None;
@@ -1228,9 +1310,12 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.GoldenAgeChoice = ChosenGoldenAgeChoice;
 		return Request;
 	case EDoEComposerTask::FreeAction:
-		// The chosen value stands in for the die, which is never adjusted (CheckFreeAction).
-		Request.bFreeAction = true;
-		Request.FreeActionValue = static_cast<uint8>(FreeActionValue);
+		if (ChosenAction != EDoEComposedAction::Purchase)
+		{
+			// The chosen value stands in for the die, which is never adjusted (CheckFreeAction). A Purchase spends none.
+			Request.bFreeAction = true;
+			Request.FreeActionValue = static_cast<uint8>(FreeActionValue);
+		}
 		break;
 	default:
 		if (SpendsActionDie(ChosenAction))
@@ -1266,6 +1351,11 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 	case EDoEComposedAction::Sell:
 		Request.SoldWareKind = GetChosenSoldWareKind();
 		break;
+	case EDoEComposedAction::Purchase:
+		// The Black Market tile, and the slot to discard from a full Holding Area (0 for none).
+		Request.MarketTile = ChosenMarketTile;
+		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+		break;
 	default:
 		break;
 	}
@@ -1290,7 +1380,8 @@ void UDoEActionComposer::SendRequest(FGameplayTag EventTag, const FDoEActionTarg
 	RefusedClick = FDoEComposerOption::On();
 	bAwaitingResult = true;
 	AwaitedDie = Request.ActionDie;
-	bAwaitingFreeActionResult = GetTask() == EDoEComposerTask::FreeAction;
+	// A Purchase during a Free Action spends none: only a request that uses or declines one waits for the count to move.
+	bAwaitingFreeActionResult = Request.bFreeAction || EventTag == DoE::Tags::Event_Action_DeclineFreeAction;
 	OnChanged.Broadcast();
 	if (RequestSender)
 	{
@@ -1470,6 +1561,21 @@ void UDoEActionComposer::HandleHoldingsChanged(ADoEPlayerState* Player)
 	HandleBoardChanged();
 }
 
+void UDoEActionComposer::HandleGoldChanged(const FOnAttributeChangeData& Change)
+{
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandlePurchasedChanged(ADoEPlayerState* Player)
+{
+	if (Player && Player->HasPurchasedThisRound() && ChosenAction == EDoEComposedAction::Purchase)
+	{
+		// The Purchase went through (no die shows it): what was chosen for it is done with, and no other can follow this Round.
+		ClearSelection();
+	}
+	OnChanged.Broadcast();
+}
+
 FDoEComposerOption UDoEActionComposer::GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const
 {
 	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::GoldenAge);
@@ -1530,7 +1636,7 @@ FText UDoEActionComposer::GetActionsReasonText() const
 	}
 	else if (GetTask() != EDoEComposerTask::None && !bAwaitingResult)
 	{
-		for (const EDoEComposedAction Action : DieActions)
+		for (const EDoEComposedAction Action : ReasonedActions)
 		{
 			const FDoEComposerOption Option = GetActionOption(Action);
 			// Only a reason of the action's own: the steps every action waits for (a die, a value) are on the main line.
