@@ -57,8 +57,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bFree = bFreeAction;
 	uint8 bHasGreatPersonChoice = GreatPersonChoice != EDoEGreatPersonChoice::None;
 	uint8 bHasStorehouseSector = HasStorehouseSector();
+	uint8 bHasKeptWareTypes = !KeptWareTypes.IsEmpty();
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -118,6 +119,26 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		Ar << StorehouseSector;
 	}
+	if (bHasKeptWareTypes)
+	{
+		// A valid request keeps three types; a few more travel too, so the rules, not the wire, refuse a wrong count.
+		constexpr int32 MaxKeptWareTypes = 8;
+		uint8 NumKept = static_cast<uint8>(FMath::Min(KeptWareTypes.Num(), MaxKeptWareTypes));
+		Ar << NumKept;
+		if (Ar.IsLoading())
+		{
+			if (NumKept > MaxKeptWareTypes)
+			{
+				Ar.SetError();
+				NumKept = 0;
+			}
+			KeptWareTypes.SetNum(NumKept);
+		}
+		for (int32 Index = 0; Index < NumKept; ++Index)
+		{
+			UPackageMap::StaticSerializeName(Ar, KeptWareTypes[Index]);
+		}
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -153,6 +174,10 @@ FString FDoEActionTargetData::ToString() const
 	if (HasStorehouseSector())
 	{
 		Result += FString::Printf(TEXT(" StorehouseSector=%d"), StorehouseSector);
+	}
+	if (!KeptWareTypes.IsEmpty())
+	{
+		Result += TEXT(" KeptWareTypes=") + FString::JoinBy(KeptWareTypes, TEXT(","), [](FName Type) { return Type.ToString(); });
 	}
 	if (HasTrade())
 	{

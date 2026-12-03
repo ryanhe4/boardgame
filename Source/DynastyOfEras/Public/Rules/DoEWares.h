@@ -58,14 +58,30 @@ namespace DoE::Rules
 		/** Slot 1 to NumSlots; an empty slot for any other. */
 		FStockpileSlot GetSlot(int32 Slot) const { return Slot >= 1 && Slot <= NumSlots ? Slots[Slot - 1] : FStockpileSlot(); }
 
+		/**
+		 * Every Ware type held or in Incoming, once each: the held ones in slot order, then the incoming ones in the order
+		 * they come. When there are more than NumSlots, the Player keeps NumSlots of them (MustChooseKept).
+		 */
+		TArray<FWare> ListTypesWith(TConstArrayView<FWare> Incoming) const;
+
 		/** How many Ware types it would hold after taking every Ware of Incoming. */
-		int32 CountTypesAfterTaking(TConstArrayView<FWare> Incoming) const;
+		int32 CountTypesAfterTaking(TConstArrayView<FWare> Incoming) const { return ListTypesWith(Incoming).Num(); }
 
-		/** Whether every Ware of Incoming fits: at most NumSlots types once taken. */
-		bool CanTake(TConstArrayView<FWare> Incoming) const { return CountTypesAfterTaking(Incoming) <= NumSlots; }
+		/** Whether taking Incoming makes more than NumSlots types, so the Player must choose the NumSlots types to keep. */
+		bool MustChooseKept(TConstArrayView<FWare> Incoming) const { return CountTypesAfterTaking(Incoming) > NumSlots; }
 
-		/** Takes every Ware of Incoming. Returns false, changing nothing, if they do not all fit (CanTake). */
-		bool Take(TConstArrayView<FWare> Incoming);
+		/**
+		 * Whether Kept is a valid choice of types to keep when taking Incoming (GLOSSARY: Stockpile): empty when every type
+		 * fits; otherwise exactly NumSlots different types, each held or in Incoming.
+		 */
+		bool IsValidKept(TConstArrayView<FWare> Incoming, TConstArrayView<FName> Kept) const;
+
+		/**
+		 * Takes Incoming, keeping only the types of Kept when they do not all fit: every Ware of another type, held or
+		 * incoming, is dropped for nothing, and an incoming kept type takes the lowest empty slot. Returns false, changing
+		 * nothing, unless Kept is valid (IsValidKept).
+		 */
+		bool Take(TConstArrayView<FWare> Incoming, TConstArrayView<FName> Kept = {});
 
 		/** A Stockpile holding InSlots[0] in slot 1, and so on; slots past NumSlots are ignored. */
 		static FStockpile FromSlots(TConstArrayView<FStockpileSlot> InSlots);

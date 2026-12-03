@@ -134,14 +134,15 @@ namespace DoE::Rules
 		return EActionRejection::NoConnectingNeighbor;
 	}
 
-	EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile)
+	EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
+		TConstArrayView<FName> Kept)
 	{
 		// Storehouse Sectors are numbered like the Action Die faces.
 		if (Sector < ActionDieMin || Sector > ActionDieMax)
 		{
 			return EActionRejection::InvalidStorehouseSector;
 		}
-		return Stockpile.CanTake(SectorWares) ? EActionRejection::None : EActionRejection::StockpileOverflow;
+		return Stockpile.IsValidKept(SectorWares, Kept) ? EActionRejection::None : EActionRejection::InvalidKeptWareTypes;
 	}
 
 	EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue)

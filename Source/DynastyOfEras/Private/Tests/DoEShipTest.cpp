@@ -241,13 +241,147 @@ bool FDoEShipRefusedTest::RunTest(const FString& Parameters)
 	Player->PublishTerritoryAndHoldingArea();
 	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
 	TestEqual(TEXT("A Ship that would bring a fourth type is refused"), BuildShip(Player, Ship, RiverHex, Sector, FDoEGameTestWorld::Die(1)).Rejection,
-		EDoEActionRejection::StockpileOverflow);
+		EDoEActionRejection::InvalidKeptWareTypes);
 
 	TestTrue(TEXT("The refusals left the Stockpile alone"), Player->GetStockpileSlots() == StockpileBefore);
 	TestEqual(TEXT("and the Storehouse"), Test.GameState->GetStorehouseSector(Sector).Num(), 1);
 	TestEqual(TEXT("and the Play Order Track"), PlaceOf(Test, Player), PlaceBefore);
 	TestTrue(TEXT("and the Territory"), Player->GetTerritory()->GetTile(RiverHex) == nullptr);
 	TestEqual(TEXT("and the Ship is still held"), Player->GetHoldingArea().GetSlot(1), Ship->GetTileId());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipKeepsChosenTypesTest, "DynastyOfEras.Game.Ship.Overflow.KeepsTheThreeChosenTypes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipKeepsChosenTypesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Ship = AddShip(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 Sector = Test.GameState->GetProgress().StorehousePlacedSector;
+	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Sector)[0];
+	const TArray<FWare> Others = ThreeOtherWares(Ware);
+	// Two of the first held type, one each of the others.
+	Player->GetMutableStockpile().Take({ Others[0], Others[0], Others[1], Others[2] });
+
+	FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+	Request.KeptWareTypes = { Others[2].Type, Ware.WareType, Others[0].Type };
+	if (!TestTrue(TEXT("The Ship keeping three of the four types is Built"), BuildShip(Player, Ship, RiverHex, Sector, Request).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Only the kept types are left: the new one takes the dropped type's slot"), StockpileIs(Player,
+		{ SlotOf(Others[0].Type, Others[0].Number, 2), SlotOf(Ware.WareType, Ware.Number, 1), SlotOf(Others[2].Type, Others[2].Number, 1) }));
+	TestEqual(TEXT("The Sector is empty"), Test.GameState->GetStorehouseSector(Sector).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipKeepsHeldTypesTest, "DynastyOfEras.Game.Ship.Overflow.CanDropTheIncomingTypeAndStillEmptiesTheSector",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipKeepsHeldTypesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Ship = AddShip(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 Sector = Test.GameState->GetProgress().StorehousePlacedSector;
+	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Sector)[0];
+	const TArray<FWare> Others = ThreeOtherWares(Ware);
+	Player->GetMutableStockpile().Take(Others);
+
+	FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+	Request.KeptWareTypes = { Others[0].Type, Others[1].Type, Others[2].Type };
+	if (!TestTrue(TEXT("The Ship keeping the three held types is Built"), BuildShip(Player, Ship, RiverHex, Sector, Request).IsActivated()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The held types stay as they were"), StockpileIs(Player, { SlotOf(Others[0].Type, Others[0].Number, 1),
+		SlotOf(Others[1].Type, Others[1].Number, 1), SlotOf(Others[2].Type, Others[2].Number, 1) }));
+	TestEqual(TEXT("The Sector is empty all the same: its Ware is dropped"), Test.GameState->GetStorehouseSector(Sector).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipWrongKeptTypesTest, "DynastyOfEras.Game.Ship.Overflow.WrongKeptTypesAreRefusedWithNoChange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipWrongKeptTypesTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Ship = AddShip(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 Sector = Test.GameState->GetProgress().StorehousePlacedSector;
+	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Sector)[0];
+	const TArray<FWare> Others = ThreeOtherWares(Ware);
+	Player->GetMutableStockpile().Take(Others);
+	Player->PublishTerritoryAndHoldingArea();
+	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
+	const int32 PlaceBefore = PlaceOf(Test, Player);
+	// A type of a number none of the four have: neither held nor in the Sector.
+	FName Unlisted;
+	for (int32 Number = 1; Number <= 6; ++Number)
+	{
+		if (Number != Ware.Number && !Others.ContainsByPredicate([Number](const FWare& Other) { return Other.Number == Number; }))
+		{
+			Unlisted = FName(*FString::Printf(TEXT("Ware%dA"), Number));
+		}
+	}
+
+	struct FWrongCase
+	{
+		const TCHAR* What;
+		TArray<FName> Kept;
+	};
+	const FWrongCase Wrong[] = {
+		{ TEXT("Two types"), { Ware.WareType, Others[0].Type } },
+		{ TEXT("Four types"), { Ware.WareType, Others[0].Type, Others[1].Type, Others[2].Type } },
+		{ TEXT("A type neither held nor incoming"), { Ware.WareType, Others[0].Type, Unlisted } },
+		{ TEXT("The same type twice"), { Ware.WareType, Others[0].Type, Others[0].Type } },
+	};
+	for (const FWrongCase& Case : Wrong)
+	{
+		FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+		Request.KeptWareTypes = Case.Kept;
+		TestEqual(FString(Case.What) + TEXT(" are refused"), BuildShip(Player, Ship, RiverHex, Sector, Request).Rejection,
+			EDoEActionRejection::InvalidKeptWareTypes);
+		Player->GetMutableHoldingArea().Remove(1);
+	}
+
+	TestTrue(TEXT("The refusals left the Stockpile alone"), Player->GetStockpileSlots() == StockpileBefore);
+	TestEqual(TEXT("and the Storehouse"), Test.GameState->GetStorehouseSector(Sector).Num(), 1);
+	TestEqual(TEXT("and the Play Order Track"), PlaceOf(Test, Player), PlaceBefore);
+	TestTrue(TEXT("and the Territory"), Player->GetTerritory()->GetTile(RiverHex) == nullptr);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipKeptTypesWithoutOverflowTest, "DynastyOfEras.Game.Ship.Overflow.KeptTypesWithoutOverflowAreRefused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipKeptTypesWithoutOverflowTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Ship = AddShip(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 Sector = Test.GameState->GetProgress().StorehousePlacedSector;
+	const FDoEWare Ware = Test.GameState->GetStorehouseSector(Sector)[0];
+	const TArray<FWare> Others = ThreeOtherWares(Ware);
+	// Two held types and the incoming one make three: all fit.
+	Player->GetMutableStockpile().Take({ Others[0], Others[1] });
+
+	FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+	Request.KeptWareTypes = { Ware.WareType, Others[0].Type, Others[1].Type };
+	TestEqual(TEXT("Naming types to keep when all three fit is refused"), BuildShip(Player, Ship, RiverHex, Sector, Request).Rejection,
+		EDoEActionRejection::InvalidKeptWareTypes);
+	TestEqual(TEXT("The Sector keeps its Ware"), Test.GameState->GetStorehouseSector(Sector).Num(), 1);
+	Player->GetMutableHoldingArea().Remove(1);
+
+	TestTrue(TEXT("Without them the Ship is Built"), BuildShip(Player, Ship, RiverHex, Sector, FDoEGameTestWorld::Die(1)).IsActivated());
+	TestTrue(TEXT("and every type is taken"), StockpileIs(Player, { SlotOf(Others[0].Type, Others[0].Number, 1),
+		SlotOf(Others[1].Type, Others[1].Number, 1), SlotOf(Ware.WareType, Ware.Number, 1) }));
 	return true;
 }
 

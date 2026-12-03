@@ -56,7 +56,7 @@
 	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket) \
 	/* Ship */ \
 	/** A Ship's Build names no Storehouse Sector 1-6. */ X(InvalidStorehouseSector) \
-	/** The Storehouse Sector's Wares would make more than three types in the Stockpile. */ X(StockpileOverflow)
+	/** The Ware types to keep in the Stockpile are wrong: not exactly three different types of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes)
 
 namespace DoE::Rules
 {
@@ -299,10 +299,13 @@ namespace DoE::Rules
 		const FRuleModifiers& Modifiers);
 
 	/**
-	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile: the Sector is 1 to
-	 * 6, and the Stockpile can take all of its Wares (FStockpile::CanTake). An empty Sector is allowed.
+	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile, keeping the Ware
+	 * types Kept: the Sector is 1 to 6 (InvalidStorehouseSector), and Kept names exactly three different types of
+	 * those held and taken when they make more than three, and none otherwise (FStockpile::IsValidKept;
+	 * InvalidKeptWareTypes). An empty Sector is allowed.
 	 */
-	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile);
+	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
+		TConstArrayView<FName> Kept = {});
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,

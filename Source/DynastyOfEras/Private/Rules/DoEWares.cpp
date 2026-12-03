@@ -40,31 +40,76 @@ namespace DoE::Rules
 		return FString();
 	}
 
-	int32 FStockpile::CountTypesAfterTaking(TConstArrayView<FWare> Incoming) const
+	TArray<FWare> FStockpile::ListTypesWith(TConstArrayView<FWare> Incoming) const
 	{
-		TSet<FName> Types;
+		TArray<FWare> Types;
+		const auto AddType = [&Types](FName Type, int32 Number)
+		{
+			if (!Types.ContainsByPredicate([Type](const FWare& Listed) { return Listed.Type == Type; }))
+			{
+				Types.Add({ Type, Number });
+			}
+		};
 		for (const FStockpileSlot& Slot : Slots)
 		{
 			if (!Slot.IsEmpty())
 			{
-				Types.Add(Slot.Type);
+				AddType(Slot.Type, Slot.Number);
 			}
 		}
 		for (const FWare& Ware : Incoming)
 		{
-			Types.Add(Ware.Type);
+			AddType(Ware.Type, Ware.Number);
 		}
-		return Types.Num();
+		return Types;
 	}
 
-	bool FStockpile::Take(TConstArrayView<FWare> Incoming)
+	bool FStockpile::IsValidKept(TConstArrayView<FWare> Incoming, TConstArrayView<FName> Kept) const
 	{
-		if (!CanTake(Incoming))
+		if (!MustChooseKept(Incoming))
+		{
+			return Kept.IsEmpty();
+		}
+		if (Kept.Num() != NumSlots)
 		{
 			return false;
 		}
+		const TArray<FWare> Types = ListTypesWith(Incoming);
+		for (int32 Index = 0; Index < Kept.Num(); ++Index)
+		{
+			const FName Type = Kept[Index];
+			const bool bListed = Types.ContainsByPredicate([Type](const FWare& Listed) { return Listed.Type == Type; });
+			if (!bListed || MakeArrayView(Kept.GetData(), Index).Contains(Type))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	bool FStockpile::Take(TConstArrayView<FWare> Incoming, TConstArrayView<FName> Kept)
+	{
+		if (!IsValidKept(Incoming, Kept))
+		{
+			return false;
+		}
+		const bool bChoosing = !Kept.IsEmpty();
+		if (bChoosing)
+		{
+			for (FStockpileSlot& Slot : Slots)
+			{
+				if (!Slot.IsEmpty() && !Kept.Contains(Slot.Type))
+				{
+					Slot = FStockpileSlot();
+				}
+			}
+		}
 		for (const FWare& Ware : Incoming)
 		{
+			if (bChoosing && !Kept.Contains(Ware.Type))
+			{
+				continue;
+			}
 			FStockpileSlot* Target = nullptr;
 			for (FStockpileSlot& Slot : Slots)
 			{
@@ -83,7 +128,7 @@ namespace DoE::Rules
 					Target->Number = Ware.Number;
 				}
 			}
-			// CanTake left a slot for every type.
+			// IsValidKept left a slot for every type taken.
 			++Target->Count;
 		}
 		return true;

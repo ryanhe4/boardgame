@@ -65,7 +65,7 @@ enum class EDoEActionRejection : uint8
 	AlreadyPurchasedThisRound,
 	TileNotInBlackMarket,
 	InvalidStorehouseSector,
-	StockpileOverflow,
+	InvalidKeptWareTypes,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */

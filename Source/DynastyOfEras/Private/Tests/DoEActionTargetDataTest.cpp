@@ -31,6 +31,8 @@ namespace
 		Data.bFreeAction = true;
 		Data.FreeActionValue = 5;
 		Data.GreatPersonChoice = EDoEGreatPersonChoice::Population;
+		Data.StorehouseSector = 4;
+		Data.KeptWareTypes = { TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") };
 		return Data;
 	}
 
@@ -68,6 +70,9 @@ namespace
 		Test.TestTrue(Where + TEXT(": is a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
 		Test.TestTrue(Where + TEXT(": Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::Population);
+		Test.TestEqual(Where + TEXT(": Storehouse Sector"), Data->StorehouseSector, uint8(4));
+		Test.TestTrue(Where + TEXT(": kept Ware types, in order"),
+			Data->KeptWareTypes == TArray<FName>{ TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") });
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -88,6 +93,8 @@ namespace
 		Test.TestFalse(Where + TEXT(": not a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
 		Test.TestTrue(Where + TEXT(": no Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::None);
+		Test.TestFalse(Where + TEXT(": no Storehouse Sector"), Data->HasStorehouseSector());
+		Test.TestTrue(Where + TEXT(": no kept Ware types"), Data->KeptWareTypes.IsEmpty());
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */
