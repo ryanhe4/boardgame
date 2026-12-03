@@ -53,7 +53,7 @@ _Avoid_: Storage, hand, reserve
 ### Actions
 
 **Acquire**:
-An action that takes one tile from a **Market Sector** into the **Player**'s holding area.
+An action that takes one tile from a **Market Sector** into the **Player**'s holding area. A **Build Effect** can also grant an Acquire limited to a named category or **Trait**: taken without an **Action Die**, from any Market Sector. Like every Acquire it discards a tile from a full Holding Area first, and it is lost in a **Bonus Lap** turn.
 _Avoid_: Buy, take, draft (for tiles)
 
 **Purchase**:
@@ -61,7 +61,7 @@ Taking one tile from the **Black Market** into the **Player**'s **Holding Area**
 _Avoid_: Buy, Acquire (for the Black Market)
 
 **Build**:
-An action that places a tile from the holding area onto the **Territory**, triggering its **Build Effect**. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values.
+An action that places a tile from the holding area onto the **Territory**, triggering its **Build Effect**. The tile must go next to an existing tile whose **Tile Value** is within ±1 of the **Action Die** value, counting 6 and 1 as adjacent values. A **Build Effect** can also grant a Build of a tile from the Holding Area without an Action Die: it skips only the Tile Value condition, and the **Player** picks the Tile Value it records. Every Build still needs a hex next to one of the Player's tiles that the tile's **Terrain**, cost and placement rules allow.
 _Avoid_: Place, construct, play
 
 **Trade**:
@@ -69,7 +69,7 @@ An action that converts goods the **Player** holds into **Gold**, one for one, u
 _Avoid_: Ship, market (as a verb), Sell (when meaning Trade)
 
 **Sell**:
-An action that spends an **Action Die** to sell every **Ware** of one kind in the **Player**'s **Stockpile** whose number matches the die value, all at once. When two kinds of that number are held, the Player chooses one; the other stays. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not.
+An action that spends an **Action Die** to sell every **Ware** of one kind in the **Player**'s **Stockpile** whose number matches the die value, all at once. When two kinds of that number are held, the Player chooses one; the other stays. It earns a fixed amount of **Victory Points** per Ware sold, set by the number of Players, plus 1 **Gold** per Sell. It needs at least one matching Ware, and a real Action Die: a **Bonus Lap** turn may Sell, a **Free Action** may not. A **Build Effect** can also grant a Sell of one kind of Ware whatever its number, without an Action Die, earning the same.
 _Avoid_: Trade (when meaning Sell), ship, cash in
 
 **Grow**:
@@ -85,7 +85,7 @@ The resources a placed **Development** gives its **Player** at the end of every 
 _Avoid_: Income, yield, harvest
 
 **Build Effect**:
-What a tile gives its **Player** once, at the moment it is **Built**, such as a market's Gold or a free extra action. A tile's base **Victory Points** and **Adjacency Bonus** are separate.
+What a tile gives its **Player** once, at the moment it is **Built**: resources, a **Free Action** (only a **Settlement**'s), or an **Acquire**, **Build** or **Sell** limited as that action's entry says. The Player may decline a limited action, and one that cannot be taken or runs out of time is lost, as with a Free Action. A tile's base **Victory Points** and **Adjacency Bonus** are separate.
 _Avoid_: Build Gain, placement effect, on-build bonus
 
 **Passive**:
@@ -93,7 +93,7 @@ A rule change or scoring condition that a placed tile applies to its **Player** 
 _Avoid_: Perk, ongoing effect, privilege, knowledge
 
 **Free Action**:
-An action a **Build Effect** grants, taken at once without spending an **Action Die**, as if with a die showing any value the **Player** picks. A tile Built this way records that value as its **Tile Value**, and triggers its own Build Effect in turn. The **Player** may decline a Free Action, and one that cannot be taken or runs out of time is lost. The turn goes on while any Free Action is left.
+An action of any kind a **Settlement**'s **Build Effect** grants, taken at once without spending an **Action Die**, as if with a die showing any value the **Player** picks. A tile Built this way records that value as its **Tile Value**, and triggers its own Build Effect in turn. The **Player** may decline a Free Action, and one that cannot be taken or runs out of time is lost. The turn goes on while any Free Action is left.
 _Avoid_: Bonus action, extra action, free build
 
 **Population**:
@@ -107,7 +107,7 @@ The **Action Die** value recorded on a tile when it is **Built**.
 _Avoid_: Tile number, cost, rank
 
 **Settlement**:
-A tile that founds a city, with its own **City Ring**. Settlements must be at least three hexes apart. Every Settlement but the **Capital** grants one **Free Action** as its **Build Effect**.
+A tile that founds a city, with its own **City Ring**. Settlements must be at least three hexes apart. Every Settlement but the **Capital** grants one **Free Action** as its **Build Effect**. A Settlement cannot be Built where its City Ring would hold **Livestock**.
 _Avoid_: City, town, castle
 
 **Capital**:
@@ -115,11 +115,19 @@ The **Settlement** that every **Player** starts with at the center of their **Te
 _Avoid_: Starting castle, home city
 
 **Development**:
-A tile that produces resources, such as a farm, mine or pasture. Some types also have a **Passive** tied to development.
+A tile that produces resources, such as a farm, mine or **Livestock**. Some types also have a **Passive** tied to development.
 _Avoid_: Improvement, field, resource tile
 
+**Livestock**:
+A **Development** carrying the Trait of one animal (cattle, sheep or horse), whose base **Victory Points** are its herd size. It may be **Built** only on a hex in no **City Ring**, and produces one **Food**. Its **Adjacency Bonus** is the base Victory Points of the other tiles of the same animal in its **Pasture**.
+_Avoid_: Animal tile, herd (when meaning the tile)
+
+**Pasture**:
+A group of **Livestock** tiles on one **Territory** joined to each other through neighboring hexes. A tile of any other kind between them splits the group.
+_Avoid_: Ranch, farm area, region, Pasture (when meaning a tile)
+
 **Building**:
-A tile that grants culture, science or commerce effects, such as a temple, library or market. Besides those, each Building type has either a **Build Effect** or a **Passive**, not both.
+A tile that grants culture, science or commerce effects, such as a temple, library or market. Besides those, each Building type has either a **Build Effect** or a **Passive**, not both: a Build Effect Building mostly carries **Culture**, a Passive Building mostly **Science**. A **City Ring** may hold at most one Building of each type; a hex in two City Rings counts for both.
 _Avoid_: Structure, district
 
 **Wonder**:
