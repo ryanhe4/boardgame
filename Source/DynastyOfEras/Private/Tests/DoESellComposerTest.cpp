@@ -62,9 +62,37 @@ bool FDoESellComposerConfirmTest::RunTest(const FString& Parameters)
 	Composer->ChooseDie(1);
 	TestTrue(TEXT("Sell is on with Wares of the die's number"), Composer->GetActionOption(EDoEComposedAction::Sell).bEnabled);
 	TestTrue(TEXT("Sell is chosen"), Composer->ChooseAction(EDoEComposedAction::Sell));
+
+	// Two kinds of number 3 are held: the Player chooses which one to sell.
+	TestTrue(TEXT("A kind to sell is asked"), Composer->NeedsSoldWareKind());
+	TestTrue(TEXT("None is chosen for the Player"), Composer->GetChosenSoldWareKind().IsNone());
+	const TArray<FDoESellKindChoice> Choices = Composer->GetSoldWareKindChoices();
+	if (!TestEqual(TEXT("Both number 3 kinds are listed, not the number 5 one"), Choices.Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Ware3A first, as in the Stockpile"), Choices[0].WareType, SellComposerWare3A.Type);
+	TestEqual(TEXT("with its two Wares"), Choices[0].Count, 2);
+	TestEqual(TEXT("worth 4 Victory Points each"), Choices[0].VictoryPoints, 8);
+	TestEqual(TEXT("and the Sell's 1 Gold"), Choices[0].Gold, 1);
+	TestEqual(TEXT("Then Ware3B"), Choices[1].WareType, SellComposerWare3B.Type);
+	TestEqual(TEXT("with its one Ware"), Choices[1].VictoryPoints, 4);
+	const FDoEComposerOption Blocked = Composer->GetConfirmOption();
+	TestFalse(TEXT("Confirm is off"), Blocked.bEnabled);
+	TestEqual(TEXT("until a kind is chosen"), Blocked.Block, EDoEComposerBlock::SoldWareKindNotChosen);
+	TestEqual(TEXT("No Wares are previewed yet"), Composer->GetSellPreview().Wares, 0);
+	TestFalse(TEXT("The number 5 kind cannot be chosen"), Composer->ChooseSoldWareKind(SellComposerWare5A.Type));
+
+	TestTrue(TEXT("Ware3B is chosen"), Composer->ChooseSoldWareKind(SellComposerWare3B.Type));
+	TestTrue(TEXT("and stands out"), Composer->GetSoldWareKindChoices()[1].bChosen);
+	Composer->Back();
+	TestTrue(TEXT("Back drops the kind"), Composer->GetChosenSoldWareKind().IsNone());
+	TestEqual(TEXT("but keeps Sell"), Composer->GetChosenAction(), EDoEComposedAction::Sell);
+
+	TestTrue(TEXT("Ware3A is chosen"), Composer->ChooseSoldWareKind(SellComposerWare3A.Type));
 	const FDoESellPreview Preview = Composer->GetSellPreview();
-	TestEqual(TEXT("Three Wares of number 3 are sold"), Preview.Wares, 3);
-	TestEqual(TEXT("at 4 Victory Points each"), Preview.VictoryPoints, 12);
+	TestEqual(TEXT("Its two Wares are sold"), Preview.Wares, 2);
+	TestEqual(TEXT("at 4 Victory Points each"), Preview.VictoryPoints, 8);
 	TestEqual(TEXT("and 1 Gold"), Preview.Gold, 1);
 	TestTrue(TEXT("Confirm is on"), Composer->GetConfirmOption().bEnabled);
 
@@ -73,7 +101,9 @@ bool FDoESellComposerConfirmTest::RunTest(const FString& Parameters)
 	const DoE::Rules::FPlayerStock After = SellComposerStockOf(First);
 	TestEqual(TEXT("The server gives the previewed Victory Points"), After.VictoryPoints, Before.VictoryPoints + Preview.VictoryPoints);
 	TestEqual(TEXT("and the previewed Gold"), After.Resources.Gold, Before.Resources.Gold + Preview.Gold);
-	TestEqual(TEXT("Only the number 5 Ware is left"), First->GetStockpile().CountNumbered(3) + First->GetStockpile().CountNumbered(5), 1);
+	TestEqual(TEXT("Ware3A is sold"), First->GetStockpile().CountOfKind(SellComposerWare3A.Type), 0);
+	TestEqual(TEXT("Ware3B stays"), First->GetStockpile().CountOfKind(SellComposerWare3B.Type), 1);
+	TestEqual(TEXT("and Ware5A"), First->GetStockpile().CountOfKind(SellComposerWare5A.Type), 1);
 	TestEqual(TEXT("The chosen action is cleared"), Composer->GetChosenAction(), EDoEComposedAction::None);
 	return true;
 }
@@ -104,6 +134,8 @@ bool FDoESellComposerNoWaresTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The die is raised to 3 with Population"), Composer->AdjustDie(1));
 	TestTrue(TEXT("Then Sell is on"), Composer->GetActionOption(EDoEComposedAction::Sell).bEnabled);
 	TestTrue(TEXT("and chosen"), Composer->ChooseAction(EDoEComposedAction::Sell));
+	TestEqual(TEXT("The one number 3 kind is chosen for the Player"), Composer->GetChosenSoldWareKind(), SellComposerWare3A.Type);
+	TestFalse(TEXT("so no kind is asked"), Composer->NeedsSoldWareKind());
 	TestEqual(TEXT("The preview sells the number 3 Ware"), Composer->GetSellPreview().Wares, 1);
 	TestTrue(TEXT("The adjusted Sell is sent"), Composer->Confirm());
 	TestTrue(TEXT("The server sold it"), First->GetStockpile().GetSlot(1).IsEmpty());

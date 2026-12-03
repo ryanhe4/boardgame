@@ -51,7 +51,10 @@ enum class EDoEComposedAction : uint8
 	Grow,
 	/** A Black Market Purchase (#121): no Action Die pays for it. */
 	Purchase,
-	/** Sell (#144): every Ware of the Action Die value's number. Needs a real Action Die, so never a Free Action. */
+	/**
+	 * Sell (#144): every Ware of one kind whose number is the Action Die value, chosen when two kinds match. Needs a real
+	 * Action Die, so never a Free Action.
+	 */
 	Sell,
 };
 
@@ -92,6 +95,8 @@ enum class EDoEComposerBlock : uint8
 	NotAShip,
 	/** The Ship's Sector overflows the Stockpile: confirming needs exactly three Ware kinds chosen to keep. */
 	KeptWareTypesNotChosen,
+	/** Two held Ware kinds match the Sell's value: confirming needs the one to sell chosen. */
+	SoldWareKindNotChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -148,6 +153,34 @@ struct DYNASTYOFERAS_API FDoEWareCount
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 Count = 0;
+};
+
+/** One Ware kind a Sell can sell (a held kind of the action value's number): how many and what selling it gains. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoESellKindChoice
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	FName WareType;
+
+	/** The kind's die number, 1 to 6. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Number = 0;
+
+	/** How many the Stockpile holds: all of them are sold. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Count = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 VictoryPoints = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Gold = 0;
+
+	/** Whether it is the kind to sell (GetChosenSoldWareKind). */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	bool bChosen = false;
 };
 
 /**
@@ -371,6 +404,28 @@ public:
 	TArray<FDoEWareCount> GetDroppedWares() const;
 
 	/**
+	 * Sell: every held Ware kind whose number is the action value, in Stockpile slot order, with what selling it gains;
+	 * empty unless Sell is the chosen action and is on.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Sell")
+	TArray<FDoESellKindChoice> GetSoldWareKindChoices() const;
+
+	/** Sell: whether two held kinds match the action value, so the Player chooses which to sell (ChooseSoldWareKind) before Confirm. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Sell")
+	bool NeedsSoldWareKind() const;
+
+	/** Sell: chooses the Ware kind to sell. Refused for a kind not listed (GetSoldWareKindChoices) and while a request is on its way. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Sell")
+	bool ChooseSoldWareKind(FName WareType);
+
+	/**
+	 * Sell: the Ware kind to sell: the one chosen, or the only one listed when just one matches the action value; None
+	 * while none is (or Sell is not chosen).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Sell")
+	FName GetChosenSoldWareKind() const;
+
+	/**
 	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
 	 * steps either way, wrapping between 6 and 1. Refused while GetDieAdjustOption(Delta) is off. A Market tile or hex
 	 * the adjusted value no longer reaches is dropped.
@@ -379,7 +434,7 @@ public:
 	bool AdjustDie(int32 Delta);
 
 	/**
-	 * Drops the last choice made: the Great Person or Golden Age choice, the hex, the Holding Area slot, the Market tile,
+	 * Drops the last choice made: the Great Person or Golden Age choice, the Ware kind to sell (when two match), the hex, the Holding Area slot, the Market tile,
 	 * the action, then the Free Action value or the die (and its adjustment). Does nothing while a request is on its way.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -547,8 +602,9 @@ public:
 	int32 GetGrowPreview() const;
 
 	/**
-	 * Sell: what the chosen Sell sells and gains with the action value, as the server will judge it (CheckSell, SellGain
-	 * with the game's Victory Points per Ware); all 0 while Sell is not the chosen action or it would be refused.
+	 * Sell: what the chosen Sell sells and gains with the action value and the kind to sell (GetChosenSoldWareKind), as
+	 * the server will judge it (CheckSell, SellGain with the game's Victory Points per Ware); all 0 while Sell is not the
+	 * chosen action, no kind is chosen yet, or it would be refused.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Sell")
 	FDoESellPreview GetSellPreview() const;
@@ -719,6 +775,9 @@ private:
 	/** The kept Ware kinds a request names: the chosen ones while a keep step is asked, none otherwise. */
 	TArray<FName> GetRequestKeptWareTypes() const;
 
+	/** The first held Ware kind whose number is the action value; None when none is. */
+	FName FindFirstSellableKind() const;
+
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
 
@@ -787,6 +846,8 @@ private:
 	int32 ChosenStorehouseSector = 0;
 	/** The Ware kinds a Ship's Build keeps when its Sector overflows the Stockpile, in the order chosen. */
 	TArray<FName> KeptWareTypes;
+	/** The Ware kind chosen to sell when two match; None while none is (GetChosenSoldWareKind fills in a lone match). */
+	FName ChosenSoldWareKind;
 	bool bAwaitingResult = false;
 	/** The Action Die the request awaited pays with; 0 for one that spends none. Its Used tag is the request's effect. */
 	int32 AwaitedDie = 0;

@@ -144,9 +144,14 @@ namespace DoE::Rules
 		return Stockpile.IsValidKept(SectorWares, Kept) ? EActionRejection::None : EActionRejection::InvalidKeptWareTypes;
 	}
 
-	EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile)
+	EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind)
 	{
-		return Stockpile.CountNumbered(DieValue) > 0 ? EActionRejection::None : EActionRejection::NoWaresOfNumber;
+		if (Stockpile.CountNumbered(DieValue) == 0)
+		{
+			return EActionRejection::NoWaresOfNumber;
+		}
+		const TOptional<int32> Number = SoldKind.IsNone() ? TOptional<int32>() : Stockpile.FindNumberOfKind(SoldKind);
+		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
 	}
 
 	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)

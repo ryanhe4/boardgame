@@ -408,12 +408,12 @@ UDoESellAbility::UDoESellAbility()
 EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
-	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile()));
+	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
 }
 
 void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	const int32 NumWares = Player.GetMutableStockpile().TakeNumbered(DieValue);
+	const int32 NumWares = Player.GetMutableStockpile().TakeKind(Data.SoldWareKind);
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
 }
 

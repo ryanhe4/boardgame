@@ -26,6 +26,14 @@ namespace
 		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
 	}
 
+	/** A Sell paid by Action Die 1 that names Kind as the Ware kind to sell. */
+	FDoEActionTargetData SellKind(FName Kind)
+	{
+		FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+		Request.SoldWareKind = Kind;
+		return Request;
+	}
+
 	FDoEActionResult Sell(ADoEPlayerState* Player, const FDoEActionTargetData& Request)
 	{
 		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Sell, Request.MakeHandle());
@@ -46,10 +54,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellEveryWareOfTheNumberTest, "DynastyOfEras.Game.Sell.SellsEveryWareOfTheDieNumber",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellEveryWareOfTheKindTest, "DynastyOfEras.Game.Sell.SellsEveryWareOfTheChosenKindOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoESellEveryWareOfTheNumberTest::RunTest(const FString& Parameters)
+bool FDoESellEveryWareOfTheKindTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.GameMode->GameRules->SellVictoryPointsTwoPlayers = 3;
@@ -59,14 +67,14 @@ bool FDoESellEveryWareOfTheNumberTest::RunTest(const FString& Parameters)
 	SellSetUp(Player, { Ware3A, Ware3A, Ware3B, Ware5A }, 3);
 	const DoE::Rules::FPlayerStock Before = SellStockOf(Player);
 
-	if (!TestTrue(TEXT("The Sell goes through"), Sell(Player, FDoEGameTestWorld::Die(1)).IsActivated()))
+	if (!TestTrue(TEXT("Selling Ware3A goes through"), Sell(Player, SellKind(Ware3A.Type)).IsActivated()))
 	{
 		return false;
 	}
-	const TArray<FDoEStockpileSlot> Expected = { FDoEStockpileSlot(), FDoEStockpileSlot(), SellSlotOf(Ware5A, 1) };
-	TestTrue(TEXT("Both slots of number 3 are empty, the other one stays"), Player->GetStockpileSlots() == Expected);
+	const TArray<FDoEStockpileSlot> Expected = { FDoEStockpileSlot(), SellSlotOf(Ware3B, 1), SellSlotOf(Ware5A, 1) };
+	TestTrue(TEXT("Only the Ware3A slot is empty: the other number 3 kind stays"), Player->GetStockpileSlots() == Expected);
 	const DoE::Rules::FPlayerStock After = SellStockOf(Player);
-	TestEqual(TEXT("3 Wares at 3 Victory Points each"), After.VictoryPoints, Before.VictoryPoints + 9);
+	TestEqual(TEXT("2 Wares of the chosen kind at 3 Victory Points each"), After.VictoryPoints, Before.VictoryPoints + 6);
 	TestEqual(TEXT("and 1 Gold for the Sell"), After.Resources.Gold, Before.Resources.Gold + 1);
 	TestTrue(TEXT("Action Die 1 is spent"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
 	return true;
@@ -88,7 +96,7 @@ bool FDoESellPlayerCountTest::RunTest(const FString& Parameters)
 		ADoEPlayerState* Player = Test.Active();
 		SellSetUp(Player, { Ware5A }, 5);
 		const int32 VictoryPointsBefore = SellStockOf(Player).VictoryPoints;
-		TestTrue(FString::Printf(TEXT("%d Players: the Sell goes through"), NumPlayers), Sell(Player, FDoEGameTestWorld::Die(1)).IsActivated());
+		TestTrue(FString::Printf(TEXT("%d Players: the Sell goes through"), NumPlayers), Sell(Player, SellKind(Ware5A.Type)).IsActivated());
 		TestEqual(FString::Printf(TEXT("%d Players: one Ware gives the rules data's Victory Points"), NumPlayers),
 			SellStockOf(Player).VictoryPoints - VictoryPointsBefore, Expected[NumPlayers - 2]);
 	}
@@ -109,7 +117,7 @@ bool FDoESellAdjustedDieTest::RunTest(const FString& Parameters)
 	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), OnePopulation);
 	const int32 PopulationBefore = SellStockOf(Player).Population;
 
-	FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+	FDoEActionTargetData Request = SellKind(Ware3A.Type);
 	Request.DieSteps = 1;
 	if (!TestTrue(TEXT("A 2 raised to 3 Sells"), Sell(Player, Request).IsActivated()))
 	{
@@ -133,12 +141,36 @@ bool FDoESellRefusedTest::RunTest(const FString& Parameters)
 	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
 	const DoE::Rules::FPlayerStock StockBefore = SellStockOf(Player);
 
-	TestEqual(TEXT("No Ware of number 4: refused"), Sell(Player, FDoEGameTestWorld::Die(1)).Rejection, EDoEActionRejection::NoWaresOfNumber);
+	TestEqual(TEXT("No Ware of number 4: refused"), Sell(Player, SellKind(Ware3A.Type)).Rejection, EDoEActionRejection::NoWaresOfNumber);
 
 	FDoEActionTargetData FreeAction;
 	FreeAction.bFreeAction = true;
 	FreeAction.FreeActionValue = 3;
 	TestEqual(TEXT("A Free Action cannot Sell"), Sell(Player, FreeAction).Rejection, EDoEActionRejection::NoSellAsFreeAction);
+
+	TestTrue(TEXT("The refusals left the Stockpile alone"), Player->GetStockpileSlots() == StockpileBefore);
+	TestTrue(TEXT("and the Player's resources and Victory Points"), SellStockOf(Player) == StockBefore);
+	TestFalse(TEXT("and Action Die 1"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellWrongKindTest, "DynastyOfEras.Game.Sell.RefusesAKindNotNamedHeldOrOfTheNumber",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellWrongKindTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	// Number 3 Wares are held, so a Sell with a 3 is judged on the kind it names.
+	SellSetUp(Player, { Ware3A, Ware5A }, 3);
+	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
+	const DoE::Rules::FPlayerStock StockBefore = SellStockOf(Player);
+
+	TestEqual(TEXT("No kind named: refused"), Sell(Player, SellKind(NAME_None)).Rejection, EDoEActionRejection::InvalidSoldWareKind);
+	TestEqual(TEXT("A held kind of another number: refused"), Sell(Player, SellKind(Ware5A.Type)).Rejection, EDoEActionRejection::InvalidSoldWareKind);
+	TestEqual(TEXT("A kind of the number that is not held: refused"), Sell(Player, SellKind(Ware3B.Type)).Rejection,
+		EDoEActionRejection::InvalidSoldWareKind);
 
 	TestTrue(TEXT("The refusals left the Stockpile alone"), Player->GetStockpileSlots() == StockpileBefore);
 	TestTrue(TEXT("and the Player's resources and Victory Points"), SellStockOf(Player) == StockBefore);
@@ -199,7 +231,7 @@ bool FDoESellBonusLapTest::RunTest(const FString& Parameters)
 	SellSetUp(Chooser, { Ware3B }, 3);
 	const int32 GoldBefore = SellStockOf(Chooser).Resources.Gold;
 
-	TestTrue(TEXT("The Bonus Lap's Action Die Sells"), Sell(Chooser, FDoEGameTestWorld::Die(1)).IsActivated());
+	TestTrue(TEXT("The Bonus Lap's Action Die Sells"), Sell(Chooser, SellKind(Ware3B.Type)).IsActivated());
 	TestTrue(TEXT("The Ware is sold"), Chooser->GetStockpile().GetSlot(1).IsEmpty());
 	TestEqual(TEXT("for 1 Gold"), SellStockOf(Chooser).Resources.Gold, GoldBefore + 1);
 	return true;

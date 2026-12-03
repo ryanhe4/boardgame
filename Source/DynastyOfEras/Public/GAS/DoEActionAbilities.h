@@ -151,9 +151,10 @@ protected:
 };
 
 /**
- * Sell (GLOSSARY): spends an Action Die to sell every Ware of its (adjusted) value's number from the Stockpile at once,
- * for the game's Victory Points per Ware (by the number of Players) and DoE::Rules::GoldPerSell Gold. NoWaresOfNumber
- * when the Stockpile holds none of that number. A Bonus Lap turn may Sell; a Free Action may not (NoSellAsFreeAction).
+ * Sell (GLOSSARY): spends an Action Die to sell every Ware of one kind (the request's SoldWareKind) whose number is the
+ * die's (adjusted) value from the Stockpile at once, for the game's Victory Points per Ware (by the number of Players)
+ * and DoE::Rules::GoldPerSell Gold; other kinds of that number stay. NoWaresOfNumber when the Stockpile holds none of
+ * that number, InvalidSoldWareKind when the kind is not named, not held or of another number. A Bonus Lap turn may Sell; a Free Action may not (NoSellAsFreeAction).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoESellAbility : public UDoEActionAbility

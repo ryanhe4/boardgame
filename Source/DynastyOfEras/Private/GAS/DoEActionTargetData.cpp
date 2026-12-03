@@ -58,8 +58,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasGreatPersonChoice = GreatPersonChoice != EDoEGreatPersonChoice::None;
 	uint8 bHasStorehouseSector = HasStorehouseSector();
 	uint8 bHasKeptWareTypes = !KeptWareTypes.IsEmpty();
+	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -139,6 +140,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 			UPackageMap::StaticSerializeName(Ar, KeptWareTypes[Index]);
 		}
 	}
+	if (bHasSoldWareKind)
+	{
+		UPackageMap::StaticSerializeName(Ar, SoldWareKind);
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -178,6 +183,10 @@ FString FDoEActionTargetData::ToString() const
 	if (!KeptWareTypes.IsEmpty())
 	{
 		Result += TEXT(" KeptWareTypes=") + FString::JoinBy(KeptWareTypes, TEXT(","), [](FName Type) { return Type.ToString(); });
+	}
+	if (!SoldWareKind.IsNone())
+	{
+		Result += TEXT(" SoldWareKind=") + SoldWareKind.ToString();
 	}
 	if (HasTrade())
 	{

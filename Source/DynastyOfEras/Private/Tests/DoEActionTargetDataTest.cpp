@@ -33,6 +33,7 @@ namespace
 		Data.GreatPersonChoice = EDoEGreatPersonChoice::Population;
 		Data.StorehouseSector = 4;
 		Data.KeptWareTypes = { TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") };
+		Data.SoldWareKind = TEXT("Ware4B");
 		return Data;
 	}
 
@@ -73,6 +74,7 @@ namespace
 		Test.TestEqual(Where + TEXT(": Storehouse Sector"), Data->StorehouseSector, uint8(4));
 		Test.TestTrue(Where + TEXT(": kept Ware kinds, in order"),
 			Data->KeptWareTypes == TArray<FName>{ TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") });
+		Test.TestEqual(Where + TEXT(": Ware kind to sell"), Data->SoldWareKind, FName(TEXT("Ware4B")));
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -95,6 +97,7 @@ namespace
 		Test.TestTrue(Where + TEXT(": no Great Person choice"), Data->GreatPersonChoice == EDoEGreatPersonChoice::None);
 		Test.TestFalse(Where + TEXT(": no Storehouse Sector"), Data->HasStorehouseSector());
 		Test.TestTrue(Where + TEXT(": no kept Ware kinds"), Data->KeptWareTypes.IsEmpty());
+		Test.TestTrue(Where + TEXT(": no Ware kind to sell"), Data->SoldWareKind.IsNone());
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

@@ -8,7 +8,7 @@
 class UHorizontalBox;
 class UTextBlock;
 
-/** A button of the Ware keep panel: it says which Ware kind it stands for when clicked. */
+/** A button of the Ware keep and Sell kind panels: it says which Ware kind it stands for when clicked. */
 UCLASS(NotBlueprintable)
 class DYNASTYOFERAS_API UDoEWareKeepButton : public UButton
 {
