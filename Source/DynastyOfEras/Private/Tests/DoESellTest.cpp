@@ -1,0 +1,239 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "DoEGameTestWorld.h"
+#include "GAS/DoEActionEffects.h"
+#include "Rules/DoEWares.h"
+
+using DoE::Rules::FWare;
+using DoE::Test::FDoEGameTestWorld;
+
+namespace
+{
+	const FWare Ware3A{ TEXT("Ware3A"), 3 };
+	const FWare Ware3B{ TEXT("Ware3B"), 3 };
+	const FWare Ware5A{ TEXT("Ware5A"), 5 };
+
+	/** Gives the Player exactly these Wares (slots filled in this order) and Action Die 1 the value Die1. */
+	void SellSetUp(ADoEPlayerState* Player, TConstArrayView<FWare> Wares, int32 Die1)
+	{
+		// A Golden Age rolled by chance would hold every action back.
+		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+		Player->GetMutableStockpile() = DoE::Rules::FStockpile();
+		Player->GetMutableStockpile().Take(Wares);
+		Player->PublishTerritoryAndHoldingArea();
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, Die1);
+	}
+
+	FDoEActionResult Sell(ADoEPlayerState* Player, const FDoEActionTargetData& Request)
+	{
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Sell, Request.MakeHandle());
+	}
+
+	DoE::Rules::FPlayerStock SellStockOf(const ADoEPlayerState* Player)
+	{
+		return DoE::GAS::GetStock(*Player->GetAbilitySystemComponent());
+	}
+
+	FDoEStockpileSlot SellSlotOf(const FWare& Ware, int32 Count)
+	{
+		FDoEStockpileSlot Slot;
+		Slot.WareType = Ware.Type;
+		Slot.Number = Ware.Number;
+		Slot.Count = Count;
+		return Slot;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellEveryWareOfTheNumberTest, "DynastyOfEras.Game.Sell.SellsEveryWareOfTheDieNumber",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellEveryWareOfTheNumberTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->GameRules->SellVictoryPointsTwoPlayers = 3;
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	// Two slots hold number 3 Wares: two Ware3A and one Ware3B. Slot 3 holds a Ware5A.
+	SellSetUp(Player, { Ware3A, Ware3A, Ware3B, Ware5A }, 3);
+	const DoE::Rules::FPlayerStock Before = SellStockOf(Player);
+
+	if (!TestTrue(TEXT("The Sell goes through"), Sell(Player, FDoEGameTestWorld::Die(1)).IsActivated()))
+	{
+		return false;
+	}
+	const TArray<FDoEStockpileSlot> Expected = { FDoEStockpileSlot(), FDoEStockpileSlot(), SellSlotOf(Ware5A, 1) };
+	TestTrue(TEXT("Both slots of number 3 are empty, the other one stays"), Player->GetStockpileSlots() == Expected);
+	const DoE::Rules::FPlayerStock After = SellStockOf(Player);
+	TestEqual(TEXT("3 Wares at 3 Victory Points each"), After.VictoryPoints, Before.VictoryPoints + 9);
+	TestEqual(TEXT("and 1 Gold for the Sell"), After.Resources.Gold, Before.Resources.Gold + 1);
+	TestTrue(TEXT("Action Die 1 is spent"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellPlayerCountTest, "DynastyOfEras.Game.Sell.VictoryPointsPerWareFollowThePlayerCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellPlayerCountTest::RunTest(const FString& Parameters)
+{
+	const int32 Expected[] = { 2, 7, 11 };
+	for (int32 NumPlayers = 2; NumPlayers <= 4; ++NumPlayers)
+	{
+		FDoEGameTestWorld Test(NumPlayers);
+		Test.GameMode->GameRules->SellVictoryPointsTwoPlayers = Expected[0];
+		Test.GameMode->GameRules->SellVictoryPointsThreePlayers = Expected[1];
+		Test.GameMode->GameRules->SellVictoryPointsFourPlayers = Expected[2];
+		Test.StartGame();
+		ADoEPlayerState* Player = Test.Active();
+		SellSetUp(Player, { Ware5A }, 5);
+		const int32 VictoryPointsBefore = SellStockOf(Player).VictoryPoints;
+		TestTrue(FString::Printf(TEXT("%d Players: the Sell goes through"), NumPlayers), Sell(Player, FDoEGameTestWorld::Die(1)).IsActivated());
+		TestEqual(FString::Printf(TEXT("%d Players: one Ware gives the rules data's Victory Points"), NumPlayers),
+			SellStockOf(Player).VictoryPoints - VictoryPointsBefore, Expected[NumPlayers - 2]);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellAdjustedDieTest, "DynastyOfEras.Game.Sell.SellsWithTheAdjustedDieValue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellAdjustedDieTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	SellSetUp(Player, { Ware3A, Ware5A }, 2);
+	DoE::Rules::FPlayerStock OnePopulation;
+	OnePopulation.Population = 1;
+	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), OnePopulation);
+	const int32 PopulationBefore = SellStockOf(Player).Population;
+
+	FDoEActionTargetData Request = FDoEGameTestWorld::Die(1);
+	Request.DieSteps = 1;
+	if (!TestTrue(TEXT("A 2 raised to 3 Sells"), Sell(Player, Request).IsActivated()))
+	{
+		return false;
+	}
+	const TArray<FDoEStockpileSlot> Expected = { FDoEStockpileSlot(), SellSlotOf(Ware5A, 1), FDoEStockpileSlot() };
+	TestTrue(TEXT("The number 3 Ware is sold"), Player->GetStockpileSlots() == Expected);
+	TestEqual(TEXT("The step costs one Population"), SellStockOf(Player).Population, PopulationBefore - 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellRefusedTest, "DynastyOfEras.Game.Sell.RefusedWithReasonAndNoChange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellRefusedTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	SellSetUp(Player, { Ware3A, Ware5A }, 4);
+	const TArray<FDoEStockpileSlot> StockpileBefore = Player->GetStockpileSlots();
+	const DoE::Rules::FPlayerStock StockBefore = SellStockOf(Player);
+
+	TestEqual(TEXT("No Ware of number 4: refused"), Sell(Player, FDoEGameTestWorld::Die(1)).Rejection, EDoEActionRejection::NoWaresOfNumber);
+
+	FDoEActionTargetData FreeAction;
+	FreeAction.bFreeAction = true;
+	FreeAction.FreeActionValue = 3;
+	TestEqual(TEXT("A Free Action cannot Sell"), Sell(Player, FreeAction).Rejection, EDoEActionRejection::NoSellAsFreeAction);
+
+	TestTrue(TEXT("The refusals left the Stockpile alone"), Player->GetStockpileSlots() == StockpileBefore);
+	TestTrue(TEXT("and the Player's resources and Victory Points"), SellStockOf(Player) == StockBefore);
+	TestFalse(TEXT("and Action Die 1"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_1_Used));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellFreeActionTest, "DynastyOfEras.Game.Sell.RefusedForAFreeActionTheTurnHolds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellFreeActionTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+	Village->FreeActions = 1;
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	SellSetUp(Player, { Ware3A }, 1);
+
+	// A Settlement three hexes from the Capital, next to a Farm with Tile Value 1, gives a Free Action.
+	FDoEGameTestWorld::Place(Player, Test.GameMode->Eras[0]->MarketTiles[0].Tile, DoE::Rules::FHex(2, 0));
+	Player->GetMutableHoldingArea().Add(Village->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+	FDoEActionTargetData BuildVillage = FDoEGameTestWorld::Die(1);
+	BuildVillage.HoldingAreaSlot = 1;
+	BuildVillage.SetTargetHex(DoE::Rules::FHex(3, 0));
+	if (!TestTrue(TEXT("The Village earns a Free Action"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, BuildVillage.MakeHandle()).IsActivated()
+		&& Test.GameState->GetProgress().FreeActions == 1))
+	{
+		return false;
+	}
+	FDoEActionTargetData FreeAction;
+	FreeAction.bFreeAction = true;
+	FreeAction.FreeActionValue = 3;
+	TestEqual(TEXT("Selling with it is refused"), Sell(Player, FreeAction).Rejection, EDoEActionRejection::NoSellAsFreeAction);
+	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().FreeActions, 1);
+	TestEqual(TEXT("and the Ware"), Player->GetStockpile().GetSlot(1).Count, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellBonusLapTest, "DynastyOfEras.Game.Sell.BonusLapTurnCanSell",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellBonusLapTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Chooser = Test.Active();
+	FDoEGameTestWorld::RollGoldenAge(Chooser);
+	FDoEGameTestWorld::ClaimGoldenAge(Chooser, EDoEGoldenAgeChoice::BonusLap);
+	for (int32 Turn = 0; Turn < 4; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	if (!TestTrue(TEXT("The Player takes the Bonus Lap turn"), Test.Active() == Chooser && Chooser->IsBonusLapTurn()))
+	{
+		return false;
+	}
+	SellSetUp(Chooser, { Ware3B }, 3);
+	const int32 GoldBefore = SellStockOf(Chooser).Resources.Gold;
+
+	TestTrue(TEXT("The Bonus Lap's Action Die Sells"), Sell(Chooser, FDoEGameTestWorld::Die(1)).IsActivated());
+	TestTrue(TEXT("The Ware is sold"), Chooser->GetStockpile().GetSlot(1).IsEmpty());
+	TestEqual(TEXT("for 1 Gold"), SellStockOf(Chooser).Resources.Gold, GoldBefore + 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellGameEndTest, "DynastyOfEras.Game.Sell.WaresLeftAtGameEndScoreNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellGameEndTest::RunTest(const FString& Parameters)
+{
+	// The same seeded game played the same way, once with Wares left in every Stockpile.
+	TArray<float> VictoryPoints[2];
+	for (int32 Game = 0; Game < 2; ++Game)
+	{
+		FDoEGameTestWorld Test(2);
+		Test.StartGame();
+		if (Game == 1)
+		{
+			for (APlayerState* Player : Test.GameState->PlayerArray)
+			{
+				ADoEPlayerState* DoEPlayer = Cast<ADoEPlayerState>(Player);
+				DoEPlayer->GetMutableStockpile().Take({ Ware3A, Ware3A, Ware3B, Ware5A });
+				DoEPlayer->PublishTerritoryAndHoldingArea();
+			}
+		}
+		Test.PlayToGameEnd();
+		TestEqual(TEXT("The game is over"), Test.GameState->GetProgress().Phase, EDoEGamePhase::GameOver);
+		for (APlayerState* Player : Test.GameState->PlayerArray)
+		{
+			VictoryPoints[Game].Add(FDoEGameTestWorld::Attribute(Cast<ADoEPlayerState>(Player), UDoEAttributeSet::GetVictoryPointsAttribute()));
+		}
+	}
+	TestTrue(TEXT("Wares left in the Stockpile add no Victory Points"), VictoryPoints[0] == VictoryPoints[1]);
+	return true;
+}
+
+#endif

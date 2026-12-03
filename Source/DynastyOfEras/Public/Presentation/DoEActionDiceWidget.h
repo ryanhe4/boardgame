@@ -26,11 +26,11 @@ class UWidget;
  * then come the action buttons (Acquire, Build, Trade, Grow), Confirm, Back and Cancel, and a line with the server's
  * reason for a refused request or why Confirm is off. Each button is on exactly when the composer says so, and an off
  * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
- * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "ConfirmButton", "BackButton",
+ * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "SellButton", "ConfirmButton", "BackButton",
  * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
  * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
  * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
- * "GrowPreviewText" what a chosen Grow gains.
+ * "GrowPreviewText" what a chosen Grow gains, "SellPreviewText" what a chosen Sell sells and gains.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEActionDiceWidget : public UUserWidget
@@ -145,6 +145,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> GrowButton;
 
+	/** Optional in a Widget Blueprint child: chooses Sell (#144). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> SellButton;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> ConfirmButton;
 
@@ -177,6 +181,10 @@ protected:
 	/** Optional in a Widget Blueprint child: the Population a chosen Grow gains. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> GrowPreviewText;
+
+	/** Optional in a Widget Blueprint child: the Wares a chosen Sell sells and what it gains. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SellPreviewText;
 
 	/**
 	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
@@ -303,6 +311,8 @@ private:
 	void HandleTradeClicked();
 	UFUNCTION()
 	void HandleGrowClicked();
+	UFUNCTION()
+	void HandleSellClicked();
 	UFUNCTION()
 	void HandleConfirmClicked();
 	UFUNCTION()

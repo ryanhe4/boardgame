@@ -51,6 +51,9 @@ public:
 	/** Empties Storehouse Sector 1 to 6 and returns its Wares, for a Ship's Build Effect; empty for any other Sector. */
 	virtual TArray<DoE::Rules::FWare> TakeStorehouseSector(int32 Sector) = 0;
 
+	/** The Victory Points one Ware sold gives in this game, for its number of Players, from the game's rules data. */
+	virtual int32 GetSellVictoryPointsPerWare() const = 0;
+
 	/** The definition of the tile type with this id, or null if there is none. */
 	virtual const UDoETileDefinition* FindTileDefinition(FName TileId) const = 0;
 

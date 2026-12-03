@@ -56,7 +56,10 @@
 	/** The Black Market does not hold the tile. */ X(TileNotInBlackMarket) \
 	/* Ship */ \
 	/** A Ship's Build names no Storehouse Sector 1-6. */ X(InvalidStorehouseSector) \
-	/** The Storehouse Sector's Wares would make more than three types in the Stockpile. */ X(StockpileOverflow)
+	/** The Storehouse Sector's Wares would make more than three types in the Stockpile. */ X(StockpileOverflow) \
+	/* Sell */ \
+	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction)
 
 namespace DoE::Rules
 {
@@ -71,6 +74,8 @@ namespace DoE::Rules
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
 	inline constexpr int32 VictoryPointsPerTradedGood = 1;
+	/** The Gold one Sell gives, however many Wares it sells. */
+	inline constexpr int32 GoldPerSell = 1;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
@@ -143,6 +148,25 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API FPlayerStock TradeCost(const FTradeRequest& Request);
 	/** What a Trade gains. */
 	DYNASTYOFERAS_API FPlayerStock TradeGain(const FTradeRequest& Request);
+
+	/** The Victory Points one sold Ware gives, by the number of Players: content (ADR-0002), from the game's rules data. */
+	struct FSellRules
+	{
+		int32 TwoPlayers = 0;
+		int32 ThreePlayers = 0;
+		int32 FourPlayers = 0;
+
+		/** The Victory Points per Ware in a game of NumPlayers; fewer than 3 count as 2, more than 4 as 4. */
+		int32 VictoryPointsPerWare(int32 NumPlayers) const
+		{
+			return NumPlayers <= 2 ? TwoPlayers : NumPlayers == 3 ? ThreePlayers : FourPlayers;
+		}
+	};
+
+	/** Whether a Sell with the given Action Die value is allowed: the Stockpile holds at least one Ware of that number. */
+	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile);
+	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
+	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
 	/** What a Grow gains. */
 	DYNASTYOFERAS_API FPlayerStock GrowGain();

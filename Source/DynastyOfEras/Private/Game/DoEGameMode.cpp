@@ -136,6 +136,7 @@ bool ADoEGameMode::StartDynastyGame()
 	TileDefinitions = MoveTemp(Tiles);
 	ScoringRules = Scoring->ToScoringRules();
 	GreatPersonRules = RulesData->ToGreatPersonRules();
+	SellRules = RulesData->ToSellRules();
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -445,6 +446,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		}
 	}
 	Progress.StorehousePlacedSector = Flow->GetStorehousePlacedSector();
+	Progress.SellVictoryPointsPerWare = GetSellVictoryPointsPerWare();
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)

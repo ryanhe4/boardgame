@@ -146,6 +146,10 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 		{
 			return ToActionRejection(EActionRejection::NotAFreeAction);
 		}
+		if (!bAllowedAsFreeAction)
+		{
+			return ToActionRejection(EActionRejection::NoSellAsFreeAction);
+		}
 		const IDoEActionHost* Host = Player.GetActionHost();
 		if (Host == nullptr)
 		{

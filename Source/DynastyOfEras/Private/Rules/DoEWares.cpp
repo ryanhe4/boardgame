@@ -89,6 +89,32 @@ namespace DoE::Rules
 		return true;
 	}
 
+	int32 FStockpile::CountNumbered(int32 Number) const
+	{
+		int32 Count = 0;
+		for (const FStockpileSlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.Number == Number)
+			{
+				Count += Slot.Count;
+			}
+		}
+		return Count;
+	}
+
+	int32 FStockpile::TakeNumbered(int32 Number)
+	{
+		const int32 Count = CountNumbered(Number);
+		for (FStockpileSlot& Slot : Slots)
+		{
+			if (!Slot.IsEmpty() && Slot.Number == Number)
+			{
+				Slot = FStockpileSlot();
+			}
+		}
+		return Count;
+	}
+
 	FStockpile FStockpile::FromSlots(TConstArrayView<FStockpileSlot> InSlots)
 	{
 		FStockpile Stockpile;

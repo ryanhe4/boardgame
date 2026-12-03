@@ -144,6 +144,19 @@ namespace DoE::Rules
 		return Stockpile.CanTake(SectorWares) ? EActionRejection::None : EActionRejection::StockpileOverflow;
 	}
 
+	EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile)
+	{
+		return Stockpile.CountNumbered(DieValue) > 0 ? EActionRejection::None : EActionRejection::NoWaresOfNumber;
+	}
+
+	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)
+	{
+		FPlayerStock Gain;
+		Gain.VictoryPoints = NumWares * VictoryPointsPerWare;
+		Gain.Resources.Gold = GoldPerSell;
+		return Gain;
+	}
+
 	EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue)
 	{
 		if (Request.Food < 0 || Request.Materials < 0 || Request.Luxuries < 0 || Request.NumGoods() == 0)
