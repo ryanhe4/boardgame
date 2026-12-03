@@ -88,9 +88,14 @@ void UDoEComposerPanelWidget::NativeTick(const FGeometry& MyGeometry, float InDe
 	}
 }
 
+bool UDoEComposerPanelWidget::ShouldShowPanel() const
+{
+	return ActionComposer && ActionComposer->GetTask() == GetPanelTask();
+}
+
 void UDoEComposerPanelWidget::RefreshComposer()
 {
-	const bool bShown = ActionComposer && ActionComposer->GetTask() == GetPanelTask();
+	const bool bShown = ShouldShowPanel();
 	SetVisibility(bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	RefreshPanel(bShown);
 }

@@ -55,6 +55,9 @@ protected:
 	/** The composer task during which the panel is on screen. */
 	virtual EDoEComposerTask GetPanelTask() const PURE_VIRTUAL(UDoEComposerPanelWidget::GetPanelTask, return EDoEComposerTask::None;);
 
+	/** Whether the panel is on screen now: by default while the composer's task is the panel's own (GetPanelTask). */
+	virtual bool ShouldShowPanel() const;
+
 	/** Reads the composer into the panel; the base has already shown or hidden it. Shown says which. */
 	virtual void RefreshPanel(bool bShown) PURE_VIRTUAL(UDoEComposerPanelWidget::RefreshPanel, );
 
@@ -77,7 +80,7 @@ protected:
 	UFUNCTION()
 	void HandleConfirmClicked();
 
-	/** Shows the panel while the composer's task is its own, then redraws it (RefreshPanel). */
+	/** Shows the panel while ShouldShowPanel, then redraws it (RefreshPanel). */
 	UFUNCTION()
 	void RefreshComposer();
 
