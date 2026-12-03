@@ -65,7 +65,7 @@ enum class EDoEActionRejection : uint8
 	AlreadyPurchasedThisRound,
 	TileNotInBlackMarket,
 	InvalidStorehouseSector,
-	StockpileOverflow,
+	InvalidKeptWareTypes,
 	NoWaresOfNumber,
 	NoSellAsFreeAction,
 

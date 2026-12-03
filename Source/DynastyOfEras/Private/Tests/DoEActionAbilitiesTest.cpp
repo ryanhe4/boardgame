@@ -594,4 +594,48 @@ bool FDoEGrowNoAdjustmentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipManyTypesSectorTest, "DynastyOfEras.GAS.Actions.Build.ShipKeepsThreeTypesOfASectorWithFourOrMore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipManyTypesSectorTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	// A Ship allowed on the test Territory's Plains.
+	Test.Host->AddTile(TEXT("Ship"), EDoETileCategory::Ship);
+	const FWare Held{ TEXT("Ware1A"), 1 };
+	const TArray<FWare> Sector = { { TEXT("Ware2A"), 2 }, { TEXT("Ware3A"), 3 }, { TEXT("Ware3A"), 3 }, { TEXT("Ware4A"), 4 },
+		{ TEXT("Ware5A"), 5 } };
+	Test.Host->Storehouse[3] = Sector;
+	Test.Player().GetMutableStockpile().Take({ Held });
+	Test.Roll(5, 1);
+	const auto ShipKeeping = [&Test](TArray<FName> Kept)
+	{
+		Test.Player().GetMutableHoldingArea().Add(TEXT("Ship"), FRuleModifiers().HoldingAreaSlots);
+		FDoEActionTargetData Request = Die(1);
+		Request.HoldingAreaSlot = 1;
+		Request.SetTargetHex(FHex(1, 0));
+		Request.StorehouseSector = 4;
+		Request.KeptWareTypes = MoveTemp(Kept);
+		return Test.Act(DoE::Tags::Event_Action_Build, Request);
+	};
+
+	TestEqual(TEXT("A Sector of four types needs three kept"), ShipKeeping({}).Rejection, EDoEActionRejection::InvalidKeptWareTypes);
+	Test.Player().GetMutableHoldingArea().Remove(1);
+	TestEqual(TEXT("not two"), ShipKeeping({ TEXT("Ware3A"), TEXT("Ware4A") }).Rejection, EDoEActionRejection::InvalidKeptWareTypes);
+	Test.Player().GetMutableHoldingArea().Remove(1);
+	TestEqual(TEXT("The refusals leave the Sector"), Test.Host->Storehouse[3].Num(), Sector.Num());
+
+	if (!TestTrue(TEXT("Keeping three of the five types Builds the Ship"),
+		ShipKeeping({ TEXT("Ware3A"), TEXT("Ware1A"), TEXT("Ware5A") }).IsActivated()))
+	{
+		return false;
+	}
+	const FStockpile& Stockpile = Test.Player().GetStockpile();
+	TestTrue(TEXT("The held type stays in slot 1"), Stockpile.GetSlot(1) == FStockpileSlot{ TEXT("Ware1A"), 1, 1 });
+	TestTrue(TEXT("Both Wares of a kept incoming type are taken"), Stockpile.GetSlot(2) == FStockpileSlot{ TEXT("Ware3A"), 3, 2 });
+	TestTrue(TEXT("and the other kept type"), Stockpile.GetSlot(3) == FStockpileSlot{ TEXT("Ware5A"), 5, 1 });
+	TestEqual(TEXT("The whole Sector is taken, the other types dropped"), Test.Host->Storehouse[3].Num(), 0);
+	return true;
+}
+
 #endif

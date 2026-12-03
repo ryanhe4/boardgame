@@ -1,6 +1,7 @@
 #include "Presentation/DoEActionComposer.h"
 
 #include "AbilitySystemComponent.h"
+#include "Algo/Count.h"
 #include "Data/DoETileDefinition.h"
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
@@ -405,9 +406,22 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		}
 		if (NeedsStorehouseSector())
 		{
-			// The Storehouse may have changed since the Sector was chosen.
-			return ChosenStorehouseSector == 0 ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoStorehouseSectorChosen)
-				: GetStorehouseSectorOption(ChosenStorehouseSector);
+			if (ChosenStorehouseSector == 0)
+			{
+				return FDoEComposerOption::Blocked(EDoEComposerBlock::NoStorehouseSectorChosen);
+			}
+			const FDoEComposerOption Sector = GetStorehouseSectorOption(ChosenStorehouseSector);
+			if (!Sector.bEnabled)
+			{
+				return Sector;
+			}
+			// The Storehouse or the Stockpile may have changed since the kept types were chosen: the rules judge them again.
+			if (NeedsKeptWareTypes() && KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
+			{
+				return FDoEComposerOption::Blocked(EDoEComposerBlock::KeptWareTypesNotChosen);
+			}
+			return FromRejection(DoE::Rules::CheckStorehouseTake(ChosenStorehouseSector, GetChosenSectorWares(), GetPlayer()->GetStockpile(),
+				GetRequestKeptWareTypes()));
 		}
 		return Action;
 	}
@@ -777,9 +791,10 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 	if (ChosenHoldingAreaSlot != SlotIndex)
 	{
 		ChosenHoldingAreaSlot = SlotIndex;
-		// A new tile to Build drops the hex and Storehouse Sector chosen for the last one.
+		// A new tile to Build drops the hex, Storehouse Sector and kept Ware types chosen for the last one.
 		ChosenHex.Reset();
 		ChosenStorehouseSector = 0;
+		KeptWareTypes.Reset();
 	}
 	NoteChoiceChanged();
 	return true;
@@ -873,15 +888,98 @@ FDoEComposerOption UDoEActionComposer::GetStorehouseSectorOption(int32 Sector) c
 	{
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 	}
+	// Any Sector 1 to 6 may be taken: when its Wares overflow the Stockpile, the next step keeps three types. Judged
+	// without its Wares, the rules check only the Sector.
+	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, {}, GetPlayer()->GetStockpile()));
+}
+
+TArray<DoE::Rules::FWare> UDoEActionComposer::GetChosenSectorWares() const
+{
 	TArray<DoE::Rules::FWare> Wares;
-	if (const ADoEGameState* GameState = GetGameState())
+	const ADoEGameState* GameState = GetGameState();
+	if (ChosenStorehouseSector == 0 || !GameState)
 	{
-		for (const FDoEWare& Ware : GameState->GetStorehouseSector(Sector))
+		return Wares;
+	}
+	for (const FDoEWare& Ware : GameState->GetStorehouseSector(ChosenStorehouseSector))
+	{
+		Wares.Add({ Ware.WareType, Ware.Number });
+	}
+	return Wares;
+}
+
+bool UDoEActionComposer::NeedsKeptWareTypes() const
+{
+	const ADoEPlayerState* Player = GetPlayer();
+	return Player && NeedsStorehouseSector() && ChosenStorehouseSector != 0 && Player->GetStockpile().MustChooseKept(GetChosenSectorWares());
+}
+
+TArray<FDoEWareKeepChoice> UDoEActionComposer::GetWareKeepChoices() const
+{
+	TArray<FDoEWareKeepChoice> Choices;
+	if (!NeedsKeptWareTypes())
+	{
+		return Choices;
+	}
+	const DoE::Rules::FStockpile& Stockpile = GetPlayer()->GetStockpile();
+	const TArray<DoE::Rules::FWare> Incoming = GetChosenSectorWares();
+	for (const DoE::Rules::FWare& Type : Stockpile.ListTypesWith(Incoming))
+	{
+		FDoEWareKeepChoice& Choice = Choices.AddDefaulted_GetRef();
+		Choice.WareType = Type.Type;
+		Choice.Number = Type.Number;
+		for (int32 Slot = 1; Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
 		{
-			Wares.Add({ Ware.WareType, Ware.Number });
+			const DoE::Rules::FStockpileSlot Held = Stockpile.GetSlot(Slot);
+			Choice.HeldCount += !Held.IsEmpty() && Held.Type == Type.Type ? Held.Count : 0;
+		}
+		Choice.IncomingCount = Algo::CountIf(Incoming, [&Type](const DoE::Rules::FWare& Ware) { return Ware.Type == Type.Type; });
+		Choice.bKept = KeptWareTypes.Contains(Type.Type);
+	}
+	return Choices;
+}
+
+bool UDoEActionComposer::ToggleKeptWareType(FName WareType)
+{
+	if (bAwaitingResult || !NeedsKeptWareTypes())
+	{
+		return false;
+	}
+	if (KeptWareTypes.Remove(WareType) > 0)
+	{
+		NoteChoiceChanged();
+		return true;
+	}
+	const bool bListed = GetWareKeepChoices().ContainsByPredicate([WareType](const FDoEWareKeepChoice& Choice) { return Choice.WareType == WareType; });
+	if (!bListed || KeptWareTypes.Num() >= DoE::Rules::FStockpile::NumSlots)
+	{
+		return false;
+	}
+	KeptWareTypes.Add(WareType);
+	NoteChoiceChanged();
+	return true;
+}
+
+TArray<FDoEStockpileSlot> UDoEActionComposer::GetDroppedWares() const
+{
+	TArray<FDoEStockpileSlot> Dropped;
+	if (!NeedsKeptWareTypes() || KeptWareTypes.Num() != DoE::Rules::FStockpile::NumSlots)
+	{
+		return Dropped;
+	}
+	for (const FDoEWareKeepChoice& Choice : GetWareKeepChoices())
+	{
+		if (!Choice.bKept)
+		{
+			Dropped.Add({ Choice.WareType, Choice.Number, Choice.HeldCount + Choice.IncomingCount });
 		}
 	}
-	return FromRejection(DoE::Rules::CheckStorehouseTake(Sector, Wares, GetPlayer()->GetStockpile()));
+	return Dropped;
+}
+
+TArray<FName> UDoEActionComposer::GetRequestKeptWareTypes() const
+{
+	return NeedsKeptWareTypes() ? KeptWareTypes : TArray<FName>();
 }
 
 bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
@@ -896,7 +994,12 @@ bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
 		}
 		return false;
 	}
-	ChosenStorehouseSector = Sector;
+	if (ChosenStorehouseSector != Sector)
+	{
+		// Another Sector brings other types to keep.
+		ChosenStorehouseSector = Sector;
+		KeptWareTypes.Reset();
+	}
 	NoteChoiceChanged();
 	return true;
 }
@@ -955,6 +1058,10 @@ void UDoEActionComposer::Back()
 	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{
 		ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	}
+	else if (!KeptWareTypes.IsEmpty())
+	{
+		KeptWareTypes.Reset();
 	}
 	else if (ChosenStorehouseSector != 0)
 	{
@@ -1046,6 +1153,7 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
 		}
 		Request.StorehouseSector = static_cast<uint8>(ChosenStorehouseSector);
+		Request.KeptWareTypes = GetRequestKeptWareTypes();
 		break;
 	default:
 		break;
@@ -1143,6 +1251,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenHoldingAreaSlot = 0;
 	ChosenHex.Reset();
 	ChosenStorehouseSector = 0;
+	KeptWareTypes.Reset();
 	TradeAmounts = FTradeAmounts();
 	TradeFor = EDoETradeFor::Gold;
 }

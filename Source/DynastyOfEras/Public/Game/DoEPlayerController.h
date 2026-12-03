@@ -13,6 +13,7 @@ class UDoEActionDiceWidget;
 class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
 class UDoEFreeActionWidget;
+class UDoEWareKeepWidget;
 class UDoEHudWidget;
 class UDoEPlayerPortraitBar;
 
@@ -80,6 +81,14 @@ public:
 	/** The local player's Free Action panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
+
+	/** The panel for choosing the three Ware types to keep when a Ship's Sector overflows the Stockpile (#143). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEWareKeepWidget> WareKeepClass;
+
+	/** The local player's Ware keep panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoEWareKeepWidget* GetWareKeepWidget() const { return WareKeepWidget; }
 
 	/** The always-on HUD of the local player's own resources, Holding Area and turn timer (#128). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -160,6 +169,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEWareKeepWidget> WareKeepWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEActionComposer> ActionComposer;

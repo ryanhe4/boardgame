@@ -135,7 +135,7 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
 		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Player.GetActionHost()->GetStorehouseSector(Data.StorehouseSector),
-			Player.GetStockpile());
+			Player.GetStockpile(), Data.KeptWareTypes);
 		if (Take != EActionRejection::None)
 		{
 			return ToActionRejection(Take);
@@ -193,8 +193,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	}
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
-		// CheckAction found room for every Ware of the Sector, so the Stockpile takes them all.
-		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector));
+		// CheckAction found the kept types valid, so the Stockpile takes the Sector, dropping every other type.
+		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)

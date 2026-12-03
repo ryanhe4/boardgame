@@ -90,6 +90,8 @@ enum class EDoEComposerBlock : uint8
 	NoStorehouseSectorChosen,
 	/** Only a Ship's Build takes a Storehouse Sector. */
 	NotAShip,
+	/** The Ship's Sector overflows the Stockpile: confirming needs exactly three Ware types chosen to keep. */
+	KeptWareTypesNotChosen,
 };
 
 /** A good a Trade can pay with. */
@@ -129,6 +131,35 @@ struct DYNASTYOFERAS_API FDoESellPreview
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 VictoryPoints = 0;
+};
+
+/**
+ * One Ware type a Player can keep when a Ship's Sector overflows the Stockpile (GLOSSARY: Stockpile): a type held, one
+ * arriving, or both, with how many of each.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEWareKeepChoice
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	FName WareType;
+
+	/** The type's die number, 1 to 6. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 Number = 0;
+
+	/** How many the Stockpile holds now. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 HeldCount = 0;
+
+	/** How many the chosen Sector brings. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	int32 IncomingCount = 0;
+
+	/** Whether the Player has chosen to keep it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
+	bool bKept = false;
 };
 
 /**
@@ -278,8 +309,9 @@ public:
 	bool ChooseStorehouseSector(int32 Sector);
 
 	/**
-	 * Whether Storehouse Sector 1 to 6 can be chosen now, and why not: a Build of a Ship with its hex chosen, a Sector
-	 * 1 to 6 (InvalidStorehouseSector), whose Wares the Stockpile can take (StockpileOverflow).
+	 * Whether Storehouse Sector 1 to 6 can be chosen now, and why not: a Build of a Ship with its hex chosen, and a
+	 * Sector 1 to 6 (InvalidStorehouseSector). A Sector that overflows the Stockpile is allowed: the next step keeps
+	 * three types (NeedsKeptWareTypes).
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	FDoEComposerOption GetStorehouseSectorOption(int32 Sector) const;
@@ -291,6 +323,35 @@ public:
 	/** The Storehouse Sector chosen for a Ship's Build, 1 to 6; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
 	int32 GetChosenStorehouseSector() const { return ChosenStorehouseSector; }
+
+	/**
+	 * Whether the Ship's chosen Sector and the Stockpile together make more than three Ware types, so the step after
+	 * the Sector chooses exactly three to keep (GetWareKeepChoices, ToggleKeptWareType) before Confirm.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	bool NeedsKeptWareTypes() const;
+
+	/** Every Ware type the Player can keep, held ones first, then the incoming ones; empty unless NeedsKeptWareTypes. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	TArray<FDoEWareKeepChoice> GetWareKeepChoices() const;
+
+	/**
+	 * Keeps a listed Ware type, or lets a kept one go. Refused when no keep step is asked (NeedsKeptWareTypes), for a
+	 * type not listed (GetWareKeepChoices), and for a fourth type while three are kept.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Ship")
+	bool ToggleKeptWareType(FName WareType);
+
+	/** The Ware types chosen to keep, in the order chosen. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	TArray<FName> GetKeptWareTypes() const { return KeptWareTypes; }
+
+	/**
+	 * The Ware types the Build would drop for nothing, held and incoming together, with how many: shown before Confirm.
+	 * Empty until exactly three types are kept, and when no keep step is asked.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
+	TArray<FDoEStockpileSlot> GetDroppedWares() const;
 
 	/**
 	 * Adjusts the chosen Action Die by Delta (+1 or -1) steps, paid with Population: at most DoE::Rules::MaxDieSteps
@@ -632,6 +693,12 @@ private:
 	/** The rules of the tile in the chosen Holding Area slot; unset while none is chosen or it has no valid definition. */
 	TOptional<DoE::Rules::FTileSpec> GetChosenBuildTileSpec() const;
 
+	/** The Wares of the chosen Storehouse Sector, from the replicated Storehouse; empty while none is chosen. */
+	TArray<DoE::Rules::FWare> GetChosenSectorWares() const;
+
+	/** The kept Ware types a request names: the chosen ones while a keep step is asked, none otherwise. */
+	TArray<FName> GetRequestKeptWareTypes() const;
+
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
 
@@ -698,6 +765,8 @@ private:
 	TOptional<FIntPoint> ChosenHex;
 	/** The Storehouse Sector a Ship's Build takes, 1 to 6; 0 while none is chosen. */
 	int32 ChosenStorehouseSector = 0;
+	/** The Ware types a Ship's Build keeps when its Sector overflows the Stockpile, in the order chosen. */
+	TArray<FName> KeptWareTypes;
 	bool bAwaitingResult = false;
 	/** The Action Die the request awaited pays with; 0 for one that spends none. Its Used tag is the request's effect. */
 	int32 AwaitedDie = 0;
