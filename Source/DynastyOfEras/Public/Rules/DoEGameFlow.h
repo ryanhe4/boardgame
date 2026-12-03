@@ -5,6 +5,7 @@
 #include "Rules/DoEActionDie.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoEPlayOrderTrack.h"
+#include "Rules/DoEWares.h"
 
 namespace DoE::Rules
 {
@@ -26,7 +27,9 @@ namespace DoE::Rules
 	/**
 	 * The Era, Round and turn flow of one game (#6): who acts next and the Market they draw from.
 	 * Players are numbered 0..NumPlayers-1. All randomness (the starting stack on the Play Order Track, Action Die
-	 * rolls, Market shuffles) comes from one stream seeded at Start, so a seed replays the same game.
+	 * rolls, Market shuffles) comes from one stream seeded at Start, so a seed replays the same game. The Storehouse (the
+	 * Ware pile's shuffle and where each Round's Ware lands) draws from a second stream seeded from the same seed, so
+	 * stocking it leaves every other draw of that seed as it was.
 	 *
 	 * The Play Order Track (ADR-0007) sets each Round's play order when the Round starts; advancing on it during a
 	 * Round changes the order from the next Round on, so both Laps and the Bonus Lap of a Round share one order.
@@ -44,6 +47,8 @@ namespace DoE::Rules
 		static constexpr int32 RoundsPerEra = 3;
 		/** Market Sectors are numbered 1 to 6, like the Action Die faces. */
 		static constexpr int32 NumMarketSectors = 6;
+		/** Storehouse Sectors are numbered 1 to 6 too, rolled with a die. */
+		static constexpr int32 NumStorehouseSectors = 6;
 		static constexpr int32 MinPlayers = 2;
 		static constexpr int32 MaxPlayers = 4;
 
@@ -54,9 +59,10 @@ namespace DoE::Rules
 		 * fill the Market or fewer than BlackMarketSize Black Market tiles.
 		 * GreatPeople are the tile ids of the game's Great People, outside every Era's Market: one copy of each, however
 		 * often an id is listed.
+		 * WareTypes fill the Ware pile, Count copies of each, shuffled from the Storehouse's stream; the Storehouse starts empty. Start does not judge them (FindWareTypesProblem does): with none, no Ware is ever placed.
 		 */
 		static TOptional<FGameFlow> Start(int32 NumPlayers, const TArray<FEraSpec>& Eras, int32 Seed, int32 PlayOrderTrackPlaces,
-			const TArray<FName>& GreatPeople = {});
+			const TArray<FName>& GreatPeople = {}, const TArray<FWareSpec>& WareTypes = {});
 
 		int32 NumPlayers() const { return RoundOrder.Num(); }
 		/**
@@ -90,6 +96,9 @@ namespace DoE::Rules
 		 * store. Each Round is rolled exactly once, before its first turn can end: a second call in the same Round,
 		 * or a call once the game is over, returns empty and leaves the stream untouched, so a seed always replays
 		 * the same game.
+		 *
+		 * Rolling a Round also stocks the Storehouse: the Round's first Player rolls a Storehouse Sector from the
+		 * Storehouse's stream, and the top Ware of the pile goes there. Once the pile is empty nothing is rolled or placed.
 		 */
 		TArray<FActionDiceRoll> RollActionDice();
 
@@ -124,6 +133,16 @@ namespace DoE::Rules
 		 * there are; the Black Market is not refilled during the Era, and what is left is discarded when the Era ends.
 		 */
 		TConstArrayView<FName> GetBlackMarket() const { return BlackMarket; }
+
+		/**
+		 * The Wares in Storehouse Sector 1 to 6, oldest first; empty for any other Sector. The Storehouse starts empty and
+		 * gains a Ware as each Round is rolled (RollActionDice); it is never emptied when an Era or the game ends. A
+		 * Ware's own number has nothing to do with the Sector it lies in.
+		 */
+		TConstArrayView<FWare> GetStorehouseSector(int32 Sector) const;
+
+		/** The Storehouse Sector, 1 to 6, this Round's Ware was placed in; 0 before the Round is rolled, if nothing was placed, and once the game is over. */
+		int32 GetStorehousePlacedSector() const { return StorehousePlacedSector; }
 
 		/**
 		 * Whether Player 0..NumPlayers-1 has Purchased from the Black Market this Round: a Player Purchases at most once a
@@ -226,6 +245,8 @@ namespace DoE::Rules
 		ETurnEnd EndRound();
 		void DealMarket();
 		void DiscardMarket();
+		/** Rolls a Storehouse Sector and places the pile's top Ware there; does nothing once the pile is empty. */
+		void PlaceStorehouseWare();
 
 		TArray<FEraSpec> Eras;
 		FRandomStream Random;
@@ -234,6 +255,13 @@ namespace DoE::Rules
 		TArray<int32> RoundOrder;
 		TStaticArray<TArray<FName>, NumMarketSectors> Market;
 		TArray<FName> BlackMarket;
+		/** Storehouse Sectors 1 to 6 at indices 0 to 5. */
+		TStaticArray<TArray<FWare>, NumStorehouseSectors> Storehouse;
+		/** The Storehouse's own stream, seeded from the game's seed: the Ware pile's shuffle and each Round's Sector roll. */
+		FRandomStream StorehouseRandom;
+		/** The shuffled Wares not placed yet; the last one is on top. */
+		TArray<FWare> WarePile;
+		int32 StorehousePlacedSector = 0;
 		/** The Players who Purchased this Round. */
 		TArray<int32> PurchasedThisRound;
 		int32 EraIndex = 0;

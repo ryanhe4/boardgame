@@ -34,6 +34,33 @@ struct DYNASTYOFERAS_API FDoEPlayOrderPlace
 	TObjectPtr<ADoEPlayerState> KeptOnTop;
 };
 
+/** One Ware. Mirrors DoE::Rules::FWare. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEWare
+{
+	GENERATED_BODY()
+
+	/** The Ware type's id: its UDoEWareDefinition's name. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	FName WareType;
+
+	/** The die number, 1 to 6, it is Sold with. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	int32 Number = 0;
+
+	bool operator==(const FDoEWare& Other) const { return WareType == Other.WareType && Number == Other.Number; }
+};
+
+/** The Wares in one Storehouse Sector, oldest first. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEStorehouseSector
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	TArray<FDoEWare> Wares;
+};
+
 /**
  * Who acts now, in which Era, Round and Lap, and until when, and the play order. Replicated as one unit so clients
  * never see half a turn change.
@@ -83,6 +110,17 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	/** The Play Order Track now, first place first; the next Round's play order reads from it (ADR-0007). */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TArray<FDoEPlayOrderPlace> PlayOrderTrack;
+
+	/**
+	 * Storehouse Sectors 1 to 6 at indices 0 to 5 (empty before the game starts). The Storehouse gains a Ware as each Round
+	 * is rolled and is never emptied when an Era ends.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	TArray<FDoEStorehouseSector> Storehouse;
+
+	/** The Storehouse Sector, 1 to 6, this Round's Ware was placed in (last in that Sector); 0 if none was. */
+	UPROPERTY(BlueprintReadOnly, Category = "Wares")
+	int32 StorehousePlacedSector = 0;
 };
 
 /** The tile ids in one Market Sector. */
@@ -134,6 +172,10 @@ public:
 	/** The tile ids in Market Sector 1 to 6; empty for any other Sector. */
 	UFUNCTION(BlueprintPure, Category = "Market")
 	TArray<FName> GetMarketSector(int32 Sector) const;
+
+	/** The Wares in Storehouse Sector 1 to 6, oldest first (from the progress); empty for any other Sector. */
+	UFUNCTION(BlueprintPure, Category = "Wares")
+	TArray<FDoEWare> GetStorehouseSector(int32 Sector) const;
 
 	/** The tile ids in the Black Market, dealt when each Era starts; empty before the game starts and once it is over. */
 	UFUNCTION(BlueprintPure, Category = "Market")

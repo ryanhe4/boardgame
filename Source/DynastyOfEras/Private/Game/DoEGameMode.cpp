@@ -7,6 +7,7 @@
 #include "Data/DoEScoringDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
+#include "Data/DoEWareDefinition.h"
 #include "DynastyOfEras.h"
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
@@ -105,8 +106,25 @@ bool ADoEGameMode::StartDynastyGame()
 	}
 
 	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	TArray<FWareSpec> WareSpecs;
+	for (const UDoEWareDefinition* Ware : RulesData->WareTypes)
+	{
+		if (Ware == nullptr)
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Ware type in the game rules is missing"), *GetName());
+			return false;
+		}
+		WareSpecs.Add(Ware->ToWareSpec());
+	}
+	const FString WareProblem = FindWareTypesProblem(WareSpecs);
+	if (!WareProblem.IsEmpty())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: %s"), *GetName(), *WareProblem);
+		return false;
+	}
+
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
-	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds);
+	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds, WareSpecs);
 	if (!Started.IsSet())
 	{
 		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start with %d Players, these Eras and a Play Order Track of %d places"),
@@ -418,6 +436,15 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 		const int32 KeptOnTop = Track.GetKeptOnTop(Place);
 		Mirror.KeptOnTop = Players.IsValidIndex(KeptOnTop) ? Players[KeptOnTop].Get() : nullptr;
 	}
+	for (int32 Sector = 1; Sector <= FGameFlow::NumStorehouseSectors; ++Sector)
+	{
+		FDoEStorehouseSector& Mirror = Progress.Storehouse.AddDefaulted_GetRef();
+		for (const FWare& Ware : Flow->GetStorehouseSector(Sector))
+		{
+			Mirror.Wares.Add(FDoEWare{ Ware.Type, Ware.Number });
+		}
+	}
+	Progress.StorehousePlacedSector = Flow->GetStorehousePlacedSector();
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)

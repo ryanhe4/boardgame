@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/DoEGameState.h"
 #include "GameFramework/Actor.h"
 #include "Presentation/DoEBoardLooks.h"
 #include "DoEMarketBoard.generated.h"
@@ -30,6 +31,23 @@ struct FDoEMarketSectorVisual
 	TArray<TObjectPtr<UStaticMeshComponent>> TileMeshes;
 };
 
+/** One drawn Storehouse Sector: its plate and the label listing its Wares. */
+USTRUCT()
+struct FDoEStorehouseSectorVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Base;
+
+	UPROPERTY()
+	TObjectPtr<UTextRenderComponent> Label;
+
+	/** The Wares drawn, in the Sector's order. */
+	UPROPERTY()
+	TArray<FDoEWare> Wares;
+};
+
 /**
  * Draws the shared Market from the replicated ADoEGameState (#11): all six Market Sectors, always, each with its
  * number and the tiles it holds, and the Black Market in their middle with its price and tiles (#119), redrawn whenever
@@ -40,6 +58,10 @@ struct FDoEMarketSectorVisual
  *
  * The board stands in the E layout, in Seat 0's frame (X north, Y east), read like a page from the south (-X): Sectors 1
  * and 2 in the far row, Sector 3, the Black Market and Sector 4 in the middle row, Sectors 5 and 6 in the near row.
+ *
+ * Beside them, in the empty corner between Sectors 2 and 4, stands the Storehouse (#141): its six Sectors in a column, 1 farthest, each a plate with a
+ * label naming its number and every Ware in it (type and number), redrawn whenever the progress changes. The Sector this
+ * Round's Ware was placed in is tinted, and that Ware, the last in it, is bracketed.
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API ADoEMarketBoard : public AActor
@@ -122,6 +144,21 @@ public:
 	/** The box around everything drawn for the Black Market (its plate, label and tiles) in the world. */
 	FBox GetBlackMarketWorldBounds() const;
 
+	/** The Wares drawn in Storehouse Sector 1 to 6, in order; empty for any other Sector. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	TArray<FDoEWare> GetStorehouseWaresShown(int32 Sector) const;
+
+	/** The label drawn on Storehouse Sector 1 to 6: its number and its Wares; empty for any other Sector. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FText GetStorehouseLabelText(int32 Sector) const;
+
+	/** The Storehouse Sector drawn as holding this Round's new Ware, 1 to 6; 0 for none. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetHighlightedStorehouseSector() const { return ShownStorehousePlacedSector; }
+
+	/** The box around everything drawn for Storehouse Sector 1 to 6 (its plate and label) in the world; empty for any other. */
+	FBox GetStorehouseWorldBounds(int32 Sector) const;
+
 	/** Distance between the centers of the two Sectors of the far (1, 2) or near (5, 6) row. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 1))
 	float SectorPairSpacing = 300.f;
@@ -170,6 +207,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
 	float BlackMarketLabelTextSize = 40.f;
 
+	/** The gap between neighboring Storehouse Sectors, and between the first one and the Market's far edge. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Layout", meta = (ClampMin = 0))
+	float StorehouseGap = 12.f;
+
+	/** The plate under each Storehouse Sector. Its X and Y scale (x 100) set the plate's depth and width. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook StorehouseLook;
+
+	/** The tint of the Storehouse Sector this Round's Ware was placed in, set into its material's "Color" parameter. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FLinearColor StorehousePlacedTint = FLinearColor(0.2f, 0.6f, 0.8f);
+
+	/** Size of a Storehouse Sector's label. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
+	float StorehouseLabelTextSize = 20.f;
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -180,6 +233,12 @@ private:
 	FVector GetSectorLocalLocation(int32 Sector) const;
 	FDoEMarketSectorVisual& FindOrAddSector(int32 Sector);
 	void RefreshBlackMarket();
+
+	UFUNCTION()
+	void RefreshStorehouse();
+
+	FVector GetStorehouseLocalLocation(int32 Sector) const;
+	FText MakeStorehouseLabel(int32 Sector, const TArray<FDoEWare>& Wares, bool bPlacedHere) const;
 
 	/** Tints each Sector's plate by whether it is highlighted. */
 	void RefreshHighlight();
@@ -208,4 +267,11 @@ private:
 	/** The Black Market, drawn like a Sector: its plate, its name and price label, and its tiles. */
 	UPROPERTY()
 	FDoEMarketSectorVisual BlackMarket;
+
+	/** Storehouse Sectors 1 to 6 at indices 0 to 5. */
+	UPROPERTY()
+	TArray<FDoEStorehouseSectorVisual> Storehouse;
+
+	/** The Storehouse Sector drawn as holding this Round's new Ware; 0 for none. */
+	int32 ShownStorehousePlacedSector = 0;
 };
