@@ -14,6 +14,8 @@
 #include "GAS/DoEAttributeSet.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Data/DoETileDefinition.h"
+#include "Presentation/DoEBoardLooks.h"
 
 namespace
 {
@@ -21,6 +23,8 @@ namespace
 		EDoEHudStat::Population, EDoEHudStat::VictoryPoints };
 
 	const FLinearColor HoldingSlotColor(0.15f, 0.15f, 0.2f, 0.85f);
+	/** The action composer's chosen slot: the gold of the turn marker on the portrait bar. */
+	const FLinearColor ChosenHoldingSlotColor(0.85f, 0.65f, 0.15f, 0.95f);
 }
 
 FText UDoEHudWidget::FromHudStringTable(const TCHAR* Key)
@@ -222,7 +226,6 @@ void UDoEHudWidget::RefreshHoldingArea()
 			UDoEHoldingSlotButton* Button = WidgetTree->ConstructWidget<UDoEHoldingSlotButton>(UDoEHoldingSlotButton::StaticClass());
 			Button->SetSlot(SlotIndex);
 			Button->OnSlotClicked.BindUObject(this, &UDoEHudWidget::ClickHoldingAreaSlot);
-			Button->SetBackgroundColor(HoldingSlotColor);
 			Button->AddChild(WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass()));
 			HoldingAreaBox->AddChildToHorizontalBox(Button)->SetPadding(FMargin(4.f, 0.f, 0.f, 0.f));
 			HoldingSlotButtons.Add(Button);
@@ -235,9 +238,35 @@ void UDoEHudWidget::RefreshHoldingArea()
 			const FName Tile = ShownHoldingArea[SlotIndex - 1];
 			FFormatNamedArguments Arguments;
 			Arguments.Add(TEXT("Slot"), SlotIndex);
-			Arguments.Add(TEXT("Tile"), FText::FromName(Tile));
+			Arguments.Add(TEXT("Tile"), GetTileDisplayName(Tile));
 			Text->SetText(FText::Format(FromHudStringTable(Tile.IsNone() ? TEXT("HoldingArea.Empty") : TEXT("HoldingArea.Slot")), Arguments));
 		}
+	}
+	RefreshChosenHoldingAreaSlot();
+}
+
+FText UDoEHudWidget::GetTileDisplayName(FName TileId) const
+{
+	const UDoETileDefinition* Definition = DoE::Presentation::FindTileDefinition(this, TileId);
+	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TileId);
+}
+
+void UDoEHudWidget::SetChosenHoldingAreaSlot(int32 SlotIndex)
+{
+	ChosenHoldingAreaSlot = SlotIndex;
+	RefreshChosenHoldingAreaSlot();
+}
+
+FLinearColor UDoEHudWidget::GetHoldingAreaSlotColor(int32 SlotIndex) const
+{
+	return HoldingSlotButtons.IsValidIndex(SlotIndex - 1) ? HoldingSlotButtons[SlotIndex - 1]->GetBackgroundColor() : FLinearColor::Transparent;
+}
+
+void UDoEHudWidget::RefreshChosenHoldingAreaSlot()
+{
+	for (int32 SlotIndex = 1; SlotIndex <= HoldingSlotButtons.Num(); ++SlotIndex)
+	{
+		HoldingSlotButtons[SlotIndex - 1]->SetBackgroundColor(SlotIndex == ChosenHoldingAreaSlot ? ChosenHoldingSlotColor : HoldingSlotColor);
 	}
 }
 

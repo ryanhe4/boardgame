@@ -133,10 +133,13 @@ private:
 	/** Passes the board's and HUD's clicks to the action composer, and its highlights back to the boards. */
 	void ConnectActionComposer();
 
-	/** A left click on the board: a hex of the viewer's own Territory under the cursor goes to the action composer. */
+	/** A left click on the board: a Market Sector tile or a hex of the viewer's own Territory under the cursor goes to the action composer. */
 	void HandleBoardClicked();
 
-	/** Shows the action composer's highlights on the boards (Market Sectors, the viewer's own Territory hexes): local only. */
+	/**
+	 * Shows the action composer's highlights and choices: Market Sectors and the chosen tile, the viewer's own Territory
+	 * hexes and the chosen hex, the chosen Holding Area slot on the HUD. Local only.
+	 */
 	UFUNCTION()
 	void RefreshBoardHighlight();
 

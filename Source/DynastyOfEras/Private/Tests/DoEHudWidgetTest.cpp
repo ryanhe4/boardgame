@@ -5,6 +5,8 @@
 #include "DoEGameTestWorld.h"
 #include "Engine/LocalPlayer.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Data/DoETileDefinition.h"
+#include "Presentation/DoEBoardLooks.h"
 #include "Presentation/DoEHudWidget.h"
 
 using DoE::Test::FDoEGameTestWorld;
@@ -203,6 +205,57 @@ bool FDoEHudKoreanTextTest::RunTest(const FString& Parameters)
 	FTextKey Key;
 	TestTrue(TEXT("The text comes from a String Table"), FTextInspector::GetTableIdAndKey(UDoEHudWidget::GetStatFormat(EDoEHudStat::Gold), TableId, Key));
 	TestNotNull(TEXT("That String Table is registered"), FStringTableRegistry::Get().FindStringTable(TableId).Get());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHudTileNameTest, "DynastyOfEras.Presentation.Hud.NamesHeldTilesByTheirDisplayName",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEHudTileNameTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	// The test world registers no authority GameMode, so the HUD finds tile definitions as a client does: the project's
+	// own content through the Asset Manager.
+	const UDoETileDefinition* Farm = DoE::Presentation::FindTileDefinition(Test.World, TEXT("DA_Tile_Farm"));
+	if (!TestNotNull(TEXT("The project's Farm is found"), Farm) || !TestFalse(TEXT("and has a name"), Farm->DisplayName.IsEmpty()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Viewer = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
+	HoldTile(Viewer, TEXT("DA_Tile_Farm"));
+	HoldTile(Viewer, TEXT("NoSuchTile"));
+	const UDoEHudWidget* Hud = MakeHudFor(Test.Controllers[0]);
+
+	const FString Held = Hud->GetHoldingAreaSlotText(1).ToString();
+	TestTrue(TEXT("A held tile shows its DisplayName"), Held.Contains(Farm->DisplayName.ToString()));
+	TestFalse(TEXT("not its id"), Held.Contains(TEXT("DA_Tile_Farm")));
+	TestTrue(TEXT("A tile with no definition shows its id"), Hud->GetHoldingAreaSlotText(2).ToString().Contains(TEXT("NoSuchTile")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHudChosenSlotTest, "DynastyOfEras.Presentation.Hud.ColorsTheChosenHoldingAreaSlot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEHudChosenSlotTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Viewer = FDoEGameTestWorld::PlayerOf(Test.Controllers[0]);
+	UDoEHudWidget* Hud = MakeHudFor(Test.Controllers[0]);
+	const FLinearColor Plain = Hud->GetHoldingAreaSlotColor(1);
+	TestEqual(TEXT("No slot is chosen at first"), Hud->GetChosenHoldingAreaSlot(), 0);
+	TestEqual(TEXT("so every slot looks alike"), Hud->GetHoldingAreaSlotColor(2), Plain);
+
+	Hud->SetChosenHoldingAreaSlot(2);
+	TestEqual(TEXT("The chosen slot is kept"), Hud->GetChosenHoldingAreaSlot(), 2);
+	TestNotEqual(TEXT("and drawn in another color"), Hud->GetHoldingAreaSlotColor(2), Plain);
+	TestEqual(TEXT("Another slot is not"), Hud->GetHoldingAreaSlotColor(1), Plain);
+
+	HoldTile(Viewer, TEXT("Farm"));
+	TestNotEqual(TEXT("A Holding Area change keeps the chosen slot's color"), Hud->GetHoldingAreaSlotColor(2), Plain);
+	Hud->SetChosenHoldingAreaSlot(0);
+	TestEqual(TEXT("0 clears the choice"), Hud->GetHoldingAreaSlotColor(2), Plain);
 	return true;
 }
 

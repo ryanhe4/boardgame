@@ -199,6 +199,26 @@ bool FDoETerritoryBoardHighlightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardChosenHexTest, "DynastyOfEras.Presentation.TerritoryBoard.MarksTheChosenHex",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryBoardChosenHexTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Test.Active());
+	TestFalse(TEXT("No hex is marked at first"), Board->GetChosenHex().IsSet());
+
+	Board->SetChosenHex(FIntPoint(1, 0));
+	TestEqual(TEXT("The chosen hex is marked"), Board->GetChosenHex().Get(FIntPoint::ZeroValue), FIntPoint(1, 0));
+	Board->SetChosenHex(FIntPoint(0, 1));
+	TestEqual(TEXT("A new hex replaces it"), Board->GetChosenHex().Get(FIntPoint::ZeroValue), FIntPoint(0, 1));
+	Board->SetChosenHex(TOptional<FIntPoint>());
+	TestFalse(TEXT("Unset clears the mark"), Board->GetChosenHex().IsSet());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardHexUnderRayTest, "DynastyOfEras.Presentation.TerritoryBoard.FindsTheHexUnderARay",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

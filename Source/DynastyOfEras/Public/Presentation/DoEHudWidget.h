@@ -47,8 +47,9 @@ enum class EDoEHudStat : uint8
 /**
  * The always-on HUD (#128): the seconds left in the current turn, whoever's it is, and the viewer's own Holding Area,
  * resources, Gold, Population and Victory Points. The viewer is the owning player's ADoEPlayerState, never another
- * Player's. A click on a Holding Area slot goes out on OnHoldingAreaSlotPicked for the action composer. It follows those values as they change and shows the current
- * ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a plain C++
+ * Player's. A Holding Area slot shows its tile's DisplayName; a click on one goes out on OnHoldingAreaSlotPicked for the
+ * action composer, and the slot the composer has chosen is drawn in ChosenHoldingSlotColor. It follows those values as
+ * they change and shows the current ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a plain C++
  * widget; a Widget Blueprint child may lay it out itself with the BindWidgetOptional slots below.
  */
 UCLASS(Blueprintable)
@@ -101,6 +102,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void ClickHoldingAreaSlot(int32 SlotIndex);
 
+	/** Draws Holding Area slot SlotIndex (from 1) as the action composer's chosen slot, and no other; 0 draws none chosen. */
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void SetChosenHoldingAreaSlot(int32 SlotIndex);
+
+	/** The Holding Area slot drawn as chosen (from 1); 0 for none. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetChosenHoldingAreaSlot() const { return ChosenHoldingAreaSlot; }
+
+	/** The background color of Holding Area slot SlotIndex's button (from 1); transparent for a slot the HUD does not draw. */
+	FLinearColor GetHoldingAreaSlotColor(int32 SlotIndex) const;
+
+	/** The name shown for TileId: its definition's DisplayName, or the id itself when it has none or is not known. */
+	FText GetTileDisplayName(FName TileId) const;
+
 	/** A Holding Area slot was clicked, with its number from 1. The action composer listens to pick the slot for a Build or a discard. */
 	FDoEOnHoldingAreaSlotPicked OnHoldingAreaSlotPicked;
 
@@ -142,6 +157,12 @@ private:
 
 	/** Reads the viewer's Holding Area into the HUD, one button per slot. */
 	void RefreshHoldingArea();
+
+	/** Colors each Holding Area slot button by whether it is the chosen one. */
+	void RefreshChosenHoldingAreaSlot();
+
+	/** The Holding Area slot drawn as chosen (from 1); 0 for none. */
+	int32 ChosenHoldingAreaSlot = 0;
 
 	static constexpr int32 NumStats = static_cast<int32>(EDoEHudStat::VictoryPoints) + 1;
 

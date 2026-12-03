@@ -141,12 +141,39 @@ void ADoEMarketBoard::RefreshHighlight()
 	}
 }
 
-void ADoEMarketBoard::PickSectorTile(int32 Sector, int32 Index)
+void ADoEMarketBoard::SetChosenTile(int32 Sector, FName TileId)
 {
-	const TArray<FName> Tiles = GetSectorTilesShown(Sector);
-	if (Tiles.IsValidIndex(Index))
+	ChosenSector = Sector;
+	ChosenTileId = TileId;
+	RefreshChosenTile();
+}
+
+int32 ADoEMarketBoard::GetChosenTileIndex(int32 Sector) const
+{
+	return RaisedTileMesh && Sectors.IsValidIndex(Sector - 1) ? Sectors[Sector - 1].TileMeshes.IndexOfByKey(RaisedTileMesh) : INDEX_NONE;
+}
+
+void ADoEMarketBoard::RefreshChosenTile()
+{
+	UStaticMeshComponent* Wanted = nullptr;
+	if (Sectors.IsValidIndex(ChosenSector - 1))
 	{
-		OnMarketTilePicked.Broadcast(Sector, Tiles[Index]);
+		const FDoEMarketSectorVisual& Visual = Sectors[ChosenSector - 1];
+		const int32 Index = Visual.TileIds.IndexOfByKey(ChosenTileId);
+		Wanted = Visual.TileMeshes.IsValidIndex(Index) ? Visual.TileMeshes[Index].Get() : nullptr;
+	}
+	if (Wanted == RaisedTileMesh)
+	{
+		return;
+	}
+	if (RaisedTileMesh)
+	{
+		RaisedTileMesh->AddRelativeLocation(FVector(0.0, 0.0, -ChosenTileLift));
+	}
+	RaisedTileMesh = Wanted;
+	if (RaisedTileMesh)
+	{
+		RaisedTileMesh->AddRelativeLocation(FVector(0.0, 0.0, ChosenTileLift));
 	}
 }
 
@@ -168,16 +195,6 @@ bool ADoEMarketBoard::FindTileOfComponent(const UPrimitiveComponent* Component, 
 		}
 	}
 	return false;
-}
-
-void ADoEMarketBoard::HandleTileClicked(UPrimitiveComponent* ClickedComponent, FKey ButtonPressed)
-{
-	int32 Sector = 0;
-	FName TileId;
-	if (FindTileOfComponent(ClickedComponent, Sector, TileId))
-	{
-		OnMarketTilePicked.Broadcast(Sector, TileId);
-	}
 }
 
 FText ADoEMarketBoard::GetBlackMarketLabelText() const
@@ -289,6 +306,11 @@ void ADoEMarketBoard::Refresh()
 		}
 		for (UStaticMeshComponent* Mesh : Visual.TileMeshes)
 		{
+			if (Mesh == RaisedTileMesh)
+			{
+				// Redrawn below at its plain height, then raised again if it is still there.
+				RaisedTileMesh = nullptr;
+			}
 			DoE::Presentation::RemoveBoardComponent(Mesh);
 		}
 		Visual.TileMeshes.Reset();
@@ -312,9 +334,9 @@ void ADoEMarketBoard::Refresh()
 			Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 			Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 			Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-			Mesh->OnClicked.AddDynamic(this, &ADoEMarketBoard::HandleTileClicked);
 			Visual.TileMeshes.Add(Mesh);
 		}
 	}
 	RefreshHighlight();
+	RefreshChosenTile();
 }

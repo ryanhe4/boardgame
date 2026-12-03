@@ -34,30 +34,55 @@ bool FDoEMarketBoardHighlightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardTilePickTest, "DynastyOfEras.Presentation.MarketBoard.ReportsAPickedTile",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEMarketBoardChosenTileTest, "DynastyOfEras.Presentation.MarketBoard.RaisesTheChosenTile",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEMarketBoardTilePickTest::RunTest(const FString& Parameters)
+bool FDoEMarketBoardChosenTileTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.StartGame();
 	ADoEMarketBoard* Board = Test.World->SpawnActor<ADoEMarketBoard>();
 	Board->ShowMarketOf(Test.GameState);
-	int32 PickedSector = 0;
-	FName PickedTile;
-	Board->OnMarketTilePicked.AddLambda([&PickedSector, &PickedTile](int32 Sector, FName TileId)
+	const TArray<FName> Tiles = Board->GetSectorTilesShown(5);
+	const int32 FarmIndex = Tiles.IndexOfByKey(FName(TEXT("Farm")));
+	if (!TestTrue(TEXT("Sector 5 shows a Farm and another tile"), FarmIndex != INDEX_NONE && Tiles.Num() >= 2))
 	{
-		PickedSector = Sector;
-		PickedTile = TileId;
-	});
+		return false;
+	}
+	const auto TileHeight = [Board](int32 Sector, int32 Index)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Meshes(Board);
+		for (const UStaticMeshComponent* Mesh : Meshes)
+		{
+			int32 MeshSector = 0;
+			FName TileId;
+			if (Board->FindTileOfComponent(Mesh, MeshSector, TileId) && MeshSector == Sector && Index-- == 0)
+			{
+				return Mesh->GetRelativeLocation().Z;
+			}
+		}
+		return 0.0;
+	};
+	const int32 OtherIndex = FarmIndex == 0 ? 1 : 0;
+	const double PlainHeight = TileHeight(5, FarmIndex);
+	TestEqual(TEXT("No tile is raised at first"), Board->GetChosenTileIndex(5), INDEX_NONE);
 
-	Board->PickSectorTile(5, 1);
-	TestEqual(TEXT("The picked tile's Sector is reported"), PickedSector, 5);
-	TestEqual(TEXT("And its tile id"), PickedTile, FName(TEXT("Farm")));
+	Board->SetChosenTile(5, TEXT("Farm"));
+	TestEqual(TEXT("The chosen tile is raised"), Board->GetChosenTileIndex(5), FarmIndex);
+	TestEqual(TEXT("by ChosenTileLift"), TileHeight(5, FarmIndex), PlainHeight + Board->ChosenTileLift);
+	TestEqual(TEXT("Another tile of its Sector stays down"), TileHeight(5, OtherIndex), PlainHeight);
 
-	PickedSector = 0;
-	Board->PickSectorTile(5, 3);
-	TestEqual(TEXT("A tile the Sector does not show is not reported"), PickedSector, 0);
+	Board->SetChosenTile(5, TEXT("Farm"));
+	TestEqual(TEXT("Choosing it again raises it no further"), TileHeight(5, FarmIndex), PlainHeight + Board->ChosenTileLift);
+
+	Board->SetChosenTile(5, TEXT("NoSuchTile"));
+	TestEqual(TEXT("A tile the Sector does not show raises none"), Board->GetChosenTileIndex(5), INDEX_NONE);
+	TestEqual(TEXT("and lowers the one raised before"), TileHeight(5, FarmIndex), PlainHeight);
+
+	Board->SetChosenTile(5, TEXT("Farm"));
+	Board->SetChosenTile(0, NAME_None);
+	TestEqual(TEXT("No Sector clears the choice"), Board->GetChosenTileIndex(5), INDEX_NONE);
+	TestEqual(TEXT("and lowers the tile"), TileHeight(5, FarmIndex), PlainHeight);
 	return true;
 }
 

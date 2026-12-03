@@ -19,9 +19,8 @@ ADoEPlayerController::ADoEPlayerController()
 {
 	// The board camera is the view target, whatever pawn the controller has.
 	bAutoManageActiveCameraTarget = false;
+	// The boards take mouse clicks (HandleBoardClicked): Market tiles (#131) and hexes (#132) go to the action composer.
 	bShowMouseCursor = true;
-	// The boards take mouse clicks: Market tiles (#131) and hexes (#132) go to the action composer.
-	bEnableClickEvents = true;
 	BoardViewClass = ADoEBoardView::StaticClass();
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
@@ -108,8 +107,7 @@ void ADoEPlayerController::ConnectActionComposer()
 void ADoEPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	// Click events (the Market tiles' OnClicked, #131) are dispatched before input bindings; this binding also leaves
-	// the key to any other binding.
+	// Leaves the key to any other binding, such as a widget's.
 	FInputKeyBinding& Binding = InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ADoEPlayerController::HandleBoardClicked);
 	Binding.bConsumeInput = false;
 }
@@ -148,13 +146,24 @@ void ADoEPlayerController::HandleBoardClicked()
 
 void ADoEPlayerController::RefreshBoardHighlight()
 {
+	// What the composer has chosen is marked too: the Market tile raised, the hex marked, the Holding Area slot colored.
 	if (ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
 	{
 		MarketBoard->SetHighlightedSectors(ActionComposer ? ActionComposer->GetHighlightedMarketSectors() : TArray<int32>());
+		MarketBoard->SetChosenTile(ActionComposer ? ActionComposer->GetChosenMarketSector() : 0,
+			ActionComposer ? ActionComposer->GetChosenMarketTile() : NAME_None);
 	}
 	if (ADoETerritoryBoard* Board = BoardView ? BoardView->GetTerritoryBoardOf(GetPlayerState<ADoEPlayerState>()) : nullptr)
 	{
-		Board->SetHighlightedHexes(ActionComposer ? ActionComposer->GetHighlightedHexes() : TArray<FIntPoint>());
+		const TArray<FIntPoint> Highlighted = ActionComposer ? ActionComposer->GetHighlightedHexes() : TArray<FIntPoint>();
+		Board->SetHighlightedHexes(Highlighted);
+		// A hex chosen with another die value may no longer be buildable: the composer no longer counts it, nor does the mark.
+		const bool bHexChosen = ActionComposer && ActionComposer->HasChosenHex() && Highlighted.Contains(ActionComposer->GetChosenHex());
+		Board->SetChosenHex(bHexChosen ? TOptional<FIntPoint>(ActionComposer->GetChosenHex()) : TOptional<FIntPoint>());
+	}
+	if (HudWidget)
+	{
+		HudWidget->SetChosenHoldingAreaSlot(ActionComposer ? ActionComposer->GetChosenHoldingAreaSlot() : 0);
 	}
 }
 

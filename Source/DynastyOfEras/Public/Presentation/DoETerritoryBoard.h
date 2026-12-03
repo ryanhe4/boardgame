@@ -116,6 +116,15 @@ public:
 	int32 GetNumHighlightedHexes() const { return HighlightedHexes.Num(); }
 
 	/**
+	 * Marks hex (X = Q, Y = R) with ChosenHexLook, as the hex the action composer's Build has chosen; unset clears the
+	 * mark. A local look only: never replicated.
+	 */
+	void SetChosenHex(const TOptional<FIntPoint>& Hex);
+
+	/** The hex marked by SetChosenHex; unset while none is. */
+	TOptional<FIntPoint> GetChosenHex() const { return ChosenHex; }
+
+	/**
 	 * The hex of the shown Territory a world-space ray (such as the mouse cursor's) meets on top of the board, as
 	 * OutHex (X = Q, Y = R). False when it meets the board's plane off the Territory, or not at all.
 	 */
@@ -147,6 +156,10 @@ public:
 	/** The highlight drawn on top of each hex given to SetHighlightedHexes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoEMeshLook HighlightLook;
+
+	/** The mark drawn on top of the hex given to SetChosenHex, over its highlight. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FDoEMeshLook ChosenHexLook;
 
 	/** Seconds a newly drawn tile takes to grow to full size. 0 draws it at full size at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Animation", meta = (ClampMin = 0))
@@ -204,6 +217,13 @@ private:
 
 	/** The hexes HighlightComponent draws (X = Q, Y = R). */
 	TSet<FIntPoint> HighlightedHexes;
+
+	/** Created on the first chosen hex marked, with ChosenHexLook; hidden while none is. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> ChosenHexComponent;
+
+	/** The hex ChosenHexComponent marks (X = Q, Y = R). */
+	TOptional<FIntPoint> ChosenHex;
 
 	/** Keyed by axial hex (X = Q, Y = R). */
 	UPROPERTY()

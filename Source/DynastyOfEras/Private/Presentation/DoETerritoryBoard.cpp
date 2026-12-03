@@ -55,6 +55,11 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 	HighlightLook = DefaultTerrainLook;
 	HighlightLook.Scale = FVector(1.7, 1.7, 0.03);
 	HighlightLook.Tint = FLinearColor(0.3f, 0.95f, 1.f);
+
+	// A bright orange hex inset a little above the highlight, so the chosen hex stands out among the buildable ones.
+	ChosenHexLook = DefaultTerrainLook;
+	ChosenHexLook.Scale = FVector(1.5, 1.5, 0.05);
+	ChosenHexLook.Tint = FLinearColor(1.f, 0.45f, 0.05f);
 }
 
 void ADoETerritoryBoard::SetHighlightedHexes(const TArray<FIntPoint>& Hexes)
@@ -79,6 +84,26 @@ void ADoETerritoryBoard::SetHighlightedHexes(const TArray<FIntPoint>& Hexes)
 	for (const FIntPoint& Hex : HighlightedHexes)
 	{
 		HighlightComponent->AddInstance(FTransform(FQuat::Identity, DoE::Presentation::HexToLocal(Hex.X, Hex.Y, HexSize) + Lift, HighlightLook.Scale));
+	}
+}
+
+void ADoETerritoryBoard::SetChosenHex(const TOptional<FIntPoint>& Hex)
+{
+	ChosenHex = Hex;
+	if (!ChosenHexComponent && !ChosenHex.IsSet())
+	{
+		return;
+	}
+	if (!ChosenHexComponent)
+	{
+		ChosenHexComponent = DoE::Presentation::AddMeshComponent(*this, ChosenHexLook, FTransform(FQuat::Identity, FVector::ZeroVector, ChosenHexLook.Scale));
+	}
+	ChosenHexComponent->SetVisibility(ChosenHex.IsSet());
+	if (ChosenHex.IsSet())
+	{
+		// Basic-shape meshes are 100 units tall around their pivot: lift the mark so it lies on top of the hex.
+		const FVector Lift(0.0, 0.0, HexHeight + DoE::Presentation::HalfHeight(ChosenHexLook));
+		ChosenHexComponent->SetRelativeLocation(DoE::Presentation::HexToLocal(ChosenHex->X, ChosenHex->Y, HexSize) + Lift);
 	}
 }
 
