@@ -371,12 +371,12 @@ public:
 	bool NeedsStorehouseSector() const;
 
 	/**
-	 * Whether what the Player is choosing now is on the Market board, so it should be in view: an Acquire, a Black
-	 * Market Purchase, or a Ship's Build once its hex is chosen (its Storehouse Sector is next). False while nothing is
-	 * being composed.
+	 * Whether the step being composed is a choice made on the Market board actor: an Acquire's Market tile, a Black
+	 * Market Purchase's tile, or, for a Ship's Build once its hex is chosen, the Storehouse Sector. The Storehouse is
+	 * separate from the Market but drawn on the same board actor (ADoEMarketBoard). False while nothing is being composed.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
-	bool NeedsMarketInView() const;
+	bool IsChoosingOnMarketBoard() const;
 
 	/** The Storehouse Sector chosen for a Ship's Build, 1 to 6; 0 while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Ship")
