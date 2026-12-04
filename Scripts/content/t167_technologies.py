@@ -1,5 +1,8 @@
 # Ticket #167: the first standard Technologies (ADR-0009) and their list in the standard game rules.
 #
+# Superseded by t168_technologies.py, which makes the same three and the rest of the standard set. Running this one
+# after it cuts DA_GameRules_Standard.Technologies back to three: run t168_technologies.py instead.
+#
 # Re-runnable: creates the Technology DataAssets under /Game/Data/Technologies if missing, sets every value below, and
 # sets DA_GameRules_Standard.Technologies to exactly these, in this order. The final Technology sets per Era are #168's;
 # these are a starting set with the one effect kind #167 has (extra Production per matching tile). Run headless against

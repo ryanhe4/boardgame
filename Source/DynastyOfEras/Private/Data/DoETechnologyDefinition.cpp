@@ -2,9 +2,43 @@
 
 #include "GAS/DoEGameplayTags.h"
 
+namespace
+{
+	DoE::Rules::ETerritoryStat ToRulesStat(EDoETerritoryStat Stat)
+	{
+		switch (Stat)
+		{
+		case EDoETerritoryStat::Culture:
+			return DoE::Rules::ETerritoryStat::Culture;
+		case EDoETerritoryStat::Military:
+			return DoE::Rules::ETerritoryStat::Military;
+		default:
+			return DoE::Rules::ETerritoryStat::Science;
+		}
+	}
+}
+
 TOptional<DoE::Rules::FTechnologyEffect> FDoETechnologyEffect::ToRules() const
 {
 	using namespace DoE::Rules;
+	FTechnologyEffect Effect;
+	if (Kind == EDoETechnologyEffectKind::ChopMaterials || Kind == EDoETechnologyEffectKind::ShipStorehouseSectors)
+	{
+		if (Amount <= 0)
+		{
+			return {};
+		}
+		if (Kind == EDoETechnologyEffectKind::ChopMaterials)
+		{
+			Effect.Set<FChopBonus>(FChopBonus{ Amount });
+		}
+		else
+		{
+			Effect.Set<FStorehouseBonus>(FStorehouseBonus{ Amount });
+		}
+		return Effect;
+	}
+
 	FProductionTileCondition Counts;
 	switch (Condition)
 	{
@@ -34,10 +68,16 @@ TOptional<DoE::Rules::FTechnologyEffect> FDoETechnologyEffect::ToRules() const
 		{
 			return {};
 		}
-		FTechnologyEffect Effect;
 		Effect.Set<FTileProductionBonus>(FTileProductionBonus{ Counts, Each });
 		return Effect;
 	}
+	case EDoETechnologyEffectKind::TileValue:
+		if (Amount <= 0)
+		{
+			return {};
+		}
+		Effect.Set<FTileValueBonus>(FTileValueBonus{ Counts, ToRulesStat(Stat), Amount });
+		return Effect;
 	default:
 		return {};
 	}

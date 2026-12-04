@@ -84,15 +84,27 @@ namespace DoE::Rules
 	 * Terrain (FNeighborTerrainValue), such as an Observatory's Science per neighboring Mountain.
 	 */
 
-	/** The Culture of every tile placed on the Territory, added up. */
-	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup);
-	/** The Science of every tile placed on the Territory, added up. */
-	DYNASTYOFERAS_API int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup);
-	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
-	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup);
+	/*
+	 * Modifiers adds what the Player's learned Technologies give per matching tile (FRuleModifiers::TileValueBonuses);
+	 * the default normal rules add nothing.
+	 */
 
-	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place. Science scores nothing (ADR-0009). */
-	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);
+	/** The Culture of every tile placed on the Territory, added up. */
+	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers = FRuleModifiers());
+	/** The Science of every tile placed on the Territory, added up. */
+	DYNASTYOFERAS_API int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers = FRuleModifiers());
+	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
+	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers = FRuleModifiers());
+
+	/** Whether the tile placed on Hex of the Territory, whose rules are Spec (null when unknown), is one a Technology's per-tile effect Counts. */
+	DYNASTYOFERAS_API bool TechnologyCounts(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec);
+
+	/**
+	 * The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place. Science
+	 * scores nothing (ADR-0009). Modifiers, indexed like Territories when given, are each Player's (for Technologies' Culture).
+	 */
+	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules,
+		TConstArrayView<FRuleModifiers> Modifiers = {});
 
 	/**
 	 * The Victory Points a Player scores at the end of the game: the end-game scoring Passives of the tiles on their

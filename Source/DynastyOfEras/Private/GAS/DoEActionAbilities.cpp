@@ -134,8 +134,13 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	}
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
-		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Player.GetActionHost()->GetStorehouseSector(Data.StorehouseSector),
-			Player.GetStockpile(), Data.KeptWareTypes);
+		// A learned Technology may send the Ship to the Sectors after the chosen one too: their Wares come together.
+		TArray<FWare> Taken;
+		for (const int32 Sector : ShipStorehouseSectors(Data.StorehouseSector, Player.GetRuleModifiers().ExtraStorehouseSectors))
+		{
+			Taken.Append(Player.GetActionHost()->GetStorehouseSector(Sector));
+		}
+		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Taken, Player.GetStockpile(), Data.KeptWareTypes);
 		if (Take != EActionRejection::None)
 		{
 			return ToActionRejection(Take);
@@ -157,10 +162,12 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	// A tile Built on an Upgrade mark is placed upgraded (FTerritory::PlaceTile).
 	IDoEActionHost& Host = *Player.GetActionHost();
 	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
-	const int32 ScienceBefore = TerritoryScience(Territory, Lookup);
+	// Learned Technologies may add Science per tile too.
+	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	const int32 ScienceBefore = TerritoryScience(Territory, Lookup, Modifiers);
 	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
 	// Each Science threshold reached leaves a Technology to choose in this turn, unless none can be learned (ADR-0009).
-	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup));
+	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup, Modifiers));
 	if (ThresholdsReached > 0 && !FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
 	{
 		Player.AddTechnologyChoices(ThresholdsReached);
@@ -206,7 +213,12 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
 		// CheckAction found the kept kinds valid, so the Stockpile takes the Sector, dropping every other kind.
-		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
+		TArray<FWare> Taken;
+		for (const int32 Sector : ShipStorehouseSectors(Data.StorehouseSector, Player.GetRuleModifiers().ExtraStorehouseSectors))
+		{
+			Taken.Append(Host.TakeStorehouseSector(Sector));
+		}
+		Player.GetMutableStockpile().Take(Taken, Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -417,9 +429,16 @@ EDoEActionRejection UDoEChooseTechnologyAbility::CheckAction(const ADoEPlayerSta
 void UDoEChooseTechnologyAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	const IDoEActionHost& Host = *Player.GetActionHost();
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	const int32 ScienceBefore = TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers());
 	// CheckAction found a choice left and a Technology that can be learned, so learning it succeeds. Its effect applies
 	// from here on (GetRuleModifiers).
 	Player.LearnTechnology(Data.TechnologyId);
+	// A Technology that adds Science may itself reach the next threshold, which leaves one more choice.
+	Player.AddTechnologyChoices(CountScienceThresholdsReached(ScienceBefore,
+		TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers())));
+	// Its Science and Military show in the published totals.
+	Player.PublishPlayerMirrors();
 	if (FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
 	{
 		// Nothing is left to learn now, so the choices left are skipped rather than waited for.
@@ -507,7 +526,7 @@ void UDoEChopAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 {
 	// CheckAction found a Forest there, so clearing it succeeds. The Leader stays: it stands on the latest Build.
 	Player.GetMutableTerritory()->ChopForest(Data.GetTargetHex().GetValue());
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), ChopGain());
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), ChopGain(Player.GetRuleModifiers().ChopExtraMaterials));
 }
 
 EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEventTag)

@@ -35,7 +35,8 @@ namespace DoE::GAS
 		TArray<int32> Military;
 		for (const ADoEPlayerState* Player : Scoring)
 		{
-			Military.Add(TerritoryMilitary(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); }));
+			Military.Add(TerritoryMilitary(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); },
+				Player->GetRuleModifiers()));
 		}
 		TArray<FBarbarianLoss> Struck;
 		for (const int32 Index : FindBarbarianTargets(Military))
@@ -53,12 +54,15 @@ namespace DoE::GAS
 	{
 		const TArray<ADoEPlayerState*> Scoring = ScoringPlayers(Players);
 		TArray<const FTerritory*> Territories;
+		TArray<FRuleModifiers> Modifiers;
 		for (const ADoEPlayerState* Player : Scoring)
 		{
 			Territories.Add(Player->GetTerritory());
+			// Learned Technologies may add Culture per tile.
+			Modifiers.Add(Player->GetRuleModifiers());
 		}
 		const TArray<int32> VictoryPoints = EraEndVictoryPoints(Territories, [&Host](FName TileId) { return Host.FindTileSpec(TileId); },
-			Host.GetScoringRules());
+			Host.GetScoringRules(), Modifiers);
 		for (int32 Index = 0; Index < Scoring.Num(); ++Index)
 		{
 			AddVictoryPoints(*Scoring[Index], VictoryPoints[Index]);

@@ -129,9 +129,21 @@ namespace DoE::Rules
 			{
 				continue;
 			}
-			if (const FTileProductionBonus* Bonus = Technology->Effect.TryGet<FTileProductionBonus>())
+			if (const FTileProductionBonus* Production = Technology->Effect.TryGet<FTileProductionBonus>())
 			{
-				Modifiers.TileProductionBonuses.Add(*Bonus);
+				Modifiers.TileProductionBonuses.Add(*Production);
+			}
+			else if (const FTileValueBonus* Value = Technology->Effect.TryGet<FTileValueBonus>())
+			{
+				Modifiers.TileValueBonuses.Add(*Value);
+			}
+			else if (const FChopBonus* Chop = Technology->Effect.TryGet<FChopBonus>())
+			{
+				Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
+			}
+			else if (const FStorehouseBonus* Storehouse = Technology->Effect.TryGet<FStorehouseBonus>())
+			{
+				Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
 			}
 		}
 	}

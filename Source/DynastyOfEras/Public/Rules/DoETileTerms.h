@@ -16,6 +16,14 @@ namespace DoE::Rules
 		bool operator==(const FResources& Other) const = default;
 	};
 
+	/** The Territory totals a tile adds to while placed. */
+	enum class ETerritoryStat : uint8
+	{
+		Culture,
+		Science,
+		Military,
+	};
+
 	/** One Trait of a tile type, named by its Tile.Trait.* tag. */
 	struct FTileTrait
 	{
