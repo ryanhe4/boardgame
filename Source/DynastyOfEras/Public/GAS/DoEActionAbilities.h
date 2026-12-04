@@ -57,7 +57,10 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
-/** Grow: gains a fixed amount of Population, whatever the Action Die value. Also the default action of a timed-out turn. */
+/**
+ * Grow: gains a fixed amount of Population, whatever the Action Die value, and one more for each Food it spends
+ * (GrowFood, 0 to DoE::Rules::MaxGrowFood). Also the default action of a timed-out turn, which spends no Food.
+ */
 UCLASS()
 class DYNASTYOFERAS_API UDoEGrowAbility : public UDoEActionAbility
 {
@@ -67,6 +70,8 @@ public:
 	UDoEGrowAbility();
 
 protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 

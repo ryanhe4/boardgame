@@ -59,8 +59,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasStorehouseSector = HasStorehouseSector();
 	uint8 bHasKeptWareTypes = !KeptWareTypes.IsEmpty();
 	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
+	uint8 bHasGrowFood = GrowFood != 0;
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -144,6 +145,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		UPackageMap::StaticSerializeName(Ar, SoldWareKind);
 	}
+	if (bHasGrowFood)
+	{
+		Ar << GrowFood;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -192,6 +197,10 @@ FString FDoEActionTargetData::ToString() const
 	{
 		Result += FString::Printf(TEXT(" Trade=%d/%d/%d for %s"), TradeFood, TradeMaterials, TradeLuxuries,
 			TradeFor == EDoETradeFor::Gold ? TEXT("Gold") : TEXT("VictoryPoints"));
+	}
+	if (GrowFood != 0)
+	{
+		Result += FString::Printf(TEXT(" GrowFood=%d"), GrowFood);
 	}
 	if (GoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{

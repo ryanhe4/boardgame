@@ -121,6 +121,33 @@ bool FDoEFreeActionKeepsTurnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionGrowFoodTest, "DynastyOfEras.Game.GameMode.FreeAction.GrowSpendsFoodForPopulation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionGrowFoodTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with Action Die 1"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	DoE::Rules::FPlayerStock GiveFood;
+	GiveFood.Resources.Food = 2 - StockOf(Player).Resources.Food;
+	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), GiveFood);
+	const DoE::Rules::FPlayerStock Before = StockOf(Player);
+
+	FDoEActionTargetData Grow = FreeAction(4);
+	Grow.GrowFood = 2;
+	TestTrue(TEXT("The Free Action Grows spending 2 Food"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).IsActivated());
+	TestEqual(TEXT("It gains 2 Population and 1 more for each Food"), StockOf(Player).Population, Before.Population + 4);
+	TestEqual(TEXT("It pays the Food"), StockOf(Player).Resources.Food, 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionNoneFromFarmTest, "DynastyOfEras.Game.GameMode.FreeAction.TileWithoutFreeActionPassesTurn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
