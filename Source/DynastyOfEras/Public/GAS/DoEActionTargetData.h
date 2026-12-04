@@ -5,14 +5,6 @@
 #include "Rules/DoEHex.h"
 #include "DoEActionTargetData.generated.h"
 
-/** What a Trade converts goods into. Mirrors DoE::Rules::ETradeFor. */
-UENUM(BlueprintType)
-enum class EDoETradeFor : uint8
-{
-	Gold,
-	VictoryPoints,
-};
-
 /** How a Player takes a pending Golden Age. */
 UENUM(BlueprintType)
 enum class EDoEGoldenAgeChoice : uint8
@@ -107,7 +99,7 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	FName SoldWareKind;
 
-	/** Goods a Trade converts. */
+	/** Goods a Trade converts into Gold. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
 	uint8 TradeFood = 0;
 
@@ -116,9 +108,6 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
 	uint8 TradeLuxuries = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
-	EDoETradeFor TradeFor = EDoETradeFor::Gold;
 
 	/**
 	 * Food a Grow spends on top of its fixed Population, each for one more Population: 0 to DoE::Rules::MaxGrowFood.
@@ -139,7 +128,7 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }
 	bool HasStorehouseSector() const { return StorehouseSector != 0; }
 	bool HasDieAdjustment() const { return DieSteps != 0; }
-	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold; }
+	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0; }
 
 	TOptional<DoE::Rules::FHex> GetTargetHex() const;
 	void SetTargetHex(const DoE::Rules::FHex& Hex);

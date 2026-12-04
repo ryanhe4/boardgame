@@ -347,11 +347,13 @@ bool FDoETradeAbilityTest::RunTest(const FString& Parameters)
 	FDoEActionTargetData Request = Die(1);
 	Request.TradeFood = 2;
 	Request.TradeLuxuries = 1;
-	Request.TradeFor = EDoETradeFor::VictoryPoints;
+	const float GoldBefore = Test.Get(UDoEAttributeSet::GetGoldAttribute());
+	const float PointsBefore = Test.Get(UDoEAttributeSet::GetVictoryPointsAttribute());
 	TestTrue(TEXT("Three goods with a 3 succeed"), Test.Act(DoE::Tags::Event_Action_Trade, Request).IsActivated());
 	TestEqual(TEXT("The Food is paid"), Test.Get(UDoEAttributeSet::GetFoodAttribute()), 0.f);
 	TestEqual(TEXT("The Luxuries are paid"), Test.Get(UDoEAttributeSet::GetLuxuriesAttribute()), 0.f);
-	TestEqual(TEXT("Three goods gain 3 Victory Points"), Test.Get(UDoEAttributeSet::GetVictoryPointsAttribute()), 3.f);
+	TestEqual(TEXT("Three goods gain 3 Gold"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), GoldBefore + 3.f);
+	TestEqual(TEXT("And no Victory Points"), Test.Get(UDoEAttributeSet::GetVictoryPointsAttribute()), PointsBefore);
 	return true;
 }
 

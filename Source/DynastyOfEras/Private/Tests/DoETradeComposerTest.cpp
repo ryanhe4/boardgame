@@ -3,6 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Engine/LocalPlayer.h"
 #include "GAS/DoEActionEffects.h"
 #include "Presentation/DoEActionComposer.h"
@@ -108,25 +111,19 @@ bool FDoETradeComposerConfirmTest::RunTest(const FString& Parameters)
 	Composer->IncreaseTradeGood(EDoETradeGood::Luxuries);
 	Composer->IncreaseTradeGood(EDoETradeGood::Luxuries);
 
-	TestEqual(TEXT("Gold is taken unless chosen otherwise"), Composer->GetTradeFor(), EDoETradeFor::Gold);
-	TestEqual(TEXT("3 goods preview 3 Gold"), Composer->GetTradePreview().Gold, 3);
-	TestEqual(TEXT("And no Victory Points"), Composer->GetTradePreview().VictoryPoints, 0);
-	TestTrue(TEXT("Victory Points are chosen"), Composer->ChooseTradeFor(EDoETradeFor::VictoryPoints));
 	const FDoETradePreview Preview = Composer->GetTradePreview();
-	TestEqual(TEXT("3 goods preview 3 Victory Points"), Preview.VictoryPoints, 3);
-	TestEqual(TEXT("And no Gold"), Preview.Gold, 0);
+	TestEqual(TEXT("3 goods preview 3 Gold"), Preview.Gold, 3);
 
 	const DoE::Rules::FPlayerStock Before = TradeComposerStockOf(First);
 	TestTrue(TEXT("The Trade is sent"), Composer->Confirm());
 	const DoE::Rules::FPlayerStock After = TradeComposerStockOf(First);
 	TestEqual(TEXT("The server pays the Food"), After.Resources.Food, Before.Resources.Food - 1);
 	TestEqual(TEXT("And the Luxuries"), After.Resources.Luxuries, Before.Resources.Luxuries - 2);
-	TestEqual(TEXT("It gains the previewed Victory Points"), After.VictoryPoints, Before.VictoryPoints + Preview.VictoryPoints);
-	TestEqual(TEXT("And the previewed Gold"), After.Resources.Gold, Before.Resources.Gold + Preview.Gold);
+	TestEqual(TEXT("It gains the previewed Gold"), After.Resources.Gold, Before.Resources.Gold + Preview.Gold);
+	TestEqual(TEXT("And no Victory Points"), After.VictoryPoints, Before.VictoryPoints);
 	TestEqual(TEXT("The chosen die is cleared"), Composer->GetChosenDie(), 0);
 	TestEqual(TEXT("The chosen action is cleared"), Composer->GetChosenAction(), EDoEComposedAction::None);
 	TestEqual(TEXT("The chosen Luxuries are cleared"), Composer->GetTradeAmount(EDoETradeGood::Luxuries), 0);
-	TestEqual(TEXT("Gold is taken again by default"), Composer->GetTradeFor(), EDoETradeFor::Gold);
 	return true;
 }
 
@@ -174,6 +171,22 @@ bool FDoETradeComposerWidgetTest::RunTest(const FString& Parameters)
 	const FString Preview = Widget->GetShownTradePreview().ToString();
 	TestTrue(TEXT("The preview shows what is gained"), Preview.Contains(TEXT("2")));
 	TestTrue(TEXT("The preview is written in Korean"), TradeComposerHasHangul(Preview));
+	TestEqual(TEXT("The preview names the Gold gained"), Preview,
+		FText::FormatNamed(UDoEActionComposer::GetComposerText(TEXT("Trade.Preview.Gold")), TEXT("Amount"), 2).ToString());
+	// "Victory Points" in Korean, by code point to keep the source ASCII.
+	FString VictoryPointsInKorean;
+	VictoryPointsInKorean.AppendChar(TCHAR(0xC2B9));
+	VictoryPointsInKorean.AppendChar(TCHAR(0xC810));
+	bool bOffersVictoryPoints = false;
+	Widget->WidgetTree->ForEachWidget([&bOffersVictoryPoints, &VictoryPointsInKorean](UWidget* Child)
+	{
+		const UTextBlock* Label = Cast<UTextBlock>(Child);
+		if (Label && Cast<UButton>(Label->GetParent()) && Label->GetText().ToString().Contains(VictoryPointsInKorean))
+		{
+			bOffersVictoryPoints = true;
+		}
+	});
+	TestFalse(TEXT("No button offers Victory Points for the goods"), bOffersVictoryPoints);
 	Composer->Cancel();
 	TestFalse(TEXT("Cancelling hides them again"), Widget->AreTradeChoicesShown());
 	return true;

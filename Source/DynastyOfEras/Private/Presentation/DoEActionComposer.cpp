@@ -756,8 +756,7 @@ DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Goo
 {
 	FTradeAmounts Amounts = TradeAmounts;
 	Amounts[Good] += Delta;
-	const DoE::Rules::ETradeFor For = TradeFor == EDoETradeFor::VictoryPoints ? DoE::Rules::ETradeFor::VictoryPoints : DoE::Rules::ETradeFor::Gold;
-	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries, For };
+	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries };
 }
 
 FDoEComposerOption UDoEActionComposer::JudgeTrade(EDoETradeGood Good, int32 Delta) const
@@ -802,11 +801,6 @@ FDoEComposerOption UDoEActionComposer::GetTradeDecreaseOption(EDoETradeGood Good
 	return GetTradeAmount(Good) > 0 ? FDoEComposerOption::On() : FDoEComposerOption::Off();
 }
 
-FDoEComposerOption UDoEActionComposer::GetTradeForOption() const
-{
-	return JudgeTradeInput();
-}
-
 bool UDoEActionComposer::IncreaseTradeGood(EDoETradeGood Good)
 {
 	if (!GetTradeIncreaseOption(Good).bEnabled)
@@ -829,23 +823,11 @@ bool UDoEActionComposer::DecreaseTradeGood(EDoETradeGood Good)
 	return true;
 }
 
-bool UDoEActionComposer::ChooseTradeFor(EDoETradeFor For)
-{
-	if (!GetTradeForOption().bEnabled)
-	{
-		return false;
-	}
-	TradeFor = For;
-	NoteChoiceChanged();
-	return true;
-}
-
 FDoETradePreview UDoEActionComposer::GetTradePreview() const
 {
 	const DoE::Rules::FPlayerStock Gain = DoE::Rules::TradeGain(MakeTradeRequest());
 	FDoETradePreview Preview;
 	Preview.Gold = Gain.Resources.Gold;
-	Preview.VictoryPoints = Gain.VictoryPoints;
 	return Preview;
 }
 
@@ -1460,7 +1442,6 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.TradeFood = static_cast<uint8>(TradeAmounts.Food);
 		Request.TradeMaterials = static_cast<uint8>(TradeAmounts.Materials);
 		Request.TradeLuxuries = static_cast<uint8>(TradeAmounts.Luxuries);
-		Request.TradeFor = TradeFor;
 		break;
 	case EDoEComposedAction::Grow:
 		Request.GrowFood = static_cast<uint8>(GrowFood);
@@ -1594,7 +1575,6 @@ void UDoEActionComposer::ClearTargets()
 	KeptWareTypes.Reset();
 	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
-	TradeFor = EDoETradeFor::Gold;
 	GrowFood = 0;
 }
 

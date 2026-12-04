@@ -228,14 +228,7 @@ namespace DoE::Rules
 	FPlayerStock TradeGain(const FTradeRequest& Request)
 	{
 		FPlayerStock Gain;
-		if (Request.For == ETradeFor::Gold)
-		{
-			Gain.Resources.Gold = Request.NumGoods() * GoldPerTradedGood;
-		}
-		else
-		{
-			Gain.VictoryPoints = Request.NumGoods() * VictoryPointsPerTradedGood;
-		}
+		Gain.Resources.Gold = Request.NumGoods() * GoldPerTradedGood;
 		return Gain;
 	}
 

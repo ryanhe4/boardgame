@@ -110,7 +110,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Grow")
 	bool IsGrowFoodChoiceEnabled(int32 Food) const;
 
-	/** Whether the Trade choices (amounts, Gold or Victory Points, preview) are shown: only while Trade is the chosen action. */
+	/** Whether the Trade choices (amounts, Gold preview) are shown: only while Trade is the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
 	bool AreTradeChoicesShown() const;
 
@@ -233,7 +233,7 @@ protected:
 	/**
 	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
 	 * "<Good>DecreaseButton", "<Good>AmountText" and "<Good>IncreaseButton" (Good: Food, Materials, Luxuries),
-	 * "TradeGoldButton", "TradeVictoryPointsButton" and "TradePreviewText".
+	 * and "TradePreviewText" (the Gold the goods become).
 	 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> TradeChoices;
@@ -264,12 +264,6 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> LuxuriesIncreaseButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> TradeGoldButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> TradeVictoryPointsButton;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TradePreviewText;
@@ -334,10 +328,6 @@ private:
 	void HandleLuxuriesDecreaseClicked();
 	UFUNCTION()
 	void HandleLuxuriesIncreaseClicked();
-	UFUNCTION()
-	void HandleTradeGoldClicked();
-	UFUNCTION()
-	void HandleTradeVictoryPointsClicked();
 
 	struct FShownDie
 	{

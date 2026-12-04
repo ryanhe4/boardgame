@@ -18,7 +18,7 @@ namespace DoE::GAS
 	/** Pays every Player what the tiles on their Territory produce (DoE::Rules::TerritoryProduction). Server only. */
 	DYNASTYOFERAS_API void ApplyEraEndProduction(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
-	/** Adds every Player's end-game points: end-game scoring Passives and leftover resources (DoE::Rules::EndGameVictoryPoints). Server only. */
+	/** Adds every Player's end-game points: end-game scoring Passives and leftover Gold (DoE::Rules::EndGameVictoryPoints). Server only. */
 	DYNASTYOFERAS_API void ApplyEndGameScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
 	/**
