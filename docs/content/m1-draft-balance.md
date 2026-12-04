@@ -65,6 +65,17 @@
 
 `DA_Tile_Sheep2`는 기존 `DA_Tile_Pasture`(목초지)의 이름을 바꾼 것이다.
 
+### Military 타일 (#159)
+
+Military는 Barbarian 페널티를 막는 영지 합계 값이다(GLOSSARY의 **Military**). 모든 Era의 Market에 Military 타일이 나온다. Military 타일과 Wonder만 Build 비용이 있고, 비용은 Materials로 낸다(#160).
+
+| 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | Military |
+|---|---|---|---|---|---|---|---|
+| DA_Tile_Barracks | **병영** | Building | 모든 Era 3 | P H R | 2M | 1 | 2 |
+| DA_Tile_Walls | **성벽** | Building | 고전부터 각 2 | P H R | 3M | 1 | 3 |
+
+일부 Wonder의 Military 값은 아직 정하지 않았다(Wonder는 모두 0). 에셋은 `Scripts/content/t159_military_tiles.py`로 다시 만들 수 있다.
+
 ### 고대 (Ancient)
 
 | 에셋 | 이름 | 분류 | 장수 | 지형 | 비용 | VP | 생산(Era 끝) | Build Effect | Passive | 문화/과학 | 인접 보너스 |
@@ -180,7 +191,7 @@ F P P * P P H
    C C C C
 ```
 
-숲(F)은 #162에서 들어왔다. Capital 옆에는 숲이 없다. 게임을 시작할 때 숲 칸마다 Chop 숫자(1~6)를 한 번 뽑고, 모든 Player의 Territory에서 같은 칸은 같은 숫자다. 숲에 지을 수 있는 타일은 타일의 허용 Terrain으로 정한다. 지금은 숲을 허용하는 타일이 없어서, 숲은 Chop해야 쓸 수 있다. 다시 만들려면 `Scripts/content/162_forest_map.py`를 실행한다.
+숲(F)은 #162에서 들어왔다. Capital 옆에는 숲이 없다. 게임을 시작할 때 숲 칸마다 Chop 숫자(1~6)를 한 번 뽑고, 모든 Player의 Territory에서 같은 칸은 같은 숫자다. 숲에 지을 수 있는 타일은 타일의 허용 Terrain으로 정한다. 지금은 숲을 허용하는 타일이 없어서, 숲은 Chop해야 쓸 수 있다. 다시 만들려면 `Scripts/content/t162_forest_map.py`를 실행한다.
 
 Capital의 이웃은 평원 3, 언덕 1, 강 2칸이다.
 

@@ -335,6 +335,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool ChooseTradeFor(EDoETradeFor For);
 
+	/** Grow: the Food the chosen Grow spends, each for one more Population (0 unless chosen). Refused while GetGrowFoodOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Grow")
+	bool ChooseGrowFood(int32 Food);
+
 	/**
 	 * Chooses the Market tile TileId in Sector for the chosen Acquire. Only a tile of a highlighted Sector can be
 	 * chosen (GetMarketTileOption); a refused click's reason is shown (GetReasonText). Choosing a tile drops any slot
@@ -631,9 +635,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetConfirmOption() const;
 
-	/** Grow: the Population the chosen Grow gains (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
+	/** Grow: the Population the chosen Grow gains with its Food (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowPreview() const;
+
+	/** Grow: the Food the chosen Grow spends. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
+	int32 GetGrowFood() const { return GrowFood; }
+
+	/**
+	 * Grow: whether the chosen Grow can spend Food Food, and why not: Grow is not chosen (NoActionChosen), a request is
+	 * on its way, it is more than a Grow may spend (InvalidGrowFood), or the Player holds too little (CannotAfford).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
+	FDoEComposerOption GetGrowFoodOption(int32 Food) const;
 
 	/**
 	 * Sell: what the chosen Sell sells and gains with the action value and the kind to sell (GetChosenSoldWareKind), as
@@ -792,6 +807,9 @@ private:
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
 	FDoEComposerOption JudgeTradeInput() const;
 
+	/** Whether a Grow may spend Food Food, by the rules and the Player's holdings. */
+	FDoEComposerOption JudgeGrowFood(int32 Food) const;
+
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
@@ -944,4 +962,5 @@ private:
 
 	FTradeAmounts TradeAmounts;
 	EDoETradeFor TradeFor = EDoETradeFor::Gold;
+	int32 GrowFood = 0;
 };

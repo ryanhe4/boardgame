@@ -160,6 +160,60 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** Barracks and Walls (#159) give Military, and every Era's Market brings a tile with Military against its Barbarian. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMilitaryContentTest, "DynastyOfEras.Content.Standard.BarracksAndWallsGiveMilitary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardMilitaryContentTest::RunTest(const FString& Parameters)
+{
+	TArray<const UDoEEraDefinition*> Eras;
+	for (const TCHAR* Path : StandardEras)
+	{
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		Eras.Add(Era);
+		bool bMilitaryInMarket = false;
+		for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+		{
+			bMilitaryInMarket |= Entry.Tile && Entry.Tile->Military > 0 && Entry.Count >= 1;
+		}
+		TestTrue(FString::Printf(TEXT("%s's Market brings a tile with Military"), Path), bMilitaryInMarket);
+	}
+
+	const TCHAR* const MilitaryTiles[] = {
+		TEXT("/Game/Data/Tiles/DA_Tile_Barracks.DA_Tile_Barracks"),
+		TEXT("/Game/Data/Tiles/DA_Tile_Walls.DA_Tile_Walls"),
+	};
+	for (const TCHAR* Path : MilitaryTiles)
+	{
+		const UDoETileDefinition* Tile = LoadObject<UDoETileDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Tile))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s is a Building"), Path), Tile->Category, EDoETileCategory::Building);
+		TestTrue(FString::Printf(TEXT("%s has a name to show"), Path), !Tile->DisplayName.IsEmpty());
+		const TOptional<DoE::Rules::FTileSpec> Spec = Tile->ToTileSpec();
+		if (TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), Spec.IsSet()))
+		{
+			TestTrue(FString::Printf(TEXT("%s gives Military"), Path), Spec->Military > 0);
+		}
+		bool bInAMarket = false;
+		for (const UDoEEraDefinition* Era : Eras)
+		{
+			for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+			{
+				bInAMarket |= Entry.Tile == Tile && Entry.Count >= 1;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s comes out in an Era's Market"), Path), bInAMarket);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMapForestTest, "DynastyOfEras.Content.Standard.TerritoryMapHasForest",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

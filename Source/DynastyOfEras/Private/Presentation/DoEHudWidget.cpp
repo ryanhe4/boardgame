@@ -106,6 +106,8 @@ void UDoEHudWidget::NativeOnInitialized()
 			}
 			AddRow(Text, 0.f);
 		}
+		MilitaryText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MilitaryText"));
+		AddRow(MilitaryText, 0.f);
 		HoldingAreaBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HoldingAreaBox"));
 		AddRow(HoldingAreaBox, 8.f);
 		StockpileBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StockpileBox"));
@@ -161,7 +163,9 @@ bool UDoEHudWidget::TryBindViewer()
 	}
 	Viewer->OnHoldingAreaChanged.AddDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
 	Viewer->OnStockpileChanged.AddDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
+	Viewer->OnTerritoryChanged.AddDynamic(this, &UDoEHudWidget::HandleTerritoryChanged);
 	RefreshStats();
+	RefreshMilitary();
 	RefreshHoldingArea();
 	RefreshStockpile();
 	return true;
@@ -180,6 +184,7 @@ void UDoEHudWidget::UnbindViewer()
 	{
 		Viewer->OnHoldingAreaChanged.RemoveDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
 		Viewer->OnStockpileChanged.RemoveDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
+		Viewer->OnTerritoryChanged.RemoveDynamic(this, &UDoEHudWidget::HandleTerritoryChanged);
 	}
 	StatHandles.Reset();
 	// Cleared so a widget added again binds again.
@@ -209,6 +214,31 @@ void UDoEHudWidget::RefreshStats()
 void UDoEHudWidget::HandleHoldingAreaChanged(ADoEPlayerState* Player)
 {
 	RefreshHoldingArea();
+}
+
+void UDoEHudWidget::HandleTerritoryChanged(ADoEPlayerState* Player)
+{
+	RefreshMilitary();
+}
+
+void UDoEHudWidget::RefreshMilitary()
+{
+	if (!Viewer)
+	{
+		return;
+	}
+	ShownMilitary = Viewer->GetMilitary();
+	if (MilitaryText)
+	{
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Value"), ShownMilitary);
+		MilitaryText->SetText(FText::Format(FromHudStringTable(TEXT("Stat.Military")), Arguments));
+	}
+}
+
+FText UDoEHudWidget::GetMilitaryText() const
+{
+	return MilitaryText ? MilitaryText->GetText() : FText::GetEmpty();
 }
 
 void UDoEHudWidget::HandleStockpileChanged(ADoEPlayerState* Player)

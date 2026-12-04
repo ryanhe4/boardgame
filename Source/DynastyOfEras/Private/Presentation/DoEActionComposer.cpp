@@ -346,7 +346,7 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// Off when no Sector it may take from holds a tile it can take, so it is not chosen only to find nothing there.
 		return HasAcquirableMarketTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::NoAcquirableTile);
 	case EDoEComposedAction::Grow:
-		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
+		// Grow takes no target and may spend no Food: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
 	case EDoEComposedAction::Trade:
 	{
@@ -443,11 +443,14 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
 	}
-	// Grow needs nothing more than its action; an action with targets checks them here.
+	// An action with targets or goods to pay checks them here.
 	switch (ChosenAction)
 	{
 	case EDoEComposedAction::Trade:
 		return JudgeTrade();
+	case EDoEComposedAction::Grow:
+		// The Food chosen may no longer be held.
+		return JudgeGrowFood(GrowFood);
 	case EDoEComposedAction::Acquire:
 	case EDoEComposedAction::Purchase:
 	{
@@ -607,7 +610,42 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 
 int32 UDoEActionComposer::GetGrowPreview() const
 {
-	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain().Population : 0;
+	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain(GrowFood).Population : 0;
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeGrowFood(int32 Food) const
+{
+	const FDoEComposerOption Allowed = FromRejection(DoE::Rules::CheckGrow(Food));
+	if (!Allowed.bEnabled)
+	{
+		return Allowed;
+	}
+	return GetStock().Covers(DoE::Rules::GrowCost(Food)) ? FDoEComposerOption::On()
+		: FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+}
+
+FDoEComposerOption UDoEActionComposer::GetGrowFoodOption(int32 Food) const
+{
+	if (ChosenAction != EDoEComposedAction::Grow)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	return JudgeGrowFood(Food);
+}
+
+bool UDoEActionComposer::ChooseGrowFood(int32 Food)
+{
+	if (!GetGrowFoodOption(Food).bEnabled)
+	{
+		return false;
+	}
+	GrowFood = Food;
+	NoteChoiceChanged();
+	return true;
 }
 
 FDoESellPreview UDoEActionComposer::GetSellPreview() const
@@ -1387,6 +1425,9 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.TradeLuxuries = static_cast<uint8>(TradeAmounts.Luxuries);
 		Request.TradeFor = TradeFor;
 		break;
+	case EDoEComposedAction::Grow:
+		Request.GrowFood = static_cast<uint8>(GrowFood);
+		break;
 	case EDoEComposedAction::Acquire:
 		Request.MarketSector = static_cast<uint8>(ChosenMarketSector);
 		Request.MarketTile = ChosenMarketTile;
@@ -1511,6 +1552,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
 	TradeFor = EDoETradeFor::Gold;
+	GrowFood = 0;
 }
 
 void UDoEActionComposer::ClearSelection()

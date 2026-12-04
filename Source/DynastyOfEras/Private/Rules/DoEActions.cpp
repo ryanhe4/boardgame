@@ -194,10 +194,22 @@ namespace DoE::Rules
 		return Gain;
 	}
 
-	FPlayerStock GrowGain()
+	EActionRejection CheckGrow(int32 Food)
+	{
+		return Food >= 0 && Food <= MaxGrowFood ? EActionRejection::None : EActionRejection::InvalidGrowFood;
+	}
+
+	FPlayerStock GrowCost(int32 Food)
+	{
+		FPlayerStock Cost;
+		Cost.Resources.Food = Food;
+		return Cost;
+	}
+
+	FPlayerStock GrowGain(int32 Food)
 	{
 		FPlayerStock Gain;
-		Gain.Population = GrowPopulation;
+		Gain.Population = GrowPopulation + Food * GrowPopulationPerFood;
 		return Gain;
 	}
 

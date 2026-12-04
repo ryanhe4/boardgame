@@ -239,9 +239,20 @@ UDoEGrowAbility::UDoEGrowAbility()
 	bUsesDieValue = false;
 }
 
+EDoEActionRejection UDoEGrowAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const EActionRejection Rejection = CheckGrow(Data.GrowFood);
+	if (Rejection == EActionRejection::None)
+	{
+		InOutCost = InOutCost + GrowCost(Data.GrowFood);
+	}
+	return ToActionRejection(Rejection);
+}
+
 void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain());
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain(Data.GrowFood));
 }
 
 UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
