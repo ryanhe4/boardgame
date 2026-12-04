@@ -59,7 +59,15 @@
 	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
-	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) 	/* Grow */ 	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood)
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) \
+	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) \
+	/* Grow */ \
+	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood) \
+	/* Chop */ \
+	/** The hex to Chop is not Forest. */ X(NotForest) \
+	/** The Forest touches none of the Player's tiles. */ X(ForestNotNextToTile) \
+	/** The Action Die value is not the Forest's Chop number. */ X(ChopNumberMismatch) \
+	/** A Chop needs a real Action Die: a Free Action cannot pay for it. */ X(NoChopAsFreeAction)
 
 namespace DoE::Rules
 {
@@ -79,6 +87,8 @@ namespace DoE::Rules
 	inline constexpr int32 VictoryPointsPerTradedGood = 1;
 	/** The Gold one Sell gives, however many Wares it sells. */
 	inline constexpr int32 GoldPerSell = 1;
+	/** The Materials a Chop gains (GLOSSARY: Chop). */
+	inline constexpr int32 ChopMaterials = 2;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
@@ -174,6 +184,18 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
+
+	/**
+	 * Whether the Forest on Hex may be Chopped with the given Action Die value (GLOSSARY: Chop), judged in this order: the
+	 * hex is on the Territory (HexOffTerritory), is Forest (NotForest) with no tile on it (HexOccupied), touches one of the
+	 * Player's tiles (ForestNotNextToTile), and DieValue is exactly its Chop number (ChopNumberMismatch). A Free Action
+	 * is refused by the action Ability, before this.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckChop(const FTerritory& Territory, const FHex& Hex, int32 DieValue);
+	/** What a Chop gains: ChopMaterials Materials. */
+	DYNASTYOFERAS_API FPlayerStock ChopGain();
+	/** Every hex where CheckChop allows a Chop with DieValue, for highlighting in the UI. */
+	DYNASTYOFERAS_API TArray<FHex> FindChoppableHexes(const FTerritory& Territory, int32 DieValue);
 
 	/**
 	 * Whether a Grow spending Food Food is allowed: 0 to MaxGrowFood (InvalidGrowFood). Does not check the Player holds
