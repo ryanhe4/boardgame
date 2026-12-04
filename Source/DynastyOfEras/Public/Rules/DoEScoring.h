@@ -22,8 +22,8 @@ namespace DoE::Rules
 		TArray<int32> CultureRankVictoryPoints;
 		/** Victory Points for Building next to the hex the Leader stands on. */
 		int32 LeaderAdjacencyVictoryPoints = 0;
-		/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
-		int32 ResourcesPerVictoryPoint = 0;
+		/** Leftover Gold worth one Victory Point at the end of the game; 0 for none. Leftover goods are worth nothing. */
+		int32 GoldPerVictoryPoint = 0;
 	};
 
 	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
@@ -91,10 +91,10 @@ namespace DoE::Rules
 
 	/**
 	 * The Victory Points a Player scores at the end of the game: the end-game scoring Passives of the tiles on their
-	 * Territory (such as a Wonder's bonus), plus one per ResourcesPerVictoryPoint leftover Gold, Food, Materials and Luxuries
-	 * counted together, rounded down. Leftover resources are counted, not spent: Gold still breaks ties.
+	 * Territory (such as a Wonder's bonus), plus one per GoldPerVictoryPoint leftover Gold, rounded down. Leftover Food,
+	 * Materials and Luxuries score nothing. Leftover Gold is counted, not spent: it still breaks ties.
 	 */
-	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules);
+	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding

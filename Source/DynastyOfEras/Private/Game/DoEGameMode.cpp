@@ -341,7 +341,7 @@ void ADoEGameMode::EndGame()
 	}
 	// The last Era ends with the game, so it scores like every other Era before the end-game scoring.
 	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
-	// What the last Era produces counts as leftover resources in the end-game scoring.
+	// Gold the last Era produces counts as leftover Gold in the end-game scoring; its goods score nothing.
 	DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));

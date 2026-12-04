@@ -15,6 +15,6 @@ DoE::Rules::FScoringRules UDoEScoringDefinition::ToScoringRules() const
 	Rules.EraPioneerVictoryPoints = EraPioneerVictoryPoints;
 	Rules.CultureRankVictoryPoints = CultureRankVictoryPoints;
 	Rules.LeaderAdjacencyVictoryPoints = LeaderAdjacencyVictoryPoints;
-	Rules.ResourcesPerVictoryPoint = ResourcesPerVictoryPoint;
+	Rules.GoldPerVictoryPoint = GoldPerVictoryPoint;
 	return Rules;
 }

@@ -71,7 +71,7 @@ namespace
 		Rules.EraPioneerVictoryPoints = { 5, 2 };
 		Rules.CultureRankVictoryPoints = { 3, 2, 1 };
 		Rules.LeaderAdjacencyVictoryPoints = 1;
-		Rules.ResourcesPerVictoryPoint = 3;
+		Rules.GoldPerVictoryPoint = 3;
 		return Rules;
 	}
 
@@ -309,7 +309,7 @@ bool FDoEScoringMilitaryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverResources",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverGold",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
@@ -324,15 +324,14 @@ bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 
 	const FScoringRules Rules = MakeRules();
-	TestEqual(TEXT("With nothing left over, only the Wonder scores"), EndGameVictoryPoints(Territory, FResources(), Lookup, Rules), 6);
+	TestEqual(TEXT("With nothing left over, only the Wonder scores"), EndGameVictoryPoints(Territory, 0, Lookup, Rules), 6);
 
-	// 4 Gold + 2 Food + 1 Material + 1 Luxury = 8 resources, at 3 per Victory Point: 2, the remainder lost.
-	const FResources Leftover{ 4, 2, 1, 1 };
-	TestEqual(TEXT("Leftover resources convert together, rounded down"), EndGameVictoryPoints(Territory, Leftover, Lookup, Rules), 6 + 2);
+	// 8 Gold at 3 per Victory Point: 2, the remainder lost.
+	TestEqual(TEXT("Leftover Gold converts, rounded down"), EndGameVictoryPoints(Territory, 8, Lookup, Rules), 6 + 2);
 
 	FScoringRules NoConversion = Rules;
-	NoConversion.ResourcesPerVictoryPoint = 0;
-	TestEqual(TEXT("A conversion rate of 0 converts nothing"), EndGameVictoryPoints(Territory, Leftover, Lookup, NoConversion), 6);
+	NoConversion.GoldPerVictoryPoint = 0;
+	TestEqual(TEXT("A conversion rate of 0 converts nothing"), EndGameVictoryPoints(Territory, 8, Lookup, NoConversion), 6);
 	return true;
 }
 

@@ -26,7 +26,6 @@ namespace
 		Data.TradeFood = 1;
 		Data.TradeMaterials = 2;
 		Data.TradeLuxuries = 3;
-		Data.TradeFor = EDoETradeFor::VictoryPoints;
 		Data.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusLap;
 		Data.bFreeAction = true;
 		Data.FreeActionValue = 5;
@@ -67,7 +66,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": Trade Food"), Data->TradeFood, uint8(1));
 		Test.TestEqual(Where + TEXT(": Trade Materials"), Data->TradeMaterials, uint8(2));
 		Test.TestEqual(Where + TEXT(": Trade Luxuries"), Data->TradeLuxuries, uint8(3));
-		Test.TestTrue(Where + TEXT(": Trade for Victory Points"), Data->TradeFor == EDoETradeFor::VictoryPoints);
 		Test.TestTrue(Where + TEXT(": Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::BonusLap);
 		Test.TestTrue(Where + TEXT(": is a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
@@ -92,7 +90,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": no die steps"), Data->DieSteps, 0);
 		Test.TestTrue(Where + TEXT(": no Market tile"), Data->MarketTile.IsNone());
 		Test.TestEqual(Where + TEXT(": no Trade goods"), Data->TradeFood + Data->TradeMaterials + Data->TradeLuxuries, 0);
-		Test.TestTrue(Where + TEXT(": Trade for Gold by default"), Data->TradeFor == EDoETradeFor::Gold);
 		Test.TestTrue(Where + TEXT(": no Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::None);
 		Test.TestFalse(Where + TEXT(": not a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
