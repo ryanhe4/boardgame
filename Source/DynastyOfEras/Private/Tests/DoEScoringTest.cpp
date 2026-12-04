@@ -70,7 +70,6 @@ namespace
 		Rules.CityCompletionVictoryPoints = { 10, 8, 6, 4, 2 };
 		Rules.EraPioneerVictoryPoints = { 5, 2 };
 		Rules.CultureRankVictoryPoints = { 3, 2, 1 };
-		Rules.ScienceRankVictoryPoints = { 4, 1 };
 		Rules.LeaderAdjacencyVictoryPoints = 1;
 		Rules.ResourcesPerVictoryPoint = 3;
 		return Rules;
@@ -258,7 +257,7 @@ bool FDoEScoringRankTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEraEndTest, "DynastyOfEras.Rules.Scoring.EraEnd.CultureAndScienceRanks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEraEndTest, "DynastyOfEras.Rules.Scoring.EraEnd.CultureRanksOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
@@ -283,9 +282,9 @@ bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Science adds up every placed tile"), TerritoryScience(Second, Lookup), 3);
 
 	const TArray<const FTerritory*> Territories = { &First, &Second, &Third };
-	// Culture 4/3/0 earns 3/2/0 Victory Points; Science 0/3/0 earns 0/4/0.
-	TestEqual(TEXT("Each Player scores their Culture and Science places"), EraEndVictoryPoints(Territories, Lookup, MakeRules()),
-		TArray<int32>{ 3, 6, 0 });
+	// Culture 4/3/0 earns 3/2/0 Victory Points; the only Science (Player 1's) earns nothing.
+	TestEqual(TEXT("Each Player scores their Culture place and nothing for Science"), EraEndVictoryPoints(Territories, Lookup, MakeRules()),
+		TArray<int32>{ 3, 2, 0 });
 	return true;
 }
 
