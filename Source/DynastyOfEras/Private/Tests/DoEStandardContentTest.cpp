@@ -238,4 +238,38 @@ bool FDoEStandardMapForestTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardTechnologiesTest, "DynastyOfEras.Content.Standard.TechnologiesAreValid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
+{
+	const UDoEGameRulesDefinition* GameRules =
+		LoadObject<UDoEGameRulesDefinition>(nullptr, TEXT("/Game/Data/Rules/DA_GameRules_Standard.DA_GameRules_Standard"));
+	if (!TestNotNull(TEXT("The standard game rules load"), GameRules))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The standard game has Technologies to learn"), GameRules->Technologies.Num() >= 2);
+	TArray<DoE::Rules::FTechnologySpec> Specs;
+	bool bAnyWithoutPrerequisite = false;
+	for (const UDoETechnologyDefinition* Technology : GameRules->Technologies)
+	{
+		if (!TestNotNull(TEXT("Every listed Technology is there"), Technology))
+		{
+			continue;
+		}
+		const TOptional<DoE::Rules::FTechnologySpec> Spec = Technology->ToTechnologySpec();
+		if (TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Technology->GetName()), Spec.IsSet()))
+		{
+			Specs.Add(Spec.GetValue());
+			bAnyWithoutPrerequisite |= Spec->Prerequisite.IsNone() && Spec->Era == DoE::Rules::EEra::Ancient;
+		}
+		TestFalse(FString::Printf(TEXT("%s has a name"), *Technology->GetName()), Technology->DisplayName.IsEmpty());
+	}
+	// Prerequisites exist among them, go round in no circle and are of the same or an earlier Era.
+	TestEqual(TEXT("The Technologies are valid as a whole"), DoE::Rules::FindTechnologiesProblem(Specs), FString());
+	TestTrue(TEXT("One can be learned from the start"), bAnyWithoutPrerequisite);
+	return true;
+}
+
 #endif

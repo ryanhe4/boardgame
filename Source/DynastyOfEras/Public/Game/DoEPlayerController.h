@@ -12,6 +12,7 @@ class UDoEActionComposer;
 class UDoEActionDiceWidget;
 class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
+class UDoETechnologyChoiceWidget;
 class UDoEFreeActionWidget;
 class UDoEWareKeepWidget;
 class UDoESellKindWidget;
@@ -66,6 +67,14 @@ public:
 	/** The local player's Great Person choice panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEGreatPersonChoiceWidget* GetGreatPersonChoiceWidget() const { return GreatPersonChoiceWidget; }
+
+	/** The panel for choosing a Technology at a Science threshold (#167). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoETechnologyChoiceWidget> TechnologyChoiceClass;
+
+	/** The local player's Technology choice panel; null on any other machine. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	UDoETechnologyChoiceWidget* GetTechnologyChoiceWidget() const { return TechnologyChoiceWidget; }
 
 	/** The panel for choosing the reward of a rolled Golden Age, Gold or a Bonus Lap turn (#134). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -172,6 +181,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEGreatPersonChoiceWidget> GreatPersonChoiceWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoETechnologyChoiceWidget> TechnologyChoiceWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEGoldenAgeChoiceWidget> GoldenAgeChoiceWidget;

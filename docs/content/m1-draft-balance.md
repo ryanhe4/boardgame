@@ -177,6 +177,16 @@ City Completion으로 Great Person을 주는 일과, Market 밖에 있는 Great 
 
 > **2026-11-30 변경 (ADR-0006)**: Inspire가 없어지면서 "Upgrade 가능 분류" 열도 없어진다(#81). 위인은 규칙 예외 Passive(#85)나 일회성 효과(#86) 중 하나를 갖고, 위인 수는 약 12명으로 늘린다. Upgrade는 이제 Wonder가 표시한 hex에서 생긴다(#82, #43). 이 표는 #15에서 다시 쓴다.
 
+## Technology (#167, ADR-0009)
+
+영지 Science 합계가 기준치 3, 6, 10, 15, 21, 28, 36, 45(`Source/DynastyOfEras/Public/Rules/DoETechnologies.h`의 `ScienceThresholds`, 모든 플레이어 공통, 초기화 없음)에 닿을 때마다 하나를 고른다. 목록은 `DA_GameRules_Standard`의 `Technologies`이고 `Scripts/content/t167_technologies.py`가 만든다. 시대별 최종 목록은 #168에서 정한다.
+
+| 에셋 | 이름 | 시대 | 선행 기술 | 효과 |
+|---|---|---|---|---|
+| DA_Technology_Agriculture | 농업 | 고대 | 없음 | 시대 끝 개발 타일마다 식량 +1 |
+| DA_Technology_Mining | 채광 | 고대 | 없음 | 시대 끝 언덕 위 타일마다 자재 +1 |
+| DA_Technology_Currency | 화폐 | 고전 | 채광 | 시대 끝 건물 타일마다 금 +1 |
+
 ## Territory 지도 (DA_TerritoryMap_Standard)
 
 37칸(반지름 3)으로, 평원 9(Capital 포함), 언덕 7, 숲 5, 강 6, 해안 6, 산 4칸이다. 북쪽은 산과 언덕, 남쪽은 강과 해안이다. 축 좌표에서 위가 r = -3이고, `*`가 Capital (0, 0)이다.
