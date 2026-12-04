@@ -70,6 +70,8 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup);
 	/** The Science of every tile placed on the Territory, added up. */
 	DYNASTYOFERAS_API int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup);
+	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
+	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup);
 
 	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place plus their Science place. */
 	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);

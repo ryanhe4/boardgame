@@ -313,6 +313,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
 
+	/**
+	 * The Military on this Player's Territory: every placed tile's, added up (DoE::Rules::TerritoryMilitary). Kept by
+	 * the server whenever the Territory is published and replicated to every client, since every Player's is public.
+	 * 0 until the Player has an action host to name the tiles' rules.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	int32 GetMilitary() const { return Military; }
+
 	/** The replicated Holding Area: the tile id in slot 1 at index 0 and so on, one entry per slot, None for an empty slot. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const TArray<FName>& GetHoldingAreaSlots() const { return HoldingAreaSlots; }
@@ -396,6 +404,13 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_TerritoryState)
 	FDoETerritoryState TerritoryState;
+
+	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
+	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	int32 Military = 0;
+
+	UFUNCTION()
+	void OnRep_Military();
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;

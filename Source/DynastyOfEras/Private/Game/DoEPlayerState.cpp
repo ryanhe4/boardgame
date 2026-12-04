@@ -9,6 +9,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Net/UnrealNetwork.h"
+#include "Rules/DoEScoring.h"
 #include "TimerManager.h"
 
 ADoEPlayerState::ADoEPlayerState()
@@ -37,6 +38,7 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
+	DOREPLIFETIME(ADoEPlayerState, Military);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 	// So are Stockpiles: other Players read from them which numbers a Player can Sell (#142).
 	DOREPLIFETIME(ADoEPlayerState, StockpileSlots);
@@ -303,6 +305,10 @@ void ADoEPlayerState::PublishPlayerMirrors()
 		return;
 	}
 	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
+	const IDoEActionHost* Host = GetActionHost();
+	Military = Territory.IsSet() && Host
+		? DoE::Rules::TerritoryMilitary(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); })
+		: 0;
 	HoldingAreaSlots.SetNum(GetRuleModifiers().HoldingAreaSlots);
 	for (int32 Slot = 1; Slot <= HoldingAreaSlots.Num(); ++Slot)
 	{
@@ -356,6 +362,11 @@ void ADoEPlayerState::OnRep_SeatState()
 void ADoEPlayerState::OnRep_TerritoryState()
 {
 	Territory = TerritoryState.ToRules();
+	OnTerritoryChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_Military()
+{
 	OnTerritoryChanged.Broadcast(this);
 }
 

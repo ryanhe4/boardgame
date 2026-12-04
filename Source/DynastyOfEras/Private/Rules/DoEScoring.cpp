@@ -205,6 +205,11 @@ namespace DoE::Rules
 		return SumOverTiles(Territory, Lookup, &FTileSpec::Science);
 	}
 
+	int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Military);
+	}
+
 	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		TArray<int32> Culture;

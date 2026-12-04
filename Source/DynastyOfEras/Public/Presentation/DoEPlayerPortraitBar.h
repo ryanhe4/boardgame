@@ -35,7 +35,7 @@ private:
 /**
  * The row of Player portraits along the top of the screen (#11), one per Player in play order. Clicking a portrait
  * moves the owning ADoEPlayerController's board camera to that Player's Territory. Until portrait art exists, a
- * portrait is the Player's name. The portrait of the Player whose turn it is is marked (#128). It works as a plain C++ widget; a Widget Blueprint child may lay it out itself by
+ * portrait is the Player's name, with their Military, which every Player may see (#159). The portrait of the Player whose turn it is is marked (#128). It works as a plain C++ widget; a Widget Blueprint child may lay it out itself by
  * naming a Horizontal Box "PortraitBox".
  */
 UCLASS(Blueprintable)
@@ -52,7 +52,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Portraits")
 	ADoEPlayerState* GetTurnPortraitPlayer() const { return TurnPlayer; }
 
-	/** The text drawn on Player's portrait: their name, marked while it is their turn; empty if Player has no portrait. */
+	/** The text drawn on Player's portrait: their name, marked while it is their turn, and their Military; empty if Player has no portrait. */
 	UFUNCTION(BlueprintPure, Category = "Portraits")
 	FText GetPortraitText(ADoEPlayerState* Player) const;
 
@@ -92,8 +92,15 @@ private:
 	UFUNCTION()
 	void HandleTurnStarted(ADoEPlayerState* ActivePlayer);
 
-	/** Draws each portrait's name, marked for the turn Player. */
+	/** Draws each portrait's name, marked for the turn Player, and Military. */
 	void RefreshPortraitTexts();
+
+	/** A Player's Territory, and so their Military, changed. */
+	UFUNCTION()
+	void HandleTerritoryChanged(ADoEPlayerState* Player);
+
+	/** Stops following the Territories of the Players drawn. */
+	void UnbindPortraitPlayers();
 
 	UPROPERTY()
 	TObjectPtr<ADoEPlayerState> TurnPlayer;

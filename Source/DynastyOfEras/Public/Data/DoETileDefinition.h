@@ -89,6 +89,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Science = 0;
 
+	/** What the tile adds to its Player's Military while placed: Barracks, Walls and some Wonders have it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 Military = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	TArray<FDoEAdjacencyBonus> AdjacencyBonuses;
 
