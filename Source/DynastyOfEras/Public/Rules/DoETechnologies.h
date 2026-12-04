@@ -26,8 +26,24 @@ namespace DoE::Rules
 	/** The Science a Territory with Science still needs to reach the next threshold; unset once it has reached the last. */
 	DYNASTYOFERAS_API TOptional<int32> ScienceToNextThreshold(int32 Science);
 
-	/** What a learned Technology does. The kinds are a closed list (ADR-0009), like tile and Great Person Passives. */
-	using FTechnologyEffect = TVariant<FTileProductionBonus>;
+	/** A Technology's effect: every Chop gains ExtraMaterials more Materials. */
+	struct FChopBonus
+	{
+		int32 ExtraMaterials = 0;
+	};
+
+	/** A Technology's effect: a Ship's Build Effect also takes the ExtraSectors Storehouse Sectors after the chosen one (ShipStorehouseSectors). */
+	struct FStorehouseBonus
+	{
+		int32 ExtraSectors = 0;
+	};
+
+	/**
+	 * What a learned Technology does. The kinds are a closed list (ADR-0009), like tile and Great Person Passives: extra
+	 * Production or extra Culture, Science or Military per matching tile, more Materials per Chop, and more Storehouse
+	 * Sectors per Ship. None of them is a Build prerequisite: a Technology never stops a Build.
+	 */
+	using FTechnologyEffect = TVariant<FTileProductionBonus, FTileValueBonus, FChopBonus, FStorehouseBonus>;
 
 	/** The rules-relevant definition of a Technology, converted from its content DataAsset (ADR-0002). */
 	struct FTechnologySpec

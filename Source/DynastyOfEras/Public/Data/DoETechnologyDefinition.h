@@ -13,9 +13,15 @@ enum class EDoETechnologyEffectKind : uint8
 {
 	/** Extra Production at the end of every Era for each placed tile of the Player's that the condition counts. */
 	TileProduction,
+	/** Extra Culture, Science or Military on the Player's Territory for each placed tile the condition counts. */
+	TileValue,
+	/** More Materials for every Chop. The condition plays no part. */
+	ChopMaterials,
+	/** A Ship's Build Effect also takes the Storehouse Sectors after the chosen one. The condition plays no part. */
+	ShipStorehouseSectors,
 };
 
-/** Which placed tiles of its Player a Technology's effect counts. */
+/** Which placed tiles of its Player a Technology's per-tile effect (TileProduction, TileValue) counts. */
 UENUM(BlueprintType)
 enum class EDoETechnologyCondition : uint8
 {
@@ -52,7 +58,21 @@ struct DYNASTYOFERAS_API FDoETechnologyEffect
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoETechnologyEffectKind::TileProduction", EditConditionHides))
 	FDoEResourceAmounts Production;
 
-	/** The effect for the rule core; unset if it is invalid: a Production of nothing, or a Trait condition naming no Tile.Trait.* tag. */
+	/** For a TileValue effect: the Territory total each counted tile adds Amount to. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoETechnologyEffectKind::TileValue", EditConditionHides))
+	EDoETerritoryStat Stat = EDoETerritoryStat::Science;
+
+	/**
+	 * For every kind but TileProduction: what each counted tile adds to Stat (TileValue), the Materials a Chop gains on
+	 * top of its own (ChopMaterials), or how many more Storehouse Sectors a Ship takes (ShipStorehouseSectors).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", EditCondition = "Kind != EDoETechnologyEffectKind::TileProduction"))
+	int32 Amount = 0;
+
+	/**
+	 * The effect for the rule core; unset if it is invalid: a Production of nothing, an Amount of 0 or less, or a Trait
+	 * condition naming no Tile.Trait.* tag (for the kinds that count tiles).
+	 */
 	TOptional<DoE::Rules::FTechnologyEffect> ToRules() const;
 };
 

@@ -190,8 +190,8 @@ namespace DoE::Rules
 	 * is refused by the action Ability, before this.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckChop(const FTerritory& Territory, const FHex& Hex, int32 DieValue);
-	/** What a Chop gains: ChopMaterials Materials. */
-	DYNASTYOFERAS_API FPlayerStock ChopGain();
+	/** What a Chop gains: ChopMaterials Materials, and ExtraMaterials more from learned Technologies (FRuleModifiers::ChopExtraMaterials). */
+	DYNASTYOFERAS_API FPlayerStock ChopGain(int32 ExtraMaterials = 0);
 	/** Every hex where CheckChop allows a Chop with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindChoppableHexes(const FTerritory& Territory, int32 DieValue);
 
@@ -364,6 +364,12 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
 		TConstArrayView<FName> Kept = {});
+
+	/**
+	 * The Storehouse Sectors a Ship sent to Sector takes: Sector, then the ExtraSectors after it in rising order, 6
+	 * wrapping to 1 (FRuleModifiers::ExtraStorehouseSectors), each once. Empty when Sector is not 1 to 6.
+	 */
+	DYNASTYOFERAS_API TArray<int32> ShipStorehouseSectors(int32 Sector, int32 ExtraSectors);
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,

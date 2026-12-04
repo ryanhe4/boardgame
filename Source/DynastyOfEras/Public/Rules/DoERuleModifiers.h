@@ -16,7 +16,10 @@ namespace DoE::Rules
 		bool operator==(const FTerrainException& Other) const = default;
 	};
 
-	/** Which placed tiles a Technology's extra Production counts: those on a Terrain, of a tile category, or with a Trait. */
+	/**
+	 * Which placed tiles a Technology's per-tile effect counts (extra Production, or extra Culture, Science or Military):
+	 * those on a Terrain, of a tile category, or with a Trait.
+	 */
 	using FProductionTileCondition = TVariant<ETerrain, ETileCategory, FTileTrait>;
 
 	/** Extra Production a Technology gives its Player at the end of every Era: ProductionEach for each placed tile Counts matches. */
@@ -24,6 +27,14 @@ namespace DoE::Rules
 	{
 		FProductionTileCondition Counts;
 		FResources ProductionEach;
+	};
+
+	/** Culture, Science or Military a Technology adds to its Player's Territory total: AmountEach for each placed tile Counts matches. */
+	struct FTileValueBonus
+	{
+		FProductionTileCondition Counts;
+		ETerritoryStat Stat = ETerritoryStat::Science;
+		int32 AmountEach = 0;
 	};
 
 	/**
@@ -44,5 +55,11 @@ namespace DoE::Rules
 		TArray<FTerrainException> TerrainExceptions;
 		/** Extra Production at the end of every Era, from the Technologies the Player has learned (DoE::Rules::TerritoryProduction). */
 		TArray<FTileProductionBonus> TileProductionBonuses;
+		/** Extra Culture, Science and Military on the Territory, from learned Technologies (DoE::Rules::TerritoryCulture and the like). */
+		TArray<FTileValueBonus> TileValueBonuses;
+		/** Materials a Chop gains on top of DoE::Rules::ChopMaterials. */
+		int32 ChopExtraMaterials = 0;
+		/** How many Storehouse Sectors a Ship takes after the chosen one, in rising order wrapping 6 to 1 (DoE::Rules::ShipStorehouseSectors). */
+		int32 ExtraStorehouseSectors = 0;
 	};
 }

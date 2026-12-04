@@ -165,12 +165,20 @@ namespace DoE::Rules
 		 * A Territory total: each placed tile's own Field, plus its values for Stat per neighboring hex of a Terrain.
 		 * A neighboring hex counts by its Terrain, with or without a tile on it.
 		 */
-		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field, ETerritoryStat Stat)
+		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field, ETerritoryStat Stat,
+			const FRuleModifiers& Modifiers)
 		{
 			int32 Sum = 0;
 			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 			{
 				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				for (const FTileValueBonus& Bonus : Modifiers.TileValueBonuses)
+				{
+					if (Bonus.Stat == Stat && TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
+					{
+						Sum += Bonus.AmountEach;
+					}
+				}
 				if (!Spec.IsSet())
 				{
 					continue;
@@ -226,27 +234,43 @@ namespace DoE::Rules
 		}
 	}
 
-	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup)
+	bool TechnologyCounts(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture, ETerritoryStat::Culture);
+		if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
+		{
+			return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
+		}
+		if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
+		{
+			const FPlacedTile* Tile = Territory.GetTile(Hex);
+			return Tile != nullptr && Tile->Category == *Category;
+		}
+		const FTileTrait& Trait = Counts.Get<FTileTrait>();
+		return Spec != nullptr && Spec->Traits.Contains(Trait.Tag);
 	}
 
-	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup)
+	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Science, ETerritoryStat::Science);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture, ETerritoryStat::Culture, Modifiers);
 	}
 
-	int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup)
+	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Military, ETerritoryStat::Military);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Science, ETerritoryStat::Science, Modifiers);
 	}
 
-	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Military, ETerritoryStat::Military, Modifiers);
+	}
+
+	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules,
+		TConstArrayView<FRuleModifiers> Modifiers)
 	{
 		TArray<int32> Culture;
-		for (const FTerritory* Territory : Territories)
+		for (int32 Index = 0; Index < Territories.Num(); ++Index)
 		{
-			Culture.Add(TerritoryCulture(*Territory, Lookup));
+			Culture.Add(TerritoryCulture(*Territories[Index], Lookup, Modifiers.IsValidIndex(Index) ? Modifiers[Index] : FRuleModifiers()));
 		}
 		return RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
 	}

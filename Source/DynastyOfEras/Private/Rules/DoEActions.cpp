@@ -144,6 +144,21 @@ namespace DoE::Rules
 		return Stockpile.IsValidKept(SectorWares, Kept) ? EActionRejection::None : EActionRejection::InvalidKeptWareTypes;
 	}
 
+	TArray<int32> ShipStorehouseSectors(int32 Sector, int32 ExtraSectors)
+	{
+		TArray<int32> Sectors;
+		if (!IsStorehouseSector(Sector))
+		{
+			return Sectors;
+		}
+		const int32 Count = FMath::Clamp(1 + ExtraSectors, 1, NumStorehouseSectors);
+		for (int32 Step = 0; Step < Count; ++Step)
+		{
+			Sectors.Add((Sector - 1 + Step) % NumStorehouseSectors + 1);
+		}
+		return Sectors;
+	}
+
 	EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind)
 	{
 		if (Stockpile.CountNumbered(DieValue) == 0)
@@ -186,10 +201,10 @@ namespace DoE::Rules
 		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::ChopNumberMismatch;
 	}
 
-	FPlayerStock ChopGain()
+	FPlayerStock ChopGain(int32 ExtraMaterials)
 	{
 		FPlayerStock Gain;
-		Gain.Resources.Materials = ChopMaterials;
+		Gain.Resources.Materials = ChopMaterials + FMath::Max(ExtraMaterials, 0);
 		return Gain;
 	}
 

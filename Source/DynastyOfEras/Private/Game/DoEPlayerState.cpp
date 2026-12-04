@@ -354,11 +354,13 @@ void ADoEPlayerState::PublishPlayerMirrors()
 	}
 	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
 	const IDoEActionHost* Host = GetActionHost();
+	// Learned Technologies may add Military and Science per tile.
+	const DoE::Rules::FRuleModifiers Modifiers = GetRuleModifiers();
 	Military = Territory.IsSet() && Host
-		? DoE::Rules::TerritoryMilitary(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); })
+		? DoE::Rules::TerritoryMilitary(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); }, Modifiers)
 		: 0;
 	Science = Territory.IsSet() && Host
-		? DoE::Rules::TerritoryScience(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); })
+		? DoE::Rules::TerritoryScience(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); }, Modifiers)
 		: 0;
 	HoldingAreaSlots.SetNum(GetRuleModifiers().HoldingAreaSlots);
 	for (int32 Slot = 1; Slot <= HoldingAreaSlots.Num(); ++Slot)

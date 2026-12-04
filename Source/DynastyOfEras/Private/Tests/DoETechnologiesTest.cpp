@@ -178,4 +178,17 @@ bool FDoETechnologyProductionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEShipStorehouseSectorsTest, "DynastyOfEras.Rules.Technologies.ShipTakesTheSectorsAfterTheChosenOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEShipStorehouseSectorsTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Normally only the chosen Sector"), ShipStorehouseSectors(3, 0), TArray<int32>{ 3 });
+	TestEqual(TEXT("One more: the next"), ShipStorehouseSectors(3, 1), TArray<int32>({ 3, 4 }));
+	TestEqual(TEXT("6 wraps to 1"), ShipStorehouseSectors(6, 2), TArray<int32>({ 6, 1, 2 }));
+	TestEqual(TEXT("Each Sector at most once"), ShipStorehouseSectors(2, 10), TArray<int32>({ 2, 3, 4, 5, 6, 1 }));
+	TestTrue(TEXT("No Sector for an invalid one"), ShipStorehouseSectors(0, 1).IsEmpty());
+	return true;
+}
+
 #endif

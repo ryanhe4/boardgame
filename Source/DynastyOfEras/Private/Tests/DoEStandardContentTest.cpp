@@ -372,8 +372,8 @@ bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("The standard game has Technologies to learn"), GameRules->Technologies.Num() >= 2);
 	TArray<DoE::Rules::FTechnologySpec> Specs;
+	TMap<DoE::Rules::EEra, int32> PerEra;
 	bool bAnyWithoutPrerequisite = false;
 	for (const UDoETechnologyDefinition* Technology : GameRules->Technologies)
 	{
@@ -385,6 +385,7 @@ bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
 		if (TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Technology->GetName()), Spec.IsSet()))
 		{
 			Specs.Add(Spec.GetValue());
+			++PerEra.FindOrAdd(Spec->Era);
 			bAnyWithoutPrerequisite |= Spec->Prerequisite.IsNone() && Spec->Era == DoE::Rules::EEra::Ancient;
 		}
 		TestFalse(FString::Printf(TEXT("%s has a name"), *Technology->GetName()), Technology->DisplayName.IsEmpty());
@@ -392,6 +393,12 @@ bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
 	// Prerequisites exist among them, go round in no circle and are of the same or an earlier Era.
 	TestEqual(TEXT("The Technologies are valid as a whole"), DoE::Rules::FindTechnologiesProblem(Specs), FString());
 	TestTrue(TEXT("One can be learned from the start"), bAnyWithoutPrerequisite);
+	for (const DoE::Rules::EEra Era : { DoE::Rules::EEra::Ancient, DoE::Rules::EEra::Classical, DoE::Rules::EEra::Medieval,
+		DoE::Rules::EEra::Renaissance, DoE::Rules::EEra::Industrial })
+	{
+		const int32 Count = PerEra.FindRef(Era);
+		TestTrue(FString::Printf(TEXT("Era %d has 3 to 4 Technologies (has %d)"), static_cast<int32>(Era), Count), Count >= 3 && Count <= 4);
+	}
 	return true;
 }
 

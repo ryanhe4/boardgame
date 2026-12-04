@@ -26,24 +26,6 @@ namespace DoE::Rules
 		return Cost;
 	}
 
-	namespace
-	{
-		/** Whether the tile placed on Hex, whose rules are Spec (null when unknown), is one Counts counts. */
-		bool CountsForProduction(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec)
-		{
-			if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
-			{
-				return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
-			}
-			if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
-			{
-				return Territory.GetTile(Hex)->Category == *Category;
-			}
-			const FTileTrait& Trait = Counts.Get<FTileTrait>();
-			return Spec != nullptr && Spec->Traits.Contains(Trait.Tag);
-		}
-	}
-
 	FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
 	{
 		FResources Total;
@@ -59,7 +41,7 @@ namespace DoE::Rules
 			}
 			for (const FTileProductionBonus& Bonus : Modifiers.TileProductionBonuses)
 			{
-				if (CountsForProduction(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
+				if (TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
 				{
 					Total.Gold += Bonus.ProductionEach.Gold;
 					Total.Food += Bonus.ProductionEach.Food;

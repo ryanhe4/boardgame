@@ -349,6 +349,21 @@ namespace DoE::Test
 			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle());
 		}
 
+		/** Registers an Ancient Technology with the game, without prerequisite, that does Effect. Call before StartDynastyGame. */
+		UDoETechnologyDefinition* AddTechnologyWith(const TCHAR* Name, const FDoETechnologyEffect& Effect) const
+		{
+			UDoETechnologyDefinition* Technology = AddTechnology(Name);
+			Technology->Effect = Effect;
+			return Technology;
+		}
+
+		/** The active Player learns TechnologyId, as if a Science threshold had left them the choice. Returns the choice's result. */
+		static FDoEActionResult Learn(ADoEPlayerState* Player, FName TechnologyId)
+		{
+			Player->AddTechnologyChoices(1);
+			return ChooseTechnology(Player, TechnologyId);
+		}
+
 		/** The Player chooses to learn TechnologyId. */
 		static FDoEActionResult ChooseTechnology(ADoEPlayerState* Player, FName TechnologyId)
 		{

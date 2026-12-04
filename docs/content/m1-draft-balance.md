@@ -194,15 +194,39 @@ City Completion으로 Great Person을 주는 일과, Market 밖에 있는 Great 
 
 > **2026-11-30 변경 (ADR-0006)**: Inspire가 없어지면서 "Upgrade 가능 분류" 열도 없어진다(#81). 위인은 규칙 예외 Passive(#85)나 일회성 효과(#86) 중 하나를 갖고, 위인 수는 약 12명으로 늘린다. Upgrade는 이제 Wonder가 표시한 hex에서 생긴다(#82, #43). 이 표는 #15에서 다시 쓴다.
 
-## Technology (#167, ADR-0009)
+## Technology (#167, #168, ADR-0009)
 
-영지 Science 합계가 기준치 3, 6, 10, 15, 21, 28, 36, 45(`Source/DynastyOfEras/Public/Rules/DoETechnologies.h`의 `ScienceThresholds`, 모든 플레이어 공통, 초기화 없음)에 닿을 때마다 하나를 고른다. 목록은 `DA_GameRules_Standard`의 `Technologies`이고 `Scripts/content/t167_technologies.py`가 만든다. 시대별 최종 목록은 #168에서 정한다.
+영지 Science 합계가 기준치 3, 6, 10, 15, 21, 28, 36, 45(`Source/DynastyOfEras/Public/Rules/DoETechnologies.h`의 `ScienceThresholds`, 모든 플레이어 공통, 초기화 없음)에 닿을 때마다 하나를 고른다. Science를 더하는 기술을 배워 기준치에 닿아도 하나를 더 고른다. 목록은 `DA_GameRules_Standard`의 `Technologies`이고 `Scripts/content/t168_technologies.py`가 만든다(#167의 `t167_technologies.py`를 포함한다). 시대마다 3~4개이다.
+
+효과 종류(`EDoETechnologyEffectKind`)는 넷이다. 어느 것도 Build를 막지 않는다.
+
+- **TileProduction**: 조건에 맞는 타일마다 시대 끝 Production 추가
+- **TileValue**: 조건에 맞는 타일마다 Culture, Science, Military 중 하나 추가(영지 합계, HUD, Barbarian, 시대 끝 Culture 순위, Technology 기준치에 모두 반영)
+- **ChopMaterials**: Chop할 때마다 Materials 추가
+- **ShipStorehouseSectors**: Ship이 고른 Storehouse Sector 다음 구역(6 다음은 1)의 Ware도 가져온다. 여러 기술이면 더한다.
+
+조건은 Terrain, 타일 카테고리, Trait(`Tile.Trait.*`) 중 하나이고 TileProduction과 TileValue만 쓴다.
 
 | 에셋 | 이름 | 시대 | 선행 기술 | 효과 |
 |---|---|---|---|---|
 | DA_Technology_Agriculture | 농업 | 고대 | 없음 | 시대 끝 개발 타일마다 식량 +1 |
 | DA_Technology_Mining | 채광 | 고대 | 없음 | 시대 끝 언덕 위 타일마다 자재 +1 |
+| DA_Technology_BronzeWorking | 청동기 | 고대 | 없음 | Chop마다 자재 +1 |
+| DA_Technology_Sailing | 항해술 | 고대 | 없음 | Ship이 다음 Storehouse Sector도 가져옴 |
 | DA_Technology_Currency | 화폐 | 고전 | 채광 | 시대 끝 건물 타일마다 금 +1 |
+| DA_Technology_Irrigation | 관개 | 고전 | 농업 | 시대 끝 강 위 타일마다 식량 +1 |
+| DA_Technology_IronWorking | 철기 | 고전 | 청동기 | 언덕 위 타일마다 Military +1 |
+| DA_Technology_Philosophy | 철학 | 고전 | 없음 | 정착지 타일마다 Culture +1 |
+| DA_Technology_Engineering | 공학 | 중세 | 채광 | 시대 끝 건물 타일마다 자재 +1 |
+| DA_Technology_Feudalism | 봉건제 | 중세 | 철기 | 정착지 타일마다 Military +1 |
+| DA_Technology_Theology | 신학 | 중세 | 철학 | 건물 타일마다 Culture +1 |
+| DA_Technology_Astronomy | 천문학 | 르네상스 | 없음 | 언덕 위 타일마다 Science +1 |
+| DA_Technology_Navigation | 항법 | 르네상스 | 항해술 | Ship이 Storehouse Sector 하나를 더 가져옴 |
+| DA_Technology_Banking | 은행업 | 르네상스 | 화폐 | 시대 끝 정착지 타일마다 금 +1 |
+| DA_Technology_Gunpowder | 화약 | 르네상스 | 봉건제 | 건물 타일마다 Military +1 |
+| DA_Technology_Industrialization | 산업화 | 산업 | 공학 | 시대 끝 개발 타일마다 자재 +1 |
+| DA_Technology_Railroad | 철도 | 산업 | 청동기 | Chop마다 자재 +2 |
+| DA_Technology_ScientificMethod | 과학적 방법 | 산업 | 천문학 | 정착지 타일마다 Science +1 |
 
 ## Territory 지도 (DA_TerritoryMap_Standard)
 

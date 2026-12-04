@@ -1212,9 +1212,14 @@ TArray<DoE::Rules::FWare> UDoEActionComposer::GetChosenSectorWares() const
 	{
 		return Wares;
 	}
-	for (const FDoEWare& Ware : GameState->GetStorehouseSector(ChosenStorehouseSector))
+	// A learned Technology may send the Ship to the Sectors after the chosen one too.
+	const ADoEPlayerState* Player = GetPlayer();
+	for (const int32 Sector : DoE::Rules::ShipStorehouseSectors(ChosenStorehouseSector, Player ? Player->GetRuleModifiers().ExtraStorehouseSectors : 0))
 	{
-		Wares.Add(Ware.ToRules());
+		for (const FDoEWare& Ware : GameState->GetStorehouseSector(Sector))
+		{
+			Wares.Add(Ware.ToRules());
+		}
 	}
 	return Wares;
 }

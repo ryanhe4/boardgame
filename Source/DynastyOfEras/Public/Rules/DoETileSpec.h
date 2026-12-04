@@ -20,14 +20,6 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
-	/** The Territory totals a tile adds to while placed. */
-	enum class ETerritoryStat : uint8
-	{
-		Culture,
-		Science,
-		Military,
-	};
-
 	/**
 	 * What a placed tile adds to one Territory total for each neighboring hex of the given Terrain, on top of its own
 	 * Culture, Science or Military: an Observatory's Science for each neighboring Mountain. Counted from the board
