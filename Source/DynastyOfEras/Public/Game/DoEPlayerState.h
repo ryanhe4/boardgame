@@ -69,6 +69,17 @@ enum class EDoEActionRejection : uint8
 	NoWaresOfNumber,
 	NoSellAsFreeAction,
 	InvalidSoldWareKind,
+	InvalidGrowFood,
+	NotForest,
+	ForestNotNextToTile,
+	ChopNumberMismatch,
+	NoChopAsFreeAction,
+	TechnologyChoicePending,
+	NoTechnologyChoice,
+	UnknownTechnology,
+	TechnologyAlreadyLearned,
+	TechnologyOfLaterEra,
+	TechnologyPrerequisiteNotLearned,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -248,7 +259,8 @@ public:
 
 	/**
 	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes: the
-	 * normal rules changed by the Passives of the Great People in their Pantheon. Works on clients too.
+	 * normal rules changed by the Passives of the Great People in their Pantheon and by the Technologies they learned.
+	 * Works on clients too, but the Technologies' part only where the game's Technologies are known (an action host).
 	 */
 	DoE::Rules::FRuleModifiers GetRuleModifiers() const;
 
@@ -311,6 +323,52 @@ public:
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
+
+	/**
+	 * The Military on this Player's Territory: every placed tile's, added up (DoE::Rules::TerritoryMilitary). Kept by
+	 * the server whenever the Territory is published and replicated to every client, since every Player's is public.
+	 * 0 until the Player has an action host to name the tiles' rules.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	int32 GetMilitary() const { return Military; }
+
+	/**
+	 * The Science on this Player's Territory: every placed tile's, added up (DoE::Rules::TerritoryScience), which earns
+	 * Technologies at the thresholds (DoE::Rules::ScienceThresholds). Kept and replicated like GetMilitary.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	int32 GetScience() const { return Science; }
+
+	/**
+	 * The Technologies this Player has learned (ADR-0009), as ids in the order learned. Replicated to every client, since
+	 * every Player's are public, and kept across a reconnect.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Technologies")
+	const TArray<FName>& GetLearnedTechnologies() const { return LearnedTechnologies; }
+
+	/**
+	 * How many Technologies this Player still has to choose this turn, one for each Science threshold the turn's Builds
+	 * reached. While above 0 every action but a Great Person or Technology choice waits, and the turn does not end.
+	 * Replicated to every client and kept across a reconnect.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Technologies")
+	int32 GetTechnologyChoicesLeft() const { return TechnologyChoicesLeft; }
+
+	/** Leaves Count more Technologies to choose. Server only. */
+	void AddTechnologyChoices(int32 Count);
+
+	/**
+	 * Learns TechnologyId, using up one choice left. Returns false, changing nothing, off the server, for None, for one
+	 * already learned, or with no choice left. Does not judge whether it can be learned: the choice Ability does. Server only.
+	 */
+	bool LearnTechnology(FName TechnologyId);
+
+	/** Drops every choice left, for when nothing is left to choose. Server only. */
+	void ClearTechnologyChoices();
+
+	/** The learned Technologies or the choices left changed: fires on the server and on every client. */
+	UPROPERTY(BlueprintAssignable, Category = "Technologies")
+	FDoEOnPlayerHoldingsChanged OnTechnologiesChanged;
 
 	/** The replicated Holding Area: the tile id in slot 1 at index 0 and so on, one entry per slot, None for an empty slot. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
@@ -395,6 +453,26 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_TerritoryState)
 	FDoETerritoryState TerritoryState;
+
+	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
+	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	int32 Military = 0;
+
+	UFUNCTION()
+	void OnRep_Military();
+
+	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
+	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	int32 Science = 0;
+
+	UFUNCTION()
+	void OnRep_Technologies();
+
+	UPROPERTY(ReplicatedUsing = OnRep_Technologies)
+	TArray<FName> LearnedTechnologies;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Technologies)
+	int32 TechnologyChoicesLeft = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;

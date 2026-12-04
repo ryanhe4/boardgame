@@ -26,7 +26,7 @@ namespace DoE::Rules
 		return Cost;
 	}
 
-	FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup)
+	FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
 	{
 		FResources Total;
 		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
@@ -38,6 +38,16 @@ namespace DoE::Rules
 				Total.Food += Spec->Production.Food;
 				Total.Materials += Spec->Production.Materials;
 				Total.Luxuries += Spec->Production.Luxuries;
+			}
+			for (const FTileProductionBonus& Bonus : Modifiers.TileProductionBonuses)
+			{
+				if (TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
+				{
+					Total.Gold += Bonus.ProductionEach.Gold;
+					Total.Food += Bonus.ProductionEach.Food;
+					Total.Materials += Bonus.ProductionEach.Materials;
+					Total.Luxuries += Bonus.ProductionEach.Luxuries;
+				}
 			}
 		}
 		return Total;

@@ -6,6 +6,7 @@
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Presentation/DoEGoldenAgeChoiceWidget.h"
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
+#include "Presentation/DoETechnologyChoiceWidget.h"
 #include "Presentation/DoEFreeActionWidget.h"
 #include "Presentation/DoEWareKeepWidget.h"
 #include "Presentation/DoESellKindWidget.h"
@@ -27,6 +28,7 @@ ADoEPlayerController::ADoEPlayerController()
 	PortraitBarClass = UDoEPlayerPortraitBar::StaticClass();
 	ActionDiceClass = UDoEActionDiceWidget::StaticClass();
 	GreatPersonChoiceClass = UDoEGreatPersonChoiceWidget::StaticClass();
+	TechnologyChoiceClass = UDoETechnologyChoiceWidget::StaticClass();
 	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
 	FreeActionClass = UDoEFreeActionWidget::StaticClass();
 	WareKeepClass = UDoEWareKeepWidget::StaticClass();
@@ -65,8 +67,9 @@ void ADoEPlayerController::ReceivedPlayer()
 		// Hidden while the board's Roll Gathering plays, shown once it ends (#107).
 		ActionDiceWidget->FollowRollGathering(BoardView);
 	}
-	// Each shows itself only while the composer's task is its own: a Great Person or Golden Age choice, a Free Action.
+	// Each shows itself only while the composer's task is its own: a Great Person, Technology or Golden Age choice, a Free Action.
 	GreatPersonChoiceWidget = PutUpComposerPanel(GreatPersonChoiceClass);
+	TechnologyChoiceWidget = PutUpComposerPanel(TechnologyChoiceClass);
 	GoldenAgeChoiceWidget = PutUpComposerPanel(GoldenAgeChoiceClass);
 	FreeActionWidget = PutUpComposerPanel(FreeActionClass);
 	// Shown only while a Ship's Sector overflows the Stockpile.

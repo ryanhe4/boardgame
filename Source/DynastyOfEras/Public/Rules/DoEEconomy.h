@@ -33,6 +33,10 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API FPlayerStock StartingStock(int32 PlayOrderPosition, FRandomStream& Random);
 
-	/** What every placed Development on the Territory produces, added up: paid to its Player when an Era ends. Other tiles produce nothing. */
-	DYNASTYOFERAS_API FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup);
+	/**
+	 * What every placed Development on the Territory produces, added up, and the extra Production of Modifiers (a learned
+	 * Technology's, for each placed tile it counts): paid to its Player when an Era ends. Other tiles produce nothing of their own.
+	 */
+	DYNASTYOFERAS_API FResources TerritoryProduction(const FTerritory& Territory, FTileSpecLookup Lookup,
+		const FRuleModifiers& Modifiers = FRuleModifiers());
 }

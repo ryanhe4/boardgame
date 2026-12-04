@@ -1,0 +1,3 @@
+Key,SourceString,Comment
+Title,"배울 기술을 고르세요 (남은 선택 {Count}개)","Technology choice panel title, with how many choices wait, the one being made included"
+TimeoutNotice,"시간 안에 고르지 않으면 고를 수 있는 기술 중 하나를 무작위로 배웁니다","A Technology choice that runs out of time learns one at random"

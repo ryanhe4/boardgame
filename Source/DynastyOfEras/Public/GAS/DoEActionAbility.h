@@ -102,6 +102,12 @@ protected:
 	bool bAllowedDuringGreatPersonChoice = false;
 
 	/**
+	 * Whether the action may go ahead while the Player has a Technology to choose (ADR-0009). Only the choice itself and
+	 * a Great Person choice (which comes first) may: every other request is refused with TechnologyChoicePending.
+	 */
+	bool bAllowedDuringTechnologyChoice = false;
+
+	/**
 	 * Whether the action may go ahead while the Player's Golden Age waits for their choice. Only the claim itself may: the
 	 * reward is settled before the turn goes on (#44), so every other request is refused with GoldenAgeChoicePending.
 	 */

@@ -6,6 +6,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoETechnologies.h"
 #include "UObject/Object.h"
 #include "DoEActionComposer.generated.h"
 
@@ -35,6 +36,11 @@ enum class EDoEComposerTask : uint8
 	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
 	 */
 	FreeAction,
+	/**
+	 * Choose a Technology to learn for a Science threshold a Build reached (ADR-0009), then confirm. Comes after a Great
+	 * Person choice and before every other task; with several, one at a time. A choice not made in time learns one at random.
+	 */
+	Technology,
 };
 
 /**
@@ -57,6 +63,11 @@ enum class EDoEComposedAction : uint8
 	 * Action Die, so never a Free Action.
 	 */
 	Sell,
+	/**
+	 * Chop (#163): clears one highlighted Forest next to the Player's tiles whose Chop number is the Action Die value.
+	 * Needs a real Action Die, so never a Free Action.
+	 */
+	Chop,
 };
 
 /** Why a choice is off for a reason of the UI's own, not one of the action rules (EDoEActionRejection). */
@@ -104,6 +115,8 @@ enum class EDoEComposerBlock : uint8
 	BlackMarketEmpty,
 	/** No Market Sector in reach of the action value holds a tile that can be Acquired: Acquire is off. */
 	NoAcquirableTile,
+	/** No Forest next to the Player's tiles has the action value as its Chop number: Chop is off. */
+	NoChoppableHex,
 };
 
 /** A good a Trade can pay with. */
@@ -123,9 +136,6 @@ struct DYNASTYOFERAS_API FDoETradePreview
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 Gold = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
-	int32 VictoryPoints = 0;
 };
 
 /** What the chosen Sell sells and gains, before it is confirmed. */
@@ -331,9 +341,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool DecreaseTradeGood(EDoETradeGood Good);
 
-	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while GetTradeForOption is off. */
-	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
-	bool ChooseTradeFor(EDoETradeFor For);
+
+	/** Grow: the Food the chosen Grow spends, each for one more Population (0 unless chosen). Refused while GetGrowFoodOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Grow")
+	bool ChooseGrowFood(int32 Food);
 
 	/**
 	 * Chooses the Market tile TileId in Sector for the chosen Acquire. Only a tile of a highlighted Sector can be
@@ -367,7 +378,7 @@ public:
 	bool ChooseHoldingAreaSlot(int32 SlotIndex);
 
 	/**
-	 * Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken,
+	 * Chooses hex (Q, R) of the Player's Territory to Build on, or the Forest to Chop; only a highlighted hex (GetHighlightedHexes) is taken,
 	 * and a refused click's reason is shown (GetReasonText).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -556,7 +567,8 @@ public:
 
 	/**
 	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
-	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); for a Chop, every Forest it can clear
+	 * with the action value (DoE::Rules::FindChoppableHexes); otherwise none.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<FIntPoint> GetHighlightedHexes() const;
@@ -590,6 +602,37 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
 	FDoEComposerOption GetGreatPersonOption(EDoEGreatPersonChoice Choice) const;
+
+	/**
+	 * The Technologies offered while one waits (GetTask is Technology): the game's Technologies of the current or an earlier
+	 * Era not yet learned, in the game's order, those whose prerequisite is not learned included (off, saying why). Empty otherwise.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	TArray<FName> GetTechnologiesShown() const;
+
+	/** How many Technologies wait to be chosen this turn, the one being chosen now included; 0 unless GetTask is Technology. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	int32 GetTechnologiesLeftToChoose() const;
+
+	/** The name of a Technology, from its definition (its id if it has no display name). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FText GetTechnologyName(FName TechnologyId) const;
+
+	/** What a Technology does, in words, from its definition; empty if it has none. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FText GetTechnologyDescription(FName TechnologyId) const;
+
+	/** Whether TechnologyId can be chosen now, and why not, by the same rule the server judges with (DoE::Rules::CheckTechnologyChoice). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FDoEComposerOption GetTechnologyOption(FName TechnologyId) const;
+
+	/** Chooses the Technology to learn; Confirm then sends it. Refused while GetTechnologyOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Technology")
+	bool ChooseTechnology(FName TechnologyId);
+
+	/** The Technology chosen to learn; None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FName GetChosenTechnology() const { return ChosenTechnology; }
 
 	/** The reward chosen for the Golden Age; None while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
@@ -631,9 +674,27 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetConfirmOption() const;
 
-	/** Grow: the Population the chosen Grow gains (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
+	/** Grow: the Population the chosen Grow gains with its Food (DoE::Rules::GrowGain); 0 while Grow is not the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowPreview() const;
+
+	/**
+	 * Build: the Materials the chosen tile costs to Build (only a Wonder or a tile with Military costs any, #160); 0 while
+	 * Build is not the chosen action or no tile is chosen yet. Confirm is off (CannotAfford) while the Player holds less.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Build")
+	int32 GetBuildCostPreview() const;
+
+	/** Grow: the Food the chosen Grow spends. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
+	int32 GetGrowFood() const { return GrowFood; }
+
+	/**
+	 * Grow: whether the chosen Grow can spend Food Food, and why not: Grow is not chosen (NoActionChosen), a request is
+	 * on its way, it is more than a Grow may spend (InvalidGrowFood), or the Player holds too little (CannotAfford).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
+	FDoEComposerOption GetGrowFoodOption(int32 Food) const;
 
 	/**
 	 * Sell: what the chosen Sell sells and gains with the action value and the kind to sell (GetChosenSoldWareKind), as
@@ -647,8 +708,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	int32 GetTradeAmount(EDoETradeGood Good) const;
 
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	EDoETradeFor GetTradeFor() const { return TradeFor; }
 
 	/**
 	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the action value
@@ -661,11 +720,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoEComposerOption GetTradeDecreaseOption(EDoETradeGood Good) const;
 
-	/** Trade: whether what the goods convert into (Gold or Victory Points) can be chosen now. */
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	FDoEComposerOption GetTradeForOption() const;
-
-	/** Trade: what the chosen goods gain, as the server will judge it (TradeGain). */
+	/** Trade: the Gold the chosen goods gain, as the server will judge it (TradeGain). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoETradePreview GetTradePreview() const;
 
@@ -792,6 +847,9 @@ private:
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
 	FDoEComposerOption JudgeTradeInput() const;
 
+	/** Whether a Grow may spend Food Food, by the rules and the Player's holdings. */
+	FDoEComposerOption JudgeGrowFood(int32 Food) const;
+
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
@@ -839,6 +897,8 @@ private:
 
 	/** The first held Ware kind whose number is the action value; None when none is. */
 	FName FindFirstSellableKind() const;
+	/** Every Forest a Chop with the action value can clear (DoE::Rules::FindChoppableHexes), X = Q, Y = R; none without a value. */
+	TArray<FIntPoint> FindChoppableHexes() const;
 
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
@@ -869,6 +929,16 @@ private:
 
 	/** The Golden Age was claimed (the request went through, or the turn timed out): the choice made for it is done with. */
 	void HandleGoldenAgePendingChanged(const FGameplayTag Tag, int32 Count);
+
+	/** The Player learned a Technology or has a new one to choose: what was chosen is done with. */
+	UFUNCTION()
+	void HandleTechnologiesChanged(ADoEPlayerState* Player);
+
+	/** The game's Technologies, from their definitions (the server's own, else the Asset Manager's); unknown ones are left out. */
+	TArray<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const;
+
+	/** A Technology's definition: the server's own (a listen server, offline), else the asset the Asset Manager has registered. */
+	const class UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const;
 
 	/** The progress changed: a Great Person chosen for (or newly earned) ends the choice made for the one shown before. */
 	UFUNCTION()
@@ -927,6 +997,8 @@ private:
 	int32 AwaitedDie = 0;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	EDoEGoldenAgeChoice ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	/** The Technology chosen to learn; None while none is. */
+	FName ChosenTechnology;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
 	int32 FreeActionValue = 0;
 	/** The Free Actions left as last seen, to tell when one was used or declined. */
@@ -943,5 +1015,5 @@ private:
 	FDoEComposerOption RefusedClick = FDoEComposerOption::On();
 
 	FTradeAmounts TradeAmounts;
-	EDoETradeFor TradeFor = EDoETradeFor::Gold;
+	int32 GrowFood = 0;
 };

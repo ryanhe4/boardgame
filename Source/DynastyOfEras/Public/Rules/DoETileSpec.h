@@ -7,17 +7,6 @@
 
 namespace DoE::Rules
 {
-	/** An amount of each resource: a tile's cost or what it produces. */
-	struct FResources
-	{
-		int32 Gold = 0;
-		int32 Food = 0;
-		int32 Materials = 0;
-		int32 Luxuries = 0;
-
-		bool operator==(const FResources& Other) const = default;
-	};
-
 	/** One specific tile type, named by its tile id. */
 	struct FTileTypeRef
 	{
@@ -31,10 +20,16 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
-	/** One Trait of a tile type, named by its Tile.Trait.* tag. */
-	struct FTileTrait
+	/**
+	 * What a placed tile adds to one Territory total for each neighboring hex of the given Terrain, on top of its own
+	 * Culture, Science or Military: an Observatory's Science for each neighboring Mountain. Counted from the board
+	 * whenever the total is, so unlike an Adjacency Bonus it is not fixed at the Build.
+	 */
+	struct FNeighborTerrainValue
 	{
-		FName Tag;
+		ETerrain Terrain = ETerrain::Plains;
+		ETerritoryStat Stat = ETerritoryStat::Science;
+		int32 AmountEach = 0;
 	};
 
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
@@ -117,6 +112,10 @@ namespace DoE::Rules
 		int32 UpgradeMarks = 0;
 		int32 Culture = 0;
 		int32 Science = 0;
+		/** What the tile adds to its Player's Military while placed: Barracks, Walls and some Wonders have it. */
+		int32 Military = 0;
+		/** What the tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain. */
+		TArray<FNeighborTerrainValue> NeighborTerrainValues;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
 		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
 		TArray<FName> Traits;

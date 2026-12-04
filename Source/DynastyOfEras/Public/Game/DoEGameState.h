@@ -7,6 +7,7 @@
 #include "DoEGameState.generated.h"
 
 class ADoEPlayerState;
+class UDoEBarbarianDefinition;
 class UDoELeaderDefinition;
 
 /** Where the game as a whole stands. */
@@ -136,6 +137,56 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	/** The Victory Points one Ware sold gives in this game, for its number of Players (the game's rules data); 0 before it starts. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wares")
 	int32 SellVictoryPointsPerWare = 0;
+
+	/**
+	 * This Era's Barbarian card, revealed to everyone when the Era starts: when it ends, the Players with the lowest
+	 * Military lose its penalty. Null if the Era has none, and before the game starts.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
+};
+
+/** What one Player lost to a Barbarian card: each part stopped at what they held. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEBarbarianLoss
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	TObjectPtr<ADoEPlayerState> Player;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	int32 Gold = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	int32 Food = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	int32 Materials = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	int32 Luxuries = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	int32 VictoryPoints = 0;
+};
+
+/** A Barbarian card striking at the end of an Era: which card, and who lost what. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEBarbarianStrike
+{
+	GENERATED_BODY()
+
+	/** The Era that ended. */
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	EDoEEra Era = EDoEEra::Ancient;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	TObjectPtr<UDoEBarbarianDefinition> Card;
+
+	/** Every Player struck (those with the lowest Military); empty before any card struck. */
+	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
+	TArray<FDoEBarbarianLoss> Losses;
 };
 
 /** The tile ids in one Market Sector. */
@@ -200,6 +251,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Game")
 	UDoELeaderDefinition* GetLeaderDefinition() const { return LeaderDefinition; }
 
+	/** The last Barbarian strike, at the end of the last Era that had a card; no Losses before any. */
+	UFUNCTION(BlueprintPure, Category = "Barbarians")
+	const FDoEBarbarianStrike& GetBarbarianStrike() const { return BarbarianStrike; }
+
+	/**
+	 * The game's Technologies (ADR-0009), as ids in the game rules' order, so clients know what can be learned; empty
+	 * before the game starts. Clients find each one's definition through the Asset Manager.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Technologies")
+	const TArray<FName>& GetTechnologies() const { return Technologies; }
+
 	/** Seconds left in the current turn, never below 0; 0 when no turn is running. */
 	UFUNCTION(BlueprintPure, Category = "Game")
 	float GetTurnSecondsRemaining() const;
@@ -207,6 +269,7 @@ public:
 	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
 	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
 	void SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition);
+	void SetTechnologies(const TArray<FName>& InTechnologies);
 	/**
 	 * With NewMarket and NewBlackMarket, the Market and the Black Market change in the same step, before any event fires
 	 * (as when a new Era starts).
@@ -216,6 +279,7 @@ public:
 	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
 	void SetBlackMarket(const TArray<FName>& InBlackMarket);
 	void SetWinners(const TArray<ADoEPlayerState*>& InWinners);
+	void SetBarbarianStrike(const FDoEBarbarianStrike& InStrike);
 
 	/** A new turn started, or the active Player's turn restarted its timer after an action that did not end it. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
@@ -254,6 +318,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnLeaderDefinitionChanged;
 
+	/** A Barbarian card struck at the end of an Era; GetBarbarianStrike says who lost what. */
+	UPROPERTY(BlueprintAssignable, Category = "Barbarians")
+	FDoEOnGameStateChanged OnBarbariansStruck;
+
 	/** The game ended; GetWinners holds the winners. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnGameOver;
@@ -276,6 +344,9 @@ private:
 
 	UFUNCTION()
 	void OnRep_LeaderDefinition();
+
+	UFUNCTION()
+	void OnRep_BarbarianStrike();
 
 	/**
 	 * Fires the events for the change from OldProgress to the current Progress. bFoundOnJoining: the progress is what a
@@ -301,10 +372,17 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_LeaderDefinition)
 	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
 
+	/** Set once when the game starts, before any choice can wait for it. */
+	UPROPERTY(Replicated)
+	TArray<FName> Technologies;
+
 	/** Sectors 1 to 6 at indices 0 to 5. */
 	UPROPERTY(ReplicatedUsing = OnRep_Market)
 	TArray<FDoEMarketSector> Market;
 
 	UPROPERTY(ReplicatedUsing = OnRep_BlackMarket)
 	TArray<FName> BlackMarket;
+
+	UPROPERTY(ReplicatedUsing = OnRep_BarbarianStrike)
+	FDoEBarbarianStrike BarbarianStrike;
 };

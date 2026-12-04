@@ -43,11 +43,11 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	Library->Category = EDoETileCategory::Building;
 	Library->AllowedTerrain = { EDoETerrain::Plains, EDoETerrain::River };
 	Library->BaseVictoryPoints = 3;
-	Library->Cost.Gold = 4;
 	Library->Cost.Materials = 2;
 	Library->Production.Luxuries = 1;
 	Library->Culture = 1;
 	Library->Science = 2;
+	Library->Military = 3;
 
 	FDoEAdjacencyBonus NextToRiver;
 	NextToRiver.NeighborKind = EDoEAdjacencyNeighbor::Terrain;
@@ -74,10 +74,11 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Hills is not allowed"), Spec.AllowsTerrain(ETerrain::Hills));
 	TestFalse(TEXT("Mountain is not allowed"), Spec.AllowsTerrain(ETerrain::Mountain));
 	TestEqual(TEXT("Base Victory Points are carried"), Spec.BaseVictoryPoints, 3);
-	TestTrue(TEXT("Cost is carried"), Spec.Cost == FResources{ 4, 0, 2, 0 });
+	TestTrue(TEXT("Cost is carried"), Spec.Cost == FResources{ 0, 0, 2, 0 });
 	TestTrue(TEXT("Production is carried"), Spec.Production == FResources{ 0, 0, 0, 1 });
 	TestEqual(TEXT("Culture is carried"), Spec.Culture, 1);
 	TestEqual(TEXT("Science is carried"), Spec.Science, 2);
+	TestEqual(TEXT("Military is carried"), Spec.Military, 3);
 
 	if (TestEqual(TEXT("All three Adjacency Bonuses are carried"), Spec.AdjacencyBonuses.Num(), 3))
 	{
@@ -152,6 +153,66 @@ bool FDoETileDefinitionRejectsWorthlessBonusTest::RunTest(const FString& Paramet
 	UDoETileDefinition* Negative = MakePlainsTile();
 	Negative->AdjacencyBonuses = { TileBonus(Neighbor, -1) };
 	TestFalse(TEXT("An Adjacency Bonus worth negative Victory Points is rejected"), Negative->ToTileSpec().IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionNeighborTerrainValuesTest, "DynastyOfEras.Data.TileDefinition.NeighborTerrainValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionNeighborTerrainValuesTest::RunTest(const FString& Parameters)
+{
+	FDoENeighborTerrainValue PerMountain;
+	PerMountain.Terrain = EDoETerrain::Mountain;
+	PerMountain.Stat = EDoETerritoryStat::Science;
+	PerMountain.AmountEach = 1;
+	FDoENeighborTerrainValue PerRiver;
+	PerRiver.Terrain = EDoETerrain::River;
+	PerRiver.Stat = EDoETerritoryStat::Culture;
+	PerRiver.AmountEach = 2;
+	FDoENeighborTerrainValue PerHills;
+	PerHills.Terrain = EDoETerrain::Hills;
+	PerHills.Stat = EDoETerritoryStat::Military;
+	PerHills.AmountEach = 3;
+
+	UDoETileDefinition* Observatory = MakePlainsTile();
+	Observatory->NeighborTerrainValues = { PerMountain, PerRiver, PerHills };
+	const TOptional<FTileSpec> Spec = Observatory->ToTileSpec();
+	if (TestTrue(TEXT("A tile with values per neighboring Terrain converts"), Spec.IsSet())
+		&& TestEqual(TEXT("Every value is carried"), Spec->NeighborTerrainValues.Num(), 3))
+	{
+		const DoE::Rules::FNeighborTerrainValue& Science = Spec->NeighborTerrainValues[0];
+		TestEqual(TEXT("The first counts Mountain"), Science.Terrain, ETerrain::Mountain);
+		TestEqual(TEXT("The first adds Science"), Science.Stat, DoE::Rules::ETerritoryStat::Science);
+		TestEqual(TEXT("The first adds 1 each"), Science.AmountEach, 1);
+		TestEqual(TEXT("The second counts River"), Spec->NeighborTerrainValues[1].Terrain, ETerrain::River);
+		TestEqual(TEXT("The second adds Culture"), Spec->NeighborTerrainValues[1].Stat, DoE::Rules::ETerritoryStat::Culture);
+		TestEqual(TEXT("The second adds 2 each"), Spec->NeighborTerrainValues[1].AmountEach, 2);
+		TestEqual(TEXT("The third adds Military"), Spec->NeighborTerrainValues[2].Stat, DoE::Rules::ETerritoryStat::Military);
+	}
+
+	FDoENeighborTerrainValue Zero = PerMountain;
+	Zero.AmountEach = 0;
+	UDoETileDefinition* Worthless = MakePlainsTile();
+	Worthless->NeighborTerrainValues = { Zero };
+	TestFalse(TEXT("A value of 0 per neighboring Terrain is rejected"), Worthless->ToTileSpec().IsSet());
+
+	FDoENeighborTerrainValue Negative = PerMountain;
+	Negative.AmountEach = -1;
+	UDoETileDefinition* Losing = MakePlainsTile();
+	Losing->NeighborTerrainValues = { Negative };
+	TestFalse(TEXT("A negative value per neighboring Terrain is rejected"), Losing->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Twice = MakePlainsTile();
+	Twice->NeighborTerrainValues = { PerMountain, PerMountain };
+	TestFalse(TEXT("The same Terrain and total listed twice is rejected"), Twice->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Ship = MakePlainsTile();
+	Ship->Category = EDoETileCategory::Ship;
+	Ship->NeighborTerrainValues = { PerMountain };
+	if (const TOptional<FTileSpec> ShipSpec = Ship->ToTileSpec(); TestTrue(TEXT("A Ship converts"), ShipSpec.IsSet()))
+	{
+		TestTrue(TEXT("A Ship adds nothing per neighboring Terrain, whatever its asset says"), ShipSpec->NeighborTerrainValues.IsEmpty());
+	}
 	return true;
 }
 
@@ -299,6 +360,18 @@ bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& P
 }
 #endif
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionShipMilitaryTest, "DynastyOfEras.Data.TileDefinition.ShipHasNoMilitary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionShipMilitaryTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Ship = MakePlainsTile();
+	Ship->Category = EDoETileCategory::Ship;
+	Ship->Military = 2;
+	TestEqual(TEXT("A Ship adds no Military, whatever its asset says"), Ship->ToTileSpec()->Military, 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -345,6 +418,7 @@ bool FDoETileDefinitionTerrainTest::RunTest(const FString& Parameters)
 		{ EDoETerrain::River, ETerrain::River },
 		{ EDoETerrain::Coast, ETerrain::Coast },
 		{ EDoETerrain::Mountain, ETerrain::Mountain },
+		{ EDoETerrain::Forest, ETerrain::Forest },
 	};
 	for (const auto& Case : TerrainCases)
 	{

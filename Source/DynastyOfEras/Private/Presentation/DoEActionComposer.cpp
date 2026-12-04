@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Algo/Count.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Engine/World.h"
 #include "Game/DoEGameState.h"
@@ -45,7 +46,7 @@ namespace
 	 * Purchase, which spends neither.
 	 */
 	const EDoEComposedAction ActionButtons[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
-		EDoEComposedAction::Grow, EDoEComposedAction::Sell, EDoEComposedAction::Purchase };
+		EDoEComposedAction::Grow, EDoEComposedAction::Sell, EDoEComposedAction::Chop, EDoEComposedAction::Purchase };
 }
 
 FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
@@ -113,6 +114,7 @@ bool UDoEActionComposer::TryBind()
 	Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnStockpileChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleHoldingsChanged);
 	Player->OnPurchasedThisRoundChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandlePurchasedChanged);
+	Player->OnTechnologiesChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleTechnologiesChanged);
 	Asc->GetGameplayAttributeValueChangeDelegate(UDoEAttributeSet::GetGoldAttribute()).AddUObject(this, &UDoEActionComposer::HandleGoldChanged);
 	GameState->OnTurnStarted.AddUniqueDynamic(this, &UDoEActionComposer::HandleTurnStarted);
 	GameState->OnRoundRolled.AddUniqueDynamic(this, &UDoEActionComposer::HandleGameMoved);
@@ -170,10 +172,14 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::None;
 	}
-	// The first task that waits, by priority: Great Person > Golden Age > Free Action > Action Die (#126).
+	// The first task that waits, by priority: Great Person > Technology > Golden Age > Free Action > Action Die (#126, #167).
 	if (Progress.GreatPersonChoices.Num() > 0)
 	{
 		return EDoEComposerTask::GreatPerson;
+	}
+	if (Player->GetTechnologyChoicesLeft() > 0)
+	{
+		return EDoEComposerTask::Technology;
 	}
 	if (Player->IsGoldenAgePending())
 	{
@@ -224,6 +230,10 @@ FDoEComposerOption UDoEActionComposer::JudgePendingChoices() const
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::GreatPersonChoicePending);
 	}
+	if (GetPlayer()->GetTechnologyChoicesLeft() > 0)
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::TechnologyChoicePending);
+	}
 	if (GetPlayer()->IsGoldenAgePending())
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::GoldenAgeChoicePending);
@@ -258,6 +268,7 @@ FGameplayTag UDoEActionComposer::GetConfirmEventTag() const
 	switch (GetTask())
 	{
 	case EDoEComposerTask::GreatPerson: return DoE::Tags::Event_Action_ChooseGreatPerson;
+	case EDoEComposerTask::Technology: return DoE::Tags::Event_Action_ChooseTechnology;
 	case EDoEComposerTask::GoldenAge: return DoE::Tags::Event_Action_ClaimGoldenAge;
 	default: break;
 	}
@@ -274,6 +285,7 @@ FGameplayTag UDoEActionComposer::GetActionEventTag(EDoEComposedAction Action)
 	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
 	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
 	case EDoEComposedAction::Sell: return DoE::Tags::Event_Action_Sell;
+	case EDoEComposedAction::Chop: return DoE::Tags::Event_Action_Chop;
 	default: return FGameplayTag();
 	}
 }
@@ -346,7 +358,7 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// Off when no Sector it may take from holds a tile it can take, so it is not chosen only to find nothing there.
 		return HasAcquirableMarketTile() ? FDoEComposerOption::On() : FDoEComposerOption::Blocked(EDoEComposerBlock::NoAcquirableTile);
 	case EDoEComposedAction::Grow:
-		// Grow takes no target and costs nothing: the die and the pending choices are all it needs.
+		// Grow takes no target and may spend no Food: the die and the pending choices are all it needs.
 		return FDoEComposerOption::On();
 	case EDoEComposedAction::Trade:
 	{
@@ -361,6 +373,9 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// The action value and the Stockpile settle whether any kind can be sold, by the server's rule; which one is
 		// chosen after (GetConfirmOption).
 		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
+	case EDoEComposedAction::Chop:
+		// Off when no Forest can be Chopped with the action value, so it is not chosen only to find none highlighted.
+		return FindChoppableHexes().IsEmpty() ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoppableHex) : FDoEComposerOption::On();
 	default:
 		return FDoEComposerOption::Off();
 	}
@@ -416,6 +431,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult)
 			: ChosenGreatPersonChoice == EDoEGreatPersonChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
 			: GetGreatPersonOption(ChosenGreatPersonChoice);
+	case EDoEComposerTask::Technology:
+		return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult)
+			: ChosenTechnology.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
+			: GetTechnologyOption(ChosenTechnology);
 	case EDoEComposerTask::GoldenAge:
 		return bAwaitingResult ? FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult)
 			: ChosenGoldenAgeChoice == EDoEGoldenAgeChoice::None ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoiceMade)
@@ -443,11 +462,14 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
 	}
-	// Grow needs nothing more than its action; an action with targets checks them here.
+	// An action with targets or goods to pay checks them here.
 	switch (ChosenAction)
 	{
 	case EDoEComposedAction::Trade:
 		return JudgeTrade();
+	case EDoEComposedAction::Grow:
+		// The Food chosen may no longer be held.
+		return JudgeGrowFood(GrowFood);
 	case EDoEComposedAction::Acquire:
 	case EDoEComposedAction::Purchase:
 	{
@@ -471,6 +493,17 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		if (ChosenHoldingAreaSlot == 0)
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
+		}
+		// The tile's cost (Materials for a Wonder or a tile with Military, #160) is paid with the die adjustment's, as the
+		// server adds them up (UDoEBuildAbility::CheckAction, then the affordability check).
+		if (const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec())
+		{
+			DoE::Rules::FPlayerStock Cost;
+			Cost.Resources = Spec->Cost;
+			if (!GetStock().Covers(Cost + DoE::Rules::DieAdjustmentCost({ DieSteps })))
+			{
+				return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+			}
 		}
 		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
 		if (Highlighted.IsEmpty())
@@ -509,6 +542,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen)
 			: FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind));
 	}
+	case EDoEComposedAction::Chop:
+		// A hex chosen with another die value may no longer be choppable.
+		return ChosenHex.IsSet() && GetHighlightedHexes().Contains(ChosenHex.GetValue()) ? Action
+			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 	default:
 		return Action;
 	}
@@ -605,9 +642,54 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 	return FMath::RoundToInt32(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
 }
 
+int32 UDoEActionComposer::GetBuildCostPreview() const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return 0;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec();
+	return Spec.IsSet() ? Spec->Cost.Materials : 0;
+}
+
 int32 UDoEActionComposer::GetGrowPreview() const
 {
-	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain().Population : 0;
+	return ChosenAction == EDoEComposedAction::Grow ? DoE::Rules::GrowGain(GrowFood).Population : 0;
+}
+
+FDoEComposerOption UDoEActionComposer::JudgeGrowFood(int32 Food) const
+{
+	const FDoEComposerOption Allowed = FromRejection(DoE::Rules::CheckGrow(Food));
+	if (!Allowed.bEnabled)
+	{
+		return Allowed;
+	}
+	return GetStock().Covers(DoE::Rules::GrowCost(Food)) ? FDoEComposerOption::On()
+		: FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+}
+
+FDoEComposerOption UDoEActionComposer::GetGrowFoodOption(int32 Food) const
+{
+	if (ChosenAction != EDoEComposedAction::Grow)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
+	}
+	if (bAwaitingResult)
+	{
+		return FDoEComposerOption::Blocked(EDoEComposerBlock::AwaitingResult);
+	}
+	return JudgeGrowFood(Food);
+}
+
+bool UDoEActionComposer::ChooseGrowFood(int32 Food)
+{
+	if (!GetGrowFoodOption(Food).bEnabled)
+	{
+		return false;
+	}
+	GrowFood = Food;
+	NoteChoiceChanged();
+	return true;
 }
 
 FDoESellPreview UDoEActionComposer::GetSellPreview() const
@@ -710,8 +792,7 @@ DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Goo
 {
 	FTradeAmounts Amounts = TradeAmounts;
 	Amounts[Good] += Delta;
-	const DoE::Rules::ETradeFor For = TradeFor == EDoETradeFor::VictoryPoints ? DoE::Rules::ETradeFor::VictoryPoints : DoE::Rules::ETradeFor::Gold;
-	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries, For };
+	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries };
 }
 
 FDoEComposerOption UDoEActionComposer::JudgeTrade(EDoETradeGood Good, int32 Delta) const
@@ -756,11 +837,6 @@ FDoEComposerOption UDoEActionComposer::GetTradeDecreaseOption(EDoETradeGood Good
 	return GetTradeAmount(Good) > 0 ? FDoEComposerOption::On() : FDoEComposerOption::Off();
 }
 
-FDoEComposerOption UDoEActionComposer::GetTradeForOption() const
-{
-	return JudgeTradeInput();
-}
-
 bool UDoEActionComposer::IncreaseTradeGood(EDoETradeGood Good)
 {
 	if (!GetTradeIncreaseOption(Good).bEnabled)
@@ -783,23 +859,11 @@ bool UDoEActionComposer::DecreaseTradeGood(EDoETradeGood Good)
 	return true;
 }
 
-bool UDoEActionComposer::ChooseTradeFor(EDoETradeFor For)
-{
-	if (!GetTradeForOption().bEnabled)
-	{
-		return false;
-	}
-	TradeFor = For;
-	NoteChoiceChanged();
-	return true;
-}
-
 FDoETradePreview UDoEActionComposer::GetTradePreview() const
 {
 	const DoE::Rules::FPlayerStock Gain = DoE::Rules::TradeGain(MakeTradeRequest());
 	FDoETradePreview Preview;
 	Preview.Gold = Gain.Resources.Gold;
-	Preview.VictoryPoints = Gain.VictoryPoints;
 	return Preview;
 }
 
@@ -1024,6 +1088,15 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 
 FDoEComposerOption UDoEActionComposer::GetHexOption(int32 Q, int32 R) const
 {
+	if (ChosenAction == EDoEComposedAction::Chop)
+	{
+		const FDoEComposerOption Action = GetActionOption(ChosenAction);
+		if (!Action.bEnabled)
+		{
+			return Action;
+		}
+		return FromRejection(DoE::Rules::CheckChop(*GetPlayer()->GetTerritory(), DoE::Rules::FHex(Q, R), GetActionValue()));
+	}
 	if (ChosenAction != EDoEComposedAction::Build)
 	{
 		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Build);
@@ -1054,8 +1127,8 @@ bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
 	const FDoEComposerOption Option = GetHexOption(Q, R);
 	if (!Option.bEnabled)
 	{
-		// A click on the Territory while Build is chosen: say why it was not taken.
-		if (ChosenAction == EDoEComposedAction::Build)
+		// A click on the Territory while Build or Chop is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Build || ChosenAction == EDoEComposedAction::Chop)
 		{
 			NoteClickRefused(Option);
 		}
@@ -1139,9 +1212,14 @@ TArray<DoE::Rules::FWare> UDoEActionComposer::GetChosenSectorWares() const
 	{
 		return Wares;
 	}
-	for (const FDoEWare& Ware : GameState->GetStorehouseSector(ChosenStorehouseSector))
+	// A learned Technology may send the Ship to the Sectors after the chosen one too.
+	const ADoEPlayerState* Player = GetPlayer();
+	for (const int32 Sector : DoE::Rules::ShipStorehouseSectors(ChosenStorehouseSector, Player ? Player->GetRuleModifiers().ExtraStorehouseSectors : 0))
 	{
-		Wares.Add(Ware.ToRules());
+		for (const FDoEWare& Ware : GameState->GetStorehouseSector(Sector))
+		{
+			Wares.Add(Ware.ToRules());
+		}
 	}
 	return Wares;
 }
@@ -1238,10 +1316,30 @@ bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
 	return true;
 }
 
+TArray<FIntPoint> UDoEActionComposer::FindChoppableHexes() const
+{
+	TArray<FIntPoint> Hexes;
+	const ADoEPlayerState* Player = GetPlayer();
+	const int32 Value = GetActionValue();
+	if (!Player || !Player->GetTerritory() || Value == 0)
+	{
+		return Hexes;
+	}
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindChoppableHexes(*Player->GetTerritory(), Value))
+	{
+		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
+	}
+	return Hexes;
+}
+
 TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
 {
 	TArray<FIntPoint> Hexes;
 	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenAction == EDoEComposedAction::Chop)
+	{
+		return FindChoppableHexes();
+	}
 	if (ChosenAction != EDoEComposedAction::Build || ChosenHoldingAreaSlot == 0 || !Player || !Player->GetTerritory())
 	{
 		return Hexes;
@@ -1288,6 +1386,10 @@ void UDoEActionComposer::Back()
 	if (ChosenGreatPersonChoice != EDoEGreatPersonChoice::None)
 	{
 		ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
+	}
+	else if (!ChosenTechnology.IsNone())
+	{
+		ChosenTechnology = NAME_None;
 	}
 	else if (ChosenGoldenAgeChoice != EDoEGoldenAgeChoice::None)
 	{
@@ -1359,6 +1461,9 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 	case EDoEComposerTask::GreatPerson:
 		Request.GreatPersonChoice = ChosenGreatPersonChoice;
 		return Request;
+	case EDoEComposerTask::Technology:
+		Request.TechnologyId = ChosenTechnology;
+		return Request;
 	case EDoEComposerTask::GoldenAge:
 		Request.GoldenAgeChoice = ChosenGoldenAgeChoice;
 		return Request;
@@ -1385,7 +1490,9 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.TradeFood = static_cast<uint8>(TradeAmounts.Food);
 		Request.TradeMaterials = static_cast<uint8>(TradeAmounts.Materials);
 		Request.TradeLuxuries = static_cast<uint8>(TradeAmounts.Luxuries);
-		Request.TradeFor = TradeFor;
+		break;
+	case EDoEComposedAction::Grow:
+		Request.GrowFood = static_cast<uint8>(GrowFood);
 		break;
 	case EDoEComposedAction::Acquire:
 		Request.MarketSector = static_cast<uint8>(ChosenMarketSector);
@@ -1403,6 +1510,12 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		break;
 	case EDoEComposedAction::Sell:
 		Request.SoldWareKind = GetChosenSoldWareKind();
+		break;
+	case EDoEComposedAction::Chop:
+		if (ChosenHex.IsSet())
+		{
+			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
+		}
 		break;
 	case EDoEComposedAction::Purchase:
 		// The Black Market tile, and the slot to discard from a full Holding Area (0 for none).
@@ -1510,7 +1623,7 @@ void UDoEActionComposer::ClearTargets()
 	KeptWareTypes.Reset();
 	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
-	TradeFor = EDoETradeFor::Gold;
+	GrowFood = 0;
 }
 
 void UDoEActionComposer::ClearSelection()
@@ -1520,6 +1633,7 @@ void UDoEActionComposer::ClearSelection()
 	ChosenAction = EDoEComposedAction::None;
 	ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	ChosenTechnology = NAME_None;
 	FreeActionValue = 0;
 	ClearTargets();
 	bAwaitingResult = false;
@@ -1583,6 +1697,13 @@ void UDoEActionComposer::HandleGoldenAgePendingChanged(const FGameplayTag Tag, i
 		// The Golden Age was claimed, by the request sent or by the turn's timeout.
 		ClearSelection();
 	}
+	OnChanged.Broadcast();
+}
+
+void UDoEActionComposer::HandleTechnologiesChanged(ADoEPlayerState* Player)
+{
+	// A Technology was learned (the request went through, or the timeout), or a Build left one to choose.
+	ClearSelection();
 	OnChanged.Broadcast();
 }
 
@@ -1690,7 +1811,7 @@ FText UDoEActionComposer::GetActionsReasonText() const
 			Lines.Add(Line);
 		}
 	};
-	if (GetTask() == EDoEComposerTask::GreatPerson || GetTask() == EDoEComposerTask::GoldenAge)
+	if (GetTask() == EDoEComposerTask::GreatPerson || GetTask() == EDoEComposerTask::Technology || GetTask() == EDoEComposerTask::GoldenAge)
 	{
 		// The dice wait for the choice: say which.
 		AddLine(GetOptionReasonText(JudgePendingChoices()).ToString());
@@ -1703,7 +1824,7 @@ FText UDoEActionComposer::GetActionsReasonText() const
 			// Only a reason of the action's own: the steps every action waits for (a die, a value) are on the main line.
 			const bool bOwnReason = Option.Rejection != EDoEActionRejection::None || Option.Block == EDoEComposerBlock::NoGoodsToTrade
 				|| Option.Block == EDoEComposerBlock::HoldingAreaEmpty || Option.Block == EDoEComposerBlock::BlackMarketEmpty
-				|| Option.Block == EDoEComposerBlock::NoAcquirableTile;
+				|| Option.Block == EDoEComposerBlock::NoAcquirableTile || Option.Block == EDoEComposerBlock::NoChoppableHex;
 			if (!Option.bEnabled && bOwnReason)
 			{
 				FFormatNamedArguments Arguments;
@@ -1800,6 +1921,98 @@ bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
 		return false;
 	}
 	ChosenGreatPersonChoice = Choice;
+	NoteChoiceChanged();
+	return true;
+}
+
+const UDoETechnologyDefinition* UDoEActionComposer::FindTechnologyDefinition(FName TechnologyId) const
+{
+	// The server's own rules host knows every Technology of the game; a client finds it through the Asset Manager.
+	const ADoEPlayerState* Player = GetPlayer();
+	if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
+	{
+		if (const UDoETechnologyDefinition* Definition = Host->FindTechnologyDefinition(TechnologyId))
+		{
+			return Definition;
+		}
+	}
+	return DoE::Presentation::FindTechnologyDefinition(Controller, TechnologyId);
+}
+
+TArray<DoE::Rules::FTechnologySpec> UDoEActionComposer::GetTechnologySpecs() const
+{
+	TArray<DoE::Rules::FTechnologySpec> Specs;
+	const ADoEGameState* GameState = GetGameState();
+	if (!GameState)
+	{
+		return Specs;
+	}
+	for (const FName TechnologyId : GameState->GetTechnologies())
+	{
+		const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(TechnologyId);
+		if (const TOptional<DoE::Rules::FTechnologySpec> Spec = Definition ? Definition->ToTechnologySpec() : TOptional<DoE::Rules::FTechnologySpec>())
+		{
+			Specs.Add(Spec.GetValue());
+		}
+	}
+	return Specs;
+}
+
+TArray<FName> UDoEActionComposer::GetTechnologiesShown() const
+{
+	TArray<FName> Shown;
+	if (GetTask() != EDoEComposerTask::Technology)
+	{
+		return Shown;
+	}
+	const DoE::Rules::EEra Era = DoE::Data::ToRules(GetGameState()->GetProgress().Era);
+	const TArray<FName>& Learned = GetPlayer()->GetLearnedTechnologies();
+	for (const DoE::Rules::FTechnologySpec& Technology : GetTechnologySpecs())
+	{
+		// A Technology of a later Era is not offered yet; one waiting for its prerequisite is, to say what it needs.
+		if (Technology.Era <= Era && !Learned.Contains(Technology.TechnologyId))
+		{
+			Shown.Add(Technology.TechnologyId);
+		}
+	}
+	return Shown;
+}
+
+int32 UDoEActionComposer::GetTechnologiesLeftToChoose() const
+{
+	return GetTask() == EDoEComposerTask::Technology ? GetPlayer()->GetTechnologyChoicesLeft() : 0;
+}
+
+FText UDoEActionComposer::GetTechnologyName(FName TechnologyId) const
+{
+	const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(TechnologyId);
+	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TechnologyId);
+}
+
+FText UDoEActionComposer::GetTechnologyDescription(FName TechnologyId) const
+{
+	const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(TechnologyId);
+	return Definition ? Definition->Description : FText::GetEmpty();
+}
+
+FDoEComposerOption UDoEActionComposer::GetTechnologyOption(FName TechnologyId) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(EDoEComposerTask::Technology);
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return FromRejection(DoE::Rules::CheckTechnologyChoice(TechnologyId, GetTechnologySpecs(), GetPlayer()->GetLearnedTechnologies(),
+		DoE::Data::ToRules(GetGameState()->GetProgress().Era)));
+}
+
+bool UDoEActionComposer::ChooseTechnology(FName TechnologyId)
+{
+	if (!GetTechnologyOption(TechnologyId).bEnabled)
+	{
+		return false;
+	}
+	ChosenTechnology = TechnologyId;
 	NoteChoiceChanged();
 	return true;
 }

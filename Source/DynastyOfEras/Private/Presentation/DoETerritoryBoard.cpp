@@ -35,6 +35,7 @@ ADoETerritoryBoard::ADoETerritoryBoard()
 		{ EDoETerrain::River, FLinearColor(0.2f, 0.45f, 0.8f) },
 		{ EDoETerrain::Coast, FLinearColor(0.85f, 0.8f, 0.55f) },
 		{ EDoETerrain::Mountain, FLinearColor(0.45f, 0.45f, 0.5f) },
+		{ EDoETerrain::Forest, FLinearColor(0.1f, 0.32f, 0.12f) },
 	};
 	for (const TPair<EDoETerrain, FLinearColor>& Terrain : TerrainColors)
 	{
@@ -202,6 +203,18 @@ int32 ADoETerritoryBoard::GetNumHexesShown() const
 	return Count;
 }
 
+int32 ADoETerritoryBoard::GetNumHexesShownOf(EDoETerrain Terrain) const
+{
+	const TObjectPtr<UInstancedStaticMeshComponent>* Hexes = HexComponents.Find(Terrain);
+	return Hexes ? (*Hexes)->GetInstanceCount() : 0;
+}
+
+FText ADoETerritoryBoard::GetChopNumberTextAt(int32 Q, int32 R) const
+{
+	const TObjectPtr<UTextRenderComponent>* Text = ChopNumberTexts.Find(FIntPoint(Q, R));
+	return Text && *Text ? (*Text)->Text : FText::GetEmpty();
+}
+
 bool ADoETerritoryBoard::IsTileShownAt(int32 Q, int32 R) const
 {
 	return TileVisuals.Contains(FIntPoint(Q, R));
@@ -223,7 +236,38 @@ void ADoETerritoryBoard::Refresh()
 	RefreshHexes();
 	RefreshUpgradeMarks();
 	RefreshTiles();
+	RefreshChopNumbers();
 	RefreshLeader();
+}
+
+void ADoETerritoryBoard::RefreshChopNumbers()
+{
+	for (const TPair<FIntPoint, TObjectPtr<UTextRenderComponent>>& Text : ChopNumberTexts)
+	{
+		RemoveBoardComponent(Text.Value);
+	}
+	ChopNumberTexts.Reset();
+	if (!ShownPlayer)
+	{
+		return;
+	}
+	const FDoETerritoryState& State = ShownPlayer->GetTerritoryState();
+	TSet<FIntPoint> Occupied;
+	for (const FDoEPlacedTileState& Tile : State.Tiles)
+	{
+		Occupied.Add(FIntPoint(Tile.Q, Tile.R));
+	}
+	for (const FDoEChopNumberState& Chop : State.ChopNumbers)
+	{
+		const FIntPoint Hex(Chop.Q, Chop.R);
+		if (Occupied.Contains(Hex))
+		{
+			continue;
+		}
+		// Just above the hex top, like a tile's Tile Value lies on the tile.
+		const FVector Location = DoE::Presentation::HexToLocal(Chop.Q, Chop.R, HexSize) + FVector(0.0, 0.0, HexHeight + 1.0);
+		ChopNumberTexts.Add(Hex, DoE::Presentation::AddLabelComponent(*this, FText::AsNumber(Chop.Number), Location, ChopNumberTextSize, ChopNumberColor));
+	}
 }
 
 void ADoETerritoryBoard::RefreshLeader()

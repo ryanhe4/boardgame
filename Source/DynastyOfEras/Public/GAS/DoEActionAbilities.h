@@ -57,7 +57,10 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
-/** Grow: gains a fixed amount of Population, whatever the Action Die value. Also the default action of a timed-out turn. */
+/**
+ * Grow: gains a fixed amount of Population, whatever the Action Die value, and one more for each Food it spends
+ * (GrowFood, 0 to DoE::Rules::MaxGrowFood). Also the default action of a timed-out turn, which spends no Food.
+ */
 UCLASS()
 class DYNASTYOFERAS_API UDoEGrowAbility : public UDoEActionAbility
 {
@@ -67,6 +70,8 @@ public:
 	UDoEGrowAbility();
 
 protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
@@ -131,6 +136,26 @@ protected:
 };
 
 /**
+ * Learns the Technology TechnologyId (ADR-0009), one of the choices the active Player's Builds left by reaching Science
+ * thresholds. Spends no Action Die, and with a Great Person choice is the only action allowed while a choice is left; a
+ * Great Person choice waiting comes first. Refused with NoTechnologyChoice when no choice is left, and as
+ * DoE::Rules::CheckTechnologyChoice judges otherwise. When nothing is left that can be learned, the choices left are dropped.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEChooseTechnologyAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEChooseTechnologyAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
+/**
  * Purchase (GLOSSARY): takes MarketTile from the Black Market into the Holding Area for GoldPerPurchase Gold, paid as the
  * Ability Cost. Not an action: it spends no Action Die, cannot be a Free Action and does not end the turn. Once a Round
  * per Player (AlreadyPurchasedThisRound); TileNotInBlackMarket when the Black Market does not hold the tile. When the
@@ -170,9 +195,29 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Chop (GLOSSARY): spends an Action Die to clear the Forest on the request's target hex for DoE::Rules::ChopMaterials
+ * Materials, turning it into Plains (DoE::Rules::CheckChop: on the Territory, Forest, next to one of the Player's tiles,
+ * die value exactly its Chop number). Places no tile, takes nothing from the Holding Area and leaves the Leader where it
+ * stands. A Bonus Lap turn may Chop; a Free Action may not (NoChopAsFreeAction).
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEChopAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEChopAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the five actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
+	/** Every action Ability a Player is granted: the actions (Sell and Chop included), a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
 
 	/**

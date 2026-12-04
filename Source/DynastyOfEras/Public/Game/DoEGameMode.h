@@ -10,11 +10,13 @@
 #include "DoEGameMode.generated.h"
 
 class ADoEPlayerState;
+class UDoEBarbarianDefinition;
 class UDoEEraDefinition;
 class UDoELeaderDefinition;
 class UDoEPlayerColorsDefinition;
 class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
+class UDoETechnologyDefinition;
 class UDoETerritoryMapDefinition;
 class UDoETileDefinition;
 class UDoEWareDefinition;
@@ -142,6 +144,9 @@ public:
 	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
 	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override;
 	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
+	virtual TConstArrayView<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const override { return TechnologySpecs; }
+	/** The definition of the game's Technology with this id, from the game rules (GameRules); null if they list none. */
+	virtual const UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const override;
 
 private:
 	ADoEGameState* GetDoEGameState() const;
@@ -170,6 +175,14 @@ private:
 	void EndTurnOrPublishProgress(ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
+
+	/** Draws the Barbarian card of the Era the flow is in now from its definition's candidates (none if it has none). */
+	void RevealBarbarianCard();
+	/**
+	 * Strikes the Players with the lowest Military with the Barbarian card of the Era that is ending (the last one
+	 * revealed), and publishes who lost what. Does nothing if that Era revealed no card. Call before the Era's Culture scoring.
+	 */
+	void StrikeWithBarbarians();
 
 	/** The Players present to start a game with: active and not spectating. */
 	TArray<ADoEPlayerState*> FindJoinedPlayers() const;
@@ -201,6 +214,9 @@ private:
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UDoETileDefinition>> TileDefinitions;
 
+	/** The game's Technologies, in the game rules' order, as checked when the game started. */
+	TArray<DoE::Rules::FTechnologySpec> TechnologySpecs;
+
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	DoE::Rules::FSellRules SellRules;
@@ -208,7 +224,16 @@ private:
 
 	/**
 	 * Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow (Great
-	 * People, Wonder Upgrade marks). One shared stream, so a new draw shifts every later one for the same seed.
+	 * People, Wonder Upgrade marks, a timed-out Technology choice). One shared stream, so a new draw shifts every later one for the same seed.
 	 */
 	FRandomStream GameRandom;
+
+	/** Seeded from the game's seed apart from GameRandom, so drawing Barbarian cards shifts none of its draws. */
+	FRandomStream BarbarianRandom;
+
+	/** The current Era's Barbarian card; null if it has none. */
+	UPROPERTY()
+	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
+	/** The Era BarbarianCard was revealed for. */
+	DoE::Rules::EEra BarbarianCardEra = DoE::Rules::EEra::Ancient;
 };

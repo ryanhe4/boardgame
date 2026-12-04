@@ -262,23 +262,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETradeTest, "DynastyOfEras.Rules.Actions.Tra
 
 bool FDoETradeTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("Trading as many goods as the die shows is allowed"), CheckTrade({ 1, 1, 1, ETradeFor::Gold }, 3), EActionRejection::None);
-	TestEqual(TEXT("Trading fewer goods than the die shows is allowed"), CheckTrade({ 0, 2, 0, ETradeFor::Gold }, 5), EActionRejection::None);
-	TestEqual(TEXT("Trading more goods than the die shows is rejected"), CheckTrade({ 2, 1, 1, ETradeFor::Gold }, 3), EActionRejection::TradeExceedsActionDie);
-	TestEqual(TEXT("Trading nothing is rejected"), CheckTrade({ 0, 0, 0, ETradeFor::Gold }, 3), EActionRejection::NothingToTrade);
-	TestEqual(TEXT("A negative amount is rejected"), CheckTrade({ 2, -1, 0, ETradeFor::Gold }, 3), EActionRejection::NothingToTrade);
+	TestEqual(TEXT("Trading as many goods as the die shows is allowed"), CheckTrade({ 1, 1, 1 }, 3), EActionRejection::None);
+	TestEqual(TEXT("Trading fewer goods than the die shows is allowed"), CheckTrade({ 0, 2, 0 }, 5), EActionRejection::None);
+	TestEqual(TEXT("Trading more goods than the die shows is rejected"), CheckTrade({ 2, 1, 1 }, 3), EActionRejection::TradeExceedsActionDie);
+	TestEqual(TEXT("Trading nothing is rejected"), CheckTrade({ 0, 0, 0 }, 3), EActionRejection::NothingToTrade);
+	TestEqual(TEXT("A negative amount is rejected"), CheckTrade({ 2, -1, 0 }, 3), EActionRejection::NothingToTrade);
 
-	const FTradeRequest ForGold{ 1, 2, 0, ETradeFor::Gold };
+	const FTradeRequest ForGold{ 1, 2, 0 };
 	FPlayerStock ExpectedCost;
 	ExpectedCost.Resources.Food = 1;
 	ExpectedCost.Resources.Materials = 2;
 	TestTrue(TEXT("The goods traded are the cost"), TradeCost(ForGold) == ExpectedCost);
 	TestEqual(TEXT("Three goods trade for 3 Gold"), TradeGain(ForGold).Resources.Gold, 3);
-	TestEqual(TEXT("Trading for Gold gains no Victory Points"), TradeGain(ForGold).VictoryPoints, 0);
-
-	const FTradeRequest ForPoints{ 0, 0, 2, ETradeFor::VictoryPoints };
-	TestEqual(TEXT("Two goods trade for 2 Victory Points"), TradeGain(ForPoints).VictoryPoints, 2);
-	TestEqual(TEXT("Trading for Victory Points gains no Gold"), TradeGain(ForPoints).Resources.Gold, 0);
+	TestEqual(TEXT("A Trade gains no Victory Points"), TradeGain(ForGold).VictoryPoints, 0);
 	return true;
 }
 
@@ -289,6 +285,10 @@ bool FDoEGrowTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Grow gains 2 Population"), GrowGain().Population, 2);
 	TestEqual(TEXT("Grow gains no Gold"), GrowGain().Resources.Gold, 0);
+	TestEqual(TEXT("Each Food spent gains 1 more Population"), GrowGain(2).Population, 4);
+	TestEqual(TEXT("The Food is the cost"), GrowCost(2).Resources.Food, 2);
+	TestTrue(TEXT("0 to 2 Food may be spent"), CheckGrow(0) == EActionRejection::None && CheckGrow(2) == EActionRejection::None);
+	TestTrue(TEXT("3 Food may not"), CheckGrow(3) == EActionRejection::InvalidGrowFood);
 	return true;
 }
 

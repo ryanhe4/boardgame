@@ -123,6 +123,20 @@ namespace DoE::Rules
 		return Completed;
 	}
 
+	FPlayerStock CityCompletionTerrainBonus(const FTerritory& Territory, const FHex& SettlementHex)
+	{
+		FPlayerStock Bonus;
+		if (Territory.CountCityRingTerrain(SettlementHex, ETerrain::Plains) >= CityCompletionTerrainHexes)
+		{
+			Bonus.Population += CityCompletionPlainsPopulation;
+		}
+		if (Territory.CountCityRingTerrain(SettlementHex, ETerrain::Hills) >= CityCompletionTerrainHexes)
+		{
+			Bonus.Resources.Materials += CityCompletionHillsMaterials;
+		}
+		return Bonus;
+	}
+
 	int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules)
 	{
 		return PointsAt(Rules.CityCompletionVictoryPoints, static_cast<int32>(Era));
@@ -147,14 +161,39 @@ namespace DoE::Rules
 
 	namespace
 	{
-		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field)
+		/**
+		 * A Territory total: each placed tile's own Field, plus its values for Stat per neighboring hex of a Terrain.
+		 * A neighboring hex counts by its Terrain, with or without a tile on it.
+		 */
+		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field, ETerritoryStat Stat,
+			const FRuleModifiers& Modifiers)
 		{
 			int32 Sum = 0;
 			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 			{
-				if (const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId))
+				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				for (const FTileValueBonus& Bonus : Modifiers.TileValueBonuses)
 				{
-					Sum += Spec.GetValue().*Field;
+					if (Bonus.Stat == Stat && TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
+					{
+						Sum += Bonus.AmountEach;
+					}
+				}
+				if (!Spec.IsSet())
+				{
+					continue;
+				}
+				Sum += Spec.GetValue().*Field;
+				for (const FNeighborTerrainValue& Value : Spec->NeighborTerrainValues)
+				{
+					if (Value.Stat != Stat)
+					{
+						continue;
+					}
+					for (const FHex& Neighbor : Placed.Key.Neighbors())
+					{
+						Sum += Territory.GetTerrain(Neighbor) == TOptional<ETerrain>(Value.Terrain) ? Value.AmountEach : 0;
+					}
 				}
 			}
 			return Sum;
@@ -195,36 +234,48 @@ namespace DoE::Rules
 		}
 	}
 
-	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup)
+	bool TechnologyCounts(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture);
+		if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
+		{
+			return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
+		}
+		if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
+		{
+			const FPlacedTile* Tile = Territory.GetTile(Hex);
+			return Tile != nullptr && Tile->Category == *Category;
+		}
+		const FTileTrait& Trait = Counts.Get<FTileTrait>();
+		return Spec != nullptr && Spec->Traits.Contains(Trait.Tag);
 	}
 
-	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup)
+	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Science);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture, ETerritoryStat::Culture, Modifiers);
 	}
 
-	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Science, ETerritoryStat::Science, Modifiers);
+	}
+
+	int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
+	{
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Military, ETerritoryStat::Military, Modifiers);
+	}
+
+	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules,
+		TConstArrayView<FRuleModifiers> Modifiers)
 	{
 		TArray<int32> Culture;
-		TArray<int32> Science;
-		for (const FTerritory* Territory : Territories)
-		{
-			Culture.Add(TerritoryCulture(*Territory, Lookup));
-			Science.Add(TerritoryScience(*Territory, Lookup));
-		}
-		const TArray<int32> CulturePoints = RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
-		const TArray<int32> SciencePoints = RankVictoryPoints(Science, Rules.ScienceRankVictoryPoints);
-		TArray<int32> Points;
 		for (int32 Index = 0; Index < Territories.Num(); ++Index)
 		{
-			Points.Add(CulturePoints[Index] + SciencePoints[Index]);
+			Culture.Add(TerritoryCulture(*Territories[Index], Lookup, Modifiers.IsValidIndex(Index) ? Modifiers[Index] : FRuleModifiers()));
 		}
-		return Points;
+		return RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
 	}
 
-	int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		// A Passive applies once per tile type, however many tiles of that type are placed.
 		TSet<FName> PlacedTypes;
@@ -242,10 +293,9 @@ namespace DoE::Rules
 				Points += Score->VictoryPointsEach * Count;
 			}
 		}
-		if (Rules.ResourcesPerVictoryPoint > 0)
+		if (Rules.GoldPerVictoryPoint > 0)
 		{
-			const int32 NumResources = Leftover.Gold + Leftover.Food + Leftover.Materials + Leftover.Luxuries;
-			Points += NumResources / Rules.ResourcesPerVictoryPoint;
+			Points += FMath::Max(LeftoverGold, 0) / Rules.GoldPerVictoryPoint;
 		}
 		return Points;
 	}

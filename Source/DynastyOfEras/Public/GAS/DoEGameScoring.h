@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/DoEActions.h"
 
 class ADoEPlayerState;
 class IDoEActionHost;
@@ -12,13 +13,28 @@ class IDoEActionHost;
  */
 namespace DoE::GAS
 {
-	/** Adds every Player's Culture and Science place points (DoE::Rules::EraEndVictoryPoints). Server only. */
+	/** One Player a Barbarian card struck, with what they lost. */
+	struct FBarbarianLoss
+	{
+		ADoEPlayerState* Player = nullptr;
+		DoE::Rules::FPlayerStock Loss;
+	};
+
+	/**
+	 * Takes Penalty from every Player with the lowest Military on their Territory (DoE::Rules::FindBarbarianTargets),
+	 * each part stopped at what they hold (DoE::Rules::BarbarianLoss). Returns who was struck and what they lost, in
+	 * the order given. Server only.
+	 */
+	DYNASTYOFERAS_API TArray<FBarbarianLoss> ApplyBarbarianPenalty(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host,
+		const DoE::Rules::FPlayerStock& Penalty);
+
+	/** Adds every Player's Culture place points (DoE::Rules::EraEndVictoryPoints). Server only. */
 	DYNASTYOFERAS_API void ApplyEraEndScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
 	/** Pays every Player what the tiles on their Territory produce (DoE::Rules::TerritoryProduction). Server only. */
 	DYNASTYOFERAS_API void ApplyEraEndProduction(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
-	/** Adds every Player's end-game points: end-game scoring Passives and leftover resources (DoE::Rules::EndGameVictoryPoints). Server only. */
+	/** Adds every Player's end-game points: end-game scoring Passives and leftover Gold (DoE::Rules::EndGameVictoryPoints). Server only. */
 	DYNASTYOFERAS_API void ApplyEndGameScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
 	/**
