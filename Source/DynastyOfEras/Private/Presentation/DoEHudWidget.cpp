@@ -14,6 +14,7 @@
 #include "GAS/DoEAttributeSet.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
+#include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Presentation/DoEBoardLooks.h"
 
@@ -108,6 +109,11 @@ void UDoEHudWidget::NativeOnInitialized()
 		}
 		MilitaryText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MilitaryText"));
 		AddRow(MilitaryText, 0.f);
+		BarbarianCardText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BarbarianCardText"));
+		AddRow(BarbarianCardText, 8.f);
+		BarbarianStrikeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BarbarianStrikeText"));
+		BarbarianStrikeText->SetAutoWrapText(true);
+		AddRow(BarbarianStrikeText, 0.f);
 		HoldingAreaBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HoldingAreaBox"));
 		AddRow(HoldingAreaBox, 8.f);
 		StockpileBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StockpileBox"));
@@ -115,6 +121,7 @@ void UDoEHudWidget::NativeOnInitialized()
 	}
 	// Bound here as well as in NativeConstruct, so the HUD reads the values even before it is drawn.
 	TryBindViewer();
+	TryBindGameState();
 	RefreshTurnTimer();
 }
 
@@ -122,11 +129,18 @@ void UDoEHudWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	TryBindViewer();
+	TryBindGameState();
 }
 
 void UDoEHudWidget::NativeDestruct()
 {
 	UnbindViewer();
+	if (BoundGameState)
+	{
+		BoundGameState->OnProgressChanged.RemoveDynamic(this, &UDoEHudWidget::HandleProgressChanged);
+		BoundGameState->OnBarbariansStruck.RemoveDynamic(this, &UDoEHudWidget::HandleBarbariansStruck);
+		BoundGameState = nullptr;
+	}
 	Super::NativeDestruct();
 }
 
@@ -137,6 +151,10 @@ void UDoEHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		// On a client the viewer's PlayerState can arrive after the widget.
 		TryBindViewer();
+	}
+	if (!BoundGameState)
+	{
+		TryBindGameState();
 	}
 	RefreshTurnTimer();
 }
@@ -239,6 +257,115 @@ void UDoEHudWidget::RefreshMilitary()
 FText UDoEHudWidget::GetMilitaryText() const
 {
 	return MilitaryText ? MilitaryText->GetText() : FText::GetEmpty();
+}
+
+bool UDoEHudWidget::TryBindGameState()
+{
+	if (BoundGameState)
+	{
+		return true;
+	}
+	const UWorld* World = GetWorld();
+	ADoEGameState* GameState = World ? World->GetGameState<ADoEGameState>() : nullptr;
+	if (!GameState)
+	{
+		return false;
+	}
+	BoundGameState = GameState;
+	BoundGameState->OnProgressChanged.AddDynamic(this, &UDoEHudWidget::HandleProgressChanged);
+	BoundGameState->OnBarbariansStruck.AddDynamic(this, &UDoEHudWidget::HandleBarbariansStruck);
+	RefreshBarbarians();
+	return true;
+}
+
+void UDoEHudWidget::HandleProgressChanged()
+{
+	RefreshBarbarians();
+}
+
+void UDoEHudWidget::HandleBarbariansStruck()
+{
+	RefreshBarbarians();
+}
+
+FText UDoEHudWidget::GetBarbarianDisplayName(const UDoEBarbarianDefinition& Card)
+{
+	return Card.DisplayName.IsEmpty() ? FText::FromName(Card.GetBarbarianId()) : Card.DisplayName;
+}
+
+FText UDoEHudWidget::FormatBarbarianLoss(int32 Gold, int32 Food, int32 Materials, int32 Luxuries, int32 VictoryPoints)
+{
+	const TPair<const TCHAR*, int32> Parts[] = {
+		{ TEXT("Stat.Gold"), Gold },
+		{ TEXT("Stat.Food"), Food },
+		{ TEXT("Stat.Materials"), Materials },
+		{ TEXT("Stat.Luxuries"), Luxuries },
+		{ TEXT("Stat.VictoryPoints"), VictoryPoints },
+	};
+	TArray<FText> Shown;
+	for (const TPair<const TCHAR*, int32>& Part : Parts)
+	{
+		if (Part.Value > 0)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Value"), Part.Value);
+			Shown.Add(FText::Format(FromHudStringTable(Part.Key), Arguments));
+		}
+	}
+	return Shown.IsEmpty() ? FromHudStringTable(TEXT("Barbarian.NothingLost")) : FText::Join(FText::FromString(TEXT(", ")), Shown);
+}
+
+void UDoEHudWidget::RefreshBarbarians()
+{
+	if (!BoundGameState)
+	{
+		return;
+	}
+	if (BarbarianCardText)
+	{
+		const UDoEBarbarianDefinition* Card = BoundGameState->GetProgress().BarbarianCard;
+		FText Text;
+		if (Card)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Card"), GetBarbarianDisplayName(*Card));
+			Arguments.Add(TEXT("Penalty"), FormatBarbarianLoss(Card->GoldLoss, Card->FoodLoss, Card->MaterialsLoss, Card->LuxuriesLoss,
+				Card->VictoryPointsLoss));
+			Text = FText::Format(FromHudStringTable(TEXT("Barbarian.Card")), Arguments);
+		}
+		BarbarianCardText->SetText(Text);
+	}
+	if (BarbarianStrikeText)
+	{
+		const FDoEBarbarianStrike& Strike = BoundGameState->GetBarbarianStrike();
+		FText Text;
+		if (Strike.Card && !Strike.Losses.IsEmpty())
+		{
+			TArray<FText> Losses;
+			for (const FDoEBarbarianLoss& Loss : Strike.Losses)
+			{
+				FFormatNamedArguments LossArguments;
+				LossArguments.Add(TEXT("Name"), FText::FromString(Loss.Player ? Loss.Player->GetPlayerName() : FString()));
+				LossArguments.Add(TEXT("Loss"), FormatBarbarianLoss(Loss.Gold, Loss.Food, Loss.Materials, Loss.Luxuries, Loss.VictoryPoints));
+				Losses.Add(FText::Format(FromHudStringTable(TEXT("Barbarian.Loss")), LossArguments));
+			}
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Card"), GetBarbarianDisplayName(*Strike.Card));
+			Arguments.Add(TEXT("Losses"), FText::Join(FText::FromString(TEXT(" / ")), Losses));
+			Text = FText::Format(FromHudStringTable(TEXT("Barbarian.Strike")), Arguments);
+		}
+		BarbarianStrikeText->SetText(Text);
+	}
+}
+
+FText UDoEHudWidget::GetBarbarianCardText() const
+{
+	return BarbarianCardText ? BarbarianCardText->GetText() : FText::GetEmpty();
+}
+
+FText UDoEHudWidget::GetBarbarianStrikeText() const
+{
+	return BarbarianStrikeText ? BarbarianStrikeText->GetText() : FText::GetEmpty();
 }
 
 void UDoEHudWidget::HandleStockpileChanged(ADoEPlayerState* Player)

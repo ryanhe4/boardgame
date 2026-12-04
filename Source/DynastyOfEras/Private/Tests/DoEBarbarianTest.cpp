@@ -5,6 +5,7 @@
 #include "Data/DoEBarbarianDefinition.h"
 #include "DoEGameTestWorld.h"
 #include "DoETestGameEventRecorder.h"
+#include "Presentation/DoEHudWidget.h"
 
 using DoE::Rules::FHex;
 using DoE::Test::FDoEGameTestWorld;
@@ -83,6 +84,18 @@ namespace
 			Test.TimeOutActive();
 		}
 		Test.FinishRollGathering();
+	}
+
+	bool HasHangul(const FString& Text)
+	{
+		for (const TCHAR Character : Text)
+		{
+			if (Character >= 0xAC00 && Character <= 0xD7A3)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	const FDoEBarbarianLoss* FindLoss(const FDoEBarbarianStrike& Strike, const ADoEPlayerState* Player)
@@ -318,6 +331,64 @@ bool FDoEBarbarianStrikePublishedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("with the Materials they lost"), Loss.Materials, 3);
 	TestEqual(TEXT("and the Victory Points they lost, stopped at 0"), Loss.VictoryPoints, 1);
 	TestEqual(TEXT("and nothing else"), Loss.Gold + Loss.Food + Loss.Luxuries, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHudShowsBarbarianCardTest, "DynastyOfEras.Presentation.Hud.ShowsTheErasBarbarianCard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEHudShowsBarbarianCardTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	UDoEBarbarianDefinition* Raiders = AddBarbarianCard(Test, 0, TEXT("Raiders"), 2, 3);
+	Raiders->DisplayName = FText::FromString(TEXT("Raiders of the Steppe"));
+	UDoEBarbarianDefinition* Horde = AddBarbarianCard(Test, 1, TEXT("Horde"), 4);
+	Horde->DisplayName = FText::FromString(TEXT("The Great Horde"));
+	Test.StartGame();
+	ADoEPlayerController* ViewerController = Test.ControllerOf(Test.Active());
+	FDoEGameTestWorld::MakeLocal(ViewerController);
+	const UDoEHudWidget* Hud = CreateWidget<UDoEHudWidget>(ViewerController, UDoEHudWidget::StaticClass());
+
+	const FString Shown = Hud->GetBarbarianCardText().ToString();
+	TestTrue(TEXT("The HUD names this Era's Barbarian card"), Shown.Contains(TEXT("Raiders of the Steppe")));
+	TestTrue(TEXT("and the Materials it takes"), Shown.Contains(TEXT("2")));
+	TestTrue(TEXT("and the Victory Points it takes"), Shown.Contains(TEXT("3")));
+	TestTrue(TEXT("in Korean"), HasHangul(Shown));
+
+	PlayOneEra(Test, 2);
+	TestTrue(TEXT("A new Era shows its own card"), Hud->GetBarbarianCardText().ToString().Contains(TEXT("The Great Horde")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEHudShowsBarbarianStrikeTest, "DynastyOfEras.Presentation.Hud.TellsWhoTheBarbariansStruck",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEHudShowsBarbarianStrikeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.ScoreOnlyPassives();
+	const UDoETileDefinition* Barracks = AddBarracks(Test);
+	UDoEBarbarianDefinition* Raiders = AddBarbarianCard(Test, 0, TEXT("Raiders"), 7);
+	Raiders->DisplayName = FText::FromString(TEXT("Raiders of the Steppe"));
+	Test.StartGame();
+	ADoEPlayerState* Defended = Test.GameState->GetPlayOrder()[0];
+	ADoEPlayerState* Weak = Test.GameState->GetPlayOrder()[1];
+	Defended->SetPlayerName(TEXT("Defender"));
+	Weak->SetPlayerName(TEXT("Victim"));
+	FDoEGameTestWorld::Place(Defended, Barracks, FHex(1, 0));
+	GiveMaterials(Weak, 20);
+	ADoEPlayerController* ViewerController = Test.ControllerOf(Defended);
+	FDoEGameTestWorld::MakeLocal(ViewerController);
+	const UDoEHudWidget* Hud = CreateWidget<UDoEHudWidget>(ViewerController, UDoEHudWidget::StaticClass());
+	TestTrue(TEXT("No notice before any strike"), Hud->GetBarbarianStrikeText().IsEmpty());
+
+	PlayOneEra(Test, 2);
+	const FString Shown = Hud->GetBarbarianStrikeText().ToString();
+	TestTrue(TEXT("Every Player sees the notice, naming the card"), Shown.Contains(TEXT("Raiders of the Steppe")));
+	TestTrue(TEXT("the struck Player"), Shown.Contains(TEXT("Victim")));
+	TestTrue(TEXT("and what they lost"), Shown.Contains(TEXT("7")));
+	TestFalse(TEXT("but not a Player who was not struck"), Shown.Contains(TEXT("Defender")));
+	TestTrue(TEXT("in Korean"), HasHangul(Shown));
 	return true;
 }
 

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Data/DoEBarbarianDefinition.h"
 #include "DoEGameTestWorld.h"
 
 using DoE::Test::FDoEGameTestWorld;
@@ -210,6 +211,35 @@ bool FDoEStandardMilitaryContentTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestTrue(FString::Printf(TEXT("%s comes out in an Era's Market"), Path), bInAMarket);
+	}
+	return true;
+}
+
+/** Every Era reveals a Barbarian card (#161): each lists candidates that convert, with a name to show. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBarbarianContentTest, "DynastyOfEras.Content.Standard.EveryEraHasBarbarianCards",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBarbarianContentTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Path : StandardEras)
+	{
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s has Barbarian cards"), Path), !Era->BarbarianCards.IsEmpty());
+		for (const UDoEBarbarianDefinition* Card : Era->BarbarianCards)
+		{
+			if (!TestNotNull(FString::Printf(TEXT("%s's Barbarian cards are all set"), Path), Card))
+			{
+				continue;
+			}
+			TestTrue(FString::Printf(TEXT("%s takes something"), *Card->GetName()), Card->ToPenalty().IsSet());
+			TestTrue(FString::Printf(TEXT("%s has a name to show"), *Card->GetName()), !Card->DisplayName.IsEmpty());
+			TestTrue(FString::Printf(TEXT("%s is under /Game/Data/Barbarians"), *Card->GetName()),
+				Card->GetPathName().StartsWith(TEXT("/Game/Data/Barbarians/")));
+		}
 	}
 	return true;
 }
