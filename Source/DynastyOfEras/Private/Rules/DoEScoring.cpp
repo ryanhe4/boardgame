@@ -161,14 +161,31 @@ namespace DoE::Rules
 
 	namespace
 	{
-		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field)
+		/**
+		 * A Territory total: each placed tile's own Field, plus its values for Stat per neighboring hex of a Terrain.
+		 * A neighboring hex counts by its Terrain, with or without a tile on it.
+		 */
+		int32 SumOverTiles(const FTerritory& Territory, FTileSpecLookup Lookup, int32 FTileSpec::*Field, ETerritoryStat Stat)
 		{
 			int32 Sum = 0;
 			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 			{
-				if (const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId))
+				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				if (!Spec.IsSet())
 				{
-					Sum += Spec.GetValue().*Field;
+					continue;
+				}
+				Sum += Spec.GetValue().*Field;
+				for (const FNeighborTerrainValue& Value : Spec->NeighborTerrainValues)
+				{
+					if (Value.Stat != Stat)
+					{
+						continue;
+					}
+					for (const FHex& Neighbor : Placed.Key.Neighbors())
+					{
+						Sum += Territory.GetTerrain(Neighbor) == TOptional<ETerrain>(Value.Terrain) ? Value.AmountEach : 0;
+					}
 				}
 			}
 			return Sum;
@@ -211,17 +228,17 @@ namespace DoE::Rules
 
 	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Culture, ETerritoryStat::Culture);
 	}
 
 	int32 TerritoryScience(const FTerritory& Territory, FTileSpecLookup Lookup)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Science);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Science, ETerritoryStat::Science);
 	}
 
 	int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup)
 	{
-		return SumOverTiles(Territory, Lookup, &FTileSpec::Military);
+		return SumOverTiles(Territory, Lookup, &FTileSpec::Military, ETerritoryStat::Military);
 	}
 
 	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)

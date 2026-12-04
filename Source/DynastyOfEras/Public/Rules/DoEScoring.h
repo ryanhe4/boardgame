@@ -79,6 +79,11 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<int32> RankVictoryPoints(TConstArrayView<int32> Values, TConstArrayView<int32> PointsByRank);
 
+	/*
+	 * The three Territory totals below count each placed tile's own value and its value for each neighboring hex of a
+	 * Terrain (FNeighborTerrainValue), such as an Observatory's Science per neighboring Mountain.
+	 */
+
 	/** The Culture of every tile placed on the Territory, added up. */
 	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup);
 	/** The Science of every tile placed on the Territory, added up. */

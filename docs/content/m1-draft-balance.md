@@ -129,7 +129,7 @@ Military는 Barbarian 페널티를 막는 영지 합계 값이다(GLOSSARY의 **
 | DA_Tile_Bank | 은행 | Building (금고형) | 4 | P R | 2G 1M | 3 | - | 5G | - | - | - |
 | DA_Tile_CustomsHouse | **세관** | Building (창고형) | 3 | P R | - | 3 | - | 특수 Sell | - | 문화 3 | - |
 | DA_Tile_Theater | 극장 | Building | 3 | P H R | 1M 1L | 3 | - | - | 게임 끝 Settlement당 2 VP | 문화 3 | Building +1 |
-| DA_Tile_Observatory | 천문대 | Building | 3 | H | 2G 2M | 3 | - | - | *Ship·Livestock Build 시 ±1* | 과학 4 | - |
+| DA_Tile_Observatory | 천문대 | Building | 3 | H | 2G 2M | 3 | - | - | *Ship·Livestock Build 시 ±1* | 과학 4, 인접 Mountain당 과학 +1 | - |
 | DA_Tile_PrintingHouse | **인쇄소** | Building | 3 | P R | - | 3 | - | - | Sell 시 +1G | 과학 3 | - |
 | DA_Tile_RoyalAcademy | 왕립 학술원 | Wonder | 1 | P R | 4G 3M | 6 | - | - | 게임 끝 9 VP | 문화 2, 과학 4 | - |
 
