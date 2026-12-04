@@ -1,5 +1,6 @@
 #include "Data/DoEEraDefinition.h"
 
+#include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Rules/DoEActions.h"
 
@@ -47,6 +48,13 @@ TOptional<DoE::Rules::FEraSpec> UDoEEraDefinition::ToEraSpec() const
 	if (!ConvertEntries(MarketTiles, 1, Spec.MarketTiles) || !ConvertEntries(BlackMarketTiles, 0, Spec.BlackMarketTiles))
 	{
 		return {};
+	}
+	for (const UDoEBarbarianDefinition* Card : BarbarianCards)
+	{
+		if (Card == nullptr || !Card->ToPenalty().IsSet())
+		{
+			return {};
+		}
 	}
 	return Spec;
 }

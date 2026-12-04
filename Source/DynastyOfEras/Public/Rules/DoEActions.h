@@ -63,6 +63,11 @@
 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) \
 	/* Grow */ \
 	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood) \
+	/* Chop */ \
+	/** The hex to Chop is not Forest. */ X(NotForest) \
+	/** The Forest touches none of the Player's tiles. */ X(ForestNotNextToTile) \
+	/** The Action Die value is not the Forest's Chop number. */ X(ChopNumberMismatch) \
+	/** A Chop needs a real Action Die: a Free Action cannot pay for it. */ X(NoChopAsFreeAction) \
 	/* Technology choice */ \
 	/** A Technology waits for the Player's choice: every other action but a Great Person choice waits until it is made. */ X(TechnologyChoicePending) \
 	/** The Player has no Technology left to choose. */ X(NoTechnologyChoice) \
@@ -86,9 +91,10 @@ namespace DoE::Rules
 	inline constexpr int32 MaxDieSteps = 3;
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
-	inline constexpr int32 VictoryPointsPerTradedGood = 1;
 	/** The Gold one Sell gives, however many Wares it sells. */
 	inline constexpr int32 GoldPerSell = 1;
+	/** The Materials a Chop gains (GLOSSARY: Chop). */
+	inline constexpr int32 ChopMaterials = 2;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
@@ -137,20 +143,12 @@ namespace DoE::Rules
 #undef DOE_DECLARE_ACTION_REJECTION
 	};
 
-	/** What a Trade converts goods into. */
-	enum class ETradeFor : uint8
-	{
-		Gold,
-		VictoryPoints,
-	};
-
-	/** A Trade request: how many of each good to convert, and into what. */
+	/** A Trade request: how many of each good to convert into Gold. */
 	struct FTradeRequest
 	{
 		int32 Food = 0;
 		int32 Materials = 0;
 		int32 Luxuries = 0;
-		ETradeFor For = ETradeFor::Gold;
 
 		int32 NumGoods() const { return Food + Materials + Luxuries; }
 	};
@@ -159,7 +157,7 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue);
 	/** The goods a Trade pays. */
 	DYNASTYOFERAS_API FPlayerStock TradeCost(const FTradeRequest& Request);
-	/** What a Trade gains. */
+	/** What a Trade gains: GoldPerTradedGood Gold per good. */
 	DYNASTYOFERAS_API FPlayerStock TradeGain(const FTradeRequest& Request);
 
 	/** The Victory Points one sold Ware gives, by the number of Players: content (ADR-0002), from the game's rules data. */
@@ -184,6 +182,18 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
+
+	/**
+	 * Whether the Forest on Hex may be Chopped with the given Action Die value (GLOSSARY: Chop), judged in this order: the
+	 * hex is on the Territory (HexOffTerritory), is Forest (NotForest) with no tile on it (HexOccupied), touches one of the
+	 * Player's tiles (ForestNotNextToTile), and DieValue is exactly its Chop number (ChopNumberMismatch). A Free Action
+	 * is refused by the action Ability, before this.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckChop(const FTerritory& Territory, const FHex& Hex, int32 DieValue);
+	/** What a Chop gains: ChopMaterials Materials. */
+	DYNASTYOFERAS_API FPlayerStock ChopGain();
+	/** Every hex where CheckChop allows a Chop with DieValue, for highlighting in the UI. */
+	DYNASTYOFERAS_API TArray<FHex> FindChoppableHexes(const FTerritory& Territory, int32 DieValue);
 
 	/**
 	 * Whether a Grow spending Food Food is allowed: 0 to MaxGrowFood (InvalidGrowFood). Does not check the Player holds

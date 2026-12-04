@@ -63,6 +63,11 @@ enum class EDoEComposedAction : uint8
 	 * Action Die, so never a Free Action.
 	 */
 	Sell,
+	/**
+	 * Chop (#163): clears one highlighted Forest next to the Player's tiles whose Chop number is the Action Die value.
+	 * Needs a real Action Die, so never a Free Action.
+	 */
+	Chop,
 };
 
 /** Why a choice is off for a reason of the UI's own, not one of the action rules (EDoEActionRejection). */
@@ -110,6 +115,8 @@ enum class EDoEComposerBlock : uint8
 	BlackMarketEmpty,
 	/** No Market Sector in reach of the action value holds a tile that can be Acquired: Acquire is off. */
 	NoAcquirableTile,
+	/** No Forest next to the Player's tiles has the action value as its Chop number: Chop is off. */
+	NoChoppableHex,
 };
 
 /** A good a Trade can pay with. */
@@ -129,9 +136,6 @@ struct DYNASTYOFERAS_API FDoETradePreview
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 Gold = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
-	int32 VictoryPoints = 0;
 };
 
 /** What the chosen Sell sells and gains, before it is confirmed. */
@@ -337,9 +341,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool DecreaseTradeGood(EDoETradeGood Good);
 
-	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while GetTradeForOption is off. */
-	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
-	bool ChooseTradeFor(EDoETradeFor For);
 
 	/** Grow: the Food the chosen Grow spends, each for one more Population (0 unless chosen). Refused while GetGrowFoodOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Grow")
@@ -377,7 +378,7 @@ public:
 	bool ChooseHoldingAreaSlot(int32 SlotIndex);
 
 	/**
-	 * Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken,
+	 * Chooses hex (Q, R) of the Player's Territory to Build on, or the Forest to Chop; only a highlighted hex (GetHighlightedHexes) is taken,
 	 * and a refused click's reason is shown (GetReasonText).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -566,7 +567,8 @@ public:
 
 	/**
 	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
-	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); for a Chop, every Forest it can clear
+	 * with the action value (DoE::Rules::FindChoppableHexes); otherwise none.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<FIntPoint> GetHighlightedHexes() const;
@@ -676,6 +678,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowPreview() const;
 
+	/**
+	 * Build: the Materials the chosen tile costs to Build (only a Wonder or a tile with Military costs any, #160); 0 while
+	 * Build is not the chosen action or no tile is chosen yet. Confirm is off (CannotAfford) while the Player holds less.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Build")
+	int32 GetBuildCostPreview() const;
+
 	/** Grow: the Food the chosen Grow spends. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowFood() const { return GrowFood; }
@@ -699,8 +708,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	int32 GetTradeAmount(EDoETradeGood Good) const;
 
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	EDoETradeFor GetTradeFor() const { return TradeFor; }
 
 	/**
 	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the action value
@@ -713,11 +720,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoEComposerOption GetTradeDecreaseOption(EDoETradeGood Good) const;
 
-	/** Trade: whether what the goods convert into (Gold or Victory Points) can be chosen now. */
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	FDoEComposerOption GetTradeForOption() const;
-
-	/** Trade: what the chosen goods gain, as the server will judge it (TradeGain). */
+	/** Trade: the Gold the chosen goods gain, as the server will judge it (TradeGain). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoETradePreview GetTradePreview() const;
 
@@ -894,6 +897,8 @@ private:
 
 	/** The first held Ware kind whose number is the action value; None when none is. */
 	FName FindFirstSellableKind() const;
+	/** Every Forest a Chop with the action value can clear (DoE::Rules::FindChoppableHexes), X = Q, Y = R; none without a value. */
+	TArray<FIntPoint> FindChoppableHexes() const;
 
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;
@@ -1010,6 +1015,5 @@ private:
 	FDoEComposerOption RefusedClick = FDoEComposerOption::On();
 
 	FTradeAmounts TradeAmounts;
-	EDoETradeFor TradeFor = EDoETradeFor::Gold;
 	int32 GrowFood = 0;
 };

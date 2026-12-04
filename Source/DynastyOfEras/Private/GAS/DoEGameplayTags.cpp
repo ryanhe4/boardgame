@@ -13,6 +13,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ChooseTechnology, "Event.Action.ChooseTechnology", "Learns a Technology after reaching a Science threshold");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Purchase, "Event.Action.Purchase", "Purchases a Black Market tile for Gold, keeping the turn");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Sell, "Event.Action.Sell", "Triggers the Sell action Ability: sells the Stockpile's Wares of the die value's number");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Chop, "Event.Action.Chop", "Triggers the Chop action Ability: clears a Forest of the die value's Chop number for Materials");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Turn_Active, "State.Turn.Active", "It is this Player's turn; action Abilities may activate");
 

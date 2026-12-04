@@ -46,7 +46,7 @@ namespace
 	 * Purchase, which spends neither.
 	 */
 	const EDoEComposedAction ActionButtons[] = { EDoEComposedAction::Acquire, EDoEComposedAction::Build, EDoEComposedAction::Trade,
-		EDoEComposedAction::Grow, EDoEComposedAction::Sell, EDoEComposedAction::Purchase };
+		EDoEComposedAction::Grow, EDoEComposedAction::Sell, EDoEComposedAction::Chop, EDoEComposedAction::Purchase };
 }
 
 FText UDoEActionComposer::GetComposerText(const TCHAR* Key)
@@ -285,6 +285,7 @@ FGameplayTag UDoEActionComposer::GetActionEventTag(EDoEComposedAction Action)
 	case EDoEComposedAction::Grow: return DoE::Tags::Event_Action_Grow;
 	case EDoEComposedAction::Purchase: return DoE::Tags::Event_Action_Purchase;
 	case EDoEComposedAction::Sell: return DoE::Tags::Event_Action_Sell;
+	case EDoEComposedAction::Chop: return DoE::Tags::Event_Action_Chop;
 	default: return FGameplayTag();
 	}
 }
@@ -372,6 +373,9 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 		// The action value and the Stockpile settle whether any kind can be sold, by the server's rule; which one is
 		// chosen after (GetConfirmOption).
 		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
+	case EDoEComposedAction::Chop:
+		// Off when no Forest can be Chopped with the action value, so it is not chosen only to find none highlighted.
+		return FindChoppableHexes().IsEmpty() ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoppableHex) : FDoEComposerOption::On();
 	default:
 		return FDoEComposerOption::Off();
 	}
@@ -490,6 +494,17 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
 		}
+		// The tile's cost (Materials for a Wonder or a tile with Military, #160) is paid with the die adjustment's, as the
+		// server adds them up (UDoEBuildAbility::CheckAction, then the affordability check).
+		if (const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec())
+		{
+			DoE::Rules::FPlayerStock Cost;
+			Cost.Resources = Spec->Cost;
+			if (!GetStock().Covers(Cost + DoE::Rules::DieAdjustmentCost({ DieSteps })))
+			{
+				return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+			}
+		}
 		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
 		if (Highlighted.IsEmpty())
 		{
@@ -527,6 +542,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen)
 			: FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind));
 	}
+	case EDoEComposedAction::Chop:
+		// A hex chosen with another die value may no longer be choppable.
+		return ChosenHex.IsSet() && GetHighlightedHexes().Contains(ChosenHex.GetValue()) ? Action
+			: FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
 	default:
 		return Action;
 	}
@@ -621,6 +640,16 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 		return 0;
 	}
 	return FMath::RoundToInt32(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
+}
+
+int32 UDoEActionComposer::GetBuildCostPreview() const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return 0;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec();
+	return Spec.IsSet() ? Spec->Cost.Materials : 0;
 }
 
 int32 UDoEActionComposer::GetGrowPreview() const
@@ -763,8 +792,7 @@ DoE::Rules::FTradeRequest UDoEActionComposer::MakeTradeRequest(EDoETradeGood Goo
 {
 	FTradeAmounts Amounts = TradeAmounts;
 	Amounts[Good] += Delta;
-	const DoE::Rules::ETradeFor For = TradeFor == EDoETradeFor::VictoryPoints ? DoE::Rules::ETradeFor::VictoryPoints : DoE::Rules::ETradeFor::Gold;
-	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries, For };
+	return DoE::Rules::FTradeRequest{ Amounts.Food, Amounts.Materials, Amounts.Luxuries };
 }
 
 FDoEComposerOption UDoEActionComposer::JudgeTrade(EDoETradeGood Good, int32 Delta) const
@@ -809,11 +837,6 @@ FDoEComposerOption UDoEActionComposer::GetTradeDecreaseOption(EDoETradeGood Good
 	return GetTradeAmount(Good) > 0 ? FDoEComposerOption::On() : FDoEComposerOption::Off();
 }
 
-FDoEComposerOption UDoEActionComposer::GetTradeForOption() const
-{
-	return JudgeTradeInput();
-}
-
 bool UDoEActionComposer::IncreaseTradeGood(EDoETradeGood Good)
 {
 	if (!GetTradeIncreaseOption(Good).bEnabled)
@@ -836,23 +859,11 @@ bool UDoEActionComposer::DecreaseTradeGood(EDoETradeGood Good)
 	return true;
 }
 
-bool UDoEActionComposer::ChooseTradeFor(EDoETradeFor For)
-{
-	if (!GetTradeForOption().bEnabled)
-	{
-		return false;
-	}
-	TradeFor = For;
-	NoteChoiceChanged();
-	return true;
-}
-
 FDoETradePreview UDoEActionComposer::GetTradePreview() const
 {
 	const DoE::Rules::FPlayerStock Gain = DoE::Rules::TradeGain(MakeTradeRequest());
 	FDoETradePreview Preview;
 	Preview.Gold = Gain.Resources.Gold;
-	Preview.VictoryPoints = Gain.VictoryPoints;
 	return Preview;
 }
 
@@ -1077,6 +1088,15 @@ bool UDoEActionComposer::ChooseHoldingAreaSlot(int32 SlotIndex)
 
 FDoEComposerOption UDoEActionComposer::GetHexOption(int32 Q, int32 R) const
 {
+	if (ChosenAction == EDoEComposedAction::Chop)
+	{
+		const FDoEComposerOption Action = GetActionOption(ChosenAction);
+		if (!Action.bEnabled)
+		{
+			return Action;
+		}
+		return FromRejection(DoE::Rules::CheckChop(*GetPlayer()->GetTerritory(), DoE::Rules::FHex(Q, R), GetActionValue()));
+	}
 	if (ChosenAction != EDoEComposedAction::Build)
 	{
 		const FDoEComposerOption Action = GetActionOption(EDoEComposedAction::Build);
@@ -1107,8 +1127,8 @@ bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
 	const FDoEComposerOption Option = GetHexOption(Q, R);
 	if (!Option.bEnabled)
 	{
-		// A click on the Territory while Build is chosen: say why it was not taken.
-		if (ChosenAction == EDoEComposedAction::Build)
+		// A click on the Territory while Build or Chop is chosen: say why it was not taken.
+		if (ChosenAction == EDoEComposedAction::Build || ChosenAction == EDoEComposedAction::Chop)
 		{
 			NoteClickRefused(Option);
 		}
@@ -1291,10 +1311,30 @@ bool UDoEActionComposer::ChooseStorehouseSector(int32 Sector)
 	return true;
 }
 
+TArray<FIntPoint> UDoEActionComposer::FindChoppableHexes() const
+{
+	TArray<FIntPoint> Hexes;
+	const ADoEPlayerState* Player = GetPlayer();
+	const int32 Value = GetActionValue();
+	if (!Player || !Player->GetTerritory() || Value == 0)
+	{
+		return Hexes;
+	}
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindChoppableHexes(*Player->GetTerritory(), Value))
+	{
+		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
+	}
+	return Hexes;
+}
+
 TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
 {
 	TArray<FIntPoint> Hexes;
 	const ADoEPlayerState* Player = GetPlayer();
+	if (ChosenAction == EDoEComposedAction::Chop)
+	{
+		return FindChoppableHexes();
+	}
 	if (ChosenAction != EDoEComposedAction::Build || ChosenHoldingAreaSlot == 0 || !Player || !Player->GetTerritory())
 	{
 		return Hexes;
@@ -1445,7 +1485,6 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		Request.TradeFood = static_cast<uint8>(TradeAmounts.Food);
 		Request.TradeMaterials = static_cast<uint8>(TradeAmounts.Materials);
 		Request.TradeLuxuries = static_cast<uint8>(TradeAmounts.Luxuries);
-		Request.TradeFor = TradeFor;
 		break;
 	case EDoEComposedAction::Grow:
 		Request.GrowFood = static_cast<uint8>(GrowFood);
@@ -1466,6 +1505,12 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		break;
 	case EDoEComposedAction::Sell:
 		Request.SoldWareKind = GetChosenSoldWareKind();
+		break;
+	case EDoEComposedAction::Chop:
+		if (ChosenHex.IsSet())
+		{
+			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
+		}
 		break;
 	case EDoEComposedAction::Purchase:
 		// The Black Market tile, and the slot to discard from a full Holding Area (0 for none).
@@ -1573,7 +1618,6 @@ void UDoEActionComposer::ClearTargets()
 	KeptWareTypes.Reset();
 	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
-	TradeFor = EDoETradeFor::Gold;
 	GrowFood = 0;
 }
 
@@ -1775,7 +1819,7 @@ FText UDoEActionComposer::GetActionsReasonText() const
 			// Only a reason of the action's own: the steps every action waits for (a die, a value) are on the main line.
 			const bool bOwnReason = Option.Rejection != EDoEActionRejection::None || Option.Block == EDoEComposerBlock::NoGoodsToTrade
 				|| Option.Block == EDoEComposerBlock::HoldingAreaEmpty || Option.Block == EDoEComposerBlock::BlackMarketEmpty
-				|| Option.Block == EDoEComposerBlock::NoAcquirableTile;
+				|| Option.Block == EDoEComposerBlock::NoAcquirableTile || Option.Block == EDoEComposerBlock::NoChoppableHex;
 			if (!Option.bEnabled && bOwnReason)
 			{
 				FFormatNamedArguments Arguments;

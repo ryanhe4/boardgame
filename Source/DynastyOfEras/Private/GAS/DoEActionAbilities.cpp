@@ -40,8 +40,7 @@ namespace
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
 	{
-		const ETradeFor For = Data.TradeFor == EDoETradeFor::VictoryPoints ? ETradeFor::VictoryPoints : ETradeFor::Gold;
-		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries, For };
+		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries };
 	}
 
 	/** The definition and rules of the tile in the Build request's Holding Area slot, or the reason there are none. */
@@ -185,6 +184,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		for (const FHex& Settlement : CompletedCities)
+		{
+			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
+		}
 		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);
@@ -479,6 +482,34 @@ void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
 }
 
+UDoEChopAbility::UDoEChopAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Chop;
+	FreeActionRejection = EActionRejection::NoChopAsFreeAction;
+}
+
+EDoEActionRejection UDoEChopAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	if (Player.GetTerritory() == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	const TOptional<FHex> Hex = Data.GetTargetHex();
+	if (!Hex.IsSet())
+	{
+		return EDoEActionRejection::MissingActionData;
+	}
+	return ToActionRejection(CheckChop(*Player.GetTerritory(), Hex.GetValue(), DieValue));
+}
+
+void UDoEChopAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found a Forest there, so clearing it succeeds. The Leader stays: it stands on the latest Build.
+	Player.GetMutableTerritory()->ChopForest(Data.GetTargetHex().GetValue());
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), ChopGain());
+}
+
 EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEventTag)
 {
 	for (const TSubclassOf<UDoEActionAbility>& AbilityClass : GetActionAbilityClasses())
@@ -497,5 +528,5 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
 		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
-		UDoEChooseTechnologyAbility::StaticClass() };
+		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

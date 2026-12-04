@@ -72,6 +72,18 @@ namespace DoE::Rules
 		}
 	}
 
+	bool FTerritory::ChopForest(const FHex& Hex)
+	{
+		ETerrain* Found = Terrain.Find(Hex);
+		if (Found == nullptr || *Found != ETerrain::Forest)
+		{
+			return false;
+		}
+		*Found = ETerrain::Plains;
+		ChopNumbers.Remove(Hex);
+		return true;
+	}
+
 	bool FTerritory::PlaceTile(const FHex& Hex, const FPlacedTile& Tile)
 	{
 		if (!Contains(Hex) || Tiles.Contains(Hex))
@@ -130,5 +142,19 @@ namespace DoE::Rules
 			}
 		}
 		return Ring;
+	}
+
+	int32 FTerritory::CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const
+	{
+		int32 Count = 0;
+		for (const FHex& Hex : CityRing(SettlementHex))
+		{
+			const TOptional<ETerrain> HexTerrain = GetTerrain(Hex);
+			if (HexTerrain.IsSet() && HexTerrain.GetValue() == InTerrain)
+			{
+				++Count;
+			}
+		}
+		return Count;
 	}
 }

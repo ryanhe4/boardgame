@@ -4,6 +4,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionEffects.h"
 #include "GAS/DoEActionHost.h"
+#include "Rules/DoEBarbarians.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEScoring.h"
 
@@ -27,6 +28,27 @@ namespace
 
 namespace DoE::GAS
 {
+	TArray<FBarbarianLoss> ApplyBarbarianPenalty(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host,
+		const FPlayerStock& Penalty)
+	{
+		const TArray<ADoEPlayerState*> Scoring = ScoringPlayers(Players);
+		TArray<int32> Military;
+		for (const ADoEPlayerState* Player : Scoring)
+		{
+			Military.Add(TerritoryMilitary(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); }));
+		}
+		TArray<FBarbarianLoss> Struck;
+		for (const int32 Index : FindBarbarianTargets(Military))
+		{
+			ADoEPlayerState* Player = Scoring[Index];
+			UAbilitySystemComponent& Asc = *Player->GetAbilitySystemComponent();
+			const FPlayerStock Loss = BarbarianLoss(Penalty, GetStock(Asc));
+			ApplyStockChange(Asc, Loss, -1);
+			Struck.Add({ Player, Loss });
+		}
+		return Struck;
+	}
+
 	void ApplyEraEndScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host)
 	{
 		const TArray<ADoEPlayerState*> Scoring = ScoringPlayers(Players);
@@ -60,7 +82,7 @@ namespace DoE::GAS
 		for (ADoEPlayerState* Player : ScoringPlayers(Players))
 		{
 			const FPlayerStock Stock = GetStock(*Player->GetAbilitySystemComponent());
-			AddVictoryPoints(*Player, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources,
+			AddVictoryPoints(*Player, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources.Gold,
 				[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Host.GetScoringRules()));
 		}
 	}

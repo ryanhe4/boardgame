@@ -195,9 +195,29 @@ protected:
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
+/**
+ * Chop (GLOSSARY): spends an Action Die to clear the Forest on the request's target hex for DoE::Rules::ChopMaterials
+ * Materials, turning it into Plains (DoE::Rules::CheckChop: on the Territory, Forest, next to one of the Player's tiles,
+ * die value exactly its Chop number). Places no tile, takes nothing from the Holding Area and leaves the Leader where it
+ * stands. A Bonus Lap turn may Chop; a Free Action may not (NoChopAsFreeAction).
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEChopAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEChopAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
 namespace DoE::GAS
 {
-	/** Every action Ability a Player is granted: the five actions, a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
+	/** Every action Ability a Player is granted: the actions (Sell and Chop included), a Golden Age claim, declining a Free Action, a Great Person choice and a Purchase. */
 	DYNASTYOFERAS_API TArray<TSubclassOf<UDoEActionAbility>> GetActionAbilityClasses();
 
 	/**

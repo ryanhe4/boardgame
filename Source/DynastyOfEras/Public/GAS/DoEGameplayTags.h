@@ -25,6 +25,8 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Purchase);
 	/** Sells every Ware of the Action Die value's number from the Stockpile. Needs a real Action Die, not a Free Action. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Sell);
+	/** Chops a Forest next to the Player's tiles whose Chop number is the Action Die value. Needs a real Action Die, not a Free Action. */
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_Chop);
 
 	/** Owned by a Player's ASC while it is that Player's turn. Action Abilities require it. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Turn_Active);

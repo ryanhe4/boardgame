@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Data/DoEBarbarianDefinition.h"
 #include "DoEGameTestWorld.h"
 
 using DoE::Test::FDoEGameTestWorld;
@@ -210,6 +211,128 @@ bool FDoEStandardMilitaryContentTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestTrue(FString::Printf(TEXT("%s comes out in an Era's Market"), Path), bInAMarket);
+	}
+	return true;
+}
+
+/** Every Era reveals a Barbarian card (#161): each lists candidates that convert, with a name to show. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBarbarianContentTest, "DynastyOfEras.Content.Standard.EveryEraHasBarbarianCards",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBarbarianContentTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Path : StandardEras)
+	{
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s has Barbarian cards"), Path), !Era->BarbarianCards.IsEmpty());
+		for (const UDoEBarbarianDefinition* Card : Era->BarbarianCards)
+		{
+			if (!TestNotNull(FString::Printf(TEXT("%s's Barbarian cards are all set"), Path), Card))
+			{
+				continue;
+			}
+			TestTrue(FString::Printf(TEXT("%s takes something"), *Card->GetName()), Card->ToPenalty().IsSet());
+			TestTrue(FString::Printf(TEXT("%s has a name to show"), *Card->GetName()), !Card->DisplayName.IsEmpty());
+			TestTrue(FString::Printf(TEXT("%s is under /Game/Data/Barbarians"), *Card->GetName()),
+				Card->GetPathName().StartsWith(TEXT("/Game/Data/Barbarians/")));
+		}
+	}
+	return true;
+}
+
+/** The Observatory (#165) adds 1 Science for each neighboring Mountain, on top of its own Science, and comes out in a Market. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardObservatoryContentTest, "DynastyOfEras.Content.Standard.ObservatoryScienceByMountains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardObservatoryContentTest::RunTest(const FString& Parameters)
+{
+	const UDoETileDefinition* Observatory =
+		LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_Observatory.DA_Tile_Observatory"));
+	if (!TestNotNull(TEXT("The Observatory loads"), Observatory))
+	{
+		return false;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = Observatory->ToTileSpec();
+	if (TestTrue(TEXT("The Observatory converts for the rule core"), Spec.IsSet())
+		&& TestEqual(TEXT("The Observatory has one value per neighboring Terrain"), Spec->NeighborTerrainValues.Num(), 1))
+	{
+		const DoE::Rules::FNeighborTerrainValue& Value = Spec->NeighborTerrainValues[0];
+		TestEqual(TEXT("It counts neighboring Mountains"), Value.Terrain, DoE::Rules::ETerrain::Mountain);
+		TestEqual(TEXT("It adds Science"), Value.Stat, DoE::Rules::ETerritoryStat::Science);
+		TestEqual(TEXT("It adds 1 for each"), Value.AmountEach, 1);
+		TestTrue(TEXT("The Observatory keeps Science of its own"), Spec->Science > 0);
+	}
+
+	bool bInAMarket = false;
+	for (const TCHAR* Path : StandardEras)
+	{
+		if (const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path))
+		{
+			for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+			{
+				bInAMarket |= Entry.Tile == Observatory && Entry.Count >= 1;
+			}
+		}
+	}
+	TestTrue(TEXT("The Observatory comes out in an Era's Market"), bInAMarket);
+	return true;
+}
+
+/**
+ * Build costs (#160): only a Wonder or a tile with Military costs anything to Build, each of them does, and the cost is
+ * paid in Materials alone. Every tile the standard game deals or hands out is checked.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBuildCostContentTest, "DynastyOfEras.Content.Standard.OnlyWondersAndMilitaryTilesCostMaterials",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBuildCostContentTest::RunTest(const FString& Parameters)
+{
+	TSet<const UDoETileDefinition*> Tiles;
+	for (const TCHAR* Path : StandardEras)
+	{
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		for (const TArray<FDoEEraMarketEntry>* Entries : { &Era->MarketTiles, &Era->BlackMarketTiles })
+		{
+			for (const FDoEEraMarketEntry& Entry : *Entries)
+			{
+				if (Entry.Tile)
+				{
+					Tiles.Add(Entry.Tile);
+				}
+			}
+		}
+	}
+	for (const TCHAR* Path : StandardGreatPeople)
+	{
+		if (const UDoETileDefinition* GreatPerson = LoadObject<UDoETileDefinition>(nullptr, Path))
+		{
+			Tiles.Add(GreatPerson);
+		}
+	}
+
+	for (const UDoETileDefinition* Tile : Tiles)
+	{
+		const FString Name = Tile->GetName();
+		TestEqual(FString::Printf(TEXT("%s costs no Gold"), *Name), Tile->Cost.Gold, 0);
+		TestEqual(FString::Printf(TEXT("%s costs no Food"), *Name), Tile->Cost.Food, 0);
+		TestEqual(FString::Printf(TEXT("%s costs no Luxuries"), *Name), Tile->Cost.Luxuries, 0);
+		const bool bPaysToBuild = Tile->Category == EDoETileCategory::Wonder || Tile->Military > 0;
+		if (bPaysToBuild)
+		{
+			TestTrue(FString::Printf(TEXT("%s, a Wonder or a tile with Military, costs Materials"), *Name), Tile->Cost.Materials > 0);
+		}
+		else
+		{
+			TestEqual(FString::Printf(TEXT("%s, neither a Wonder nor a tile with Military, costs nothing"), *Name), Tile->Cost.Materials, 0);
+		}
 	}
 	return true;
 }

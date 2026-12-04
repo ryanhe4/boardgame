@@ -162,6 +162,51 @@ namespace DoE::Rules
 		return Gain;
 	}
 
+	EActionRejection CheckChop(const FTerritory& Territory, const FHex& Hex, int32 DieValue)
+	{
+		const TOptional<ETerrain> Terrain = Territory.GetTerrain(Hex);
+		if (!Terrain.IsSet())
+		{
+			return EActionRejection::HexOffTerritory;
+		}
+		if (Terrain.GetValue() != ETerrain::Forest)
+		{
+			return EActionRejection::NotForest;
+		}
+		if (Territory.GetTile(Hex) != nullptr)
+		{
+			return EActionRejection::HexOccupied;
+		}
+		const bool bNextToTile = Hex.Neighbors().ContainsByPredicate([&Territory](const FHex& Neighbor) { return Territory.GetTile(Neighbor) != nullptr; });
+		if (!bNextToTile)
+		{
+			return EActionRejection::ForestNotNextToTile;
+		}
+		const TOptional<int32> Number = Territory.GetChopNumber(Hex);
+		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::ChopNumberMismatch;
+	}
+
+	FPlayerStock ChopGain()
+	{
+		FPlayerStock Gain;
+		Gain.Resources.Materials = ChopMaterials;
+		return Gain;
+	}
+
+	TArray<FHex> FindChoppableHexes(const FTerritory& Territory, int32 DieValue)
+	{
+		TArray<FHex> Choppable;
+		for (const TPair<FHex, int32>& Chop : Territory.GetChopNumbers())
+		{
+			if (CheckChop(Territory, Chop.Key, DieValue) == EActionRejection::None)
+			{
+				Choppable.Add(Chop.Key);
+			}
+		}
+		Choppable.Sort([](const FHex& A, const FHex& B) { return A.Q != B.Q ? A.Q < B.Q : A.R < B.R; });
+		return Choppable;
+	}
+
 	EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue)
 	{
 		if (Request.Food < 0 || Request.Materials < 0 || Request.Luxuries < 0 || Request.NumGoods() == 0)
@@ -183,14 +228,7 @@ namespace DoE::Rules
 	FPlayerStock TradeGain(const FTradeRequest& Request)
 	{
 		FPlayerStock Gain;
-		if (Request.For == ETradeFor::Gold)
-		{
-			Gain.Resources.Gold = Request.NumGoods() * GoldPerTradedGood;
-		}
-		else
-		{
-			Gain.VictoryPoints = Request.NumGoods() * VictoryPointsPerTradedGood;
-		}
+		Gain.Resources.Gold = Request.NumGoods() * GoldPerTradedGood;
 		return Gain;
 	}
 

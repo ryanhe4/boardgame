@@ -20,6 +20,26 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
+	/** The Territory totals a tile adds to while placed. */
+	enum class ETerritoryStat : uint8
+	{
+		Culture,
+		Science,
+		Military,
+	};
+
+	/**
+	 * What a placed tile adds to one Territory total for each neighboring hex of the given Terrain, on top of its own
+	 * Culture, Science or Military: an Observatory's Science for each neighboring Mountain. Counted from the board
+	 * whenever the total is, so unlike an Adjacency Bonus it is not fixed at the Build.
+	 */
+	struct FNeighborTerrainValue
+	{
+		ETerrain Terrain = ETerrain::Plains;
+		ETerritoryStat Stat = ETerritoryStat::Science;
+		int32 AmountEach = 0;
+	};
+
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
 	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
 
@@ -102,6 +122,8 @@ namespace DoE::Rules
 		int32 Science = 0;
 		/** What the tile adds to its Player's Military while placed: Barracks, Walls and some Wonders have it. */
 		int32 Military = 0;
+		/** What the tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain. */
+		TArray<FNeighborTerrainValue> NeighborTerrainValues;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
 		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
 		TArray<FName> Traits;

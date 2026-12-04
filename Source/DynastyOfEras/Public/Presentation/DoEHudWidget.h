@@ -7,7 +7,9 @@
 #include "Game/DoEReplicatedTypes.h"
 #include "DoEHudWidget.generated.h"
 
+class ADoEGameState;
 class ADoEPlayerState;
+class UDoEBarbarianDefinition;
 class UHorizontalBox;
 class UTextBlock;
 
@@ -86,6 +88,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	FText GetMilitaryText() const;
 
+	/**
+	 * The text drawn for this Era's Barbarian card (FDoEGameProgress::BarbarianCard): its name and what the Players with
+	 * the lowest Military lose when the Era ends. Empty while the Era has none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetBarbarianCardText() const;
+
+	/**
+	 * The notice drawn for the last Barbarian strike (ADoEGameState::GetBarbarianStrike): the card and who lost what.
+	 * Empty before any strike.
+	 */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetBarbarianStrikeText() const;
+
+	/** The Korean text for a Barbarian loss, such as "자재 2, 승점 3": each nonzero part. */
+	static FText FormatBarbarianLoss(int32 Gold, int32 Food, int32 Materials, int32 Luxuries, int32 VictoryPoints);
+
+	/** The name shown for a Barbarian card: its DisplayName, or its id when it has none. */
+	static FText GetBarbarianDisplayName(const UDoEBarbarianDefinition& Card);
 	/** The Technologies the viewer has learned, as shown (ADR-0009), in the order learned. */
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	const TArray<FName>& GetShownTechnologies() const { return ShownTechnologies; }
@@ -197,6 +218,10 @@ protected:
 	TObjectPtr<UTextBlock> MilitaryText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BarbarianCardText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BarbarianStrikeText;
 	TObjectPtr<UTextBlock> ScienceText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -219,6 +244,21 @@ private:
 
 	UFUNCTION()
 	void HandleTerritoryChanged(ADoEPlayerState* Player);
+
+	UFUNCTION()
+	void HandleProgressChanged();
+
+	UFUNCTION()
+	void HandleBarbariansStruck();
+
+	/** Follows the GameState's Barbarian card and strikes; true once it does. */
+	bool TryBindGameState();
+
+	/** Draws this Era's Barbarian card and the last strike from the GameState. */
+	void RefreshBarbarians();
+
+	UPROPERTY()
+	TObjectPtr<ADoEGameState> BoundGameState;
 
 	/** Reads the viewer's Military into the HUD. */
 	void RefreshMilitary();
