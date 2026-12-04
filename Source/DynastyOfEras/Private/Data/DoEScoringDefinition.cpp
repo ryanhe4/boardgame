@@ -17,6 +17,6 @@ DoE::Rules::FScoringRules UDoEScoringDefinition::ToScoringRules() const
 	Rules.CultureRankVictoryPoints = CultureRankVictoryPoints;
 	Rules.ScienceRankVictoryPoints = ScienceRankVictoryPoints;
 	Rules.LeaderAdjacencyVictoryPoints = LeaderAdjacencyVictoryPoints;
-	Rules.ResourcesPerVictoryPoint = ResourcesPerVictoryPoint;
+	Rules.GoldPerVictoryPoint = GoldPerVictoryPoint;
 	return Rules;
 }

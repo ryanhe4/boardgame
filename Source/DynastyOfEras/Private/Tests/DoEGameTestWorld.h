@@ -324,7 +324,7 @@ namespace DoE::Test
 			Rules->CultureRankVictoryPoints.Reset();
 			Rules->ScienceRankVictoryPoints.Reset();
 			Rules->LeaderAdjacencyVictoryPoints = 0;
-			Rules->ResourcesPerVictoryPoint = 0;
+			Rules->GoldPerVictoryPoint = 0;
 		}
 
 		/** Times out every remaining turn until the game is over. */

@@ -39,8 +39,7 @@ namespace
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
 	{
-		const ETradeFor For = Data.TradeFor == EDoETradeFor::VictoryPoints ? ETradeFor::VictoryPoints : ETradeFor::Gold;
-		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries, For };
+		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries };
 	}
 
 	/** The definition and rules of the tile in the Build request's Holding Area slot, or the reason there are none. */

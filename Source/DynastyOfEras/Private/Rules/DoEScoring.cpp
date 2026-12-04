@@ -229,7 +229,7 @@ namespace DoE::Rules
 		return Points;
 	}
 
-	int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		// A Passive applies once per tile type, however many tiles of that type are placed.
 		TSet<FName> PlacedTypes;
@@ -247,10 +247,9 @@ namespace DoE::Rules
 				Points += Score->VictoryPointsEach * Count;
 			}
 		}
-		if (Rules.ResourcesPerVictoryPoint > 0)
+		if (Rules.GoldPerVictoryPoint > 0)
 		{
-			const int32 NumResources = Leftover.Gold + Leftover.Food + Leftover.Materials + Leftover.Luxuries;
-			Points += NumResources / Rules.ResourcesPerVictoryPoint;
+			Points += FMath::Max(LeftoverGold, 0) / Rules.GoldPerVictoryPoint;
 		}
 		return Points;
 	}

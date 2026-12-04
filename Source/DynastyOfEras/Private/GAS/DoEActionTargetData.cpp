@@ -103,7 +103,6 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 		Ar << TradeFood;
 		Ar << TradeMaterials;
 		Ar << TradeLuxuries;
-		Ar << TradeFor;
 	}
 	if (bHasChoice)
 	{
@@ -195,8 +194,7 @@ FString FDoEActionTargetData::ToString() const
 	}
 	if (HasTrade())
 	{
-		Result += FString::Printf(TEXT(" Trade=%d/%d/%d for %s"), TradeFood, TradeMaterials, TradeLuxuries,
-			TradeFor == EDoETradeFor::Gold ? TEXT("Gold") : TEXT("VictoryPoints"));
+		Result += FString::Printf(TEXT(" Trade=%d/%d/%d"), TradeFood, TradeMaterials, TradeLuxuries);
 	}
 	if (GrowFood != 0)
 	{

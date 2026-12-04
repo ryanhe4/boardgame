@@ -76,7 +76,6 @@ namespace DoE::Rules
 	inline constexpr int32 MaxDieSteps = 3;
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
-	inline constexpr int32 VictoryPointsPerTradedGood = 1;
 	/** The Gold one Sell gives, however many Wares it sells. */
 	inline constexpr int32 GoldPerSell = 1;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
@@ -127,20 +126,12 @@ namespace DoE::Rules
 #undef DOE_DECLARE_ACTION_REJECTION
 	};
 
-	/** What a Trade converts goods into. */
-	enum class ETradeFor : uint8
-	{
-		Gold,
-		VictoryPoints,
-	};
-
-	/** A Trade request: how many of each good to convert, and into what. */
+	/** A Trade request: how many of each good to convert into Gold. */
 	struct FTradeRequest
 	{
 		int32 Food = 0;
 		int32 Materials = 0;
 		int32 Luxuries = 0;
-		ETradeFor For = ETradeFor::Gold;
 
 		int32 NumGoods() const { return Food + Materials + Luxuries; }
 	};
@@ -149,7 +140,7 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue);
 	/** The goods a Trade pays. */
 	DYNASTYOFERAS_API FPlayerStock TradeCost(const FTradeRequest& Request);
-	/** What a Trade gains. */
+	/** What a Trade gains: GoldPerTradedGood Gold per good. */
 	DYNASTYOFERAS_API FPlayerStock TradeGain(const FTradeRequest& Request);
 
 	/** The Victory Points one sold Ware gives, by the number of Players: content (ADR-0002), from the game's rules data. */
