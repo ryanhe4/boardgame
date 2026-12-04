@@ -168,4 +168,68 @@ bool FDoETerritoryCityRingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryChopNumbersTest, "DynastyOfEras.Rules.Territory.ChopNumbersOnlyOnForest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryChopNumbersTest::RunTest(const FString& Parameters)
+{
+	FTerritoryMap Map = MakeMap();
+	Map.Terrain[FHex(2, -1)] = ETerrain::Forest;
+	Map.Terrain[FHex(-1, 3)] = ETerrain::Forest;
+
+	FRandomStream Random(11);
+	DrawChopNumbers(Map, Random);
+	TestEqual(TEXT("Every Forest hex and nothing else draws a Chop number"), Map.ChopNumbers.Num(), 2);
+	for (const TPair<FHex, int32>& Chop : Map.ChopNumbers)
+	{
+		TestTrue(TEXT("A drawn Chop number is a die face"), Chop.Value >= 1 && Chop.Value <= 6);
+	}
+
+	const TOptional<FTerritory> Territory = FTerritory::CreateInitial(Map);
+	if (!TestTrue(TEXT("A map with Chop numbers on its Forest creates a Territory"), Territory.IsSet()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The Forest keeps its Chop number"), Territory->GetChopNumber(FHex(2, -1)), TOptional<int32>(Map.ChopNumbers[FHex(2, -1)]));
+	TestEqual(TEXT("Forest terrain is kept"), Territory->GetTerrain(FHex(-1, 3)), TOptional<ETerrain>(ETerrain::Forest));
+	TestFalse(TEXT("A Plains hex has no Chop number"), Territory->GetChopNumber(FHex(0, 1)).IsSet());
+
+	FTerritoryMap NotForest = Map;
+	NotForest.ChopNumbers.Add(FHex(0, 1), 3);
+	TestFalse(TEXT("A Chop number on a hex that is not Forest is rejected"), FTerritory::CreateInitial(NotForest).IsSet());
+
+	FTerritoryMap TooHigh = Map;
+	TooHigh.ChopNumbers[FHex(2, -1)] = 7;
+	TestFalse(TEXT("A Chop number above 6 is rejected"), FTerritory::CreateInitial(TooHigh).IsSet());
+
+	FTerritoryMap Zero = Map;
+	Zero.ChopNumbers[FHex(2, -1)] = 0;
+	TestFalse(TEXT("A Chop number below 1 is rejected"), FTerritory::CreateInitial(Zero).IsSet());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryCityRingTerrainTest, "DynastyOfEras.Rules.Territory.CityRingTerrainCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryCityRingTerrainTest::RunTest(const FString& Parameters)
+{
+	// The map has a River at (1, 0) and a Mountain at (3, -3); everything else is Plains.
+	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
+	const FPlacedTile Settlement(TEXT("Settlement"), ETileCategory::Settlement, 2);
+
+	// (2, -1): ring (3, -1), (3, -2), (2, -2), (1, -1), (1, 0) River, (2, 0).
+	Territory.PlaceTile(FHex(2, -1), Settlement);
+	TestEqual(TEXT("Five of the six ring hexes are Plains"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::Plains), 5);
+	TestEqual(TEXT("One ring hex is River"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::River), 1);
+	TestEqual(TEXT("No ring hex is Hills"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::Hills), 0);
+
+	// (3, -2): an edge Settlement; its ring is the four hexes on the Territory, the Mountain at (3, -3) among them.
+	Territory.PlaceTile(FHex(3, -2), Settlement);
+	TestEqual(TEXT("A ring cut by the edge counts the Mountain on it"), Territory.CountCityRingTerrain(FHex(3, -2), ETerrain::Mountain), 1);
+	TestEqual(TEXT("And only its three other hexes on the Territory as Plains"), Territory.CountCityRingTerrain(FHex(3, -2), ETerrain::Plains), 3);
+
+	TestEqual(TEXT("A hex without a Settlement has no ring to count"), Territory.CountCityRingTerrain(FHex(-2, 0), ETerrain::Plains), 0);
+	return true;
+}
+
 #endif

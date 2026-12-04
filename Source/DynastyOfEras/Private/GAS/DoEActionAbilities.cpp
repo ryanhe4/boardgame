@@ -175,6 +175,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		for (const FHex& Settlement : CompletedCities)
+		{
+			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
+		}
 		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);

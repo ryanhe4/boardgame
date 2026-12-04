@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/DoEActions.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
@@ -17,10 +18,8 @@ namespace DoE::Rules
 		TArray<int32> CityCompletionVictoryPoints;
 		/** Victory Points for the first, second, ... Player to make a City Completion in an Era. */
 		TArray<int32> EraPioneerVictoryPoints;
-		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. */
+		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. Science scores nothing (ADR-0009). */
 		TArray<int32> CultureRankVictoryPoints;
-		/** The same for Science. */
-		TArray<int32> ScienceRankVictoryPoints;
 		/** Victory Points for Building next to the hex the Leader stands on. */
 		int32 LeaderAdjacencyVictoryPoints = 0;
 		/** Leftover Gold worth one Victory Point at the end of the game; 0 for none. Leftover goods are worth nothing. */
@@ -56,6 +55,20 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<FHex> FindCitiesCompletedBy(const FTerritory& Territory, const FHex& BuiltHex);
 
+	/** A City Completion whose City Ring has at least this many hexes of a Terrain earns that Terrain's bonus (#166). */
+	inline constexpr int32 CityCompletionTerrainHexes = 3;
+	/** The Population a City Completion earns for Plains in its City Ring. */
+	inline constexpr int32 CityCompletionPlainsPopulation = 1;
+	/** The Materials a City Completion earns for Hills in its City Ring. */
+	inline constexpr int32 CityCompletionHillsMaterials = 1;
+
+	/**
+	 * What the City Completion of the Settlement on a hex earns for the Terrain of its City Ring: Population for
+	 * CityCompletionTerrainHexes or more Plains, Materials for as many Hills, both when both hold. Call it only for a
+	 * City Completion; the Capital never has one.
+	 */
+	DYNASTYOFERAS_API FPlayerStock CityCompletionTerrainBonus(const FTerritory& Territory, const FHex& SettlementHex);
+
 	/** The Victory Points one City Completion in Era scores. */
 	DYNASTYOFERAS_API int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules);
 
@@ -73,7 +86,7 @@ namespace DoE::Rules
 	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
 	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup);
 
-	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place plus their Science place. */
+	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place. Science scores nothing (ADR-0009). */
 	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
 	/**

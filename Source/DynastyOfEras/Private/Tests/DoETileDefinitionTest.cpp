@@ -359,6 +359,7 @@ bool FDoETileDefinitionTerrainTest::RunTest(const FString& Parameters)
 		{ EDoETerrain::River, ETerrain::River },
 		{ EDoETerrain::Coast, ETerrain::Coast },
 		{ EDoETerrain::Mountain, ETerrain::Mountain },
+		{ EDoETerrain::Forest, ETerrain::Forest },
 	};
 	for (const auto& Case : TerrainCases)
 	{

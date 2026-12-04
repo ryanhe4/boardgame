@@ -12,7 +12,7 @@ class IDoEActionHost;
  */
 namespace DoE::GAS
 {
-	/** Adds every Player's Culture and Science place points (DoE::Rules::EraEndVictoryPoints). Server only. */
+	/** Adds every Player's Culture place points (DoE::Rules::EraEndVictoryPoints). Server only. */
 	DYNASTYOFERAS_API void ApplyEraEndScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
 	/** Pays every Player what the tiles on their Territory produce (DoE::Rules::TerritoryProduction). Server only. */

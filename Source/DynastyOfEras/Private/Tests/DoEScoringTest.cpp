@@ -70,7 +70,6 @@ namespace
 		Rules.CityCompletionVictoryPoints = { 10, 8, 6, 4, 2 };
 		Rules.EraPioneerVictoryPoints = { 5, 2 };
 		Rules.CultureRankVictoryPoints = { 3, 2, 1 };
-		Rules.ScienceRankVictoryPoints = { 4, 1 };
 		Rules.LeaderAdjacencyVictoryPoints = 1;
 		Rules.GoldPerVictoryPoint = 3;
 		return Rules;
@@ -258,7 +257,7 @@ bool FDoEScoringRankTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEraEndTest, "DynastyOfEras.Rules.Scoring.EraEnd.CultureAndScienceRanks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEraEndTest, "DynastyOfEras.Rules.Scoring.EraEnd.CultureRanksOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
@@ -283,9 +282,9 @@ bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Science adds up every placed tile"), TerritoryScience(Second, Lookup), 3);
 
 	const TArray<const FTerritory*> Territories = { &First, &Second, &Third };
-	// Culture 4/3/0 earns 3/2/0 Victory Points; Science 0/3/0 earns 0/4/0.
-	TestEqual(TEXT("Each Player scores their Culture and Science places"), EraEndVictoryPoints(Territories, Lookup, MakeRules()),
-		TArray<int32>{ 3, 6, 0 });
+	// Culture 4/3/0 earns 3/2/0 Victory Points; the only Science (Player 1's) earns nothing.
+	TestEqual(TEXT("Each Player scores their Culture place and nothing for Science"), EraEndVictoryPoints(Territories, Lookup, MakeRules()),
+		TArray<int32>{ 3, 2, 0 });
 	return true;
 }
 
@@ -350,6 +349,63 @@ bool FDoEScoringWinnersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Still tied, every tied Player wins"),
 		FindWinners({ FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 39, 3, 7 }, FFinalStanding{ 40, 3, 7 } }), TArray<int32>{ 0, 2 });
 	TestEqual(TEXT("No Players, no winners"), FindWinners({}), TArray<int32>());
+	return true;
+}
+
+namespace
+{
+	/** A Settlement with a full six-hex City Ring, on a Territory of River except the ring hexes given. */
+	const FHex TerrainBonusSettlementHex(2, 0);
+
+	FPlayerStock TerrainBonusFor(int32 NumPlains, int32 NumHills)
+	{
+		FTerritoryMap Map;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3)
+				{
+					Map.Terrain.Add(FHex(Q, R), ETerrain::River);
+				}
+			}
+		}
+		int32 Index = 0;
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Map.Terrain[Hex] = Index < NumPlains ? ETerrain::Plains : Index < NumPlains + NumHills ? ETerrain::Hills : ETerrain::River;
+			++Index;
+		}
+		FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+		Territory.PlaceTile(TerrainBonusSettlementHex, FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 2));
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Territory.PlaceTile(Hex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
+		}
+		return CityCompletionTerrainBonus(Territory, TerrainBonusSettlementHex);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringCityCompletionTerrainBonusTest, "DynastyOfEras.Rules.Scoring.CityCompletion.TerrainBonus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringCityCompletionTerrainBonusTest::RunTest(const FString& Parameters)
+{
+	FPlayerStock PlainsCity;
+	PlainsCity.Population = 1;
+	TestEqual(TEXT("Three Plains in the ring give one Population"), TerrainBonusFor(3, 0), PlainsCity);
+
+	FPlayerStock HillsCity;
+	HillsCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three Hills in the ring give one Materials"), TerrainBonusFor(0, 3), HillsCity);
+
+	FPlayerStock BothCity;
+	BothCity.Population = 1;
+	BothCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three of each give both"), TerrainBonusFor(3, 3), BothCity);
+
+	TestEqual(TEXT("Two of each give nothing"), TerrainBonusFor(2, 2), FPlayerStock());
+	TestEqual(TEXT("Six Plains still give one Population"), TerrainBonusFor(6, 0), PlainsCity);
 	return true;
 }
 

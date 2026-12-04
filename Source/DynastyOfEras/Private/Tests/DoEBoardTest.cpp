@@ -53,6 +53,43 @@ bool FDoETerritoryBoardShowsTerritoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsChopNumbersTest, "DynastyOfEras.Presentation.TerritoryBoard.ShowsForestAndChopNumbers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryBoardShowsChopNumbersTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const FHex Forest(2, -1);
+	const FHex BuiltForest(1, 0);
+	for (FDoEMapHex& Hex : Test.GameMode->TerritoryMap->Hexes)
+	{
+		if ((Hex.Q == Forest.Q && Hex.R == Forest.R) || (Hex.Q == BuiltForest.Q && Hex.R == BuiltForest.R))
+		{
+			Hex.Terrain = EDoETerrain::Forest;
+		}
+	}
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	ADoETerritoryBoard* Board = Test.World->SpawnActor<ADoETerritoryBoard>();
+	Board->ShowTerritoryOf(Player);
+
+	TestEqual(TEXT("Both Forest hexes are drawn as Forest"), Board->GetNumHexesShownOf(EDoETerrain::Forest), 2);
+	const FDoEMeshLook* ForestLook = Board->TerrainLooks.Find(EDoETerrain::Forest);
+	const FDoEMeshLook* PlainsLook = Board->TerrainLooks.Find(EDoETerrain::Plains);
+	TestTrue(TEXT("Forest looks unlike Plains"), ForestLook && PlainsLook && !ForestLook->Tint.Equals(PlainsLook->Tint));
+
+	const int32 Number = Player->GetTerritory()->GetChopNumber(Forest).Get(0);
+	TestEqual(TEXT("A Forest hex shows its Chop number"), Board->GetChopNumberTextAt(Forest.Q, Forest.R).ToString(), FString::FromInt(Number));
+	TestTrue(TEXT("A Plains hex shows no Chop number"), Board->GetChopNumberTextAt(0, 1).IsEmpty());
+
+	Player->GetMutableTerritory()->PlaceTile(BuiltForest, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
+	Player->PublishPlayerMirrors();
+	TestTrue(TEXT("A Forest hex under a tile shows the tile, not its Chop number"), Board->GetChopNumberTextAt(BuiltForest.Q, BuiltForest.R).IsEmpty());
+	TestEqual(TEXT("The open Forest still shows its Chop number"), Board->GetChopNumberTextAt(Forest.Q, Forest.R).ToString(), FString::FromInt(Number));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryBoardShowsUpgradeMarksTest, "DynastyOfEras.Presentation.TerritoryBoard.HighlightsUpgradeMarks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

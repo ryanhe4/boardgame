@@ -322,7 +322,6 @@ namespace DoE::Test
 			Rules->CityCompletionVictoryPoints.Reset();
 			Rules->EraPioneerVictoryPoints.Reset();
 			Rules->CultureRankVictoryPoints.Reset();
-			Rules->ScienceRankVictoryPoints.Reset();
 			Rules->LeaderAdjacencyVictoryPoints = 0;
 			Rules->GoldPerVictoryPoint = 0;
 		}
