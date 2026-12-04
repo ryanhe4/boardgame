@@ -353,4 +353,61 @@ bool FDoEScoringWinnersTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** A Settlement with a full six-hex City Ring, on a Territory of River except the ring hexes given. */
+	const FHex TerrainBonusSettlementHex(2, 0);
+
+	FPlayerStock TerrainBonusFor(int32 NumPlains, int32 NumHills)
+	{
+		FTerritoryMap Map;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3)
+				{
+					Map.Terrain.Add(FHex(Q, R), ETerrain::River);
+				}
+			}
+		}
+		int32 Index = 0;
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Map.Terrain[Hex] = Index < NumPlains ? ETerrain::Plains : Index < NumPlains + NumHills ? ETerrain::Hills : ETerrain::River;
+			++Index;
+		}
+		FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+		Territory.PlaceTile(TerrainBonusSettlementHex, FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 2));
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Territory.PlaceTile(Hex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
+		}
+		return CityCompletionTerrainBonus(Territory, TerrainBonusSettlementHex);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringCityCompletionTerrainBonusTest, "DynastyOfEras.Rules.Scoring.CityCompletion.TerrainBonus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringCityCompletionTerrainBonusTest::RunTest(const FString& Parameters)
+{
+	FPlayerStock PlainsCity;
+	PlainsCity.Population = 1;
+	TestEqual(TEXT("Three Plains in the ring give one Population"), TerrainBonusFor(3, 0), PlainsCity);
+
+	FPlayerStock HillsCity;
+	HillsCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three Hills in the ring give one Materials"), TerrainBonusFor(0, 3), HillsCity);
+
+	FPlayerStock BothCity;
+	BothCity.Population = 1;
+	BothCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three of each give both"), TerrainBonusFor(3, 3), BothCity);
+
+	TestEqual(TEXT("Two of each give nothing"), TerrainBonusFor(2, 2), FPlayerStock());
+	TestEqual(TEXT("Six Plains still give one Population"), TerrainBonusFor(6, 0), PlainsCity);
+	return true;
+}
+
 #endif

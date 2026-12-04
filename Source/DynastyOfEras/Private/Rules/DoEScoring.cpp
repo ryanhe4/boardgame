@@ -123,6 +123,20 @@ namespace DoE::Rules
 		return Completed;
 	}
 
+	FPlayerStock CityCompletionTerrainBonus(const FTerritory& Territory, const FHex& SettlementHex)
+	{
+		FPlayerStock Bonus;
+		if (Territory.CountCityRingTerrain(SettlementHex, ETerrain::Plains) >= CityCompletionTerrainHexes)
+		{
+			Bonus.Population += CityCompletionPlainsPopulation;
+		}
+		if (Territory.CountCityRingTerrain(SettlementHex, ETerrain::Hills) >= CityCompletionTerrainHexes)
+		{
+			Bonus.Resources.Materials += CityCompletionHillsMaterials;
+		}
+		return Bonus;
+	}
+
 	int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules)
 	{
 		return PointsAt(Rules.CityCompletionVictoryPoints, static_cast<int32>(Era));
