@@ -47,6 +47,7 @@ namespace
 		{ EDoETerrain::River, DoE::Rules::ETerrain::River },
 		{ EDoETerrain::Coast, DoE::Rules::ETerrain::Coast },
 		{ EDoETerrain::Mountain, DoE::Rules::ETerrain::Mountain },
+		{ EDoETerrain::Forest, DoE::Rules::ETerrain::Forest },
 	};
 
 	/**

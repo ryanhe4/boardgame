@@ -99,7 +99,7 @@ bool ADoEGameMode::StartDynastyGame()
 		GreatPersonIds.Add(GreatPerson->GetTileId());
 		Tiles.Add(GreatPerson->GetTileId(), GreatPerson);
 	}
-	const TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
+	TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
 	if (!Map.IsSet() || !FTerritory::CreateInitial(Map.GetValue()).IsSet())
 	{
 		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: the Territory map is invalid"), *GetName());
@@ -132,6 +132,11 @@ bool ADoEGameMode::StartDynastyGame()
 			*GetName(), Joined.Num(), RulesData->PlayOrderTrackPlaces);
 		return false;
 	}
+
+	// One Chop number per Forest hex for the whole game, so every Player's Territory gets the same ones. Drawn from a
+	// stream of their own, seeded from the game's seed, so they shift none of GameRandom's draws.
+	FRandomStream ChopRandom(static_cast<int32>(HashCombine(GetTypeHash(GameSeed), GetTypeHash(FString(TEXT("Chop"))))));
+	DrawChopNumbers(Map.GetValue(), ChopRandom);
 
 	Flow = MoveTemp(Started);
 	TileDefinitions = MoveTemp(Tiles);

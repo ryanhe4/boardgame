@@ -66,6 +66,23 @@ struct DYNASTYOFERAS_API FDoEPlacedTileState
 	bool bUpgraded = false;
 };
 
+/** The Chop number of one Forest hex. Mirrors an entry of DoE::Rules::FTerritory::GetChopNumbers. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEChopNumberState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	int32 Q = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	int32 R = 0;
+
+	/** The Action Die value, 1 to 6, a Chop of the hex needs. */
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	int32 Number = 0;
+};
+
 /** A Player's Territory: its Terrain, its tiles and where the Leader stands. Mirrors DoE::Rules::FTerritory. */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoETerritoryState
@@ -83,6 +100,10 @@ struct DYNASTYOFERAS_API FDoETerritoryState
 	/** Every hex with an Upgrade mark from a Wonder (X = Q, Y = R), empty or not: a tile Built there is upgraded. */
 	UPROPERTY(BlueprintReadOnly, Category = "Territory")
 	TArray<FIntPoint> UpgradeMarks;
+
+	/** The Chop number of every Forest hex, drawn at the start of the game and the same on every Territory. */
+	UPROPERTY(BlueprintReadOnly, Category = "Territory")
+	TArray<FDoEChopNumberState> ChopNumbers;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Territory")
 	int32 LeaderQ = 0;
