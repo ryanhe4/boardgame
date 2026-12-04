@@ -168,4 +168,28 @@ bool FDoETerritoryCityRingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETerritoryCityRingTerrainTest, "DynastyOfEras.Rules.Territory.CityRingTerrainCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETerritoryCityRingTerrainTest::RunTest(const FString& Parameters)
+{
+	// The map has a River at (1, 0) and a Mountain at (3, -3); everything else is Plains.
+	FTerritory Territory = FTerritory::CreateInitial(MakeMap()).GetValue();
+	const FPlacedTile Settlement(TEXT("Settlement"), ETileCategory::Settlement, 2);
+
+	// (2, -1): ring (3, -1), (3, -2), (2, -2), (1, -1), (1, 0) River, (2, 0).
+	Territory.PlaceTile(FHex(2, -1), Settlement);
+	TestEqual(TEXT("Five of the six ring hexes are Plains"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::Plains), 5);
+	TestEqual(TEXT("One ring hex is River"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::River), 1);
+	TestEqual(TEXT("No ring hex is Hills"), Territory.CountCityRingTerrain(FHex(2, -1), ETerrain::Hills), 0);
+
+	// (3, -2): an edge Settlement; its ring is the four hexes on the Territory, the Mountain at (3, -3) among them.
+	Territory.PlaceTile(FHex(3, -2), Settlement);
+	TestEqual(TEXT("A ring cut by the edge counts the Mountain on it"), Territory.CountCityRingTerrain(FHex(3, -2), ETerrain::Mountain), 1);
+	TestEqual(TEXT("And only its three other hexes on the Territory as Plains"), Territory.CountCityRingTerrain(FHex(3, -2), ETerrain::Plains), 3);
+
+	TestEqual(TEXT("A hex without a Settlement has no ring to count"), Territory.CountCityRingTerrain(FHex(-2, 0), ETerrain::Plains), 0);
+	return true;
+}
+
 #endif

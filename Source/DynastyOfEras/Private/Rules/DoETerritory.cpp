@@ -94,4 +94,18 @@ namespace DoE::Rules
 		}
 		return Ring;
 	}
+
+	int32 FTerritory::CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const
+	{
+		int32 Count = 0;
+		for (const FHex& Hex : CityRing(SettlementHex))
+		{
+			const TOptional<ETerrain> HexTerrain = GetTerrain(Hex);
+			if (HexTerrain.IsSet() && HexTerrain.GetValue() == InTerrain)
+			{
+				++Count;
+			}
+		}
+		return Count;
+	}
 }

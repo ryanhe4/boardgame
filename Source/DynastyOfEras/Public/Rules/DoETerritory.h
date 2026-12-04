@@ -91,6 +91,9 @@ namespace DoE::Rules
 		/** The City Ring of the Settlement on a hex: its neighbors that lie on the Territory. Empty if the hex holds no Settlement. */
 		TArray<FHex> CityRing(const FHex& SettlementHex) const;
 
+		/** The number of hexes of the City Ring of the Settlement on a hex that have this Terrain; 0 if the hex holds no Settlement. */
+		int32 CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const;
+
 		/** The hex the Leader stands on: the Capital at first, then the hex of the last Build. */
 		FHex GetLeaderHex() const { return LeaderHex; }
 
