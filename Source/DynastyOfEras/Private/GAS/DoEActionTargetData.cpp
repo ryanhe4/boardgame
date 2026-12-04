@@ -60,8 +60,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasKeptWareTypes = !KeptWareTypes.IsEmpty();
 	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
 	uint8 bHasGrowFood = GrowFood != 0;
+	uint8 bHasTechnology = !TechnologyId.IsNone();
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood, &bHasTechnology })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -149,6 +150,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		Ar << GrowFood;
 	}
+	if (bHasTechnology)
+	{
+		UPackageMap::StaticSerializeName(Ar, TechnologyId);
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -209,6 +214,10 @@ FString FDoEActionTargetData::ToString() const
 	if (GreatPersonChoice != EDoEGreatPersonChoice::None)
 	{
 		Result += TEXT(" GreatPerson=") + StaticEnum<EDoEGreatPersonChoice>()->GetNameStringByValue(static_cast<int64>(GreatPersonChoice));
+	}
+	if (!TechnologyId.IsNone())
+	{
+		Result += TEXT(" Technology=") + TechnologyId.ToString();
 	}
 	return Result;
 }

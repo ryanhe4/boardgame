@@ -48,7 +48,9 @@ namespace DoE::GAS
 		for (ADoEPlayerState* Player : ScoringPlayers(Players))
 		{
 			FPlayerStock Production;
-			Production.Resources = TerritoryProduction(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
+			// A learned Technology's extra Production comes with the Player's rule modifiers.
+			Production.Resources = TerritoryProduction(*Player->GetTerritory(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); },
+				Player->GetRuleModifiers());
 			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Production);
 		}
 	}

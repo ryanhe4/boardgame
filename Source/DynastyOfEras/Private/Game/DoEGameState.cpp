@@ -19,6 +19,7 @@ void ADoEGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ADoEGameState, Market);
 	DOREPLIFETIME(ADoEGameState, BlackMarket);
 	DOREPLIFETIME(ADoEGameState, LeaderDefinition);
+	DOREPLIFETIME(ADoEGameState, Technologies);
 }
 
 TArray<FName> ADoEGameState::GetMarketSector(int32 Sector) const
@@ -54,6 +55,12 @@ void ADoEGameState::SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition
 	ForceNetUpdate();
 	// The listen server's own player gets no OnRep, so the server fires the event itself.
 	OnLeaderDefinitionChanged.Broadcast();
+}
+
+void ADoEGameState::SetTechnologies(const TArray<FName>& InTechnologies)
+{
+	Technologies = InTechnologies;
+	ForceNetUpdate();
 }
 
 void ADoEGameState::OnRep_LeaderDefinition()

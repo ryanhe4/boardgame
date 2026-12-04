@@ -2,6 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -76,6 +77,12 @@ namespace DoE::Presentation
 	{
 		return FindDefinition<UDoEWareDefinition>(WorldContext, WareType, TEXT("WareDefinition"),
 			[WareType](const ADoEGameMode& GameMode) { return GameMode.FindWareDefinition(WareType); });
+	}
+
+	const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, FName TechnologyId)
+	{
+		return FindDefinition<UDoETechnologyDefinition>(WorldContext, TechnologyId, TEXT("TechnologyDefinition"),
+			[TechnologyId](const ADoEGameMode& GameMode) { return GameMode.FindTechnologyDefinition(TechnologyId); });
 	}
 
 	FText GetWareDisplayName(const UObject* WorldContext, FName WareType)

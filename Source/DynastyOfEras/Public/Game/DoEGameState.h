@@ -200,6 +200,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Game")
 	UDoELeaderDefinition* GetLeaderDefinition() const { return LeaderDefinition; }
 
+	/**
+	 * The game's Technologies (ADR-0009), as ids in the game rules' order, so clients know what can be learned; empty
+	 * before the game starts. Clients find each one's definition through the Asset Manager.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Technologies")
+	const TArray<FName>& GetTechnologies() const { return Technologies; }
+
 	/** Seconds left in the current turn, never below 0; 0 when no turn is running. */
 	UFUNCTION(BlueprintPure, Category = "Game")
 	float GetTurnSecondsRemaining() const;
@@ -207,6 +214,7 @@ public:
 	/** Publishing, for the GameMode only. Each call replicates and fires the matching events on the server. */
 	void SetPlayOrder(const TArray<ADoEPlayerState*>& InPlayOrder);
 	void SetLeaderDefinition(UDoELeaderDefinition* InLeaderDefinition);
+	void SetTechnologies(const TArray<FName>& InTechnologies);
 	/**
 	 * With NewMarket and NewBlackMarket, the Market and the Black Market change in the same step, before any event fires
 	 * (as when a new Era starts).
@@ -300,6 +308,10 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_LeaderDefinition)
 	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;
+
+	/** Set once when the game starts, before any choice can wait for it. */
+	UPROPERTY(Replicated)
+	TArray<FName> Technologies;
 
 	/** Sectors 1 to 6 at indices 0 to 5. */
 	UPROPERTY(ReplicatedUsing = OnRep_Market)

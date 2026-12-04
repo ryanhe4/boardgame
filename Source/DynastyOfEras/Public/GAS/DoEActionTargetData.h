@@ -135,6 +135,10 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	EDoEGreatPersonChoice GreatPersonChoice = EDoEGreatPersonChoice::None;
 
+	/** The Technology a Technology choice learns, by id; None when the action names none. Other actions ignore it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Technology")
+	FName TechnologyId;
+
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }
 	bool HasStorehouseSector() const { return StorehouseSector != 0; }

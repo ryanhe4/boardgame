@@ -5,10 +5,12 @@
 #include "UObject/Interface.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
+#include "Rules/DoETechnologies.h"
 #include "Rules/DoEWares.h"
 #include "DoEActionHost.generated.h"
 
 class ADoEPlayerState;
+class UDoETechnologyDefinition;
 class UDoETileDefinition;
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
@@ -105,4 +107,10 @@ public:
 
 	/** The fixed amounts a spent Great Person gives, from the game's rules data. */
 	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const = 0;
+
+	/** The game's Technologies (ADR-0009), in the game rules' order; empty for a game without any. */
+	virtual TConstArrayView<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const = 0;
+
+	/** The definition of the game's Technology with this id, or null if there is none. */
+	virtual const UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const = 0;
 };
