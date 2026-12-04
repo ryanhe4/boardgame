@@ -179,17 +179,19 @@ City Completion으로 Great Person을 주는 일과, Market 밖에 있는 Great 
 
 ## Territory 지도 (DA_TerritoryMap_Standard)
 
-37칸(반지름 3)으로, 평원 13(Capital 포함), 언덕 8, 강 6, 해안 6, 산 4칸이다. 북쪽은 산과 언덕, 남쪽은 강과 해안이다. 축 좌표에서 위가 r = -3이고, `*`가 Capital (0, 0)이다.
+37칸(반지름 3)으로, 평원 9(Capital 포함), 언덕 7, 숲 5, 강 6, 해안 6, 산 4칸이다. 북쪽은 산과 언덕, 남쪽은 강과 해안이다. 축 좌표에서 위가 r = -3이고, `*`가 Capital (0, 0)이다.
 
 ```
    M M M M
-  H H P H H
- H P P H P P
-H P P * P P H
+  H H F H H
+ H F P H P F
+F P P * P P H
  R R R R R R
-  C P P P C
+  C F P P C
    C C C C
 ```
+
+숲(F)은 #162에서 들어왔다. Capital 옆에는 숲이 없다. 게임을 시작할 때 숲 칸마다 Chop 숫자(1~6)를 한 번 뽑고, 모든 Player의 Territory에서 같은 칸은 같은 숫자다. 숲에 지을 수 있는 타일은 타일의 허용 Terrain으로 정한다. 지금은 숲을 허용하는 타일이 없어서, 숲은 Chop해야 쓸 수 있다. 다시 만들려면 `Scripts/content/t162_forest_map.py`를 실행한다.
 
 Capital의 이웃은 평원 3, 언덕 1, 강 2칸이다.
 
