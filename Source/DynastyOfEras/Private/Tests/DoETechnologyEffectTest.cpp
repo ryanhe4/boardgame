@@ -44,7 +44,7 @@ namespace
 		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetMaterialsAttribute());
 	}
 
-	float VictoryPointsOf(const ADoEPlayerState* Player)
+	float TechnologyVictoryPointsOf(const ADoEPlayerState* Player)
 	{
 		return FDoEGameTestWorld::Attribute(Player, UDoEAttributeSet::GetVictoryPointsAttribute());
 	}
@@ -176,12 +176,12 @@ bool FDoETechnologyCultureEffectTest::RunTest(const FString& Parameters)
 	NoGoldenAge(Learner);
 	FDoEGameTestWorld::Learn(Learner, TEXT("Philosophy"));
 
-	const float LearnerBefore = VictoryPointsOf(Learner);
-	const float OtherBefore = VictoryPointsOf(Other);
+	const float LearnerBefore = TechnologyVictoryPointsOf(Learner);
+	const float OtherBefore = TechnologyVictoryPointsOf(Other);
 	const TArray<ADoEPlayerState*> Both = { Learner, Other };
 	DoE::GAS::ApplyEraEndScoring(Both, *Test.GameMode);
-	TestEqual(TEXT("The learner's Farm gives them Culture and the first place"), VictoryPointsOf(Learner) - LearnerBefore, 3.f);
-	TestEqual(TEXT("A Player without Culture scores nothing"), VictoryPointsOf(Other) - OtherBefore, 0.f);
+	TestEqual(TEXT("The learner's Farm gives them Culture and the first place"), TechnologyVictoryPointsOf(Learner) - LearnerBefore, 3.f);
+	TestEqual(TEXT("A Player without Culture scores nothing"), TechnologyVictoryPointsOf(Other) - OtherBefore, 0.f);
 	return true;
 }
 
