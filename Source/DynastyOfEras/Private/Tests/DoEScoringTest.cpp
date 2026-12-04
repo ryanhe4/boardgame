@@ -309,6 +309,52 @@ bool FDoEScoringMilitaryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringNeighborTerrainValueTest, "DynastyOfEras.Rules.Scoring.NeighborTerrainValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringNeighborTerrainValueTest::RunTest(const FString& Parameters)
+{
+	FTileSpecs Lookup;
+	FTileSpec& Observatory = Lookup.Add(MakeScoredTile(TEXT("Observatory"), ETileCategory::Building));
+	Observatory.Science = 4;
+	Observatory.NeighborTerrainValues = { { ETerrain::Mountain, ETerritoryStat::Science, 1 } };
+	FTileSpec& Shrine = Lookup.Add(MakeScoredTile(TEXT("Shrine"), ETileCategory::Building));
+	Shrine.NeighborTerrainValues = { { ETerrain::River, ETerritoryStat::Culture, 2 } };
+	FTileSpec& Fort = Lookup.Add(MakeScoredTile(TEXT("Fort"), ETileCategory::Building));
+	Fort.NeighborTerrainValues = { { ETerrain::Hills, ETerritoryStat::Military, 3 } };
+
+	// Plains everywhere but two Mountains next to (1, -2), one Mountain far from it, a River and a Hills hex.
+	FTerritoryMap Map;
+	for (int32 Q = -3; Q <= 3; ++Q)
+	{
+		for (int32 R = -3; R <= 3; ++R)
+		{
+			if (FMath::Abs(Q + R) <= 3)
+			{
+				Map.Terrain.Add(FHex(Q, R), ETerrain::Plains);
+			}
+		}
+	}
+	Map.Terrain[FHex(2, -2)] = ETerrain::Mountain;
+	Map.Terrain[FHex(1, -3)] = ETerrain::Mountain;
+	Map.Terrain[FHex(-3, 0)] = ETerrain::Mountain;
+	Map.Terrain[FHex(-1, 2)] = ETerrain::River;
+	Map.Terrain[FHex(-2, 0)] = ETerrain::Hills;
+	FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+
+	Territory.PlaceTile(FHex(1, -2), FPlacedTile(TEXT("Observatory"), ETileCategory::Building, 1));
+	TestEqual(TEXT("An Observatory next to two Mountains adds its own Science and 1 for each"), TerritoryScience(Territory, Lookup), 4 + 2);
+	TestEqual(TEXT("Science per Mountain adds no Culture"), TerritoryCulture(Territory, Lookup), 0);
+
+	Territory.PlaceTile(FHex(-1, 1), FPlacedTile(TEXT("Shrine"), ETileCategory::Building, 1));
+	TestEqual(TEXT("Culture counts the value per neighboring River"), TerritoryCulture(Territory, Lookup), 2);
+
+	Territory.PlaceTile(FHex(-2, 1), FPlacedTile(TEXT("Fort"), ETileCategory::Building, 1));
+	TestEqual(TEXT("Military counts the value per neighboring Hills"), TerritoryMilitary(Territory, Lookup), 3);
+	TestEqual(TEXT("Other tiles' neighboring Terrain adds no Science"), TerritoryScience(Territory, Lookup), 4 + 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverResources",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

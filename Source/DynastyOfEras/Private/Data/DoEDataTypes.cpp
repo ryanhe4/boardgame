@@ -129,6 +129,30 @@ TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 	return Bonus;
 }
 
+TOptional<DoE::Rules::FNeighborTerrainValue> FDoENeighborTerrainValue::ToRules() const
+{
+	if (AmountEach < 1)
+	{
+		return {};
+	}
+	DoE::Rules::FNeighborTerrainValue Value;
+	Value.Terrain = DoE::Data::ToRules(Terrain);
+	switch (Stat)
+	{
+	case EDoETerritoryStat::Culture:
+		Value.Stat = DoE::Rules::ETerritoryStat::Culture;
+		break;
+	case EDoETerritoryStat::Science:
+		Value.Stat = DoE::Rules::ETerritoryStat::Science;
+		break;
+	case EDoETerritoryStat::Military:
+		Value.Stat = DoE::Rules::ETerritoryStat::Military;
+		break;
+	}
+	Value.AmountEach = AmountEach;
+	return Value;
+}
+
 bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 {
 	Out.Reset();
