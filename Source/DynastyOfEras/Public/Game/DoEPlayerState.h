@@ -70,6 +70,12 @@ enum class EDoEActionRejection : uint8
 	NoSellAsFreeAction,
 	InvalidSoldWareKind,
 	InvalidGrowFood,
+	TechnologyChoicePending,
+	NoTechnologyChoice,
+	UnknownTechnology,
+	TechnologyAlreadyLearned,
+	TechnologyOfLaterEra,
+	TechnologyPrerequisiteNotLearned,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */

@@ -7,17 +7,6 @@
 
 namespace DoE::Rules
 {
-	/** An amount of each resource: a tile's cost or what it produces. */
-	struct FResources
-	{
-		int32 Gold = 0;
-		int32 Food = 0;
-		int32 Materials = 0;
-		int32 Luxuries = 0;
-
-		bool operator==(const FResources& Other) const = default;
-	};
-
 	/** One specific tile type, named by its tile id. */
 	struct FTileTypeRef
 	{
@@ -29,12 +18,6 @@ namespace DoE::Rules
 	{
 		TVariant<ETerrain, ETileCategory, FTileTypeRef> Neighbor;
 		int32 VictoryPointsEach = 0;
-	};
-
-	/** One Trait of a tile type, named by its Tile.Trait.* tag. */
-	struct FTileTrait
-	{
-		FName Tag;
 	};
 
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */

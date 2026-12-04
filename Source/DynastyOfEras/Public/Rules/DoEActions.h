@@ -59,7 +59,17 @@
 	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
-	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) 	/* Grow */ 	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood)
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) \
+	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) \
+	/* Grow */ \
+	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood) \
+	/* Technology choice */ \
+	/** A Technology waits for the Player's choice: every other action but a Great Person choice waits until it is made. */ X(TechnologyChoicePending) \
+	/** The Player has no Technology left to choose. */ X(NoTechnologyChoice) \
+	/** The request names no Technology of the game. */ X(UnknownTechnology) \
+	/** The Player has already learned the Technology. */ X(TechnologyAlreadyLearned) \
+	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
+	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned)
 
 namespace DoE::Rules
 {
