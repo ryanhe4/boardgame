@@ -22,6 +22,8 @@ enum class EDoETerrain : uint8
 	River,
 	Coast,
 	Mountain,
+	/** Last, so saved values of the Terrains before it keep their meaning. */
+	Forest,
 };
 
 /** The kind of a tile. Mirrors DoE::Rules::ETileCategory. */
