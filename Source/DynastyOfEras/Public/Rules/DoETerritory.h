@@ -116,6 +116,12 @@ namespace DoE::Rules
 		/** The number of hexes of the City Ring of the Settlement on a hex that have this Terrain; 0 if the hex holds no Settlement. */
 		int32 CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const;
 
+		/**
+		 * Clears the Forest on a hex (a Chop): it becomes Plains and loses its Chop number. Returns false, changing nothing,
+		 * for a hex that is not Forest or is off the Territory. Does not check the Chop rules (CheckChop).
+		 */
+		bool ChopForest(const FHex& Hex);
+
 		/** The hex the Leader stands on: the Capital at first, then the hex of the last Build. */
 		FHex GetLeaderHex() const { return LeaderHex; }
 
