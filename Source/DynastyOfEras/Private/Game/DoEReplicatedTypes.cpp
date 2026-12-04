@@ -31,6 +31,10 @@ FDoETerritoryState FDoETerritoryState::FromRules(const FTerritory& Territory)
 	{
 		State.UpgradeMarks.Add(FIntPoint(Mark.Q, Mark.R));
 	}
+	for (const TPair<FHex, int32>& Chop : Territory.GetChopNumbers())
+	{
+		State.ChopNumbers.Add(FDoEChopNumberState{ Chop.Key.Q, Chop.Key.R, Chop.Value });
+	}
 	State.LeaderQ = Territory.GetLeaderHex().Q;
 	State.LeaderR = Territory.GetLeaderHex().R;
 	return State;
@@ -42,6 +46,10 @@ TOptional<FTerritory> FDoETerritoryState::ToRules() const
 	for (const FDoEMapHex& Hex : Terrain)
 	{
 		Map.Terrain.Add(FHex(Hex.Q, Hex.R), DoE::Data::ToRules(Hex.Terrain));
+	}
+	for (const FDoEChopNumberState& Chop : ChopNumbers)
+	{
+		Map.ChopNumbers.Add(FHex(Chop.Q, Chop.R), Chop.Number);
 	}
 	TOptional<FTerritory> Territory = FTerritory::CreateInitial(Map);
 	if (!Territory.IsSet())

@@ -157,6 +157,66 @@ bool FDoETileDefinitionRejectsWorthlessBonusTest::RunTest(const FString& Paramet
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionNeighborTerrainValuesTest, "DynastyOfEras.Data.TileDefinition.NeighborTerrainValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionNeighborTerrainValuesTest::RunTest(const FString& Parameters)
+{
+	FDoENeighborTerrainValue PerMountain;
+	PerMountain.Terrain = EDoETerrain::Mountain;
+	PerMountain.Stat = EDoETerritoryStat::Science;
+	PerMountain.AmountEach = 1;
+	FDoENeighborTerrainValue PerRiver;
+	PerRiver.Terrain = EDoETerrain::River;
+	PerRiver.Stat = EDoETerritoryStat::Culture;
+	PerRiver.AmountEach = 2;
+	FDoENeighborTerrainValue PerHills;
+	PerHills.Terrain = EDoETerrain::Hills;
+	PerHills.Stat = EDoETerritoryStat::Military;
+	PerHills.AmountEach = 3;
+
+	UDoETileDefinition* Observatory = MakePlainsTile();
+	Observatory->NeighborTerrainValues = { PerMountain, PerRiver, PerHills };
+	const TOptional<FTileSpec> Spec = Observatory->ToTileSpec();
+	if (TestTrue(TEXT("A tile with values per neighboring Terrain converts"), Spec.IsSet())
+		&& TestEqual(TEXT("Every value is carried"), Spec->NeighborTerrainValues.Num(), 3))
+	{
+		const DoE::Rules::FNeighborTerrainValue& Science = Spec->NeighborTerrainValues[0];
+		TestEqual(TEXT("The first counts Mountain"), Science.Terrain, ETerrain::Mountain);
+		TestEqual(TEXT("The first adds Science"), Science.Stat, DoE::Rules::ETerritoryStat::Science);
+		TestEqual(TEXT("The first adds 1 each"), Science.AmountEach, 1);
+		TestEqual(TEXT("The second counts River"), Spec->NeighborTerrainValues[1].Terrain, ETerrain::River);
+		TestEqual(TEXT("The second adds Culture"), Spec->NeighborTerrainValues[1].Stat, DoE::Rules::ETerritoryStat::Culture);
+		TestEqual(TEXT("The second adds 2 each"), Spec->NeighborTerrainValues[1].AmountEach, 2);
+		TestEqual(TEXT("The third adds Military"), Spec->NeighborTerrainValues[2].Stat, DoE::Rules::ETerritoryStat::Military);
+	}
+
+	FDoENeighborTerrainValue Zero = PerMountain;
+	Zero.AmountEach = 0;
+	UDoETileDefinition* Worthless = MakePlainsTile();
+	Worthless->NeighborTerrainValues = { Zero };
+	TestFalse(TEXT("A value of 0 per neighboring Terrain is rejected"), Worthless->ToTileSpec().IsSet());
+
+	FDoENeighborTerrainValue Negative = PerMountain;
+	Negative.AmountEach = -1;
+	UDoETileDefinition* Losing = MakePlainsTile();
+	Losing->NeighborTerrainValues = { Negative };
+	TestFalse(TEXT("A negative value per neighboring Terrain is rejected"), Losing->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Twice = MakePlainsTile();
+	Twice->NeighborTerrainValues = { PerMountain, PerMountain };
+	TestFalse(TEXT("The same Terrain and total listed twice is rejected"), Twice->ToTileSpec().IsSet());
+
+	UDoETileDefinition* Ship = MakePlainsTile();
+	Ship->Category = EDoETileCategory::Ship;
+	Ship->NeighborTerrainValues = { PerMountain };
+	if (const TOptional<FTileSpec> ShipSpec = Ship->ToTileSpec(); TestTrue(TEXT("A Ship converts"), ShipSpec.IsSet()))
+	{
+		TestTrue(TEXT("A Ship adds nothing per neighboring Terrain, whatever its asset says"), ShipSpec->NeighborTerrainValues.IsEmpty());
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionRejectsBadTerrainTest, "DynastyOfEras.Data.TileDefinition.RejectsBadTerrainList",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -359,6 +419,7 @@ bool FDoETileDefinitionTerrainTest::RunTest(const FString& Parameters)
 		{ EDoETerrain::River, ETerrain::River },
 		{ EDoETerrain::Coast, ETerrain::Coast },
 		{ EDoETerrain::Mountain, ETerrain::Mountain },
+		{ EDoETerrain::Forest, ETerrain::Forest },
 	};
 	for (const auto& Case : TerrainCases)
 	{

@@ -83,6 +83,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetNumHexesShown() const;
 
+	/** Hexes drawn with Terrain's look. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	int32 GetNumHexesShownOf(EDoETerrain Terrain) const;
+
+	/** The Chop number drawn on the Forest hex at (Q, R); empty for any other hex, or a Forest a tile stands on. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	FText GetChopNumberTextAt(int32 Q, int32 R) const;
+
 	/** Placed tiles drawn, the Capital included. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	int32 GetNumTilesShown() const { return TileVisuals.Num(); }
@@ -171,6 +179,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
 	float TileValueTextSize = 60.f;
 
+	/** The color of the Chop number drawn on an open Forest hex. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
+	FColor ChopNumberColor = FColor(255, 236, 170);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 1))
+	float ChopNumberTextSize = 50.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Classes")
 	TSubclassOf<ADoELeaderView> LeaderViewClass;
 
@@ -186,6 +201,8 @@ private:
 	void RefreshHexes();
 	void RefreshTiles();
 	void RefreshUpgradeMarks();
+	/** Draws the Chop number of every Forest hex no tile stands on. */
+	void RefreshChopNumbers();
 	void ClearTiles();
 	/** Spawns the Leader view on first use and shows the shown Player's Leader on it. */
 	void RefreshLeader();
@@ -228,4 +245,8 @@ private:
 	/** Keyed by axial hex (X = Q, Y = R). */
 	UPROPERTY()
 	TMap<FIntPoint, FDoETileVisual> TileVisuals;
+
+	/** The Chop numbers drawn, keyed by axial hex (X = Q, Y = R). */
+	UPROPERTY()
+	TMap<FIntPoint, TObjectPtr<UTextRenderComponent>> ChopNumberTexts;
 };

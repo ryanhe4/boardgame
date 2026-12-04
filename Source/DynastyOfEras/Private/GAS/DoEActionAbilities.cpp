@@ -39,8 +39,7 @@ namespace
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
 	{
-		const ETradeFor For = Data.TradeFor == EDoETradeFor::VictoryPoints ? ETradeFor::VictoryPoints : ETradeFor::Gold;
-		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries, For };
+		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries };
 	}
 
 	/** The definition and rules of the tile in the Build request's Holding Area slot, or the reason there are none. */
@@ -176,6 +175,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		for (const FHex& Settlement : CompletedCities)
+		{
+			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
+		}
 		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);

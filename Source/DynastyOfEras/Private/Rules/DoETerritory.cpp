@@ -18,8 +18,18 @@ namespace DoE::Rules
 			}
 		}
 
+		for (const TPair<FHex, int32>& Chop : Map.ChopNumbers)
+		{
+			const ETerrain* Terrain = Map.Terrain.Find(Chop.Key);
+			if (Terrain == nullptr || *Terrain != ETerrain::Forest || Chop.Value < MinChopNumber || Chop.Value > MaxChopNumber)
+			{
+				return {};
+			}
+		}
+
 		FTerritory Territory;
 		Territory.Terrain = Map.Terrain;
+		Territory.ChopNumbers = Map.ChopNumbers;
 
 		Territory.Tiles.Add(Center(), FPlacedTile::Capital());
 
@@ -33,6 +43,33 @@ namespace DoE::Rules
 			return *Found;
 		}
 		return {};
+	}
+
+	TOptional<int32> FTerritory::GetChopNumber(const FHex& Hex) const
+	{
+		if (const int32* Found = ChopNumbers.Find(Hex))
+		{
+			return *Found;
+		}
+		return {};
+	}
+
+	void DrawChopNumbers(FTerritoryMap& Map, FRandomStream& Random)
+	{
+		TArray<FHex> Forests;
+		for (const TPair<FHex, ETerrain>& Entry : Map.Terrain)
+		{
+			if (Entry.Value == ETerrain::Forest)
+			{
+				Forests.Add(Entry.Key);
+			}
+		}
+		Forests.Sort([](const FHex& A, const FHex& B) { return A.Q != B.Q ? A.Q < B.Q : A.R < B.R; });
+		Map.ChopNumbers.Reset();
+		for (const FHex& Forest : Forests)
+		{
+			Map.ChopNumbers.Add(Forest, Random.RandRange(MinChopNumber, MaxChopNumber));
+		}
 	}
 
 	bool FTerritory::PlaceTile(const FHex& Hex, const FPlacedTile& Tile)
@@ -93,5 +130,19 @@ namespace DoE::Rules
 			}
 		}
 		return Ring;
+	}
+
+	int32 FTerritory::CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const
+	{
+		int32 Count = 0;
+		for (const FHex& Hex : CityRing(SettlementHex))
+		{
+			const TOptional<ETerrain> HexTerrain = GetTerrain(Hex);
+			if (HexTerrain.IsSet() && HexTerrain.GetValue() == InTerrain)
+			{
+				++Count;
+			}
+		}
+		return Count;
 	}
 }

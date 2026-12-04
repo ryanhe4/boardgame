@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/DoEActions.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
@@ -21,8 +22,8 @@ namespace DoE::Rules
 		TArray<int32> CultureRankVictoryPoints;
 		/** Victory Points for Building next to the hex the Leader stands on. */
 		int32 LeaderAdjacencyVictoryPoints = 0;
-		/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
-		int32 ResourcesPerVictoryPoint = 0;
+		/** Leftover Gold worth one Victory Point at the end of the game; 0 for none. Leftover goods are worth nothing. */
+		int32 GoldPerVictoryPoint = 0;
 	};
 
 	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
@@ -54,6 +55,20 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<FHex> FindCitiesCompletedBy(const FTerritory& Territory, const FHex& BuiltHex);
 
+	/** A City Completion whose City Ring has at least this many hexes of a Terrain earns that Terrain's bonus (#166). */
+	inline constexpr int32 CityCompletionTerrainHexes = 3;
+	/** The Population a City Completion earns for Plains in its City Ring. */
+	inline constexpr int32 CityCompletionPlainsPopulation = 1;
+	/** The Materials a City Completion earns for Hills in its City Ring. */
+	inline constexpr int32 CityCompletionHillsMaterials = 1;
+
+	/**
+	 * What the City Completion of the Settlement on a hex earns for the Terrain of its City Ring: Population for
+	 * CityCompletionTerrainHexes or more Plains, Materials for as many Hills, both when both hold. Call it only for a
+	 * City Completion; the Capital never has one.
+	 */
+	DYNASTYOFERAS_API FPlayerStock CityCompletionTerrainBonus(const FTerritory& Territory, const FHex& SettlementHex);
+
 	/** The Victory Points one City Completion in Era scores. */
 	DYNASTYOFERAS_API int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules);
 
@@ -63,6 +78,11 @@ namespace DoE::Rules
 	 * (5, 5, 2 places first, first, third). A value of 0 or less scores nothing.
 	 */
 	DYNASTYOFERAS_API TArray<int32> RankVictoryPoints(TConstArrayView<int32> Values, TConstArrayView<int32> PointsByRank);
+
+	/*
+	 * The three Territory totals below count each placed tile's own value and its value for each neighboring hex of a
+	 * Terrain (FNeighborTerrainValue), such as an Observatory's Science per neighboring Mountain.
+	 */
 
 	/** The Culture of every tile placed on the Territory, added up. */
 	DYNASTYOFERAS_API int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup);
@@ -76,10 +96,10 @@ namespace DoE::Rules
 
 	/**
 	 * The Victory Points a Player scores at the end of the game: the end-game scoring Passives of the tiles on their
-	 * Territory (such as a Wonder's bonus), plus one per ResourcesPerVictoryPoint leftover Gold, Food, Materials and Luxuries
-	 * counted together, rounded down. Leftover resources are counted, not spent: Gold still breaks ties.
+	 * Territory (such as a Wonder's bonus), plus one per GoldPerVictoryPoint leftover Gold, rounded down. Leftover Food,
+	 * Materials and Luxuries score nothing. Leftover Gold is counted, not spent: it still breaks ties.
 	 */
-	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules);
+	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding

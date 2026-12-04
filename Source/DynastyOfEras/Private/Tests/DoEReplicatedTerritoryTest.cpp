@@ -25,6 +25,8 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 		}
 	}
 	Map.Terrain[FHex(2, -1)] = ETerrain::River;
+	Map.Terrain[FHex(-3, 2)] = ETerrain::Forest;
+	Map.ChopNumbers.Add(FHex(-3, 2), 5);
 	FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 3));
 	Territory.PlaceTile(FHex(0, 3), FPlacedTile(TEXT("Village"), ETileCategory::Settlement, 6));
@@ -45,6 +47,9 @@ bool FDoETerritoryStateRoundTripTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("Same hexes"), Rebuilt->NumHexes(), 37);
 	TestTrue(TEXT("Same Terrain"), Rebuilt->GetTerrain(FHex(2, -1)) == TOptional<ETerrain>(ETerrain::River));
+	TestTrue(TEXT("Same Forest"), Rebuilt->GetTerrain(FHex(-3, 2)) == TOptional<ETerrain>(ETerrain::Forest));
+	TestEqual(TEXT("The Forest keeps its Chop number"), Rebuilt->GetChopNumber(FHex(-3, 2)), TOptional<int32>(5));
+	TestEqual(TEXT("No other hex gets a Chop number"), Rebuilt->GetChopNumbers().Num(), 1);
 	const FPlacedTile* Capital = Rebuilt->GetTile(FTerritory::Center());
 	TestTrue(TEXT("The Capital is at the center"), Capital && Capital->bCapital);
 	const FPlacedTile* Farm = Rebuilt->GetTile(FHex(1, 0));

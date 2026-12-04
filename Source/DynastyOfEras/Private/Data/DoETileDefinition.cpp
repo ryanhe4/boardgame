@@ -49,6 +49,23 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	Spec.Culture = Culture;
 	Spec.Science = Science;
 	Spec.Military = Military;
+	for (const FDoENeighborTerrainValue& Value : NeighborTerrainValues)
+	{
+		const TOptional<DoE::Rules::FNeighborTerrainValue> Converted = Value.ToRules();
+		if (!Converted.IsSet())
+		{
+			return {};
+		}
+		const bool bListedTwice = Spec.NeighborTerrainValues.ContainsByPredicate([&Converted](const DoE::Rules::FNeighborTerrainValue& Other)
+		{
+			return Other.Terrain == Converted->Terrain && Other.Stat == Converted->Stat;
+		});
+		if (bListedTwice)
+		{
+			return {};
+		}
+		Spec.NeighborTerrainValues.Add(Converted.GetValue());
+	}
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)
 	{
 		const TOptional<DoE::Rules::FAdjacencyBonus> Converted = Bonus.ToRules();
@@ -69,6 +86,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		Spec.Culture = 0;
 		Spec.Science = 0;
 		Spec.Military = 0;
+		Spec.NeighborTerrainValues.Reset();
 		Spec.Passive.Reset();
 	}
 	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)

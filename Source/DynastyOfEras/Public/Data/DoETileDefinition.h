@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if an Adjacency Bonus or the Passive is invalid (see FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules). */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if a value per neighboring Terrain, an Adjacency Bonus or the Passive is invalid (see FDoENeighborTerrainValue::ToRules, FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if one Terrain and total has two values per neighboring Terrain. */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 #if WITH_EDITOR
@@ -92,6 +92,13 @@ public:
 	/** What the tile adds to its Player's Military while placed: Barracks, Walls and some Wonders have it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 Military = 0;
+
+	/**
+	 * What the tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain, on top of
+	 * the values above: an Observatory's Science per neighboring Mountain. Each Terrain and total listed once. Ignored for a Ship.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
+	TArray<FDoENeighborTerrainValue> NeighborTerrainValues;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile")
 	TArray<FDoEAdjacencyBonus> AdjacencyBonuses;

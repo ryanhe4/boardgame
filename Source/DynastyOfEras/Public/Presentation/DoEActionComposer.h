@@ -123,9 +123,6 @@ struct DYNASTYOFERAS_API FDoETradePreview
 
 	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
 	int32 Gold = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Action Composer")
-	int32 VictoryPoints = 0;
 };
 
 /** What the chosen Sell sells and gains, before it is confirmed. */
@@ -331,9 +328,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool DecreaseTradeGood(EDoETradeGood Good);
 
-	/** Trade: what the goods convert into (Gold unless chosen otherwise). Refused while GetTradeForOption is off. */
-	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
-	bool ChooseTradeFor(EDoETradeFor For);
 
 	/** Grow: the Food the chosen Grow spends, each for one more Population (0 unless chosen). Refused while GetGrowFoodOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Grow")
@@ -662,8 +656,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	int32 GetTradeAmount(EDoETradeGood Good) const;
 
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	EDoETradeFor GetTradeFor() const { return TradeFor; }
 
 	/**
 	 * Trade: whether one more of Good can be chosen, and why not: the total would pass the action value
@@ -676,11 +668,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoEComposerOption GetTradeDecreaseOption(EDoETradeGood Good) const;
 
-	/** Trade: whether what the goods convert into (Gold or Victory Points) can be chosen now. */
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
-	FDoEComposerOption GetTradeForOption() const;
-
-	/** Trade: what the chosen goods gain, as the server will judge it (TradeGain). */
+	/** Trade: the Gold the chosen goods gain, as the server will judge it (TradeGain). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Trade")
 	FDoETradePreview GetTradePreview() const;
 
@@ -961,6 +949,5 @@ private:
 	FDoEComposerOption RefusedClick = FDoEComposerOption::On();
 
 	FTradeAmounts TradeAmounts;
-	EDoETradeFor TradeFor = EDoETradeFor::Gold;
 	int32 GrowFood = 0;
 };

@@ -71,7 +71,7 @@ namespace
 		Rules.EraPioneerVictoryPoints = { 5, 2 };
 		Rules.CultureRankVictoryPoints = { 3, 2, 1 };
 		Rules.LeaderAdjacencyVictoryPoints = 1;
-		Rules.ResourcesPerVictoryPoint = 3;
+		Rules.GoldPerVictoryPoint = 3;
 		return Rules;
 	}
 
@@ -309,7 +309,53 @@ bool FDoEScoringMilitaryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverResources",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringNeighborTerrainValueTest, "DynastyOfEras.Rules.Scoring.NeighborTerrainValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringNeighborTerrainValueTest::RunTest(const FString& Parameters)
+{
+	FTileSpecs Lookup;
+	FTileSpec& Observatory = Lookup.Add(MakeScoredTile(TEXT("Observatory"), ETileCategory::Building));
+	Observatory.Science = 4;
+	Observatory.NeighborTerrainValues = { { ETerrain::Mountain, ETerritoryStat::Science, 1 } };
+	FTileSpec& Shrine = Lookup.Add(MakeScoredTile(TEXT("Shrine"), ETileCategory::Building));
+	Shrine.NeighborTerrainValues = { { ETerrain::River, ETerritoryStat::Culture, 2 } };
+	FTileSpec& Fort = Lookup.Add(MakeScoredTile(TEXT("Fort"), ETileCategory::Building));
+	Fort.NeighborTerrainValues = { { ETerrain::Hills, ETerritoryStat::Military, 3 } };
+
+	// Plains everywhere but two Mountains next to (1, -2), one Mountain far from it, a River and a Hills hex.
+	FTerritoryMap Map;
+	for (int32 Q = -3; Q <= 3; ++Q)
+	{
+		for (int32 R = -3; R <= 3; ++R)
+		{
+			if (FMath::Abs(Q + R) <= 3)
+			{
+				Map.Terrain.Add(FHex(Q, R), ETerrain::Plains);
+			}
+		}
+	}
+	Map.Terrain[FHex(2, -2)] = ETerrain::Mountain;
+	Map.Terrain[FHex(1, -3)] = ETerrain::Mountain;
+	Map.Terrain[FHex(-3, 0)] = ETerrain::Mountain;
+	Map.Terrain[FHex(-1, 2)] = ETerrain::River;
+	Map.Terrain[FHex(-2, 0)] = ETerrain::Hills;
+	FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+
+	Territory.PlaceTile(FHex(1, -2), FPlacedTile(TEXT("Observatory"), ETileCategory::Building, 1));
+	TestEqual(TEXT("An Observatory next to two Mountains adds its own Science and 1 for each"), TerritoryScience(Territory, Lookup), 4 + 2);
+	TestEqual(TEXT("Science per Mountain adds no Culture"), TerritoryCulture(Territory, Lookup), 0);
+
+	Territory.PlaceTile(FHex(-1, 1), FPlacedTile(TEXT("Shrine"), ETileCategory::Building, 1));
+	TestEqual(TEXT("Culture counts the value per neighboring River"), TerritoryCulture(Territory, Lookup), 2);
+
+	Territory.PlaceTile(FHex(-2, 1), FPlacedTile(TEXT("Fort"), ETileCategory::Building, 1));
+	TestEqual(TEXT("Military counts the value per neighboring Hills"), TerritoryMilitary(Territory, Lookup), 3);
+	TestEqual(TEXT("Other tiles' neighboring Terrain adds no Science"), TerritoryScience(Territory, Lookup), 4 + 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverGold",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
@@ -324,15 +370,14 @@ bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
 
 	const FScoringRules Rules = MakeRules();
-	TestEqual(TEXT("With nothing left over, only the Wonder scores"), EndGameVictoryPoints(Territory, FResources(), Lookup, Rules), 6);
+	TestEqual(TEXT("With nothing left over, only the Wonder scores"), EndGameVictoryPoints(Territory, 0, Lookup, Rules), 6);
 
-	// 4 Gold + 2 Food + 1 Material + 1 Luxury = 8 resources, at 3 per Victory Point: 2, the remainder lost.
-	const FResources Leftover{ 4, 2, 1, 1 };
-	TestEqual(TEXT("Leftover resources convert together, rounded down"), EndGameVictoryPoints(Territory, Leftover, Lookup, Rules), 6 + 2);
+	// 8 Gold at 3 per Victory Point: 2, the remainder lost.
+	TestEqual(TEXT("Leftover Gold converts, rounded down"), EndGameVictoryPoints(Territory, 8, Lookup, Rules), 6 + 2);
 
 	FScoringRules NoConversion = Rules;
-	NoConversion.ResourcesPerVictoryPoint = 0;
-	TestEqual(TEXT("A conversion rate of 0 converts nothing"), EndGameVictoryPoints(Territory, Leftover, Lookup, NoConversion), 6);
+	NoConversion.GoldPerVictoryPoint = 0;
+	TestEqual(TEXT("A conversion rate of 0 converts nothing"), EndGameVictoryPoints(Territory, 8, Lookup, NoConversion), 6);
 	return true;
 }
 
@@ -350,6 +395,63 @@ bool FDoEScoringWinnersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Still tied, every tied Player wins"),
 		FindWinners({ FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 39, 3, 7 }, FFinalStanding{ 40, 3, 7 } }), TArray<int32>{ 0, 2 });
 	TestEqual(TEXT("No Players, no winners"), FindWinners({}), TArray<int32>());
+	return true;
+}
+
+namespace
+{
+	/** A Settlement with a full six-hex City Ring, on a Territory of River except the ring hexes given. */
+	const FHex TerrainBonusSettlementHex(2, 0);
+
+	FPlayerStock TerrainBonusFor(int32 NumPlains, int32 NumHills)
+	{
+		FTerritoryMap Map;
+		for (int32 Q = -3; Q <= 3; ++Q)
+		{
+			for (int32 R = -3; R <= 3; ++R)
+			{
+				if (FMath::Abs(Q + R) <= 3)
+				{
+					Map.Terrain.Add(FHex(Q, R), ETerrain::River);
+				}
+			}
+		}
+		int32 Index = 0;
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Map.Terrain[Hex] = Index < NumPlains ? ETerrain::Plains : Index < NumPlains + NumHills ? ETerrain::Hills : ETerrain::River;
+			++Index;
+		}
+		FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+		Territory.PlaceTile(TerrainBonusSettlementHex, FPlacedTile(TEXT("Outpost"), ETileCategory::Settlement, 2));
+		for (const FHex& Hex : TerrainBonusSettlementHex.Neighbors())
+		{
+			Territory.PlaceTile(Hex, FPlacedTile(TEXT("Farm"), ETileCategory::Development, 2));
+		}
+		return CityCompletionTerrainBonus(Territory, TerrainBonusSettlementHex);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringCityCompletionTerrainBonusTest, "DynastyOfEras.Rules.Scoring.CityCompletion.TerrainBonus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringCityCompletionTerrainBonusTest::RunTest(const FString& Parameters)
+{
+	FPlayerStock PlainsCity;
+	PlainsCity.Population = 1;
+	TestEqual(TEXT("Three Plains in the ring give one Population"), TerrainBonusFor(3, 0), PlainsCity);
+
+	FPlayerStock HillsCity;
+	HillsCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three Hills in the ring give one Materials"), TerrainBonusFor(0, 3), HillsCity);
+
+	FPlayerStock BothCity;
+	BothCity.Population = 1;
+	BothCity.Resources.Materials = 1;
+	TestEqual(TEXT("Three of each give both"), TerrainBonusFor(3, 3), BothCity);
+
+	TestEqual(TEXT("Two of each give nothing"), TerrainBonusFor(2, 2), FPlayerStock());
+	TestEqual(TEXT("Six Plains still give one Population"), TerrainBonusFor(6, 0), PlainsCity);
 	return true;
 }
 

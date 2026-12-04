@@ -80,7 +80,7 @@ namespace DoE::GAS
 		for (ADoEPlayerState* Player : ScoringPlayers(Players))
 		{
 			const FPlayerStock Stock = GetStock(*Player->GetAbilitySystemComponent());
-			AddVictoryPoints(*Player, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources,
+			AddVictoryPoints(*Player, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources.Gold,
 				[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Host.GetScoringRules()));
 		}
 	}

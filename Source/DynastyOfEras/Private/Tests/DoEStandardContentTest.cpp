@@ -244,4 +244,66 @@ bool FDoEStandardBarbarianContentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** The Observatory (#165) adds 1 Science for each neighboring Mountain, on top of its own Science, and comes out in a Market. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardObservatoryContentTest, "DynastyOfEras.Content.Standard.ObservatoryScienceByMountains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardObservatoryContentTest::RunTest(const FString& Parameters)
+{
+	const UDoETileDefinition* Observatory =
+		LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_Observatory.DA_Tile_Observatory"));
+	if (!TestNotNull(TEXT("The Observatory loads"), Observatory))
+	{
+		return false;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = Observatory->ToTileSpec();
+	if (TestTrue(TEXT("The Observatory converts for the rule core"), Spec.IsSet())
+		&& TestEqual(TEXT("The Observatory has one value per neighboring Terrain"), Spec->NeighborTerrainValues.Num(), 1))
+	{
+		const DoE::Rules::FNeighborTerrainValue& Value = Spec->NeighborTerrainValues[0];
+		TestEqual(TEXT("It counts neighboring Mountains"), Value.Terrain, DoE::Rules::ETerrain::Mountain);
+		TestEqual(TEXT("It adds Science"), Value.Stat, DoE::Rules::ETerritoryStat::Science);
+		TestEqual(TEXT("It adds 1 for each"), Value.AmountEach, 1);
+		TestTrue(TEXT("The Observatory keeps Science of its own"), Spec->Science > 0);
+	}
+
+	bool bInAMarket = false;
+	for (const TCHAR* Path : StandardEras)
+	{
+		if (const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path))
+		{
+			for (const FDoEEraMarketEntry& Entry : Era->MarketTiles)
+			{
+				bInAMarket |= Entry.Tile == Observatory && Entry.Count >= 1;
+			}
+		}
+	}
+	TestTrue(TEXT("The Observatory comes out in an Era's Market"), bInAMarket);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMapForestTest, "DynastyOfEras.Content.Standard.TerritoryMapHasForest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardMapForestTest::RunTest(const FString& Parameters)
+{
+	const UDoETerritoryMapDefinition* Map = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
+	if (!TestNotNull(TEXT("The standard Territory map loads"), Map))
+	{
+		return false;
+	}
+	int32 NumForests = 0;
+	for (const FDoEMapHex& Hex : Map->Hexes)
+	{
+		NumForests += Hex.Terrain == EDoETerrain::Forest ? 1 : 0;
+		if (Hex.Terrain == EDoETerrain::Forest)
+		{
+			TestTrue(FString::Printf(TEXT("Forest (%d, %d) is not next to the Capital"), Hex.Q, Hex.R),
+				DoE::Rules::FHex::Distance(DoE::Rules::FHex(Hex.Q, Hex.R), DoE::Rules::FTerritory::Center()) > 1);
+		}
+	}
+	TestTrue(TEXT("The standard Territory map has Forest hexes to Chop"), NumForests >= 3);
+	return true;
+}
+
 #endif

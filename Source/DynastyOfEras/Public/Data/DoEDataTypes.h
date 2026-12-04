@@ -22,6 +22,8 @@ enum class EDoETerrain : uint8
 	River,
 	Coast,
 	Mountain,
+	/** Last, so saved values of the Terrains before it keep their meaning. */
+	Forest,
 };
 
 /** The kind of a tile. Mirrors DoE::Rules::ETileCategory. */
@@ -55,6 +57,15 @@ enum class EDoEGreatPersonOneShot : uint8
 	None,
 	/** Advances the Player one place on the Play Order Track and keeps them on top of it until they leave it (ADR-0007). */
 	AdvanceAndKeepOnTop,
+};
+
+/** A Territory total a tile adds to: the mirror of DoE::Rules::ETerritoryStat. */
+UENUM(BlueprintType)
+enum class EDoETerritoryStat : uint8
+{
+	Culture,
+	Science,
+	Military,
 };
 
 /** What an Adjacency Bonus counts among the Built tile's neighbors. */
@@ -135,6 +146,29 @@ struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 
 	/** Unset if the bonus counts a tile type but names no tile, or is worth less than 1 Victory Point. */
 	TOptional<DoE::Rules::FAdjacencyBonus> ToRules() const;
+};
+
+/**
+ * What a placed tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain, on top of
+ * its own value: an Observatory's Science per neighboring Mountain. Unlike an Adjacency Bonus it is not Victory Points,
+ * and it counts the board as it stands whenever the total is counted.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoENeighborTerrainValue
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	EDoETerrain Terrain = EDoETerrain::Mountain;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	EDoETerritoryStat Stat = EDoETerritoryStat::Science;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 1))
+	int32 AmountEach = 1;
+
+	/** Unset if the value is less than 1 for each neighboring hex. */
+	TOptional<DoE::Rules::FNeighborTerrainValue> ToRules() const;
 };
 
 /**
