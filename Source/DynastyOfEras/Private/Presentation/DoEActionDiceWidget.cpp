@@ -57,7 +57,10 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ LuxuriesDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesDecreaseClicked) },
 		{ LuxuriesIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesIncreaseClicked) },
 		{ TradeGoldButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeGoldClicked) },
-		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) } };
+		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) },
+		{ GrowFood0Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood0Clicked) },
+		{ GrowFood1Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood1Clicked) },
+		{ GrowFood2Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood2Clicked) } };
 	DoE::Presentation::BindClicks(*this, Clicks);
 	// Shown from the start until Roll Gathering (#107) decides when it appears.
 	ShowActionDice();
@@ -124,6 +127,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	DieUpButton = AddTextButton(*WidgetTree, *AdjustRow, UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Up")));
 
 	BuildDefaultTradeLayout(*Root);
+	BuildDefaultGrowFoodLayout(*Root);
 
 	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
 	for (TObjectPtr<UTextBlock>* Line : Lines)
@@ -163,6 +167,21 @@ void UDoEActionDiceWidget::BuildDefaultTradeLayout(UVerticalBox& Root)
 	TradePreviewText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	UHorizontalBoxSlot* PreviewSlot = ForRow->AddChildToHorizontalBox(TradePreviewText);
 	PreviewSlot->SetVerticalAlignment(VAlign_Center);
+}
+
+void UDoEActionDiceWidget::BuildDefaultGrowFoodLayout(UVerticalBox& Root)
+{
+	static_assert(UE_ARRAY_COUNT(GrowFoodButtons) == DoE::Rules::MaxGrowFood + 1, "One Grow Food button for each amount from 0 to MaxGrowFood");
+	UHorizontalBox* Choices = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root.AddChildToVerticalBox(Choices)->SetPadding(FMargin(24.f, 0.f, 24.f, 12.f));
+	GrowFoodChoices = Choices;
+	for (int32 Food = 0; Food < UE_ARRAY_COUNT(GrowFoodButtons); ++Food)
+	{
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Amount"), Food);
+		this->*GrowFoodButtons[Food] = AddTextButton(*WidgetTree, *Choices,
+			FText::Format(UDoEActionComposer::GetComposerText(TEXT("Grow.Food")), Arguments));
+	}
 }
 
 void UDoEActionDiceWidget::NativeConstruct()
@@ -439,7 +458,63 @@ void UDoEActionDiceWidget::RefreshComposer()
 		SellPreviewText->SetText(Preview);
 	}
 	RefreshTrade();
+	RefreshGrowFood();
 	RefreshDieAdjustment();
+}
+
+void UDoEActionDiceWidget::RefreshGrowFood()
+{
+	const UDoEActionComposer* Composer = ActionComposer;
+	const bool bGrowing = Composer && Composer->GetChosenAction() == EDoEComposedAction::Grow;
+	if (GrowFoodChoices)
+	{
+		GrowFoodChoices->SetVisibility(bGrowing ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	for (int32 Food = 0; Food < UE_ARRAY_COUNT(GrowFoodButtons); ++Food)
+	{
+		DoE::Presentation::ShowOption(this->*GrowFoodButtons[Food], Composer ? Composer->GetGrowFoodOption(Food) : FDoEComposerOption::Off(),
+			bGrowing && Composer->GetGrowFood() == Food);
+	}
+}
+
+bool UDoEActionDiceWidget::AreGrowFoodChoicesShown() const
+{
+	if (!GrowFoodChoices)
+	{
+		return false;
+	}
+	const ESlateVisibility Shown = GrowFoodChoices->GetVisibility();
+	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+}
+
+bool UDoEActionDiceWidget::IsGrowFoodChoiceEnabled(int32 Food) const
+{
+	const UButton* Button = Food >= 0 && Food < UE_ARRAY_COUNT(GrowFoodButtons) ? (this->*GrowFoodButtons[Food]).Get() : nullptr;
+	return Button && Button->GetIsEnabled();
+}
+
+void UDoEActionDiceWidget::HandleGrowFood0Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(0);
+	}
+}
+
+void UDoEActionDiceWidget::HandleGrowFood1Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(1);
+	}
+}
+
+void UDoEActionDiceWidget::HandleGrowFood2Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(2);
+	}
 }
 
 void UDoEActionDiceWidget::RefreshDieAdjustment()

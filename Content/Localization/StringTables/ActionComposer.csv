@@ -93,5 +93,6 @@ Rejection.GameNotReady,"게임이 아직 준비되지 않았습니다","EDoEActi
 Rejection.UnknownTile,"알 수 없는 타일입니다","EDoEActionRejection::UnknownTile"
 Rejection.InvalidGoldenAgeChoice,"황금기 보상으로 금 또는 보너스 랩을 고르세요","EDoEActionRejection::InvalidGoldenAgeChoice"
 Grow.Preview,"얻을 인구: {Amount}","Population the chosen Grow gains, with {Amount}"
+Grow.Food,"식량 {Amount}개 쓰기","Grow Food choice button, with {Amount}"
 Sell.Preview,"Ware {Wares}개 판매: 승점 {VictoryPoints}, 금 {Gold}","What the chosen Sell sells and gains, with {Wares}, {VictoryPoints} and {Gold}"
 Reason.Action,"{Action}: {Reason}","Why one action is off, with its label {Action} and {Reason}"
