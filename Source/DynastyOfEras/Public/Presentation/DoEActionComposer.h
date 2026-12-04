@@ -633,6 +633,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowPreview() const;
 
+	/**
+	 * Build: the Materials the chosen tile costs to Build (only a Wonder or a tile with Military costs any, #160); 0 while
+	 * Build is not the chosen action or no tile is chosen yet. Confirm is off (CannotAfford) while the Player holds less.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Build")
+	int32 GetBuildCostPreview() const;
+
 	/** Grow: the Food the chosen Grow spends. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Grow")
 	int32 GetGrowFood() const { return GrowFood; }

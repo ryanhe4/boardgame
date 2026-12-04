@@ -252,6 +252,61 @@ bool FDoEStandardObservatoryContentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * Build costs (#160): only a Wonder or a tile with Military costs anything to Build, each of them does, and the cost is
+ * paid in Materials alone. Every tile the standard game deals or hands out is checked.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBuildCostContentTest, "DynastyOfEras.Content.Standard.OnlyWondersAndMilitaryTilesCostMaterials",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBuildCostContentTest::RunTest(const FString& Parameters)
+{
+	TSet<const UDoETileDefinition*> Tiles;
+	for (const TCHAR* Path : StandardEras)
+	{
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Path), Era))
+		{
+			return false;
+		}
+		for (const TArray<FDoEEraMarketEntry>* Entries : { &Era->MarketTiles, &Era->BlackMarketTiles })
+		{
+			for (const FDoEEraMarketEntry& Entry : *Entries)
+			{
+				if (Entry.Tile)
+				{
+					Tiles.Add(Entry.Tile);
+				}
+			}
+		}
+	}
+	for (const TCHAR* Path : StandardGreatPeople)
+	{
+		if (const UDoETileDefinition* GreatPerson = LoadObject<UDoETileDefinition>(nullptr, Path))
+		{
+			Tiles.Add(GreatPerson);
+		}
+	}
+
+	for (const UDoETileDefinition* Tile : Tiles)
+	{
+		const FString Name = Tile->GetName();
+		TestEqual(FString::Printf(TEXT("%s costs no Gold"), *Name), Tile->Cost.Gold, 0);
+		TestEqual(FString::Printf(TEXT("%s costs no Food"), *Name), Tile->Cost.Food, 0);
+		TestEqual(FString::Printf(TEXT("%s costs no Luxuries"), *Name), Tile->Cost.Luxuries, 0);
+		const bool bPaysToBuild = Tile->Category == EDoETileCategory::Wonder || Tile->Military > 0;
+		if (bPaysToBuild)
+		{
+			TestTrue(FString::Printf(TEXT("%s, a Wonder or a tile with Military, costs Materials"), *Name), Tile->Cost.Materials > 0);
+		}
+		else
+		{
+			TestEqual(FString::Printf(TEXT("%s, neither a Wonder nor a tile with Military, costs nothing"), *Name), Tile->Cost.Materials, 0);
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMapForestTest, "DynastyOfEras.Content.Standard.TerritoryMapHasForest",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
