@@ -19,6 +19,7 @@ public:
 		GameState->OnEraStarted.AddDynamic(this, &UDoETestGameEventRecorder::HandleEraStarted);
 		GameState->OnRoundRolled.AddDynamic(this, &UDoETestGameEventRecorder::HandleRoundRolled);
 		GameState->OnBlackMarketChanged.AddDynamic(this, &UDoETestGameEventRecorder::HandleBlackMarketChanged);
+		GameState->OnBarbariansStruck.AddDynamic(this, &UDoETestGameEventRecorder::HandleBarbariansStruck);
 	}
 
 	/** For each OnEraStarted: the Era it named and the Market Sector 1 tiles and Black Market the GameState showed then. */
@@ -32,7 +33,13 @@ public:
 	/** How many times OnRoundRolled fired. */
 	int32 RoundsRolled = 0;
 
+	/** How many times OnBarbariansStruck fired. */
+	int32 BarbarianStrikes = 0;
+
 private:
+	UFUNCTION()
+	void HandleBarbariansStruck() { ++BarbarianStrikes; }
+
 	UFUNCTION()
 	void HandleRoundRolled() { ++RoundsRolled; }
 
