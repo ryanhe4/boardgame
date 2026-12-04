@@ -59,7 +59,7 @@
 	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
-	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind)
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) 	/* Grow */ 	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood)
 
 namespace DoE::Rules
 {
@@ -67,6 +67,9 @@ namespace DoE::Rules
 
 	/** Population a Grow gains, whatever the Action Die value. */
 	inline constexpr int32 GrowPopulation = 2;
+	/** The most Food a Grow may spend; each Food spent gains GrowPopulationPerFood more Population. */
+	inline constexpr int32 MaxGrowFood = 2;
+	inline constexpr int32 GrowPopulationPerFood = 1;
 	/** What one +-1 step of an Action Die costs. Population is the only way to adjust an Action Die. */
 	inline constexpr int32 PopulationPerDieStep = 1;
 	/** At most this many steps per adjustment: three steps either way reach every face. */
@@ -172,8 +175,15 @@ namespace DoE::Rules
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
-	/** What a Grow gains. */
-	DYNASTYOFERAS_API FPlayerStock GrowGain();
+	/**
+	 * Whether a Grow spending Food Food is allowed: 0 to MaxGrowFood (InvalidGrowFood). Does not check the Player holds
+	 * the Food: GrowCost is paid like any cost (CannotAfford).
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckGrow(int32 Food);
+	/** The Food a Grow spending Food Food pays. */
+	DYNASTYOFERAS_API FPlayerStock GrowCost(int32 Food);
+	/** What a Grow spending Food Food gains: GrowPopulation, and GrowPopulationPerFood more for each Food. */
+	DYNASTYOFERAS_API FPlayerStock GrowGain(int32 Food = 0);
 
 	/**
 	 * A change to an Action Die value before it pays for an action: Steps (+ up, - down, wrapping 6 and 1), each paid

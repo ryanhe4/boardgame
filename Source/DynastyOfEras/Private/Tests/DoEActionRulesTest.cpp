@@ -289,6 +289,10 @@ bool FDoEGrowTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Grow gains 2 Population"), GrowGain().Population, 2);
 	TestEqual(TEXT("Grow gains no Gold"), GrowGain().Resources.Gold, 0);
+	TestEqual(TEXT("Each Food spent gains 1 more Population"), GrowGain(2).Population, 4);
+	TestEqual(TEXT("The Food is the cost"), GrowCost(2).Resources.Food, 2);
+	TestTrue(TEXT("0 to 2 Food may be spent"), CheckGrow(0) == EActionRejection::None && CheckGrow(2) == EActionRejection::None);
+	TestTrue(TEXT("3 Food may not"), CheckGrow(3) == EActionRejection::InvalidGrowFood);
 	return true;
 }
 

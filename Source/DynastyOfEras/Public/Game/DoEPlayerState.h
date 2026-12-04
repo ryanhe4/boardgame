@@ -69,6 +69,7 @@ enum class EDoEActionRejection : uint8
 	NoWaresOfNumber,
 	NoSellAsFreeAction,
 	InvalidSoldWareKind,
+	InvalidGrowFood,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
