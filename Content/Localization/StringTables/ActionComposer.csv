@@ -91,5 +91,6 @@ Rejection.UnknownTile,"알 수 없는 타일입니다","EDoEActionRejection::Unk
 Rejection.InvalidGoldenAgeChoice,"황금기 보상으로 금 또는 보너스 랩을 고르세요","EDoEActionRejection::InvalidGoldenAgeChoice"
 Grow.Preview,"얻을 인구: {Amount}","Population the chosen Grow gains, with {Amount}"
 Grow.Food,"식량 {Amount}개 쓰기","Grow Food choice button, with {Amount}"
+Build.CostPreview,"건설 비용: 자재 {Materials}","Materials the tile chosen to Build costs, with {Materials}"
 Sell.Preview,"Ware {Wares}개 판매: 승점 {VictoryPoints}, 금 {Gold}","What the chosen Sell sells and gains, with {Wares}, {VictoryPoints} and {Gold}"
 Reason.Action,"{Action}: {Reason}","Why one action is off, with its label {Action} and {Reason}"
