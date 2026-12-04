@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/TVariant.h"
 #include "Rules/DoETerritory.h"
+#include "Rules/DoETileTerms.h"
 
 namespace DoE::Rules
 {
@@ -14,9 +16,19 @@ namespace DoE::Rules
 		bool operator==(const FTerrainException& Other) const = default;
 	};
 
+	/** Which placed tiles a Technology's extra Production counts: those on a Terrain, of a tile category, or with a Trait. */
+	using FProductionTileCondition = TVariant<ETerrain, ETileCategory, FTileTrait>;
+
+	/** Extra Production a Technology gives its Player at the end of every Era: ProductionEach for each placed tile Counts matches. */
+	struct FTileProductionBonus
+	{
+		FProductionTileCondition Counts;
+		FResources ProductionEach;
+	};
+
 	/**
 	 * The rules that can differ between Players, as input to the action rules. The defaults are the normal rules;
-	 * a Great Person's Passive in the Pantheon changes them (ADR-0005, ADR-0006).
+	 * a Great Person's Passive in the Pantheon and a learned Technology change them (ADR-0005, ADR-0006, ADR-0009).
 	 */
 	struct FRuleModifiers
 	{
@@ -30,5 +42,7 @@ namespace DoE::Rules
 		int32 GoldenAgeReach = 0;
 		/** Categories that may also be Built on these Terrains. */
 		TArray<FTerrainException> TerrainExceptions;
+		/** Extra Production at the end of every Era, from the Technologies the Player has learned (DoE::Rules::TerritoryProduction). */
+		TArray<FTileProductionBonus> TileProductionBonuses;
 	};
 }

@@ -10,6 +10,7 @@
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
+#include "Rules/DoETechnologies.h"
 
 using namespace DoE::Rules;
 
@@ -154,9 +155,17 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
 	// A tile Built on an Upgrade mark is placed upgraded (FTerritory::PlaceTile).
-	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
-
 	IDoEActionHost& Host = *Player.GetActionHost();
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	const int32 ScienceBefore = TerritoryScience(Territory, Lookup);
+	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+	// Each Science threshold reached leaves a Technology to choose in this turn, unless none can be learned (ADR-0009).
+	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup));
+	if (ThresholdsReached > 0 && !FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
+	{
+		Player.AddTechnologyChoices(ThresholdsReached);
+	}
+
 	if (Tile.Spec->UpgradeMarks > 0)
 	{
 		PlaceUpgradeMarks(Territory, Hex, Tile.Spec->UpgradeMarks, Host.GetTileSpecs(), Host.GetGameRandom());
@@ -324,6 +333,8 @@ UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
 	ActionEventTag = DoE::Tags::Event_Action_ChooseGreatPerson;
 	bSpendsActionDie = false;
 	bAllowedDuringGreatPersonChoice = true;
+	// A Great Person earned by the same Build is chosen for first.
+	bAllowedDuringTechnologyChoice = true;
 }
 
 EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
@@ -374,6 +385,46 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
 	}
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
+}
+
+UDoEChooseTechnologyAbility::UDoEChooseTechnologyAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_ChooseTechnology;
+	bSpendsActionDie = false;
+	bAllowedDuringTechnologyChoice = true;
+}
+
+EDoEActionRejection UDoEChooseTechnologyAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a choice that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	if (Player.GetTechnologyChoicesLeft() <= 0)
+	{
+		return ToActionRejection(EActionRejection::NoTechnologyChoice);
+	}
+	return ToActionRejection(CheckTechnologyChoice(Data.TechnologyId, Host->GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host->GetEra()));
+}
+
+void UDoEChooseTechnologyAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	const IDoEActionHost& Host = *Player.GetActionHost();
+	// CheckAction found a choice left and a Technology that can be learned, so learning it succeeds. Its effect applies
+	// from here on (GetRuleModifiers).
+	Player.LearnTechnology(Data.TechnologyId);
+	if (FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
+	{
+		// Nothing is left to learn now, so the choices left are skipped rather than waited for.
+		Player.ClearTechnologyChoices();
+	}
 }
 
 UDoEPurchaseAbility::UDoEPurchaseAbility()
@@ -477,5 +528,5 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
 		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
-		UDoEChopAbility::StaticClass() };
+		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

@@ -6,6 +6,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoETechnologies.h"
 #include "UObject/Object.h"
 #include "DoEActionComposer.generated.h"
 
@@ -35,6 +36,11 @@ enum class EDoEComposerTask : uint8
 	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
 	 */
 	FreeAction,
+	/**
+	 * Choose a Technology to learn for a Science threshold a Build reached (ADR-0009), then confirm. Comes after a Great
+	 * Person choice and before every other task; with several, one at a time. A choice not made in time learns one at random.
+	 */
+	Technology,
 };
 
 /**
@@ -597,6 +603,37 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Great Person")
 	FDoEComposerOption GetGreatPersonOption(EDoEGreatPersonChoice Choice) const;
 
+	/**
+	 * The Technologies offered while one waits (GetTask is Technology): the game's Technologies of the current or an earlier
+	 * Era not yet learned, in the game's order, those whose prerequisite is not learned included (off, saying why). Empty otherwise.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	TArray<FName> GetTechnologiesShown() const;
+
+	/** How many Technologies wait to be chosen this turn, the one being chosen now included; 0 unless GetTask is Technology. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	int32 GetTechnologiesLeftToChoose() const;
+
+	/** The name of a Technology, from its definition (its id if it has no display name). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FText GetTechnologyName(FName TechnologyId) const;
+
+	/** What a Technology does, in words, from its definition; empty if it has none. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FText GetTechnologyDescription(FName TechnologyId) const;
+
+	/** Whether TechnologyId can be chosen now, and why not, by the same rule the server judges with (DoE::Rules::CheckTechnologyChoice). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FDoEComposerOption GetTechnologyOption(FName TechnologyId) const;
+
+	/** Chooses the Technology to learn; Confirm then sends it. Refused while GetTechnologyOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Technology")
+	bool ChooseTechnology(FName TechnologyId);
+
+	/** The Technology chosen to learn; None while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Technology")
+	FName GetChosenTechnology() const { return ChosenTechnology; }
+
 	/** The reward chosen for the Golden Age; None while none is. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
 	EDoEGoldenAgeChoice GetChosenGoldenAgeChoice() const { return ChosenGoldenAgeChoice; }
@@ -893,6 +930,16 @@ private:
 	/** The Golden Age was claimed (the request went through, or the turn timed out): the choice made for it is done with. */
 	void HandleGoldenAgePendingChanged(const FGameplayTag Tag, int32 Count);
 
+	/** The Player learned a Technology or has a new one to choose: what was chosen is done with. */
+	UFUNCTION()
+	void HandleTechnologiesChanged(ADoEPlayerState* Player);
+
+	/** The game's Technologies, from their definitions (the server's own, else the Asset Manager's); unknown ones are left out. */
+	TArray<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const;
+
+	/** A Technology's definition: the server's own (a listen server, offline), else the asset the Asset Manager has registered. */
+	const class UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const;
+
 	/** The progress changed: a Great Person chosen for (or newly earned) ends the choice made for the one shown before. */
 	UFUNCTION()
 	void HandleProgressChanged();
@@ -950,6 +997,8 @@ private:
 	int32 AwaitedDie = 0;
 	EDoEGreatPersonChoice ChosenGreatPersonChoice = EDoEGreatPersonChoice::None;
 	EDoEGoldenAgeChoice ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
+	/** The Technology chosen to learn; None while none is. */
+	FName ChosenTechnology;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
 	int32 FreeActionValue = 0;
 	/** The Free Actions left as last seen, to tell when one was used or declined. */

@@ -114,6 +114,8 @@ public:
 		return true;
 	}
 	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
+	virtual TConstArrayView<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const override { return Technologies; }
+	virtual const UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const override { return nullptr; }
 
 	/** Creates a tile definition allowed on Plains, owned by this host. */
 	UDoETileDefinition& AddTile(FName TileId, EDoETileCategory Category = EDoETileCategory::Development)
@@ -138,6 +140,7 @@ public:
 	TArray<FName> GreatPersonChoices;
 	int32 GreatPeopleEarned = 0;
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
+	TArray<DoE::Rules::FTechnologySpec> Technologies;
 	FRandomStream Random{ 1 };
 
 private:

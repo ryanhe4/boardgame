@@ -15,7 +15,9 @@
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableRegistry.h"
 #include "Data/DoEBarbarianDefinition.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETileDefinition.h"
+#include "Rules/DoETechnologies.h"
 #include "Presentation/DoEBoardLooks.h"
 
 namespace
@@ -114,6 +116,10 @@ void UDoEHudWidget::NativeOnInitialized()
 		BarbarianStrikeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BarbarianStrikeText"));
 		BarbarianStrikeText->SetAutoWrapText(true);
 		AddRow(BarbarianStrikeText, 0.f);
+		ScienceText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ScienceText"));
+		AddRow(ScienceText, 0.f);
+		TechnologiesText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TechnologiesText"));
+		AddRow(TechnologiesText, 0.f);
 		HoldingAreaBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HoldingAreaBox"));
 		AddRow(HoldingAreaBox, 8.f);
 		StockpileBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StockpileBox"));
@@ -182,8 +188,10 @@ bool UDoEHudWidget::TryBindViewer()
 	Viewer->OnHoldingAreaChanged.AddDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
 	Viewer->OnStockpileChanged.AddDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
 	Viewer->OnTerritoryChanged.AddDynamic(this, &UDoEHudWidget::HandleTerritoryChanged);
+	Viewer->OnTechnologiesChanged.AddDynamic(this, &UDoEHudWidget::HandleTechnologiesChanged);
 	RefreshStats();
 	RefreshMilitary();
+	RefreshTechnologies();
 	RefreshHoldingArea();
 	RefreshStockpile();
 	return true;
@@ -203,6 +211,7 @@ void UDoEHudWidget::UnbindViewer()
 		Viewer->OnHoldingAreaChanged.RemoveDynamic(this, &UDoEHudWidget::HandleHoldingAreaChanged);
 		Viewer->OnStockpileChanged.RemoveDynamic(this, &UDoEHudWidget::HandleStockpileChanged);
 		Viewer->OnTerritoryChanged.RemoveDynamic(this, &UDoEHudWidget::HandleTerritoryChanged);
+		Viewer->OnTechnologiesChanged.RemoveDynamic(this, &UDoEHudWidget::HandleTechnologiesChanged);
 	}
 	StatHandles.Reset();
 	// Cleared so a widget added again binds again.
@@ -237,6 +246,62 @@ void UDoEHudWidget::HandleHoldingAreaChanged(ADoEPlayerState* Player)
 void UDoEHudWidget::HandleTerritoryChanged(ADoEPlayerState* Player)
 {
 	RefreshMilitary();
+	// The Science comes with the Territory.
+	RefreshTechnologies();
+}
+
+void UDoEHudWidget::HandleTechnologiesChanged(ADoEPlayerState* Player)
+{
+	RefreshTechnologies();
+}
+
+void UDoEHudWidget::RefreshTechnologies()
+{
+	if (!Viewer)
+	{
+		return;
+	}
+	ShownTechnologies = Viewer->GetLearnedTechnologies();
+	const TOptional<int32> ToNext = DoE::Rules::ScienceToNextThreshold(Viewer->GetScience());
+	ShownScienceToNext = ToNext.Get(0);
+	if (ScienceText)
+	{
+		// Science earns Technologies, not Victory Points (ADR-0009): the line says so.
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Science"), Viewer->GetScience());
+		Arguments.Add(TEXT("Left"), ShownScienceToNext);
+		ScienceText->SetText(FText::Format(FromHudStringTable(ToNext.IsSet() ? TEXT("Stat.Science") : TEXT("Stat.ScienceAllReached")), Arguments));
+	}
+	if (TechnologiesText)
+	{
+		TArray<FString> Names;
+		for (const FName TechnologyId : ShownTechnologies)
+		{
+			const UDoETechnologyDefinition* Definition = DoE::Presentation::FindTechnologyDefinition(this, TechnologyId);
+			if (!Definition)
+			{
+				if (const IDoEActionHost* Host = Viewer->GetActionHost())
+				{
+					Definition = Host->FindTechnologyDefinition(TechnologyId);
+				}
+			}
+			Names.Add(Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName.ToString() : TechnologyId.ToString());
+		}
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Names"), FText::FromString(FString::Join(Names, TEXT(", "))));
+		TechnologiesText->SetText(Names.IsEmpty() ? FromHudStringTable(TEXT("Technologies.None"))
+			: FText::Format(FromHudStringTable(TEXT("Technologies.Learned")), Arguments));
+	}
+}
+
+FText UDoEHudWidget::GetTechnologiesText() const
+{
+	return TechnologiesText ? TechnologiesText->GetText() : FText::GetEmpty();
+}
+
+FText UDoEHudWidget::GetScienceText() const
+{
+	return ScienceText ? ScienceText->GetText() : FText::GetEmpty();
 }
 
 void UDoEHudWidget::RefreshMilitary()

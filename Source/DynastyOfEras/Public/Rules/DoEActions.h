@@ -67,7 +67,14 @@
 	/** The hex to Chop is not Forest. */ X(NotForest) \
 	/** The Forest touches none of the Player's tiles. */ X(ForestNotNextToTile) \
 	/** The Action Die value is not the Forest's Chop number. */ X(ChopNumberMismatch) \
-	/** A Chop needs a real Action Die: a Free Action cannot pay for it. */ X(NoChopAsFreeAction)
+	/** A Chop needs a real Action Die: a Free Action cannot pay for it. */ X(NoChopAsFreeAction) \
+	/* Technology choice */ \
+	/** A Technology waits for the Player's choice: every other action but a Great Person choice waits until it is made. */ X(TechnologyChoicePending) \
+	/** The Player has no Technology left to choose. */ X(NoTechnologyChoice) \
+	/** The request names no Technology of the game. */ X(UnknownTechnology) \
+	/** The Player has already learned the Technology. */ X(TechnologyAlreadyLearned) \
+	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
+	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned)
 
 namespace DoE::Rules
 {

@@ -136,6 +136,26 @@ protected:
 };
 
 /**
+ * Learns the Technology TechnologyId (ADR-0009), one of the choices the active Player's Builds left by reaching Science
+ * thresholds. Spends no Action Die, and with a Great Person choice is the only action allowed while a choice is left; a
+ * Great Person choice waiting comes first. Refused with NoTechnologyChoice when no choice is left, and as
+ * DoE::Rules::CheckTechnologyChoice judges otherwise. When nothing is left that can be learned, the choices left are dropped.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEChooseTechnologyAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEChooseTechnologyAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
+/**
  * Purchase (GLOSSARY): takes MarketTile from the Black Market into the Holding Area for GoldPerPurchase Gold, paid as the
  * Ability Cost. Not an action: it spends no Action Die, cannot be a Free Action and does not end the turn. Once a Round
  * per Player (AlreadyPurchasedThisRound); TileNotInBlackMarket when the Black Market does not hold the tile. When the

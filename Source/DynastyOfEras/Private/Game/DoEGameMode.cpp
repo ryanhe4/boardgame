@@ -6,6 +6,7 @@
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEScoringDefinition.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
@@ -20,6 +21,7 @@
 #include "GAS/DoEGameplayTags.h"
 #include "Rules/DoEActions.h"
 #include "Rules/DoEEconomy.h"
+#include "Rules/DoETechnologies.h"
 
 using namespace DoE::Rules;
 
@@ -125,6 +127,24 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
+	TArray<FTechnologySpec> Technologies;
+	for (const UDoETechnologyDefinition* Technology : RulesData->Technologies)
+	{
+		const TOptional<FTechnologySpec> Spec = Technology ? Technology->ToTechnologySpec() : TOptional<FTechnologySpec>();
+		if (!Spec.IsSet())
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Technology in the game rules is missing or invalid"), *GetName());
+			return false;
+		}
+		Technologies.Add(Spec.GetValue());
+	}
+	const FString TechnologyProblem = FindTechnologiesProblem(Technologies);
+	if (!TechnologyProblem.IsEmpty())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: %s"), *GetName(), *TechnologyProblem);
+		return false;
+	}
+
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
 	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds, WareSpecs);
 	if (!Started.IsSet())
@@ -144,6 +164,7 @@ bool ADoEGameMode::StartDynastyGame()
 	ScoringRules = Scoring->ToScoringRules();
 	GreatPersonRules = RulesData->ToGreatPersonRules();
 	SellRules = RulesData->ToSellRules();
+	TechnologySpecs = MoveTemp(Technologies);
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -175,6 +196,12 @@ bool ADoEGameMode::StartDynastyGame()
 		PlayOrder[Seat]->AssignSeat(Seat, Palette->GetColorForSeat(Seat));
 	}
 	DoEGameState->SetLeaderDefinition(LeaderDefinition);
+	TArray<FName> TechnologyIds;
+	for (const FTechnologySpec& Technology : TechnologySpecs)
+	{
+		TechnologyIds.Add(Technology.TechnologyId);
+	}
+	DoEGameState->SetTechnologies(TechnologyIds);
 	DoEGameState->SetPlayOrder(PlayOrder);
 	StartRound(true);
 	return true;
@@ -297,8 +324,9 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 {
 	const int32 PlayerIndex = FindFlowPlayer(Player);
-	if (PlayerIndex == INDEX_NONE)
+	if (PlayerIndex == INDEX_NONE || Player.GetTechnologyChoicesLeft() > 0)
 	{
+		// A Technology still to choose holds the turn, like a Great Person (ADR-0009).
 		return false;
 	}
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
@@ -434,6 +462,23 @@ void ADoEGameMode::HandleTurnTimeout()
 			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not spend their Great Person for Gold; it is lost"),
 				*Player->GetPlayerName());
 			Flow->ResolveGreatPersonChoice(Active);
+			EndTurnOrPublishProgress(*Player);
+		}
+		return;
+	}
+	if (Player->GetTechnologyChoicesLeft() > 0)
+	{
+		// A Technology choice that runs out of time learns one of those that can be chosen, at random; each choice left
+		// gets its own time.
+		const TArray<FName> Choosable = FindChoosableTechnologies(TechnologySpecs, Player->GetLearnedTechnologies(), Flow->GetEra());
+		FDoEActionTargetData Choice;
+		Choice.TechnologyId = Choosable.IsEmpty() ? NAME_None : Choosable[GameRandom.RandRange(0, Choosable.Num() - 1)];
+		if (!Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseTechnology, Choice.MakeHandle()).IsActivated())
+		{
+			// The default choice must never stall the game: without its Ability the choices left are dropped.
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not learn a Technology; dropping the choices left"),
+				*Player->GetPlayerName());
+			Player->ClearTechnologyChoices();
 			EndTurnOrPublishProgress(*Player);
 		}
 		return;
@@ -711,6 +756,19 @@ FName ADoEGameMode::GetGreatPersonToChoose(const ADoEPlayerState& Player) const
 	const int32 Index = FindFlowPlayer(Player);
 	const TConstArrayView<FName> Choices = Index != INDEX_NONE ? Flow->GetGreatPersonChoices(Index) : TConstArrayView<FName>();
 	return Choices.IsEmpty() ? NAME_None : Choices[0];
+}
+
+const UDoETechnologyDefinition* ADoEGameMode::FindTechnologyDefinition(FName TechnologyId) const
+{
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	for (const UDoETechnologyDefinition* Technology : RulesData->Technologies)
+	{
+		if (Technology && Technology->GetTechnologyId() == TechnologyId)
+		{
+			return Technology;
+		}
+	}
+	return nullptr;
 }
 
 bool ADoEGameMode::ResolveGreatPersonChoice(const ADoEPlayerState& Player)

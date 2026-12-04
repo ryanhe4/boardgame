@@ -16,6 +16,7 @@ class UDoELeaderDefinition;
 class UDoEPlayerColorsDefinition;
 class UDoEGameRulesDefinition;
 class UDoEScoringDefinition;
+class UDoETechnologyDefinition;
 class UDoETerritoryMapDefinition;
 class UDoETileDefinition;
 class UDoEWareDefinition;
@@ -143,6 +144,9 @@ public:
 	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
 	virtual bool ResolveGreatPersonChoice(const ADoEPlayerState& Player) override;
 	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
+	virtual TConstArrayView<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const override { return TechnologySpecs; }
+	/** The definition of the game's Technology with this id, from the game rules (GameRules); null if they list none. */
+	virtual const UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const override;
 
 private:
 	ADoEGameState* GetDoEGameState() const;
@@ -210,6 +214,9 @@ private:
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UDoETileDefinition>> TileDefinitions;
 
+	/** The game's Technologies, in the game rules' order, as checked when the game started. */
+	TArray<DoE::Rules::FTechnologySpec> TechnologySpecs;
+
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	DoE::Rules::FSellRules SellRules;
@@ -217,7 +224,7 @@ private:
 
 	/**
 	 * Seeded with the game's seed: draws the starting goods, then the game's other draws outside FGameFlow (Great
-	 * People, Wonder Upgrade marks). One shared stream, so a new draw shifts every later one for the same seed.
+	 * People, Wonder Upgrade marks, a timed-out Technology choice). One shared stream, so a new draw shifts every later one for the same seed.
 	 */
 	FRandomStream GameRandom;
 

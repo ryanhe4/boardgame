@@ -34,6 +34,7 @@ namespace
 		Data.KeptWareTypes = { TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") };
 		Data.SoldWareKind = TEXT("Ware4B");
 		Data.GrowFood = 2;
+		Data.TechnologyId = TEXT("Pottery");
 		return Data;
 	}
 
@@ -75,6 +76,7 @@ namespace
 			Data->KeptWareTypes == TArray<FName>{ TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") });
 		Test.TestEqual(Where + TEXT(": Ware kind to sell"), Data->SoldWareKind, FName(TEXT("Ware4B")));
 		Test.TestEqual(Where + TEXT(": Food a Grow spends"), Data->GrowFood, uint8(2));
+		Test.TestEqual(Where + TEXT(": Technology"), Data->TechnologyId, FName(TEXT("Pottery")));
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -98,6 +100,7 @@ namespace
 		Test.TestTrue(Where + TEXT(": no kept Ware kinds"), Data->KeptWareTypes.IsEmpty());
 		Test.TestTrue(Where + TEXT(": no Ware kind to sell"), Data->SoldWareKind.IsNone());
 		Test.TestEqual(Where + TEXT(": no Food for a Grow"), Data->GrowFood, uint8(0));
+		Test.TestTrue(Where + TEXT(": no Technology"), Data->TechnologyId.IsNone());
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

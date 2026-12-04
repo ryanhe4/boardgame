@@ -8,6 +8,7 @@
 #include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
@@ -307,6 +308,53 @@ namespace DoE::Test
 			UDoETileDefinition* GreatPerson = AddGreatPerson(Name);
 			GreatPerson->GreatPersonOneShot = EDoEGreatPersonOneShot::AdvanceAndKeepOnTop;
 			return GreatPerson;
+		}
+
+		/**
+		 * Registers a Technology with the game, of Era, after Prerequisite (if any), whose effect gives FoodEach more Food
+		 * at the end of every Era for each placed Development. Call before StartDynastyGame.
+		 */
+		UDoETechnologyDefinition* AddTechnology(const TCHAR* Name, EDoEEra Era = EDoEEra::Ancient, UDoETechnologyDefinition* Prerequisite = nullptr,
+			int32 FoodEach = 1) const
+		{
+			UDoETechnologyDefinition* Technology = NewObject<UDoETechnologyDefinition>(GameMode, Name);
+			Technology->Era = Era;
+			Technology->Prerequisite = Prerequisite;
+			Technology->Effect.Condition = EDoETechnologyCondition::TileCategory;
+			Technology->Effect.ConditionCategory = EDoETileCategory::Development;
+			Technology->Effect.Production.Food = FoodEach;
+			GameMode->GameRules->Technologies.Add(Technology);
+			return Technology;
+		}
+
+		/**
+		 * The active Player Builds a tile of this type from their Holding Area next to the Capital (at Hex, by default the
+		 * hex east of it), with Action Die 1, or with a Free Action of value 1 when bFreeAction. Returns the Build's result.
+		 */
+		FDoEActionResult BuildNextToCapital(const UDoETileDefinition* Tile, bool bFreeAction = false,
+			const DoE::Rules::FHex& Hex = DoE::Rules::FHex(1, 0)) const
+		{
+			ADoEPlayerState* Player = Active();
+			ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+			Player->GetMutableHoldingArea().Add(Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+			Player->PublishPlayerMirrors();
+			FDoEActionTargetData Build = Die(1);
+			if (bFreeAction)
+			{
+				Build.bFreeAction = true;
+				Build.FreeActionValue = 1;
+			}
+			Build.HoldingAreaSlot = 1;
+			Build.SetTargetHex(Hex);
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle());
+		}
+
+		/** The Player chooses to learn TechnologyId. */
+		static FDoEActionResult ChooseTechnology(ADoEPlayerState* Player, FName TechnologyId)
+		{
+			FDoEActionTargetData Choice;
+			Choice.TechnologyId = TechnologyId;
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseTechnology, Choice.MakeHandle());
 		}
 
 		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
