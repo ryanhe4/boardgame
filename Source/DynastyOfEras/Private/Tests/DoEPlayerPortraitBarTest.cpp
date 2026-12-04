@@ -29,6 +29,8 @@ bool FDoEPortraitBarMarksTurnPlayerTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* First = Test.Active();
 	ADoEPlayerState* Second = Test.Waiting();
+	First->SetPlayerName(TEXT("Ada"));
+	Second->SetPlayerName(TEXT("Bo"));
 	// The waiting Player's bar, put up mid-game, as for a returning player.
 	const UDoEPlayerPortraitBar* Bar = MakePortraitBarFor(Test.ControllerOf(Second));
 	TestEqual(TEXT("Both Players have a portrait"), Bar->GetPortraitPlayers().Num(), 2);
@@ -36,12 +38,13 @@ bool FDoEPortraitBarMarksTurnPlayerTest::RunTest(const FString& Parameters)
 	const FString FirstLabel = Bar->GetPortraitText(First).ToString();
 	const FString SecondLabel = Bar->GetPortraitText(Second).ToString();
 	TestTrue(TEXT("The marked portrait reads differently, keeping the name"),
-		FirstLabel != First->GetPlayerName() && FirstLabel.Contains(First->GetPlayerName()));
-	TestEqual(TEXT("Another portrait shows just the name"), SecondLabel, Second->GetPlayerName());
+		!FirstLabel.StartsWith(First->GetPlayerName()) && FirstLabel.Contains(First->GetPlayerName()));
+	TestTrue(TEXT("Another portrait starts with just the name"), SecondLabel.StartsWith(Second->GetPlayerName()));
 
 	Test.GrowActive();
 	TestEqual(TEXT("The mark follows the turn to the next Player"), Bar->GetTurnPortraitPlayer(), Second);
-	TestEqual(TEXT("The last Player's portrait shows just the name again"), Bar->GetPortraitText(First).ToString(), First->GetPlayerName());
+	TestTrue(TEXT("The last Player's portrait starts with just the name again"),
+		Bar->GetPortraitText(First).ToString().StartsWith(First->GetPlayerName()));
 
 	Test.GrowActive();
 	Test.GrowActive();

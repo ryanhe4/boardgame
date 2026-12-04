@@ -48,6 +48,7 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	}
 	Spec.Culture = Culture;
 	Spec.Science = Science;
+	Spec.Military = Military;
 	for (const FDoEAdjacencyBonus& Bonus : AdjacencyBonuses)
 	{
 		const TOptional<DoE::Rules::FAdjacencyBonus> Converted = Bonus.ToRules();
@@ -63,10 +64,11 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 	}
 	if (Spec.Category == DoE::Rules::ETileCategory::Ship)
 	{
-		// A Ship has no Production (a Development's only), Passive, Culture or Science, whatever its asset says.
+		// A Ship has no Production (a Development's only), Passive, Culture, Science or Military, whatever its asset says.
 		Spec.bTakesStorehouseSector = true;
 		Spec.Culture = 0;
 		Spec.Science = 0;
+		Spec.Military = 0;
 		Spec.Passive.Reset();
 	}
 	if (Spec.Category == DoE::Rules::ETileCategory::GreatPerson)

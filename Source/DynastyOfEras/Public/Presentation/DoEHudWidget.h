@@ -47,7 +47,7 @@ enum class EDoEHudStat : uint8
 
 /**
  * The always-on HUD (#128): the seconds left in the current turn, whoever's it is, and the viewer's own Holding Area,
- * resources, Gold, Population and Victory Points. The viewer is the owning player's ADoEPlayerState, never another
+ * resources, Gold, Population, Victory Points and Military. The viewer is the owning player's ADoEPlayerState, never another
  * Player's. A Holding Area slot shows its tile's DisplayName; a click on one goes out on OnHoldingAreaSlotPicked for the
  * action composer, and the slot the composer has chosen is drawn in ChosenHoldingSlotColor. It follows those values as
  * they change and shows the current ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a plain C++
@@ -77,6 +77,14 @@ public:
 	/** The text drawn for Stat. */
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	FText GetStatText(EDoEHudStat Stat) const;
+
+	/** The viewer's Military as shown (ADoEPlayerState::GetMilitary); 0 while there is no viewer. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownMilitary() const { return ShownMilitary; }
+
+	/** The text drawn for the viewer's Military. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetMilitaryText() const;
 
 	/** The attribute Stat shows. */
 	static FGameplayAttribute GetStatAttribute(EDoEHudStat Stat);
@@ -169,6 +177,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> VictoryPointsText;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MilitaryText;
+
 	/** Optional in a Widget Blueprint child; the HUD fills it with one button per Holding Area slot. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UHorizontalBox> HoldingAreaBox;
@@ -183,6 +194,14 @@ private:
 
 	UFUNCTION()
 	void HandleStockpileChanged(ADoEPlayerState* Player);
+
+	UFUNCTION()
+	void HandleTerritoryChanged(ADoEPlayerState* Player);
+
+	/** Reads the viewer's Military into the HUD. */
+	void RefreshMilitary();
+
+	int32 ShownMilitary = 0;
 
 	/** Reads the viewer's Stockpile into the HUD, one text per slot. */
 	void RefreshStockpile();
