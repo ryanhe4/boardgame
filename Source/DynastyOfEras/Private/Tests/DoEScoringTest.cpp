@@ -289,6 +289,27 @@ bool FDoEScoringEraEndTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringMilitaryTest, "DynastyOfEras.Rules.Scoring.TerritoryMilitary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEScoringMilitaryTest::RunTest(const FString& Parameters)
+{
+	FTileSpecs Lookup;
+	Lookup.Add(MakeScoredTile(TEXT("Barracks"), ETileCategory::Building)).Military = 2;
+	Lookup.Add(MakeScoredTile(TEXT("Walls"), ETileCategory::Building)).Military = 3;
+	Lookup.Add(MakeScoredTile(TEXT("Farm")));
+
+	FTerritory Territory = MakeRiverTerritory();
+	TestEqual(TEXT("A Territory with only its Capital has no Military"), TerritoryMilitary(Territory, Lookup), 0);
+
+	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Barracks"), ETileCategory::Building, 1));
+	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Barracks"), ETileCategory::Building, 1));
+	Territory.PlaceTile(FHex(0, 1), FPlacedTile(TEXT("Walls"), ETileCategory::Building, 1));
+	Territory.PlaceTile(FHex(0, -1), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 1));
+	TestEqual(TEXT("Military adds up every placed tile's, a tile without any adding nothing"), TerritoryMilitary(Territory, Lookup), 7);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringEndGameTest, "DynastyOfEras.Rules.Scoring.EndGame.WondersAndLeftoverResources",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

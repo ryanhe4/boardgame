@@ -117,6 +117,8 @@ namespace DoE::Rules
 		int32 UpgradeMarks = 0;
 		int32 Culture = 0;
 		int32 Science = 0;
+		/** What the tile adds to its Player's Military while placed: Barracks, Walls and some Wonders have it. */
+		int32 Military = 0;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
 		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
 		TArray<FName> Traits;

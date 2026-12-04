@@ -64,6 +64,7 @@ void UDoEPlayerPortraitBar::NativeDestruct()
 		// Cleared so a widget added again binds again.
 		GameState = nullptr;
 	}
+	UnbindPortraitPlayers();
 	if (BoardView)
 	{
 		BoardView->OnTerritoryFocused.RemoveDynamic(this, &UDoEPlayerPortraitBar::HighlightPortrait);
@@ -92,6 +93,7 @@ void UDoEPlayerPortraitBar::Rebuild()
 		return;
 	}
 	PortraitBox->ClearChildren();
+	UnbindPortraitPlayers();
 	Portraits.Reset();
 	for (ADoEPlayerState* Player : GameState->GetPlayOrder())
 	{
@@ -101,6 +103,7 @@ void UDoEPlayerPortraitBar::Rebuild()
 		}
 		UDoEPlayerPortraitButton* Portrait = WidgetTree->ConstructWidget<UDoEPlayerPortraitButton>(UDoEPlayerPortraitButton::StaticClass());
 		Portrait->SetPlayer(Player);
+		Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEPlayerPortraitBar::HandleTerritoryChanged);
 		Portrait->OnPortraitClicked.BindUObject(this, &UDoEPlayerPortraitBar::SelectPlayer);
 		Portrait->SetBackgroundColor(PortraitColor);
 
@@ -123,6 +126,22 @@ void UDoEPlayerPortraitBar::Rebuild()
 	}
 	HighlightPortrait(BoardView ? BoardView->GetFocusedPlayer() : nullptr);
 	MarkTurnPlayer();
+}
+
+void UDoEPlayerPortraitBar::UnbindPortraitPlayers()
+{
+	for (const UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		if (ADoEPlayerState* Player = Portrait->GetPlayer())
+		{
+			Player->OnTerritoryChanged.RemoveDynamic(this, &UDoEPlayerPortraitBar::HandleTerritoryChanged);
+		}
+	}
+}
+
+void UDoEPlayerPortraitBar::HandleTerritoryChanged(ADoEPlayerState* Player)
+{
+	RefreshPortraitTexts();
 }
 
 void UDoEPlayerPortraitBar::HandleTurnStarted(ADoEPlayerState* ActivePlayer)
@@ -162,6 +181,10 @@ void UDoEPlayerPortraitBar::RefreshPortraitTexts()
 			Arguments.Add(TEXT("Name"), Label);
 			Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Turn")), Arguments);
 		}
+		FFormatNamedArguments MilitaryArguments;
+		MilitaryArguments.Add(TEXT("Label"), Label);
+		MilitaryArguments.Add(TEXT("Military"), Player->GetMilitary());
+		Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Military")), MilitaryArguments);
 		// The Stockpile shows when the portrait is hovered: every Player's is public.
 		const FText Stockpile = GetPortraitStockpileText(Portrait->GetPlayer());
 		if (!Portrait->GetToolTipText().ToString().Equals(Stockpile.ToString()))

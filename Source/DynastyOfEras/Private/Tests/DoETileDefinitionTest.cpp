@@ -48,6 +48,7 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	Library->Production.Luxuries = 1;
 	Library->Culture = 1;
 	Library->Science = 2;
+	Library->Military = 3;
 
 	FDoEAdjacencyBonus NextToRiver;
 	NextToRiver.NeighborKind = EDoEAdjacencyNeighbor::Terrain;
@@ -78,6 +79,7 @@ bool FDoETileDefinitionToSpecTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Production is carried"), Spec.Production == FResources{ 0, 0, 0, 1 });
 	TestEqual(TEXT("Culture is carried"), Spec.Culture, 1);
 	TestEqual(TEXT("Science is carried"), Spec.Science, 2);
+	TestEqual(TEXT("Military is carried"), Spec.Military, 3);
 
 	if (TestEqual(TEXT("All three Adjacency Bonuses are carried"), Spec.AdjacencyBonuses.Num(), 3))
 	{
@@ -298,6 +300,18 @@ bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& P
 	return true;
 }
 #endif
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionShipMilitaryTest, "DynastyOfEras.Data.TileDefinition.ShipHasNoMilitary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionShipMilitaryTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Ship = MakePlainsTile();
+	Ship->Category = EDoETileCategory::Ship;
+	Ship->Military = 2;
+	TestEqual(TEXT("A Ship adds no Military, whatever its asset says"), Ship->ToTileSpec()->Military, 0);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
