@@ -29,13 +29,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	TArray<int32> EraPioneerVictoryPoints;
 
-	/** Victory Points at the end of each Era for the highest, second highest, ... Culture. Tied Players share the higher place. */
+	/** Victory Points at the end of each Era for the highest, second highest, ... Culture. Tied Players share the higher place. Science scores nothing (ADR-0009). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
 	TArray<int32> CultureRankVictoryPoints;
-
-	/** The same for Science. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))
-	TArray<int32> ScienceRankVictoryPoints;
 
 	/** Victory Points for Building next to the Leader. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Scoring", meta = (ClampMin = 0))

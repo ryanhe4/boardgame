@@ -17,10 +17,8 @@ namespace DoE::Rules
 		TArray<int32> CityCompletionVictoryPoints;
 		/** Victory Points for the first, second, ... Player to make a City Completion in an Era. */
 		TArray<int32> EraPioneerVictoryPoints;
-		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. */
+		/** Victory Points at the end of each Era for the highest, second highest, ... Culture on a Territory. Science scores nothing (ADR-0009). */
 		TArray<int32> CultureRankVictoryPoints;
-		/** The same for Science. */
-		TArray<int32> ScienceRankVictoryPoints;
 		/** Victory Points for Building next to the hex the Leader stands on. */
 		int32 LeaderAdjacencyVictoryPoints = 0;
 		/** Leftover Gold, Food, Materials and Luxuries, together, worth one Victory Point at the end of the game; 0 for none. */
@@ -73,7 +71,7 @@ namespace DoE::Rules
 	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
 	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup);
 
-	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place plus their Science place. */
+	/** The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place. Science scores nothing (ADR-0009). */
 	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
 	/**

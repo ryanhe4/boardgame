@@ -213,20 +213,11 @@ namespace DoE::Rules
 	TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		TArray<int32> Culture;
-		TArray<int32> Science;
 		for (const FTerritory* Territory : Territories)
 		{
 			Culture.Add(TerritoryCulture(*Territory, Lookup));
-			Science.Add(TerritoryScience(*Territory, Lookup));
 		}
-		const TArray<int32> CulturePoints = RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
-		const TArray<int32> SciencePoints = RankVictoryPoints(Science, Rules.ScienceRankVictoryPoints);
-		TArray<int32> Points;
-		for (int32 Index = 0; Index < Territories.Num(); ++Index)
-		{
-			Points.Add(CulturePoints[Index] + SciencePoints[Index]);
-		}
-		return Points;
+		return RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
 	}
 
 	int32 EndGameVictoryPoints(const FTerritory& Territory, const FResources& Leftover, FTileSpecLookup Lookup, const FScoringRules& Rules)
