@@ -269,4 +269,28 @@ bool FDoEStandardBuildCostContentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMapForestTest, "DynastyOfEras.Content.Standard.TerritoryMapHasForest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardMapForestTest::RunTest(const FString& Parameters)
+{
+	const UDoETerritoryMapDefinition* Map = LoadObject<UDoETerritoryMapDefinition>(nullptr, TEXT("/Game/Data/DA_TerritoryMap_Standard.DA_TerritoryMap_Standard"));
+	if (!TestNotNull(TEXT("The standard Territory map loads"), Map))
+	{
+		return false;
+	}
+	int32 NumForests = 0;
+	for (const FDoEMapHex& Hex : Map->Hexes)
+	{
+		NumForests += Hex.Terrain == EDoETerrain::Forest ? 1 : 0;
+		if (Hex.Terrain == EDoETerrain::Forest)
+		{
+			TestTrue(FString::Printf(TEXT("Forest (%d, %d) is not next to the Capital"), Hex.Q, Hex.R),
+				DoE::Rules::FHex::Distance(DoE::Rules::FHex(Hex.Q, Hex.R), DoE::Rules::FTerritory::Center()) > 1);
+		}
+	}
+	TestTrue(TEXT("The standard Territory map has Forest hexes to Chop"), NumForests >= 3);
+	return true;
+}
+
 #endif

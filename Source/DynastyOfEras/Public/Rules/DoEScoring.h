@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/DoEActions.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoETerritory.h"
 #include "Rules/DoETileSpec.h"
@@ -53,6 +54,20 @@ namespace DoE::Rules
 	 * Built into a complete ring.
 	 */
 	DYNASTYOFERAS_API TArray<FHex> FindCitiesCompletedBy(const FTerritory& Territory, const FHex& BuiltHex);
+
+	/** A City Completion whose City Ring has at least this many hexes of a Terrain earns that Terrain's bonus (#166). */
+	inline constexpr int32 CityCompletionTerrainHexes = 3;
+	/** The Population a City Completion earns for Plains in its City Ring. */
+	inline constexpr int32 CityCompletionPlainsPopulation = 1;
+	/** The Materials a City Completion earns for Hills in its City Ring. */
+	inline constexpr int32 CityCompletionHillsMaterials = 1;
+
+	/**
+	 * What the City Completion of the Settlement on a hex earns for the Terrain of its City Ring: Population for
+	 * CityCompletionTerrainHexes or more Plains, Materials for as many Hills, both when both hold. Call it only for a
+	 * City Completion; the Capital never has one.
+	 */
+	DYNASTYOFERAS_API FPlayerStock CityCompletionTerrainBonus(const FTerritory& Territory, const FHex& SettlementHex);
 
 	/** The Victory Points one City Completion in Era scores. */
 	DYNASTYOFERAS_API int32 CityCompletionVictoryPoints(EEra Era, const FScoringRules& Rules);
