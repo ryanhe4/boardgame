@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoELeaderDefinition.h"
@@ -32,6 +33,7 @@ bool FDoEPrimaryAssetTypesTest::RunTest(const FString& Parameters)
 		{ TEXT("GameRulesDefinition"), UDoEGameRulesDefinition::StaticClass() },
 		{ TEXT("PlayerColors"), UDoEPlayerColorsDefinition::StaticClass() },
 		{ TEXT("WareDefinition"), UDoEWareDefinition::StaticClass() },
+		{ TEXT("BarbarianDefinition"), UDoEBarbarianDefinition::StaticClass() },
 	};
 
 	const UAssetManagerSettings* Settings = GetDefault<UAssetManagerSettings>();

@@ -69,18 +69,27 @@ production.set_editor_property("luxuries", 0)
 harbor.set_editor_property("production", production)
 save(harbor)
 
-# 2. Era Markets: the Shipyard's entries become the Harbor's.
+# 2. Era Markets: the Shipyard's entries become the Harbor's. When the Shipyard asset is already gone (an Era asset
+# taken from another branch after this script ran), its entries load with no tile; an Era that still refers to the
+# Shipyard's package gets those empty entries turned into Harbor entries too.
+shipyard_package = "%s/%s" % (TILE_PATH, SHIPYARD)
+dependency_options = unreal.AssetRegistryDependencyOptions(include_soft_package_references=True,
+                                                            include_hard_package_references=True)
 for data in reg.get_assets_by_path(ERA_PATH, recursive=False):
     era = data.get_asset()
     if era is None or era.get_class().get_name() != "DoEEraDefinition":
         continue
+    dependencies = reg.get_dependencies(data.package_name, dependency_options) or []
+    refers_to_shipyard = any(str(d) == shipyard_package for d in dependencies)
     changed = False
     for prop, harbor_count in (("market_tiles", HARBOR_MARKET_COUNT), ("black_market_tiles", None)):
         entries = list(era.get_editor_property(prop))
         new_entries = []
         for entry in entries:
             tile = entry.get_editor_property("tile")
-            if tile is not None and tile.get_name() == SHIPYARD:
+            if tile is None and not refers_to_shipyard:
+                raise RuntimeError("%s has a %s entry with no tile" % (era.get_name(), prop))
+            if tile is None or tile.get_name() == SHIPYARD:
                 count = harbor_count if harbor_count is not None else entry.get_editor_property("count")
                 new_entries.append(unreal.DoEEraMarketEntry(tile=harbor, count=count))
                 changed = True

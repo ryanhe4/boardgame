@@ -72,6 +72,18 @@ namespace DoE::Rules
 		}
 	}
 
+	bool FTerritory::ChopForest(const FHex& Hex)
+	{
+		ETerrain* Found = Terrain.Find(Hex);
+		if (Found == nullptr || *Found != ETerrain::Forest)
+		{
+			return false;
+		}
+		*Found = ETerrain::Plains;
+		ChopNumbers.Remove(Hex);
+		return true;
+	}
+
 	bool FTerritory::PlaceTile(const FHex& Hex, const FPlacedTile& Tile)
 	{
 		if (!Contains(Hex) || Tiles.Contains(Hex))

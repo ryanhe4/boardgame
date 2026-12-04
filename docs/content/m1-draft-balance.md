@@ -165,6 +165,23 @@ Market 타일과 따로 둔 Black Market 전용 타일이다. Era마다 10장이
 | 산업 | 철도역 2, 나머지 4종 각 1 | 말4, 양4 | 1 | 공장 1 | 10 |
 | **합** | **28** | **10** | **7** | **5** | **50** |
 
+## Barbarian 카드 (#161)
+
+각 Era가 시작할 때 그 Era의 후보 중 한 장을 무작위로 공개한다(`UDoEEraDefinition::BarbarianCards`). 시대 끝, Culture 점수 전에 Military가 가장 낮은 Player 모두(동점과 전원 0 포함)가 손실을 받는다. 손실은 가진 만큼에서 멈추고 타일은 잃지 않는다(GLOSSARY의 **Barbarian**). 수치는 초기값이다. 에셋은 `/Game/Data/Barbarians`에 있고 `Scripts/content/t161_barbarian_cards.py`로 다시 만들 수 있다.
+
+| Era | 에셋 | 이름 | 손실 |
+|---|---|---|---|
+| 고대 | DA_Barbarian_Raiders | 약탈자 | 2G |
+| 고대 | DA_Barbarian_Herders | 유목민 습격 | 2F |
+| 고전 | DA_Barbarian_Pirates | 해적 | 2G 1L |
+| 고전 | DA_Barbarian_Warband | 전투 부대 | 2M 1VP |
+| 중세 | DA_Barbarian_Horde | 대군세 | 3G 2VP |
+| 중세 | DA_Barbarian_Vikings | 바이킹 | 2M 1L 2VP |
+| 르네상스 | DA_Barbarian_Mercenaries | 용병 반란 | 4G 3VP |
+| 르네상스 | DA_Barbarian_Rebels | 반란군 | 2F 2M 3VP |
+| 산업 | DA_Barbarian_Insurgents | 폭동 | 5G 4VP |
+| 산업 | DA_Barbarian_Anarchists | 무정부주의자 | 3M 2L 4VP |
+
 ## Great Person (Market 밖, City Completion 보상)
 
 | 에셋 | 이름 | Upgrade 가능 분류 |

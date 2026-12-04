@@ -1,6 +1,7 @@
 #include "Game/DoEGameMode.h"
 
 #include "AbilitySystemComponent.h"
+#include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEPlayerColorsDefinition.h"
@@ -159,6 +160,8 @@ bool ADoEGameMode::StartDynastyGame()
 	// Great Person draws and Wonder Upgrade marks share this one stream, in the order they happen: a seed replays the
 	// same game, but adding or removing a draw shifts every later draw for the same seed.
 	GameRandom.Initialize(GameSeed);
+	BarbarianRandom.Initialize(HashCombine(GetTypeHash(GameSeed), FCrc::StrCrc32(TEXT("Barbarians"))));
+	BarbarianCard = nullptr;
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
@@ -223,6 +226,12 @@ void ADoEGameMode::StartRound(bool bNewMarket)
 		Players[Index]->SetTurnActive(false);
 		// Every Player may Purchase once in the new Round.
 		Players[Index]->SetPurchasedThisRound(Flow->HasPurchasedThisRound(Index));
+	}
+
+	if (bNewMarket)
+	{
+		// The new Era's Barbarian card is revealed with its Market.
+		RevealBarbarianCard();
 	}
 
 	// The Roll Gathering (ADR-0008): the rolled Round goes out at once with nobody active, so clients can show the scene,
@@ -309,7 +318,9 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		StartRound();
 		break;
 	case ETurnEnd::NextEra:
-		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories.
+		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories. The ending
+		// Era's Barbarians strike first.
+		StrikeWithBarbarians();
 		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
 		DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 		// The new Era and its Market are published together, so no listener sees one without the other.
@@ -339,13 +350,53 @@ void ADoEGameMode::EndGame()
 		// Nothing is left to reconnect into.
 		Player->SetKeptOnDisconnect(false);
 	}
-	// The last Era ends with the game, so it scores like every other Era before the end-game scoring.
+	// The last Era ends with the game, so its Barbarians strike and it scores like every other Era before the end-game scoring.
+	StrikeWithBarbarians();
 	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	// Gold the last Era produces counts as leftover Gold in the end-game scoring; its goods score nothing.
 	DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));
 	PublishProgress(true);
+}
+
+void ADoEGameMode::RevealBarbarianCard()
+{
+	BarbarianCard = nullptr;
+	BarbarianCardEra = Flow->GetEra();
+	const EDoEEra Era = DoE::Data::FromRules(BarbarianCardEra);
+	const TObjectPtr<UDoEEraDefinition>* Definition = Eras.FindByPredicate([Era](const UDoEEraDefinition* Candidate)
+	{
+		return Candidate && Candidate->Era == Era;
+	});
+	if (Definition && !(*Definition)->BarbarianCards.IsEmpty())
+	{
+		const TArray<TObjectPtr<UDoEBarbarianDefinition>>& Cards = (*Definition)->BarbarianCards;
+		BarbarianCard = Cards[BarbarianRandom.RandRange(0, Cards.Num() - 1)];
+	}
+}
+
+void ADoEGameMode::StrikeWithBarbarians()
+{
+	const TOptional<FPlayerStock> Penalty = BarbarianCard ? BarbarianCard->ToPenalty() : TOptional<FPlayerStock>();
+	if (!Penalty.IsSet())
+	{
+		return;
+	}
+	FDoEBarbarianStrike Strike;
+	Strike.Era = DoE::Data::FromRules(BarbarianCardEra);
+	Strike.Card = BarbarianCard;
+	for (const DoE::GAS::FBarbarianLoss& Struck : DoE::GAS::ApplyBarbarianPenalty(ToRawPtrTArrayUnsafe(Players), *this, Penalty.GetValue()))
+	{
+		FDoEBarbarianLoss& Loss = Strike.Losses.AddDefaulted_GetRef();
+		Loss.Player = Struck.Player;
+		Loss.Gold = Struck.Loss.Resources.Gold;
+		Loss.Food = Struck.Loss.Resources.Food;
+		Loss.Materials = Struck.Loss.Resources.Materials;
+		Loss.Luxuries = Struck.Loss.Resources.Luxuries;
+		Loss.VictoryPoints = Struck.Loss.VictoryPoints;
+	}
+	GetDoEGameState()->SetBarbarianStrike(Strike);
 }
 
 void ADoEGameMode::HandleTurnTimeout()
@@ -464,6 +515,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	const int32 PlacedBy = Flow->GetStorehousePlacedBy();
 	Progress.StorehousePlacedBy = Players.IsValidIndex(PlacedBy) ? Players[PlacedBy].Get() : nullptr;
 	Progress.SellVictoryPointsPerWare = GetSellVictoryPointsPerWare();
+	Progress.BarbarianCard = BarbarianCard;
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)

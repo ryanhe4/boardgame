@@ -5,6 +5,7 @@
 #include "Data/DoEDataTypes.h"
 #include "DoEEraDefinition.generated.h"
 
+class UDoEBarbarianDefinition;
 class UDoETileDefinition;
 
 /** How many copies of one tile an Era puts into the Market. */
@@ -32,7 +33,8 @@ public:
 	/**
 	 * The Era for the rule core. Unset if an entry of either list has no tile or a count below 1, if two entries of one list
 	 * name the same tile, if a Wonder has more than one copy in the Market or any in the Black Market, if an entry's tile
-	 * cannot be Acquired (DoE::Rules::IsAcquirable), or if an entry's tile is invalid (UDoETileDefinition::ToTileSpec).
+	 * cannot be Acquired (DoE::Rules::IsAcquirable), if an entry's tile is invalid (UDoETileDefinition::ToTileSpec), or if a Barbarian card is missing or invalid
+	 * (UDoEBarbarianDefinition::ToPenalty).
 	 */
 	TOptional<DoE::Rules::FEraSpec> ToEraSpec() const;
 
@@ -49,6 +51,13 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
 	TArray<FDoEEraMarketEntry> BlackMarketTiles;
+
+	/**
+	 * The Barbarian cards the Era may reveal: one of them is drawn when the Era starts and strikes the Players with the
+	 * lowest Military when it ends. Empty: no Barbarians in this Era.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era")
+	TArray<TObjectPtr<UDoEBarbarianDefinition>> BarbarianCards;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Era|Display")
 	FText DisplayName;

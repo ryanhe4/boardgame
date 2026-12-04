@@ -15,3 +15,7 @@ Ware.Count,"{Ware} {Number} ×{Count}개","Wares of one kind: its name, its die 
 TurnTimer,"남은 시간 {Seconds}초","Seconds left in the current turn"
 Portrait.Turn,"▶ {Name}","The portrait of the Player whose turn it is"
 Portrait.Military,"{Label} · 군사력 {Military}","A Player's portrait: {Label} their name (marked on their turn), then their Military"
+Barbarian.Card,"야만족 카드: {Card} — 시대 끝에 군사력이 가장 낮은 플레이어가 {Penalty}을(를) 잃음","This Era's Barbarian card: {Card} its name, {Penalty} what the lowest Military loses"
+Barbarian.Strike,"야만족 침입({Card}): {Losses}","A Barbarian card struck at the end of an Era: {Card} its name, {Losses} each struck Player's loss"
+Barbarian.Loss,"{Name} {Loss} 잃음","One struck Player: {Name} their name, {Loss} what they lost"
+Barbarian.NothingLost,"잃은 것 없음","A struck Player who held nothing the card takes"
