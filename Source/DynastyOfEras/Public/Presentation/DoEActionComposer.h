@@ -57,6 +57,11 @@ enum class EDoEComposedAction : uint8
 	 * Action Die, so never a Free Action.
 	 */
 	Sell,
+	/**
+	 * Chop (#163): clears one highlighted Forest next to the Player's tiles whose Chop number is the Action Die value.
+	 * Needs a real Action Die, so never a Free Action.
+	 */
+	Chop,
 };
 
 /** Why a choice is off for a reason of the UI's own, not one of the action rules (EDoEActionRejection). */
@@ -104,6 +109,8 @@ enum class EDoEComposerBlock : uint8
 	BlackMarketEmpty,
 	/** No Market Sector in reach of the action value holds a tile that can be Acquired: Acquire is off. */
 	NoAcquirableTile,
+	/** No Forest next to the Player's tiles has the action value as its Chop number: Chop is off. */
+	NoChoppableHex,
 };
 
 /** A good a Trade can pay with. */
@@ -371,7 +378,7 @@ public:
 	bool ChooseHoldingAreaSlot(int32 SlotIndex);
 
 	/**
-	 * Chooses hex (Q, R) of the Player's Territory to Build on; only a highlighted hex (GetHighlightedHexes) is taken,
+	 * Chooses hex (Q, R) of the Player's Territory to Build on, or the Forest to Chop; only a highlighted hex (GetHighlightedHexes) is taken,
 	 * and a refused click's reason is shown (GetReasonText).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer")
@@ -560,7 +567,8 @@ public:
 
 	/**
 	 * The hexes of the Player's Territory to highlight (X = Q, Y = R): for a Build with its tile chosen, every hex the
-	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); otherwise none.
+	 * tile can be Built on with the action value (DoE::Rules::FindBuildableHexes); for a Chop, every Forest it can clear
+	 * with the action value (DoE::Rules::FindChoppableHexes); otherwise none.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<FIntPoint> GetHighlightedHexes() const;
@@ -857,6 +865,8 @@ private:
 
 	/** The first held Ware kind whose number is the action value; None when none is. */
 	FName FindFirstSellableKind() const;
+	/** Every Forest a Chop with the action value can clear (DoE::Rules::FindChoppableHexes), X = Q, Y = R; none without a value. */
+	TArray<FIntPoint> FindChoppableHexes() const;
 
 	/** Whether the Player's Holding Area holds any tile. */
 	bool HasHoldingAreaTile() const;

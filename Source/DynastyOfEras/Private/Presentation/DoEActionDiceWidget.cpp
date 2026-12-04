@@ -44,6 +44,7 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
 		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
 		{ SellButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleSellClicked) },
+		{ ChopButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleChopClicked) },
 		{ PurchaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandlePurchaseClicked) },
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
@@ -101,6 +102,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	TradeButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Trade));
 	GrowButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Grow));
 	SellButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Sell));
+	ChopButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Chop));
 	// Purchase spends no die, so it stands apart at the end of the row, with its price.
 	FFormatNamedArguments PurchaseArguments;
 	PurchaseArguments.Add(TEXT("Action"), UDoEActionComposer::GetActionLabel(EDoEComposedAction::Purchase));
@@ -405,7 +407,7 @@ void UDoEActionDiceWidget::RefreshComposer()
 	}
 	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
 		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow },
-		{ SellButton, EDoEComposedAction::Sell }, { PurchaseButton, EDoEComposedAction::Purchase } };
+		{ SellButton, EDoEComposedAction::Sell }, { ChopButton, EDoEComposedAction::Chop }, { PurchaseButton, EDoEComposedAction::Purchase } };
 	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
 	{
 		ShowOption(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
@@ -735,6 +737,11 @@ void UDoEActionDiceWidget::HandleGrowClicked()
 void UDoEActionDiceWidget::HandleSellClicked()
 {
 	HandleActionClicked(EDoEComposedAction::Sell);
+}
+
+void UDoEActionDiceWidget::HandleChopClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Chop);
 }
 
 void UDoEActionDiceWidget::HandlePurchaseClicked()

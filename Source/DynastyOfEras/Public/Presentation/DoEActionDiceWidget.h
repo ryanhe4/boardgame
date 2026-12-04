@@ -26,7 +26,7 @@ class UWidget;
  * then come the action buttons (Acquire, Build, Trade, Grow), Confirm, Back and Cancel, and a line with the server's
  * reason for a refused request or why Confirm is off. Each button is on exactly when the composer says so, and an off
  * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
- * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "SellButton", "ConfirmButton", "BackButton",
+ * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "SellButton", "ChopButton", "ConfirmButton", "BackButton",
  * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
  * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
  * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
@@ -168,6 +168,10 @@ protected:
 	/** Optional in a Widget Blueprint child: chooses Sell (#144). */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> SellButton;
+
+	/** Optional in a Widget Blueprint child: chooses Chop (#163). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> ChopButton;
 
 	/** Optional in a Widget Blueprint child: chooses a Black Market Purchase (#121), which spends no die. */
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -370,6 +374,9 @@ private:
 	void HandleGrowClicked();
 	UFUNCTION()
 	void HandleSellClicked();
+
+	UFUNCTION()
+	void HandleChopClicked();
 	UFUNCTION()
 	void HandlePurchaseClicked();
 	UFUNCTION()
