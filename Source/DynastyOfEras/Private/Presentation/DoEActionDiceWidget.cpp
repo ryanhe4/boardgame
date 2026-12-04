@@ -129,7 +129,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	BuildDefaultTradeLayout(*Root);
 	BuildDefaultGrowFoodLayout(*Root);
 
-	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
+	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &BuildCostPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
 	for (TObjectPtr<UTextBlock>* Line : Lines)
 	{
 		*Line = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -388,6 +388,11 @@ FText UDoEActionDiceWidget::GetShownActionsReason() const
 	return ActionsReasonText ? ActionsReasonText->GetText() : FText::GetEmpty();
 }
 
+FText UDoEActionDiceWidget::GetShownBuildCostPreview() const
+{
+	return BuildCostPreviewText ? BuildCostPreviewText->GetText() : FText::GetEmpty();
+}
+
 FText UDoEActionDiceWidget::GetShownGrowPreview() const
 {
 	return GrowPreviewText ? GrowPreviewText->GetText() : FText::GetEmpty();
@@ -442,6 +447,17 @@ void UDoEActionDiceWidget::RefreshComposer()
 			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Grow.Preview")), Arguments);
 		}
 		GrowPreviewText->SetText(Preview);
+	}
+	if (BuildCostPreviewText)
+	{
+		FText Preview;
+		if (Composer && Composer->GetBuildCostPreview() != 0)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Materials"), Composer->GetBuildCostPreview());
+			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Build.CostPreview")), Arguments);
+		}
+		BuildCostPreviewText->SetText(Preview);
 	}
 	if (SellPreviewText)
 	{

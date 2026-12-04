@@ -225,10 +225,11 @@ bool FDoEBuildAbilityTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	UDoETileDefinition& Temple = Test.Host->AddTile(TEXT("Temple"), EDoETileCategory::Building);
-	Temple.Cost.Gold = 3;
+	Temple.Military = 1;
+	Temple.Cost.Materials = 3;
 	Temple.OnBuildEffects.Add(UDoETestGoldEffect::StaticClass());
 	Test.Player().GetMutableHoldingArea().Add(TEXT("Temple"), FRuleModifiers().HoldingAreaSlots);
-	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 3.f);
+	Test.Set(UDoEAttributeSet::GetMaterialsAttribute(), 3.f);
 	Test.Roll(5, 1);
 
 	FDoEActionTargetData Request = Die(1);
@@ -243,8 +244,8 @@ bool FDoEBuildAbilityTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Its Tile Value is the die value"), Placed->TileValue, TOptional<int32>(5));
 	}
 	TestEqual(TEXT("The Holding Area slot is empty"), Test.Player().GetHoldingArea().GetSlot(1), FName());
-	// 3 Gold paid, then the placement effect adds 5.
-	TestEqual(TEXT("The cost is paid and the placement effect applied"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 5.f);
+	TestEqual(TEXT("The cost is paid in Materials"), Test.Get(UDoEAttributeSet::GetMaterialsAttribute()), 0.f);
+	TestEqual(TEXT("The placement effect is applied"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 5.f);
 	TestTrue(TEXT("Build spends Action Die 1"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
 	return true;
 }
@@ -256,6 +257,7 @@ bool FDoEBuildEffectTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	UDoETileDefinition& Market = Test.Host->AddTile(TEXT("Marketplace"), EDoETileCategory::Building);
+	Market.Military = 1;
 	Market.Cost.Materials = 1;
 	Market.BuildEffect.Gold = 2;
 	Market.BuildEffect.Luxuries = 1;
@@ -280,12 +282,14 @@ bool FDoEBuildRejectTest::RunTest(const FString& Parameters)
 {
 	FActionsTest Test;
 	Test.Host->AddTile(TEXT("Farm"));
-	Test.Host->AddTile(TEXT("Palace"), EDoETileCategory::Building).Cost.Gold = 4;
+	UDoETileDefinition& Palace = Test.Host->AddTile(TEXT("Palace"), EDoETileCategory::Building);
+	Palace.Military = 2;
+	Palace.Cost.Materials = 4;
 	FHoldingArea& Holding = Test.Player().GetMutableHoldingArea();
 	Holding.Add(TEXT("Farm"), FRuleModifiers().HoldingAreaSlots);
 	Holding.Add(TEXT("Palace"), FRuleModifiers().HoldingAreaSlots);
 	Holding.Add(TEXT("Unknown"), FRuleModifiers().HoldingAreaSlots);
-	Test.Set(UDoEAttributeSet::GetGoldAttribute(), 3.f);
+	Test.Set(UDoEAttributeSet::GetMaterialsAttribute(), 3.f);
 	Test.Roll(2, 4);
 
 	FDoEActionTargetData Far = Die(1);
@@ -318,7 +322,7 @@ bool FDoEBuildRejectTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("Only the Capital is on the Territory"), Test.Player().GetTerritory()->GetTiles().Num(), 1);
 	TestEqual(TEXT("The Holding Area keeps the Farm"), Test.Player().GetHoldingArea().GetSlot(1), FName(TEXT("Farm")));
-	TestEqual(TEXT("Gold is unchanged"), Test.Get(UDoEAttributeSet::GetGoldAttribute()), 3.f);
+	TestEqual(TEXT("Materials are unchanged"), Test.Get(UDoEAttributeSet::GetMaterialsAttribute()), 3.f);
 	TestFalse(TEXT("No Action Die is spent"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
 	return true;
 }

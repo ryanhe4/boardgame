@@ -475,6 +475,17 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoBuildTileChosen);
 		}
+		// The tile's cost (Materials for a Wonder or a tile with Military, #160) is paid with the die adjustment's, as the
+		// server adds them up (UDoEBuildAbility::CheckAction, then the affordability check).
+		if (const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec())
+		{
+			DoE::Rules::FPlayerStock Cost;
+			Cost.Resources = Spec->Cost;
+			if (!GetStock().Covers(Cost + DoE::Rules::DieAdjustmentCost({ DieSteps })))
+			{
+				return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
+			}
+		}
 		const TArray<FIntPoint> Highlighted = GetHighlightedHexes();
 		if (Highlighted.IsEmpty())
 		{
@@ -606,6 +617,16 @@ int32 UDoEActionComposer::GetChosenDieRolledValue() const
 		return 0;
 	}
 	return FMath::RoundToInt32(Player->GetAbilitySystemComponent()->GetNumericAttribute(Die->Value));
+}
+
+int32 UDoEActionComposer::GetBuildCostPreview() const
+{
+	if (ChosenAction != EDoEComposedAction::Build)
+	{
+		return 0;
+	}
+	const TOptional<DoE::Rules::FTileSpec> Spec = GetChosenBuildTileSpec();
+	return Spec.IsSet() ? Spec->Cost.Materials : 0;
 }
 
 int32 UDoEActionComposer::GetGrowPreview() const

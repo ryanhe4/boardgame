@@ -30,7 +30,8 @@ class UWidget;
  * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
  * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
  * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
- * "GrowPreviewText" what a chosen Grow gains, "SellPreviewText" what a chosen Sell sells and gains. "GrowFoodChoices",
+ * "GrowPreviewText" what a chosen Grow gains, "BuildCostPreviewText" the Materials the tile chosen to Build costs,
+ * "SellPreviewText" what a chosen Sell sells and gains. "GrowFoodChoices",
  * shown only while Grow is chosen, holds "GrowFood0Button" to "GrowFood2Button", choosing the Food the Grow spends.
  *
  * Beside the actions, "PurchaseButton" chooses a Black Market Purchase (#121), which spends no die: it is on only while
@@ -101,6 +102,10 @@ public:
 	/** The Grow line now drawn: the Population a chosen Grow gains; empty while Grow is not chosen. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetShownGrowPreview() const;
+
+	/** The Build cost line now drawn: the Materials the chosen tile costs; empty while no tile with a cost is chosen to Build. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownBuildCostPreview() const;
 
 	/** Whether the Grow Food choices are shown: only while Grow is the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Grow")
@@ -221,6 +226,10 @@ protected:
 	/** Optional in a Widget Blueprint child: the Grow spends 2 Food. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> GrowFood2Button;
+
+	/** Optional in a Widget Blueprint child: the Materials the tile chosen to Build costs. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BuildCostPreviewText;
 
 	/** Optional in a Widget Blueprint child: the Wares a chosen Sell sells and what it gains. */
 	UPROPERTY(meta = (BindWidgetOptional))
