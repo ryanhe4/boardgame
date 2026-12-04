@@ -10,6 +10,7 @@
 #include "DoEGameMode.generated.h"
 
 class ADoEPlayerState;
+class UDoEBarbarianDefinition;
 class UDoEEraDefinition;
 class UDoELeaderDefinition;
 class UDoEPlayerColorsDefinition;
@@ -171,6 +172,14 @@ private:
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
 
+	/** Draws the Barbarian card of the Era the flow is in now from its definition's candidates (none if it has none). */
+	void RevealBarbarianCard();
+	/**
+	 * Strikes the Players with the lowest Military with the Barbarian card of the Era that is ending (the last one
+	 * revealed), and publishes who lost what. Does nothing if that Era revealed no card. Call before the Era's Culture scoring.
+	 */
+	void StrikeWithBarbarians();
+
 	/** The Players present to start a game with: active and not spectating. */
 	TArray<ADoEPlayerState*> FindJoinedPlayers() const;
 	bool IsGameInProgress() const;
@@ -211,4 +220,13 @@ private:
 	 * People, Wonder Upgrade marks). One shared stream, so a new draw shifts every later one for the same seed.
 	 */
 	FRandomStream GameRandom;
+
+	/** Seeded from the game's seed apart from GameRandom, so drawing Barbarian cards shifts none of its draws. */
+	FRandomStream BarbarianRandom;
+
+	/** The current Era's Barbarian card; null if it has none. */
+	UPROPERTY()
+	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
+	/** The Era BarbarianCard was revealed for. */
+	DoE::Rules::EEra BarbarianCardEra = DoE::Rules::EEra::Ancient;
 };

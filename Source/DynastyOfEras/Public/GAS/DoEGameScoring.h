@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rules/DoEActions.h"
 
 class ADoEPlayerState;
 class IDoEActionHost;
@@ -12,6 +13,21 @@ class IDoEActionHost;
  */
 namespace DoE::GAS
 {
+	/** One Player a Barbarian card struck, with what they lost. */
+	struct FBarbarianLoss
+	{
+		ADoEPlayerState* Player = nullptr;
+		DoE::Rules::FPlayerStock Loss;
+	};
+
+	/**
+	 * Takes Penalty from every Player with the lowest Military on their Territory (DoE::Rules::FindBarbarianTargets),
+	 * each part stopped at what they hold (DoE::Rules::BarbarianLoss). Returns who was struck and what they lost, in
+	 * the order given. Server only.
+	 */
+	DYNASTYOFERAS_API TArray<FBarbarianLoss> ApplyBarbarianPenalty(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host,
+		const DoE::Rules::FPlayerStock& Penalty);
+
 	/** Adds every Player's Culture place points (DoE::Rules::EraEndVictoryPoints). Server only. */
 	DYNASTYOFERAS_API void ApplyEraEndScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
