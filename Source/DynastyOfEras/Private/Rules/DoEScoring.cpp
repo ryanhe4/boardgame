@@ -235,6 +235,39 @@ namespace DoE::Rules
 			}
 			return Count;
 		}
+
+		/** The number of different Livestock animals (Traits below LivestockTrait) among the tiles on the Territory. */
+		int32 CountLivestockKinds(const FTerritory& Territory, FTileSpecLookup Lookup)
+		{
+			const FString AnimalPrefix = LivestockTrait.ToString() + TEXT(".");
+			TSet<FName> Animals;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				if (!Spec.IsSet())
+				{
+					continue;
+				}
+				for (const FName Trait : Spec->Traits)
+				{
+					if (Trait.ToString().StartsWith(AnimalPrefix))
+					{
+						Animals.Add(Trait);
+					}
+				}
+			}
+			return Animals.Num();
+		}
+
+		/** What an end-game scoring Passive's Counts counts on the Territory. */
+		int32 CountForEndGameScore(const FTerritory& Territory, const FEndGameScoreCount& Counts, FTileSpecLookup Lookup)
+		{
+			if (const FTileCondition* Tiles = Counts.TryGet<FTileCondition>())
+			{
+				return CountMatchingTiles(Territory, *Tiles, Lookup);
+			}
+			return Counts.IsType<FLivestockKinds>() ? CountLivestockKinds(Territory, Lookup) : CountCityCompletions(Territory);
+		}
 	}
 
 	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
@@ -277,7 +310,7 @@ namespace DoE::Rules
 			const TOptional<FTileSpec> Spec = Lookup(TileId);
 			if (const FEndGameScorePassive* Score = Spec.IsSet() ? FindEndGameScore(Spec.GetValue()) : nullptr)
 			{
-				const int32 Count = Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1;
+				const int32 Count = Score->Counts.IsSet() ? CountForEndGameScore(Territory, *Score->Counts, Lookup) : 1;
 				Points += Score->VictoryPointsEach * Count;
 			}
 		}

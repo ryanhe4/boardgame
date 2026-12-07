@@ -101,6 +101,10 @@ enum class EDoEPassiveCondition : uint8
 	TileType,
 	/** Tiles with one Trait, a Tile.Trait.* tag. */
 	Trait,
+	/** Not tiles: the different Livestock animals (Traits below Tile.Trait.Livestock) among the Player's placed tiles. */
+	LivestockKinds,
+	/** Not tiles: the Player's City Completions. */
+	CityCompletions,
 };
 
 /** An amount of each resource. */

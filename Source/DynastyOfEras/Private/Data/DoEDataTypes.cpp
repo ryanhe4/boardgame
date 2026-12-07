@@ -180,20 +180,21 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	{
 		return true;
 	}
-	TOptional<DoE::Rules::FTileCondition> Counts;
+	using DoE::Rules::FTileCondition;
+	TOptional<DoE::Rules::FEndGameScoreCount> Counts;
 	switch (Condition)
 	{
 	case EDoEPassiveCondition::None:
 		break;
 	case EDoEPassiveCondition::TileCategory:
-		Counts.Emplace(TInPlaceType<DoE::Rules::ETileCategory>(), DoE::Data::ToRules(ConditionCategory));
+		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::ETileCategory>(), DoE::Data::ToRules(ConditionCategory)));
 		break;
 	case EDoEPassiveCondition::TileType:
 		if (ConditionTile == nullptr)
 		{
 			return false;
 		}
-		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() });
+		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() }));
 		break;
 	case EDoEPassiveCondition::Trait:
 		// A Trait is a child of Tile.Trait, not Tile.Trait itself.
@@ -201,7 +202,13 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		{
 			return false;
 		}
-		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() });
+		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() }));
+		break;
+	case EDoEPassiveCondition::LivestockKinds:
+		Counts.Emplace(TInPlaceType<DoE::Rules::FLivestockKinds>());
+		break;
+	case EDoEPassiveCondition::CityCompletions:
+		Counts.Emplace(TInPlaceType<DoE::Rules::FCityCompletions>());
 		break;
 	}
 	switch (Kind)

@@ -35,13 +35,26 @@ namespace DoE::Rules
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
 	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
 
+	/** What an end-game scoring Passive counts: the different Livestock animals (Traits below LivestockTrait) placed. */
+	struct FLivestockKinds
+	{
+	};
+
+	/** What an end-game scoring Passive counts: the Player's City Completions. */
+	struct FCityCompletions
+	{
+	};
+
+	/** What an end-game scoring Passive counts: tiles a FTileCondition matches, or something else on the Territory. */
+	using FEndGameScoreCount = TVariant<FTileCondition, FLivestockKinds, FCityCompletions>;
+
 	/**
-	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each tile on the Player's
-	 * Territory that Counts matches, or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
+	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each thing on the Player's
+	 * Territory that Counts counts, or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
 	 */
 	struct FEndGameScorePassive
 	{
-		TOptional<FTileCondition> Counts;
+		TOptional<FEndGameScoreCount> Counts;
 		int32 VictoryPointsEach = 0;
 	};
 
