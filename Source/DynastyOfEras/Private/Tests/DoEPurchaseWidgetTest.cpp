@@ -193,7 +193,7 @@ bool FDoEPurchaseWidgetFreeActionTest::RunTest(const FString& Parameters)
 	Composer->ChooseBlackMarketTile(TEXT("Shrine"));
 	TestTrue(TEXT("The Purchase is sent"), Composer->Confirm());
 	TestTrue(TEXT("The Purchase went through"), Player->HasPurchasedThisRound());
-	TestEqual(TEXT("It spent no Free Action"), Test.GameState->GetProgress().FreeActions, 1);
+	TestEqual(TEXT("It spent no Free Action"), Test.GameState->GetProgress().CountFreeActions(), 1);
 	TestEqual(TEXT("The Free Action is still the task"), Composer->GetTask(), EDoEComposerTask::FreeAction);
 	TestEqual(TEXT("The Purchase is done with"), Composer->GetChosenAction(), EDoEComposedAction::None);
 	return true;

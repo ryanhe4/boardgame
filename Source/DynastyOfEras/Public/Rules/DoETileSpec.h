@@ -47,20 +47,56 @@ namespace DoE::Rules
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
 	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
 
+	/** What an end-game scoring Passive counts instead of tiles: each Ware kind its Player has Sold this game, counted once. */
+	struct FSoldWareKinds
+	{
+	};
+
+	/** What an end-game scoring Passive counts instead of tiles: each Ware its Player has Sold this game. */
+	struct FSoldWares
+	{
+	};
+
+	/** What an end-game scoring Passive counts: placed tiles that a condition matches, or what its Player has Sold. */
+	using FEndGameCount = TVariant<FTileCondition, FSoldWareKinds, FSoldWares>;
+
 	/**
-	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each tile on the Player's
-	 * Territory that Counts matches, or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
+	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each thing Counts counts (tiles
+	 * on the Player's Territory, or what they Sold), or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
 	 */
 	struct FEndGameScorePassive
 	{
-		TOptional<FTileCondition> Counts;
+		TOptional<FEndGameCount> Counts;
 		int32 VictoryPointsEach = 0;
+	};
+
+	/** The actions an action bonus Passive can reward. */
+	enum class EBonusAction : uint8
+	{
+		Acquire,
+		Build,
+		Trade,
+		Grow,
+		Sell,
+	};
+
+	/**
+	 * A Passive that rewards its Player each time they take Action, from the moment the tile is placed: Resources,
+	 * Population and VictoryPoints more. For Acquire or Build, Taken limits it to taking or Building a tile it matches.
+	 */
+	struct FActionBonusPassive
+	{
+		EBonusAction Action = EBonusAction::Build;
+		TOptional<FTileCondition> Taken;
+		FResources Resources;
+		int32 Population = 0;
+		int32 VictoryPoints = 0;
 	};
 
 	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
 	struct FPassive
 	{
-		TVariant<FEndGameScorePassive> Effect;
+		TVariant<FEndGameScorePassive, FActionBonusPassive> Effect;
 	};
 
 	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */
