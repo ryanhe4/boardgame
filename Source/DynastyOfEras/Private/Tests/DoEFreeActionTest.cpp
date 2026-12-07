@@ -60,12 +60,12 @@ namespace
 	/** The Player declines one Free Action. Returns the request's result. */
 	FDoEActionResult Decline(ADoEPlayerState* Player)
 	{
-		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData().MakeHandle());
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, FDoEActionTargetData().MakeHandle());
 	}
 
 	int32 FreeActionsLeft(const FDoEGameTestWorld& Test)
 	{
-		return Test.GameState->GetProgress().CountFreeActions();
+		return Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction);
 	}
 
 	float PopulationOf(const ADoEPlayerState* Player)
@@ -388,7 +388,7 @@ bool FDoEFreeActionRejectionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A value of 7 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(7)), EDoEActionRejection::InvalidFreeActionValue);
 	TestEqual(TEXT("A die adjustment is rejected"), Request(DoE::Tags::Event_Action_Grow, Adjusted), EDoEActionRejection::FreeActionAdjusted);
 	TestEqual(TEXT("An action that spends no Action Die cannot be a Free Action"),
-		Request(DoE::Tags::Event_Action_DeclineFreeAction, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
+		Request(DoE::Tags::Event_Action_DeclinePendingAction, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
 
 	TestEqual(TEXT("Rejected requests keep the Free Action"), FreeActionsLeft(Test), 1);
 	TestTrue(TEXT("and the turn"), Test.Active() == Player);
@@ -480,7 +480,7 @@ bool FDoEFreeActionDeclineTest::RunTest(const FString& Parameters)
 	FDoEActionTargetData Adjusted;
 	Adjusted.DieSteps = 1;
 	TestEqual(TEXT("A decline with a die adjustment is rejected"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Adjusted.MakeHandle()).Rejection,
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Adjusted.MakeHandle()).Rejection,
 		EDoEActionRejection::InvalidDieAdjustment);
 	TestEqual(TEXT("and keeps both Free Actions"), FreeActionsLeft(Test), 2);
 

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
+#include "Game/DoEPendingActionKind.h"
 #include "GameFramework/GameStateBase.h"
 #include "Rules/DoEWares.h"
 #include "DoEGameState.generated.h"
@@ -67,24 +68,10 @@ struct DYNASTYOFERAS_API FDoEStorehouseSector
 	TArray<FDoEWare> Wares;
 };
 
-/** The kind of an action a Build Effect left waiting in the active Player's turn. Mirrors DoE::Rules::EPendingActionKind. */
-UENUM(BlueprintType)
-enum class EDoEPendingActionKind : uint8
-{
-	/** An action of any kind, with any die value the Player picks. */
-	FreeAction,
-	/** A Build from the Holding Area that skips only the Tile Value condition, with a Tile Value the Player picks. */
-	LimitedBuild,
-	/** A Sell of every Ware of one kind the Player picks, whatever its number, without an Action Die (ADR-0010). */
-	LimitedSell,
-	/** A limited Acquire: without an Action Die, from any Market Sector, of a tile its targets allow (ADR-0010). */
-	LimitedAcquire,
-};
-
 /**
  * An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. Its
  * targets are the tiles matching any one entry of TargetCategories, TargetTileIds or TargetTraits; with all three empty,
- * any tile its kind allows.
+ * any tile its kind allows. A tile with one of ExcludedTraits is never a target.
  */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEPendingAction
@@ -105,6 +92,10 @@ struct DYNASTYOFERAS_API FDoEPendingAction
 	/** The Tile.Trait.* tag names whose tiles the action may target. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TArray<FName> TargetTraits;
+
+	/** The Tile.Trait.* tag names whose tiles the action never targets, even when a target above matches. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> ExcludedTraits;
 
 	/** Whether it is a limited action: every kind but a Free Action. */
 	bool IsLimited() const { return Kind != EDoEPendingActionKind::FreeAction; }
@@ -204,11 +195,8 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
 	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
 
-	/** The Free Actions among PendingActions. */
-	int32 CountFreeActions() const;
-
-	/** The limited actions among PendingActions: every kind but a Free Action. */
-	int32 CountLimitedActions() const;
+	/** The pending actions of Kind among PendingActions. */
+	int32 CountPendingActions(EDoEPendingActionKind Kind) const;
 };
 
 /** What one Player lost to a Barbarian card: each part stopped at what they held. */

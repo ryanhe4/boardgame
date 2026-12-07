@@ -40,7 +40,7 @@ namespace
 		FDoEActionTargetData Build = Test.Die(1);
 		if (bFreeAction)
 		{
-			Test.GameMode->GrantFreeActions(*Player, 1);
+			Test.GameMode->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 			Build.bFreeAction = true;
 			Build.FreeActionValue = 1;
 		}

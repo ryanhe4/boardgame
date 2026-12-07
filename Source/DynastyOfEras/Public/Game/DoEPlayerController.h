@@ -14,7 +14,7 @@ class UDoEGoldenAgeChoiceWidget;
 class UDoEGreatPersonChoiceWidget;
 class UDoETechnologyChoiceWidget;
 class UDoEFreeActionWidget;
-class UDoELimitedActionWidget;
+class UDoEPendingActionWidget;
 class UDoEWareKeepWidget;
 class UDoESellKindWidget;
 class UDoEHudWidget;
@@ -93,13 +93,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEFreeActionWidget* GetFreeActionWidget() const { return FreeActionWidget; }
 
-	/** The panel for taking or declining a Build Effect's limited action (#176). Null puts up none. */
+	/** The panel for choosing the order of, or declining, the pending actions a Build Effect left (#176). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
-	TSubclassOf<UDoELimitedActionWidget> LimitedActionClass;
+	TSubclassOf<UDoEPendingActionWidget> PendingActionClass;
 
-	/** The local player's limited action panel; null on any other machine. */
+	/** The local player's pending action panel; null on any other machine. */
 	UFUNCTION(BlueprintPure, Category = "Board")
-	UDoELimitedActionWidget* GetLimitedActionWidget() const { return LimitedActionWidget; }
+	UDoEPendingActionWidget* GetPendingActionWidget() const { return PendingActionWidget; }
 
 	/** The panel for choosing the three Ware kinds to keep when a Ship's Sector overflows the Stockpile (#143). Null puts up none. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
@@ -201,7 +201,7 @@ private:
 	TObjectPtr<UDoEFreeActionWidget> FreeActionWidget;
 
 	UPROPERTY()
-	TObjectPtr<UDoELimitedActionWidget> LimitedActionWidget;
+	TObjectPtr<UDoEPendingActionWidget> PendingActionWidget;
 
 	UPROPERTY()
 	TObjectPtr<UDoEWareKeepWidget> WareKeepWidget;

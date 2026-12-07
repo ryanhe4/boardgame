@@ -47,6 +47,8 @@ namespace DoE::Rules
 		EPendingActionKind Kind = EPendingActionKind::FreeAction;
 		/** The tiles the action may target: those matching any one condition; empty for any tile its kind allows. A Free Action has none. */
 		TArray<FTileCondition> Targets;
+		/** The Traits (tag names) of tiles the action never targets, even when one of Targets matches. */
+		TArray<FName> ExcludedTraits;
 
 		bool IsLimited() const { return Kind != EPendingActionKind::FreeAction; }
 	};
@@ -249,18 +251,6 @@ namespace DoE::Rules
 		 * be taken. The Player resolves them in any order. False, changing nothing, for another Player or an Index out of range.
 		 */
 		bool ResolvePendingAction(int32 Player, int32 Index);
-
-		/** The pending actions of kind FreeAction Player has left this turn. */
-		int32 GetFreeActions(int32 Player) const;
-
-		/**
-		 * Gives the active Player Count more Free Actions for this turn, each a pending action. False, changing nothing,
-		 * for any other Player, a negative Count, or once the game is over.
-		 */
-		bool GrantFreeActions(int32 Player, int32 Count);
-
-		/** Spends (or discards) the first of the active Player's Free Actions. False, changing nothing, if Player has none left. */
-		bool SpendFreeAction(int32 Player);
 
 		/**
 		 * The active Player earns a Great Person for each of Count City Completions, each drawn from InRandom (the game's

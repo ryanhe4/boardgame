@@ -110,7 +110,7 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	else if (Data->bFreeAction)
 	{
 		// CheckRequest found a Free Action left, so spending it succeeds. The Action Dice stay as they are.
-		Player->GetActionHost()->SpendFreeAction(*Player);
+		Player->GetActionHost()->SpendPendingAction(*Player, DoE::Rules::EPendingActionKind::FreeAction);
 	}
 	else if (bSpendsActionDie)
 	{
@@ -191,7 +191,7 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 		{
 			return EDoEActionRejection::GameNotReady;
 		}
-		const EActionRejection FreeActionLeft = CheckFreeAction(Host->GetFreeActions(Player), Data.FreeActionValue,
+		const EActionRejection FreeActionLeft = CheckFreeAction(Host->CountPendingActions(Player, EPendingActionKind::FreeAction), Data.FreeActionValue,
 			FDieAdjustment{ Data.DieSteps });
 		if (FreeActionLeft != EActionRejection::None)
 		{

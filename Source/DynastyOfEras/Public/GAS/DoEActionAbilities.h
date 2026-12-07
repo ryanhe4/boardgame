@@ -103,17 +103,17 @@ protected:
 };
 
 /**
- * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
- * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields. A request whose
- * DeclinedAction names a limited action kind (ADR-0010) discards one of those instead (NoLimitedAction when none is left).
+ * Declines a pending action: discards the first of the active Player's pending actions of the kind DeclinedAction names,
+ * a Free Action or a limited action (ADR-0010), without using it (NoFreeAction or NoLimitedAction when none is left).
+ * Spends no Action Die and changes nothing else.
  */
 UCLASS()
-class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
+class DYNASTYOFERAS_API UDoEDeclinePendingActionAbility : public UDoEActionAbility
 {
 	GENERATED_BODY()
 
 public:
-	UDoEDeclineFreeActionAbility();
+	UDoEDeclinePendingActionAbility();
 
 protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

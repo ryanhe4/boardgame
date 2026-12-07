@@ -225,29 +225,6 @@ namespace DoE::Rules
 		return true;
 	}
 
-	int32 FGameFlow::GetFreeActions(int32 Player) const
-	{
-		return CountPendingActions(Player, EPendingActionKind::FreeAction);
-	}
-
-	bool FGameFlow::GrantFreeActions(int32 Player, int32 Count)
-	{
-		if (bGameOver || Count < 0 || Player != GetActivePlayer())
-		{
-			return false;
-		}
-		for (int32 Granted = 0; Granted < Count; ++Granted)
-		{
-			PendingActions.Add({ EPendingActionKind::FreeAction });
-		}
-		return true;
-	}
-
-	bool FGameFlow::SpendFreeAction(int32 Player)
-	{
-		return SpendPendingAction(Player, EPendingActionKind::FreeAction);
-	}
-
 	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom)
 	{
 		TArray<FName> Earned;

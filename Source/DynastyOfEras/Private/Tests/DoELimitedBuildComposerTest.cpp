@@ -5,7 +5,7 @@
 #include "DoEGameTestWorld.h"
 #include "GAS/DoEActionEffects.h"
 #include "Presentation/DoEActionComposer.h"
-#include "Presentation/DoELimitedActionWidget.h"
+#include "Presentation/DoEPendingActionWidget.h"
 
 using DoE::Rules::FHex;
 using DoE::Test::FDoEGameTestWorld;
@@ -58,8 +58,8 @@ bool FDoELimitedBuildComposerTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("The limited Build waits beside the Action Dice"), Composer->GetLimitedActionPlaces(), TArray<int32>{ 1 });
-	TestTrue(TEXT("The limited Build is taken up"), Composer->ChooseLimitedAction(1));
+	TestEqual(TEXT("The limited Build waits beside the Action Dice"), Composer->GetPendingActionPlaces(), TArray<int32>{ 1 });
+	TestTrue(TEXT("The limited Build is taken up"), Composer->ChoosePendingAction(1));
 	TestEqual(TEXT("as a Build"), Composer->GetChosenAction(), EDoEComposedAction::Build);
 	TestEqual(TEXT("Grow is off: a limited Build only Builds"), Composer->GetActionOption(EDoEComposedAction::Grow).Rejection,
 		EDoEActionRejection::NotALimitedAction);
@@ -88,7 +88,7 @@ bool FDoELimitedBuildComposerTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELimitedBuildPanelTest, "DynastyOfEras.Presentation.LimitedActionWidget.TakesALimitedBuildWithATileValue",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELimitedBuildPanelTest, "DynastyOfEras.Presentation.PendingActionWidget.TakesALimitedBuildWithATileValue",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoELimitedBuildPanelTest::RunTest(const FString& Parameters)
@@ -100,7 +100,7 @@ bool FDoELimitedBuildPanelTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Player = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(Player);
 	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
-	UDoELimitedActionWidget* Panel = CreateWidget<UDoELimitedActionWidget>(Controller, UDoELimitedActionWidget::StaticClass());
+	UDoEPendingActionWidget* Panel = CreateWidget<UDoEPendingActionWidget>(Controller, UDoEPendingActionWidget::StaticClass());
 	if (!TestNotNull(TEXT("The panel is made"), Panel))
 	{
 		return false;
@@ -112,9 +112,8 @@ bool FDoELimitedBuildPanelTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("The panel shows the limited Build"), Panel->IsPanelShown());
-	TestFalse(TEXT("No Tile Value is offered before it is taken up"), Panel->IsTileValueEnabled(3));
-	Panel->ClickTake();
-	TestEqual(TEXT("Take chooses the limited Build"), Composer->GetChosenLimitedAction(), 1);
+	TestEqual(TEXT("The limited Build, the only one waiting, is current"), Composer->GetCurrentPendingAction(), 1);
+	TestFalse(TEXT("Next is off with nothing else waiting"), Panel->IsNextEnabled());
 	TestTrue(TEXT("Its Tile Value buttons are on"), Panel->IsTileValueEnabled(3));
 	Panel->ClickTileValue(3);
 	TestEqual(TEXT("Clicking 3 chooses Tile Value 3"), Composer->GetChosenTileValue(), 3);

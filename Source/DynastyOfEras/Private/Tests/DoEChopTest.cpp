@@ -184,7 +184,7 @@ bool FDoEChopFreeActionTest::RunTest(const FString& Parameters)
 	BuildVillage.HoldingAreaSlot = 1;
 	BuildVillage.SetTargetHex(FHex(3, 0));
 	if (!TestTrue(TEXT("The Village earns a Free Action"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, BuildVillage.MakeHandle()).IsActivated()
-		&& Test.GameState->GetProgress().CountFreeActions() == 1))
+		&& Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction) == 1))
 	{
 		return false;
 	}
@@ -193,7 +193,7 @@ bool FDoEChopFreeActionTest::RunTest(const FString& Parameters)
 	FreeAction.FreeActionValue = ChopNumberOf(Player, NearForest);
 	FreeAction.SetTargetHex(NearForest);
 	TestEqual(TEXT("Chopping with it is refused"), Chop(Player, FreeAction).Rejection, EDoEActionRejection::NoChopAsFreeAction);
-	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().CountFreeActions(), 1);
+	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 1);
 	TestEqual(TEXT("and the Forest"), Player->GetTerritory()->GetTerrain(NearForest), TOptional<DoE::Rules::ETerrain>(DoE::Rules::ETerrain::Forest));
 	return true;
 }

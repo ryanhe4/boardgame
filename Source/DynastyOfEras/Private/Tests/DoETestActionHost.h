@@ -77,20 +77,7 @@ public:
 
 	virtual int32 RecordCityCompletion(int32 PlayerId) override { return EraPioneers.RecordCityCompletion(Era, PlayerId, ScoringRules); }
 
-	/** One count for whoever acts: the action tests have a single Player. */
-	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override { return FreeActions; }
-	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override { FreeActions += Count; }
-	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override
-	{
-		if (FreeActions <= 0)
-		{
-			return false;
-		}
-		--FreeActions;
-		return true;
-	}
-
-	/** One list for whoever acts, apart from FreeActions: the action tests have a single Player. */
+	/** One list for whoever acts: the action tests have a single Player. */
 	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const override { return PendingActions; }
 	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override { PendingActions.Add(Action); }
 	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const override
@@ -168,8 +155,7 @@ public:
 	/** No scoring numbers by default, so a Build scores only its tile's own Victory Points. */
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
-	int32 FreeActions = 0;
-	/** Limited actions only; the Free Actions are counted in FreeActions. */
+	/** Free Actions and limited actions, in the order granted. */
 	TArray<DoE::Rules::FPendingAction> PendingActions;
 	TArray<FName> GreatPersonChoices;
 	int32 GreatPeopleEarned = 0;

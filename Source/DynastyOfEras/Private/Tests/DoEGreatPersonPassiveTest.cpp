@@ -5,6 +5,7 @@
 #include "Data/DoEGameRulesDefinition.h"
 #include "DoEGameTestWorld.h"
 #include "GAS/DoEActionEffects.h"
+#include "DoERulesTestUtils.h"
 
 using DoE::Rules::FHex;
 using DoE::Test::FDoEGameTestWorld;
@@ -124,13 +125,13 @@ bool FDoEGreatPersonPassiveBuildQueryTest::RunTest(const FString& Parameters)
 	Build.SetTargetHex(TwoAway);
 
 	TestFalse(TEXT("Without the Great Person, the query leaves out the hex"),
-		DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), VillageSpec, 1, Player->GetRuleModifiers()).Contains(TwoAway));
+		DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), VillageSpec, 1, Player->GetRuleModifiers(), DoE::Test::NoTileSpec).Contains(TwoAway));
 	TestEqual(TEXT("And the Build there is refused"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).Rejection,
 		EDoEActionRejection::SettlementTooClose);
 
 	Player->KeepInPantheon(TEXT("Planner"), PassiveOfKind(EDoEGreatPersonPassiveKind::SettlementsTwoApart));
 	TestTrue(TEXT("With it in the Pantheon, the query includes the hex"),
-		DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), VillageSpec, 1, Player->GetRuleModifiers()).Contains(TwoAway));
+		DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), VillageSpec, 1, Player->GetRuleModifiers(), DoE::Test::NoTileSpec).Contains(TwoAway));
 	TestTrue(TEXT("And the Build there is carried out"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated());
 	return true;
 }

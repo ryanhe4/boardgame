@@ -440,6 +440,8 @@ namespace
 		int32 LimitedSells = 0;
 		TArray<EDoETileCategory> AcquireCategories;
 		TArray<const TCHAR*> AcquireTraits;
+		/** The Traits a limited Acquire's categories leave out: Livestock for "a production Development". */
+		TArray<const TCHAR*> AcquireExcludedTraits;
 		/** The Passive, as its kind and what it rewards or counts; None for no Passive. */
 		EDoEPassiveKind PassiveKind = EDoEPassiveKind::None;
 		EDoEBonusAction BonusAction = EDoEBonusAction::Build;
@@ -485,7 +487,12 @@ namespace
 		}
 		// Medieval
 		Add(TEXT("GuildHall"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0).AcquireCategories = { EDoETileCategory::Building };
-		Add(TEXT("Diocese"), { EDoETerrain::Plains, EDoETerrain::Hills }, 3, 2, 0).AcquireCategories = { EDoETileCategory::Settlement, EDoETileCategory::Development };
+		{
+			// "Settlement or production Development": every Development but Livestock.
+			FDraftTileRow& Diocese = Add(TEXT("Diocese"), { EDoETerrain::Plains, EDoETerrain::Hills }, 3, 2, 0);
+			Diocese.AcquireCategories = { EDoETileCategory::Settlement, EDoETileCategory::Development };
+			Diocese.AcquireExcludedTraits = { TEXT("Tile.Trait.Livestock") };
+		}
 		{
 			FDraftTileRow& University = Add(TEXT("University"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 0, 3);
 			University.PassiveKind = EDoEPassiveKind::ActionBonus;
@@ -567,6 +574,12 @@ bool FDoEStandardBuildingRolesTest::RunTest(const FString& Parameters)
 			Traits.AddTag(FGameplayTag::RequestGameplayTag(Trait));
 		}
 		TestTrue(Say(TEXT("limited Acquire Traits")), Tile->LimitedAcquireTraits == Traits);
+		FGameplayTagContainer ExcludedTraits;
+		for (const TCHAR* Trait : Row.AcquireExcludedTraits)
+		{
+			ExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(Trait));
+		}
+		TestTrue(Say(TEXT("limited Acquire excluded Traits")), Tile->LimitedAcquireExcludedTraits == ExcludedTraits);
 		TestTrue(Say(TEXT("no resources as Build Effect")), Tile->BuildEffect.ToRules() == DoE::Rules::FResources{});
 
 		const FDoEPassive& Passive = Tile->Passive;

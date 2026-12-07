@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "Rules/DoEActions.h"
+#include "DoERulesTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -46,13 +47,13 @@ bool FDoEBuildConnectionTest::RunTest(const FString& Parameters)
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 	const FHex NextToFarm(2, 0);
 
-	TestEqual(TEXT("The same value as the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 3, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("One above the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 4, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("One below the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 2, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("Two above the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 5, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
-	TestEqual(TEXT("Two below the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 1, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("The same value as the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("One above the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 4, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("One below the neighbor connects"), CheckBuildPlacement(Territory, NextToFarm, Mine, 2, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("Two above the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 5, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("Two below the neighbor does not connect"), CheckBuildPlacement(Territory, NextToFarm, Mine, 1, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::NoConnectingNeighbor);
 
-	TestEqual(TEXT("A hex next to no tile does not connect"), CheckBuildPlacement(Territory, FHex(3, 0), Mine, 3, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A hex next to no tile does not connect"), CheckBuildPlacement(Territory, FHex(3, 0), Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::NoConnectingNeighbor);
 	return true;
 }
 
@@ -66,10 +67,10 @@ bool FDoEBuildWrapTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(-1, 0), FPlacedTile(TEXT("Farm1"), ETileCategory::Development, 1));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("A 1 connects to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 1, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("A 6 connects to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 6, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("A 2 does not connect to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 2, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
-	TestEqual(TEXT("A 5 does not connect to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 5, FRuleModifiers()), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A 1 connects to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 1, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("A 6 connects to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 6, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("A 2 does not connect to a neighbor of 6"), CheckBuildPlacement(Territory, FHex(2, 0), Mine, 2, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::NoConnectingNeighbor);
+	TestEqual(TEXT("A 5 does not connect to a neighbor of 1"), CheckBuildPlacement(Territory, FHex(-2, 0), Mine, 5, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::NoConnectingNeighbor);
 	return true;
 }
 
@@ -83,7 +84,7 @@ bool FDoEBuildCapitalTest::RunTest(const FString& Parameters)
 	for (int32 Value = ActionDieMin; Value <= ActionDieMax; ++Value)
 	{
 		TestEqual(FString::Printf(TEXT("A %d may be Built next to the Capital"), Value),
-			CheckBuildPlacement(Territory, FHex(1, -1), Mine, Value, FRuleModifiers()), EActionRejection::None);
+			CheckBuildPlacement(Territory, FHex(1, -1), Mine, Value, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 	}
 	return true;
 }
@@ -99,16 +100,16 @@ bool FDoEBuildHexTest::RunTest(const FString& Parameters)
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 	const FHex Mountain(0, 2);
 
-	TestEqual(TEXT("A hex off the Territory is rejected"), CheckBuildPlacement(Territory, FHex(4, 0), Mine, 3, FRuleModifiers()), EActionRejection::HexOffTerritory);
-	TestEqual(TEXT("An occupied hex is rejected"), CheckBuildPlacement(Territory, FHex(0, 0), Mine, 3, FRuleModifiers()), EActionRejection::HexOccupied);
-	TestEqual(TEXT("Terrain the tile does not allow is rejected"), CheckBuildPlacement(Territory, Mountain, Mine, 3, FRuleModifiers()), EActionRejection::TerrainNotAllowed);
+	TestEqual(TEXT("A hex off the Territory is rejected"), CheckBuildPlacement(Territory, FHex(4, 0), Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::HexOffTerritory);
+	TestEqual(TEXT("An occupied hex is rejected"), CheckBuildPlacement(Territory, FHex(0, 0), Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::HexOccupied);
+	TestEqual(TEXT("Terrain the tile does not allow is rejected"), CheckBuildPlacement(Territory, Mountain, Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
 
 	FTileSpec Quarry = MakeTile(TEXT("Quarry"));
 	Quarry.AllowedTerrain.Add(ETerrain::Mountain);
-	TestEqual(TEXT("A tile that allows the Terrain may go on it"), CheckBuildPlacement(Territory, Mountain, Quarry, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A tile that allows the Terrain may go on it"), CheckBuildPlacement(Territory, Mountain, Quarry, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 
 	const FTileSpec Sage = MakeTile(TEXT("Sage"), ETileCategory::GreatPerson);
-	TestEqual(TEXT("A Great Person is not placed on the Territory"), CheckBuildPlacement(Territory, FHex(1, -1), Sage, 3, FRuleModifiers()), EActionRejection::TileNotPlaceable);
+	TestEqual(TEXT("A Great Person is not placed on the Territory"), CheckBuildPlacement(Territory, FHex(1, -1), Sage, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::TileNotPlaceable);
 	return true;
 }
 
@@ -124,12 +125,12 @@ bool FDoEBuildSettlementTest::RunTest(const FString& Parameters)
 	const FTileSpec Town = MakeTile(TEXT("Town"), ETileCategory::Settlement);
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("A Settlement two hexes from the Capital is too close"), CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, FRuleModifiers()), EActionRejection::SettlementTooClose);
-	TestEqual(TEXT("A Settlement three hexes from the Capital is far enough"), CheckBuildPlacement(Territory, FHex(3, 0), Town, 3, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("Other tiles may sit close to the Capital"), CheckBuildPlacement(Territory, FHex(2, -1), Mine, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A Settlement two hexes from the Capital is too close"), CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
+	TestEqual(TEXT("A Settlement three hexes from the Capital is far enough"), CheckBuildPlacement(Territory, FHex(3, 0), Town, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("Other tiles may sit close to the Capital"), CheckBuildPlacement(Territory, FHex(2, -1), Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 
 	Territory.PlaceTile(FHex(3, 0), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 3));
-	TestEqual(TEXT("Distance counts against every Settlement, not just the Capital"), CheckBuildPlacement(Territory, FHex(3, -1), Town, 3, FRuleModifiers()), EActionRejection::SettlementTooClose);
+	TestEqual(TEXT("Distance counts against every Settlement, not just the Capital"), CheckBuildPlacement(Territory, FHex(3, -1), Town, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
 	return true;
 }
 
@@ -146,20 +147,20 @@ bool FDoEBuildCityRingBuildingTest::RunTest(const FString& Parameters)
 	const FTileSpec Farm = MakeTile(TEXT("Farm"));
 
 	TestEqual(TEXT("A second Library in the Capital's City Ring is rejected"),
-		CheckBuildPlacement(Territory, FHex(-1, 0), Library, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
-	TestEqual(TEXT("Another Building type may join it"), CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers()), EActionRejection::None);
-	TestEqual(TEXT("A Development is not limited"), CheckBuildPlacement(Territory, FHex(-1, 0), Farm, 3, FRuleModifiers()), EActionRejection::None);
+		CheckBuildPlacement(Territory, FHex(-1, 0), Library, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::BuildingAlreadyInCityRing);
+	TestEqual(TEXT("Another Building type may join it"), CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
+	TestEqual(TEXT("A Development is not limited"), CheckBuildPlacement(Territory, FHex(-1, 0), Farm, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 	TestEqual(TEXT("A hex in no City Ring takes a Library next to one"),
-		CheckBuildPlacement(Territory, FHex(2, 0), Library, 3, FRuleModifiers()), EActionRejection::None);
+		CheckBuildPlacement(Territory, FHex(2, 0), Library, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 
 	// A Town two hexes from the Capital, so (1, -1) lies in both City Rings; a Temple in the Town's ring only.
 	Territory.PlaceTile(FHex(2, -1), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 3));
 	Territory.PlaceTile(FHex(3, -1), FPlacedTile(TEXT("Temple"), ETileCategory::Building, 3));
 	TestEqual(TEXT("A hex in two City Rings checks the Town's ring too"),
-		CheckBuildPlacement(Territory, FHex(1, -1), Temple, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
-	TestEqual(TEXT("And the Capital's"), CheckBuildPlacement(Territory, FHex(1, -1), Library, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
+		CheckBuildPlacement(Territory, FHex(1, -1), Temple, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::BuildingAlreadyInCityRing);
+	TestEqual(TEXT("And the Capital's"), CheckBuildPlacement(Territory, FHex(1, -1), Library, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::BuildingAlreadyInCityRing);
 	TestEqual(TEXT("A hex in the Capital's ring only takes the Temple"),
-		CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers()), EActionRejection::None);
+		CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::None);
 	return true;
 }
 
@@ -173,13 +174,13 @@ bool FDoEBuildQueryHexesTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 5));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	const TArray<FHex> ForOne = FindBuildableHexes(Territory, Mine, 1, FRuleModifiers());
+	const TArray<FHex> ForOne = FindBuildableHexes(Territory, Mine, 1, FRuleModifiers(), DoE::Test::NoTileSpec);
 	// The Capital's ring holds 6 Plains hexes, one taken by the Farm.
 	TestEqual(TEXT("A 1 can only go next to the Capital"), ForOne.Num(), 5);
 	TestFalse(TEXT("A 1 cannot go beyond the Farm"), ForOne.Contains(FHex(2, 0)));
 	TestTrue(TEXT("A 1 can go next to the Capital"), ForOne.Contains(FHex(-1, 0)));
 
-	const TArray<FHex> ForSix = FindBuildableHexes(Territory, Mine, 6, FRuleModifiers());
+	const TArray<FHex> ForSix = FindBuildableHexes(Territory, Mine, 6, FRuleModifiers(), DoE::Test::NoTileSpec);
 	TestEqual(TEXT("A 6 also reaches beyond the Farm"), ForSix.Num(), 8);
 	TestTrue(TEXT("A 6 can go beyond the Farm"), ForSix.Contains(FHex(2, 0)));
 	return true;
@@ -194,10 +195,10 @@ bool FDoEBuildQueryValuesTest::RunTest(const FString& Parameters)
 	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Farm"), ETileCategory::Development, 6));
 	const FTileSpec Mine = MakeTile(TEXT("Mine"));
 
-	TestEqual(TEXT("Beyond a 6, a 5, 6 or 1 may be used"), FindBuildDieValues(Territory, FHex(2, 0), Mine, FRuleModifiers()), TArray<int32>{ 1, 5, 6 });
-	TestEqual(TEXT("Next to the Capital, every value may be used"), FindBuildDieValues(Territory, FHex(-1, 0), Mine, FRuleModifiers()), TArray<int32>{ 1, 2, 3, 4, 5, 6 });
-	TestTrue(TEXT("On an occupied hex, no value may be used"), FindBuildDieValues(Territory, FHex(1, 0), Mine, FRuleModifiers()).IsEmpty());
-	TestTrue(TEXT("Far from every tile, no value may be used"), FindBuildDieValues(Territory, FHex(-3, 0), Mine, FRuleModifiers()).IsEmpty());
+	TestEqual(TEXT("Beyond a 6, a 5, 6 or 1 may be used"), FindBuildDieValues(Territory, FHex(2, 0), Mine, FRuleModifiers(), DoE::Test::NoTileSpec), TArray<int32>{ 1, 5, 6 });
+	TestEqual(TEXT("Next to the Capital, every value may be used"), FindBuildDieValues(Territory, FHex(-1, 0), Mine, FRuleModifiers(), DoE::Test::NoTileSpec), TArray<int32>{ 1, 2, 3, 4, 5, 6 });
+	TestTrue(TEXT("On an occupied hex, no value may be used"), FindBuildDieValues(Territory, FHex(1, 0), Mine, FRuleModifiers(), DoE::Test::NoTileSpec).IsEmpty());
+	TestTrue(TEXT("Far from every tile, no value may be used"), FindBuildDieValues(Territory, FHex(-3, 0), Mine, FRuleModifiers(), DoE::Test::NoTileSpec).IsEmpty());
 	return true;
 }
 

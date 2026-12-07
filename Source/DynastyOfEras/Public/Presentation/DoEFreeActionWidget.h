@@ -8,13 +8,13 @@ class UButton;
 class UTextBlock;
 
 /**
- * The Free Action panel (#135): shown while the local player's action composer has a Free Action to use
- * (EDoEComposerTask::FreeAction), hidden otherwise. It shows how many Free Actions are left and the seconds the current
- * one has left (each Free Action restarts the turn's TurnDeadline), offers the values 1 to 6 to act with in place of an
- * Action Die (the chosen one stands out), a Decline button, and a notice that a Free Action not used in time is lost.
- * The action, its targets and Confirm are chosen on the Action Dice panel as for an Action Die. A Widget Blueprint child
- * may lay it out itself with Text Blocks named "LeftText", "TimerText" and "TimeoutText" and Buttons named
- * "Value1Button" to "Value6Button" and "DeclineButton".
+ * The Free Action panel (#135): shown while the current pending action of the local player's action composer is a Free
+ * Action (EDoEComposerTask::PendingAction), hidden otherwise. It shows how many Free Actions are left and the seconds the
+ * current one has left (each pending action restarts the turn's TurnDeadline), offers the values 1 to 6 to act with in
+ * place of an Action Die (the chosen one stands out), and a notice that a Free Action not used in time is lost. The
+ * action, its targets and Confirm are chosen on the Action Dice panel as for an Action Die; declining it is the pending
+ * action panel's (UDoEPendingActionWidget). A Widget Blueprint child may lay it out itself with Text Blocks named
+ * "LeftText", "TimerText" and "TimeoutText" and Buttons named "Value1Button" to "Value6Button".
  */
 UCLASS(Blueprintable)
 class DYNASTYOFERAS_API UDoEFreeActionWidget : public UDoEComposerPanelWidget
@@ -46,17 +46,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Free Action")
 	int32 GetShownValue() const { return ShownValue; }
 
-	/** Whether the Decline button is on. */
-	UFUNCTION(BlueprintPure, Category = "Free Action")
-	bool IsDeclineEnabled() const;
-
 	/** A Korean text of the panel's String Table by key, such as "Button.Decline". */
 	static FText GetFreeActionText(const TCHAR* Key);
 
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
-	virtual EDoEComposerTask GetPanelTask() const override { return EDoEComposerTask::FreeAction; }
+	virtual EDoEComposerTask GetPanelTask() const override { return EDoEComposerTask::PendingAction; }
+	virtual bool ShouldShowPanel() const override;
 	virtual void RefreshPanel(bool bShown) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -86,9 +83,6 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Value6Button;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> DeclineButton;
-
 private:
 	void BuildDefaultLayout();
 
@@ -110,8 +104,6 @@ private:
 	void HandleValue5Clicked();
 	UFUNCTION()
 	void HandleValue6Clicked();
-	UFUNCTION()
-	void HandleDeclineClicked();
 	void HandleValueClicked(int32 Value);
 
 	int32 ShownValue = 0;

@@ -4,13 +4,13 @@
 
 #include "DoEGameTestWorld.h"
 #include "Presentation/DoEActionComposer.h"
-#include "Presentation/DoELimitedActionWidget.h"
+#include "Presentation/DoEPendingActionWidget.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
 namespace
 {
-	bool LimitedActionPanelHasHangul(const FString& Text)
+	bool PendingActionPanelHasHangul(const FString& Text)
 	{
 		for (const TCHAR Character : Text)
 		{
@@ -23,10 +23,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELimitedActionWidgetTest, "DynastyOfEras.Presentation.LimitedActionWidget.TakesOrDeclinesAPendingLimitedAction",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPendingActionWidgetTest, "DynastyOfEras.Presentation.PendingActionWidget.DeclinesTheCurrentPendingAction",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoELimitedActionWidgetTest::RunTest(const FString& Parameters)
+bool FDoEPendingActionWidgetTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
 	Test.AddTile(TEXT("Temple"), EDoETileCategory::Building);
@@ -38,26 +38,23 @@ bool FDoELimitedActionWidgetTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Player = Test.Active();
 	ADoEPlayerController* Controller = Test.ControllerOf(Player);
 	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Controller);
-	UDoELimitedActionWidget* Widget = CreateWidget<UDoELimitedActionWidget>(Controller, UDoELimitedActionWidget::StaticClass());
+	UDoEPendingActionWidget* Widget = CreateWidget<UDoEPendingActionWidget>(Controller, UDoEPendingActionWidget::StaticClass());
 	if (!TestNotNull(TEXT("The panel is made"), Widget))
 	{
 		return false;
 	}
 	Widget->SetActionComposer(Composer);
-	TestFalse(TEXT("The panel is hidden without a limited action"), Widget->IsPanelShown());
+	TestFalse(TEXT("The panel is hidden without a pending action"), Widget->IsPanelShown());
 
 	if (!TestTrue(TEXT("The Player Builds the Library"), Test.BuildNextToCapital(Library).IsActivated()))
 	{
 		return false;
 	}
 	TestTrue(TEXT("The panel shows while a limited action waits"), Widget->IsPanelShown());
-	TestTrue(TEXT("It says so in Korean"), LimitedActionPanelHasHangul(Widget->GetShownPendingText().ToString()));
-	TestTrue(TEXT("Take is on"), Widget->IsTakeEnabled());
-	TestFalse(TEXT("Decline is off until one is taken up"), Widget->IsDeclineEnabled());
-
-	Widget->ClickTake();
-	TestEqual(TEXT("Take chooses the limited Acquire"), Composer->GetChosenLimitedAction(), 1);
-	TestTrue(TEXT("Decline is on"), Widget->IsDeclineEnabled());
+	TestTrue(TEXT("It says so in Korean"), PendingActionPanelHasHangul(Widget->GetShownPendingText().ToString()));
+	TestFalse(TEXT("Next is off: no other pending action waits"), Widget->IsNextEnabled());
+	TestEqual(TEXT("The limited Acquire is current"), Composer->GetCurrentPendingAction(), 1);
+	TestTrue(TEXT("Decline is on for it"), Widget->IsDeclineEnabled());
 	Widget->ClickDecline();
 	TestFalse(TEXT("Once declined and the turn passes, the panel hides"), Widget->IsPanelShown());
 	TestFalse(TEXT("The turn passed"), Test.Active() == Player);

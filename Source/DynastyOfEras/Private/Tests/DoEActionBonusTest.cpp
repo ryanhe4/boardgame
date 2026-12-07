@@ -89,7 +89,7 @@ bool FDoEActionBonusOwnBuildTest::RunTest(const FString& Parameters)
 	ADoEPlayerState* Player = Test.Active();
 	const int32 Before = ActionBonusStockOf(Player).VictoryPoints;
 	// A Free Action left from earlier keeps the turn going after the Forum's Build.
-	Player->GetActionHost()->GrantFreeActions(*Player, 1);
+	Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 	TestTrue(TEXT("The Forum is Built"), Test.BuildNextToCapital(Forum).IsActivated());
 	TestEqual(TEXT("Its own Build does not get its bonus"), ActionBonusStockOf(Player).VictoryPoints - Before, 0);
 	TestTrue(TEXT("A Temple is Built with a Free Action"), Test.BuildNextToCapital(Temple, /*bFreeAction=*/true, FHex(-1, 0)).IsActivated());
