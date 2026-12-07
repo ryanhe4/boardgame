@@ -159,6 +159,12 @@ const UDoETileDefinition* UDoEActionComposer::FindTileDefinition(FName TileId) c
 	return DoE::Presentation::FindTileDefinition(Controller, TileId);
 }
 
+TOptional<DoE::Rules::FTileSpec> UDoEActionComposer::FindTileSpec(FName TileId) const
+{
+	const UDoETileDefinition* Definition = FindTileDefinition(TileId);
+	return Definition ? Definition->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+}
+
 EDoEComposerTask UDoEActionComposer::GetTask() const
 {
 	const ADoEPlayerState* Player = GetPlayer();
@@ -1120,7 +1126,7 @@ FDoEComposerOption UDoEActionComposer::GetHexOption(int32 Q, int32 R) const
 		return FDoEComposerOption::Rejected(EDoEActionRejection::UnknownTile);
 	}
 	return FromRejection(DoE::Rules::CheckBuildPlacement(*Player->GetTerritory(), DoE::Rules::FHex(Q, R), Spec.GetValue(),
-		GetActionValue(), Player->GetRuleModifiers()));
+		GetActionValue(), Player->GetRuleModifiers(), [this](FName TileId) { return FindTileSpec(TileId); }));
 }
 
 bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
@@ -1352,7 +1358,8 @@ TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
 	{
 		return Hexes;
 	}
-	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Value, Player->GetRuleModifiers()))
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Value, Player->GetRuleModifiers(),
+		[this](FName TileId) { return FindTileSpec(TileId); }))
 	{
 		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
 	}
