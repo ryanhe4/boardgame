@@ -180,6 +180,76 @@ bool FDoEPassiveSoldWaresTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPassiveLivestockKindsTest, "DynastyOfEras.Game.GameMode.Passive.EndGameScoreCountsLivestockKinds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPassiveLivestockKindsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.ScoreOnlyPassives();
+	const auto AddAnimal = [&Test](const TCHAR* Name, const TCHAR* Trait)
+	{
+		UDoETileDefinition* Animal = Test.AddTile(Name, EDoETileCategory::Development);
+		Animal->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(Trait));
+		return Animal;
+	};
+	UDoETileDefinition* Cattle = AddAnimal(TEXT("Cattle"), TEXT("Tile.Trait.Livestock.Cattle"));
+	UDoETileDefinition* Sheep = AddAnimal(TEXT("Sheep"), TEXT("Tile.Trait.Livestock.Sheep"));
+	UDoETileDefinition* Quarry = AddAnimal(TEXT("Quarry"), TEXT("Tile.Trait.Mining"));
+	UDoETileDefinition* Ranch = Test.AddTile(TEXT("Ranch"), EDoETileCategory::Building);
+	Ranch->Passive = FixedEndGameScore(4);
+	Ranch->Passive.Condition = EDoEPassiveCondition::LivestockKinds;
+	if (!TestTrue(TEXT("The game starts with a Passive that counts Livestock kinds"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
+	FDoEGameTestWorld::Place(Owner, Ranch, FHex(1, 0));
+	FDoEGameTestWorld::Place(Owner, Ranch, FHex(-1, 0));
+	FDoEGameTestWorld::Place(Owner, Cattle, FHex(3, 0));
+	FDoEGameTestWorld::Place(Owner, Cattle, FHex(-3, 0));
+	FDoEGameTestWorld::Place(Owner, Sheep, FHex(0, 3));
+	FDoEGameTestWorld::Place(Owner, Quarry, FHex(0, -3));
+
+	Test.PlayToGameEnd();
+	TestEqual(TEXT("Two Ranches score 4 once per Livestock animal kind: Cattle (twice placed) and Sheep, not the Quarry"),
+		VictoryPointsOf(Owner), 2.f * 4.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPassiveCityCompletionsTest, "DynastyOfEras.Game.GameMode.Passive.EndGameScoreCountsCityCompletions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPassiveCityCompletionsTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.ScoreOnlyPassives();
+	UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
+	UDoETileDefinition* Guildhall = Test.AddTile(TEXT("Guildhall"), EDoETileCategory::Building);
+	Guildhall->Passive = FixedEndGameScore(2);
+	Guildhall->Passive.Condition = EDoEPassiveCondition::CityCompletions;
+	UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	if (!TestTrue(TEXT("The game starts with a Passive that counts City Completions"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
+	FDoEGameTestWorld::Place(Owner, Guildhall, FHex(1, 0));
+	FDoEGameTestWorld::Place(Owner, Guildhall, FHex(-1, 0));
+	// A Village on the edge, its City Ring of three hexes on the Territory filled: one City Completion.
+	FDoEGameTestWorld::Place(Owner, Village, FHex(3, 0));
+	FDoEGameTestWorld::Place(Owner, Farm, FHex(2, 0));
+	FDoEGameTestWorld::Place(Owner, Farm, FHex(3, -1));
+	FDoEGameTestWorld::Place(Owner, Farm, FHex(2, 1));
+	// A Village whose City Ring is not filled: no City Completion.
+	FDoEGameTestWorld::Place(Owner, Village, FHex(-3, 0));
+
+	Test.PlayToGameEnd();
+	TestEqual(TEXT("Two Guildhalls score 2 once per City Completion; the open Village and the Capital do not count"),
+		VictoryPointsOf(Owner), 2.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPassiveDecidesWinnerTest, "DynastyOfEras.Game.GameMode.Passive.EndGameScoreDecidesWinner",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
