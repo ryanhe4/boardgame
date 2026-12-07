@@ -10,6 +10,7 @@
 #include "Engine/AssetManager.h"
 #include "Engine/World.h"
 #include "Game/DoEGameMode.h"
+#include "Game/DoEPlayerState.h"
 
 FDoEMeshLook FDoETileLooks::Resolve(const UDoETileDefinition* Definition, EDoETileCategory Category) const
 {
@@ -83,6 +84,24 @@ namespace DoE::Presentation
 	{
 		return FindDefinition<UDoETechnologyDefinition>(WorldContext, TechnologyId, TEXT("TechnologyDefinition"),
 			[TechnologyId](const ADoEGameMode& GameMode) { return GameMode.FindTechnologyDefinition(TechnologyId); });
+	}
+
+	const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, const ADoEPlayerState* Player, FName TechnologyId)
+	{
+		if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
+		{
+			if (const UDoETechnologyDefinition* Definition = Host->FindTechnologyDefinition(TechnologyId))
+			{
+				return Definition;
+			}
+		}
+		return FindTechnologyDefinition(WorldContext, TechnologyId);
+	}
+
+	FText GetTechnologyDisplayName(const UObject* WorldContext, const ADoEPlayerState* Player, FName TechnologyId)
+	{
+		const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(WorldContext, Player, TechnologyId);
+		return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TechnologyId);
 	}
 
 	FText GetWareDisplayName(const UObject* WorldContext, FName WareType)

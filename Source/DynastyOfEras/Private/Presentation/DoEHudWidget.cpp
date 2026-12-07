@@ -277,15 +277,7 @@ void UDoEHudWidget::RefreshTechnologies()
 		TArray<FString> Names;
 		for (const FName TechnologyId : ShownTechnologies)
 		{
-			const UDoETechnologyDefinition* Definition = DoE::Presentation::FindTechnologyDefinition(this, TechnologyId);
-			if (!Definition)
-			{
-				if (const IDoEActionHost* Host = Viewer->GetActionHost())
-				{
-					Definition = Host->FindTechnologyDefinition(TechnologyId);
-				}
-			}
-			Names.Add(Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName.ToString() : TechnologyId.ToString());
+			Names.Add(DoE::Presentation::GetTechnologyDisplayName(this, Viewer, TechnologyId).ToString());
 		}
 		FFormatNamedArguments Arguments;
 		Arguments.Add(TEXT("Names"), FText::FromString(FString::Join(Names, TEXT(", "))));

@@ -1927,16 +1927,7 @@ bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
 
 const UDoETechnologyDefinition* UDoEActionComposer::FindTechnologyDefinition(FName TechnologyId) const
 {
-	// The server's own rules host knows every Technology of the game; a client finds it through the Asset Manager.
-	const ADoEPlayerState* Player = GetPlayer();
-	if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
-	{
-		if (const UDoETechnologyDefinition* Definition = Host->FindTechnologyDefinition(TechnologyId))
-		{
-			return Definition;
-		}
-	}
-	return DoE::Presentation::FindTechnologyDefinition(Controller, TechnologyId);
+	return DoE::Presentation::FindTechnologyDefinition(Controller, GetPlayer(), TechnologyId);
 }
 
 TArray<DoE::Rules::FTechnologySpec> UDoEActionComposer::GetTechnologySpecs() const
@@ -1967,10 +1958,12 @@ TArray<FName> UDoEActionComposer::GetTechnologiesShown() const
 	}
 	const DoE::Rules::EEra Era = DoE::Data::ToRules(GetGameState()->GetProgress().Era);
 	const TArray<FName>& Learned = GetPlayer()->GetLearnedTechnologies();
-	for (const DoE::Rules::FTechnologySpec& Technology : GetTechnologySpecs())
+	const TArray<DoE::Rules::FTechnologySpec> Technologies = GetTechnologySpecs();
+	for (const DoE::Rules::FTechnologySpec& Technology : Technologies)
 	{
 		// A Technology of a later Era is not offered yet; one waiting for its prerequisite is, to say what it needs.
-		if (Technology.Era <= Era && !Learned.Contains(Technology.TechnologyId))
+		const DoE::Rules::EActionRejection Rejection = DoE::Rules::CheckTechnologyChoice(Technology.TechnologyId, Technologies, Learned, Era);
+		if (Rejection == DoE::Rules::EActionRejection::None || Rejection == DoE::Rules::EActionRejection::TechnologyPrerequisiteNotLearned)
 		{
 			Shown.Add(Technology.TechnologyId);
 		}
@@ -1985,8 +1978,7 @@ int32 UDoEActionComposer::GetTechnologiesLeftToChoose() const
 
 FText UDoEActionComposer::GetTechnologyName(FName TechnologyId) const
 {
-	const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(TechnologyId);
-	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TechnologyId);
+	return DoE::Presentation::GetTechnologyDisplayName(Controller, GetPlayer(), TechnologyId);
 }
 
 FText UDoEActionComposer::GetTechnologyDescription(FName TechnologyId) const
