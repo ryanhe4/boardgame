@@ -501,6 +501,7 @@ EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, 
 void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	const int32 NumWares = Player.GetMutableStockpile().TakeKind(Data.SoldWareKind);
+	Player.RecordSell(Data.SoldWareKind, NumWares);
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
 }
 

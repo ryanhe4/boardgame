@@ -235,6 +235,16 @@ namespace DoE::Rules
 			}
 			return Count;
 		}
+
+		/** The number of things Counts counts for a Player with this Territory and these Sales. */
+		int32 CountEndGame(const FEndGameCount& Counts, const FTerritory& Territory, FTileSpecLookup Lookup, const FSoldTally& Sold)
+		{
+			if (const FTileCondition* Condition = Counts.TryGet<FTileCondition>())
+			{
+				return CountMatchingTiles(Territory, *Condition, Lookup);
+			}
+			return Counts.IsType<FSoldWareKinds>() ? Sold.WareKinds : Sold.Wares;
+		}
 	}
 
 	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
@@ -263,7 +273,7 @@ namespace DoE::Rules
 		return RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
 	}
 
-	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules, const FSoldTally& Sold)
 	{
 		// A Passive applies once per tile type, however many tiles of that type are placed.
 		TSet<FName> PlacedTypes;
@@ -277,7 +287,7 @@ namespace DoE::Rules
 			const TOptional<FTileSpec> Spec = Lookup(TileId);
 			if (const FEndGameScorePassive* Score = Spec.IsSet() ? FindEndGameScore(Spec.GetValue()) : nullptr)
 			{
-				const int32 Count = Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1;
+				const int32 Count = Score->Counts.IsSet() ? CountEndGame(*Score->Counts, Territory, Lookup, Sold) : 1;
 				Points += Score->VictoryPointsEach * Count;
 			}
 		}
