@@ -39,7 +39,7 @@
 
 ## 시대별 타일
 
-시대마다 40장이고, 무작위로 섞어 Market에 Sector당 (인원 + 1)장씩 깐다. 4인이면 30장이 깔린다. 구성은 버건디의 성 일반 뒷면 타일의 비율을 따른다.
+시대마다 40장이고, 무작위로 섞어 Market에 Sector당 (인원 + 1)장씩 깐다. 4인이면 30장이 깔린다. 아래 Military 타일(병영, 성벽)은 이 40장과 따로 Market 더미에 더 들어간다(#182). 산업 Era의 `DA_Tile_IndustrialCity`는 어느 더미에도 넣지 않는다. 구성은 버건디의 성 일반 뒷면 타일의 비율을 따른다.
 
 | 분류 | 장수 | 산업 Era |
 |---|---|---|
@@ -63,7 +63,7 @@
 | DA_Tile_Sheep3 / Cattle3 / Horse3 | 양·소·말 떼 (3) | Livestock | 중세·르네상스 각 2 | P H | 3 | 1F | - | Pasture 안 같은 동물 |
 | DA_Tile_Sheep4 / Cattle4 / Horse4 | 양·소·말 떼 (4) | Livestock | 산업 각 2 | P H | 4 | 1F | - | Pasture 안 같은 동물 |
 
-`DA_Tile_Sheep2`는 기존 `DA_Tile_Pasture`(목초지)의 이름을 바꾼 것이다.
+`DA_Tile_Sheep2`는 기존 `DA_Tile_Pasture`(목초지)의 이름을 바꾼 것이다(#182). 가축 에셋은 모두 인접 보너스 `SameAnimalInPasture` 1을 갖는다.
 
 ### Military 타일 (#159)
 
