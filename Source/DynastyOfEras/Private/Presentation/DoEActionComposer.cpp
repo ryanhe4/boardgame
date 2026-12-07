@@ -123,7 +123,7 @@ bool UDoEActionComposer::TryBind()
 	GameState->OnMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	GameState->OnBlackMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
-	SeenFreeActions = GameState->GetProgress().FreeActions;
+	SeenFreeActions = GameState->GetProgress().CountFreeActions();
 	SeenTechnologyChoices = GameState->GetProgress().TechnologyChoices;
 	OnChanged.Broadcast();
 	return true;
@@ -186,7 +186,7 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::GoldenAge;
 	}
-	if (Progress.FreeActions > 0)
+	if (Progress.CountFreeActions() > 0)
 	{
 		return EDoEComposerTask::FreeAction;
 	}
@@ -1562,7 +1562,7 @@ void UDoEActionComposer::SendRequest(FGameplayTag EventTag, const FDoEActionTarg
 
 int32 UDoEActionComposer::GetFreeActionsLeft() const
 {
-	return GetTask() == EDoEComposerTask::FreeAction ? GetGameState()->GetProgress().FreeActions : 0;
+	return GetTask() == EDoEComposerTask::FreeAction ? GetGameState()->GetProgress().CountFreeActions() : 0;
 }
 
 FDoEComposerOption UDoEActionComposer::GetFreeActionValueOption(int32 Value) const
@@ -1723,11 +1723,11 @@ void UDoEActionComposer::HandleProgressChanged()
 		SeenTechnologyChoices = Progress.TechnologyChoices;
 		ClearSelection();
 	}
-	if (Progress.FreeActions != SeenFreeActions || bAwaitingFreeActionResult)
+	if (Progress.CountFreeActions() != SeenFreeActions || bAwaitingFreeActionResult)
 	{
 		// A Free Action was used (one that earns the next leaves the count as it was), declined, lost to the timeout or
 		// newly earned: what was chosen is done with.
-		SeenFreeActions = Progress.FreeActions;
+		SeenFreeActions = Progress.CountFreeActions();
 		ClearSelection();
 	}
 	OnChanged.Broadcast();

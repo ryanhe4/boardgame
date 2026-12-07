@@ -124,7 +124,7 @@ bool FDoEFreeActionWidgetTimerTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Time passing counts down, rounding up"), Widget->GetShownSecondsLeft(), 18);
 
 	TestTrue(TEXT("One Free Action is declined"), Composer->DeclineFreeAction());
-	TestEqual(TEXT("One is left"), Test.GameState->GetProgress().FreeActions, 1);
+	TestEqual(TEXT("One is left"), Test.GameState->GetProgress().CountFreeActions(), 1);
 	TestEqual(TEXT("The next Free Action gets the whole time again"), Widget->GetShownSecondsLeft(), 30);
 	return true;
 }
