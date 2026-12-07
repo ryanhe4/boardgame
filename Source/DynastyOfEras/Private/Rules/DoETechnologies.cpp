@@ -151,11 +151,11 @@ namespace DoE::Rules
 			{
 				Modifiers.TileValueBonuses.Add(*Value);
 			}
-			else if (const FChopBonus* Chop = Technology->Effect.TryGet<FChopBonus>())
+			else if (const FChopMaterialsBonus* Chop = Technology->Effect.TryGet<FChopMaterialsBonus>())
 			{
 				Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
 			}
-			else if (const FStorehouseBonus* Storehouse = Technology->Effect.TryGet<FStorehouseBonus>())
+			else if (const FShipStorehouseSectorsBonus* Storehouse = Technology->Effect.TryGet<FShipStorehouseSectorsBonus>())
 			{
 				Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
 			}

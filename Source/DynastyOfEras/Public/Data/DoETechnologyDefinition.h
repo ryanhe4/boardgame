@@ -63,8 +63,11 @@ struct DYNASTYOFERAS_API FDoETechnologyEffect
 	EDoETerritoryStat Stat = EDoETerritoryStat::Science;
 
 	/**
-	 * For every kind but TileProduction: what each counted tile adds to Stat (TileValue), the Materials a Chop gains on
-	 * top of its own (ChopMaterials), or how many more Storehouse Sectors a Ship takes (ShipStorehouseSectors).
+	 * The effect's size; what it counts depends on Kind, and TileProduction does not use it (Production does):
+	 * - TileValue: the Culture, Science or Military (Stat) each counted tile adds to the Territory total.
+	 * - ChopMaterials: the Materials every Chop gains on top of its own.
+	 * - ShipStorehouseSectors: how many Storehouse Sectors after the chosen one a Ship also takes.
+	 * Must be at least 1 for those kinds (ToRules).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = "0", EditCondition = "Kind != EDoETechnologyEffectKind::TileProduction"))
 	int32 Amount = 0;

@@ -423,6 +423,11 @@ void ADoEPlayerState::OnRep_Military()
 	OnTerritoryChanged.Broadcast(this);
 }
 
+void ADoEPlayerState::OnRep_Science()
+{
+	OnTerritoryChanged.Broadcast(this);
+}
+
 void ADoEPlayerState::OnRep_HoldingAreaSlots()
 {
 	HoldingArea = DoE::Rules::FHoldingArea::FromSlots(HoldingAreaSlots);

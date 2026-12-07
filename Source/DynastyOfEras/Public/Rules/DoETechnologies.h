@@ -26,14 +26,20 @@ namespace DoE::Rules
 	/** The Science a Territory with Science still needs to reach the next threshold; unset once it has reached the last. */
 	DYNASTYOFERAS_API TOptional<int32> ScienceToNextThreshold(int32 Science);
 
+	/*
+	 * A Technology effect's rules struct is named after its content kind (EDoETechnologyEffectKind) with "Bonus":
+	 * TileProduction -> FTileProductionBonus, TileValue -> FTileValueBonus, ChopMaterials -> FChopMaterialsBonus,
+	 * ShipStorehouseSectors -> FShipStorehouseSectorsBonus.
+	 */
+
 	/** A Technology's effect: every Chop gains ExtraMaterials more Materials. */
-	struct FChopBonus
+	struct FChopMaterialsBonus
 	{
 		int32 ExtraMaterials = 0;
 	};
 
 	/** A Technology's effect: a Ship's Build Effect also takes the ExtraSectors Storehouse Sectors after the chosen one (ShipStorehouseSectors). */
-	struct FStorehouseBonus
+	struct FShipStorehouseSectorsBonus
 	{
 		int32 ExtraSectors = 0;
 	};
@@ -43,7 +49,7 @@ namespace DoE::Rules
 	 * Production or extra Culture, Science or Military per matching tile, more Materials per Chop, and more Storehouse
 	 * Sectors per Ship. None of them is a Build prerequisite: a Technology never stops a Build.
 	 */
-	using FTechnologyEffect = TVariant<FTileProductionBonus, FTileValueBonus, FChopBonus, FStorehouseBonus>;
+	using FTechnologyEffect = TVariant<FTileProductionBonus, FTileValueBonus, FChopMaterialsBonus, FShipStorehouseSectorsBonus>;
 
 	/** The rules-relevant definition of a Technology, converted from its content DataAsset (ADR-0002). */
 	struct FTechnologySpec

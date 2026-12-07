@@ -218,7 +218,7 @@ namespace DoE::Rules
 				Choppable.Add(Chop.Key);
 			}
 		}
-		Choppable.Sort([](const FHex& A, const FHex& B) { return A.Q != B.Q ? A.Q < B.Q : A.R < B.R; });
+		FHex::SortByQThenR(Choppable);
 		return Choppable;
 	}
 

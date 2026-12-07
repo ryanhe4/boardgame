@@ -30,11 +30,11 @@ TOptional<DoE::Rules::FTechnologyEffect> FDoETechnologyEffect::ToRules() const
 		}
 		if (Kind == EDoETechnologyEffectKind::ChopMaterials)
 		{
-			Effect.Set<FChopBonus>(FChopBonus{ Amount });
+			Effect.Set<FChopMaterialsBonus>(FChopMaterialsBonus{ Amount });
 		}
 		else
 		{
-			Effect.Set<FStorehouseBonus>(FStorehouseBonus{ Amount });
+			Effect.Set<FShipStorehouseSectorsBonus>(FShipStorehouseSectorsBonus{ Amount });
 		}
 		return Effect;
 	}

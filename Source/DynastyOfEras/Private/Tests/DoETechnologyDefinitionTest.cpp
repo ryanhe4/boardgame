@@ -90,7 +90,7 @@ bool FDoETechnologyEffectKindsTest::RunTest(const FString& Parameters)
 	Chop.Kind = EDoETechnologyEffectKind::ChopMaterials;
 	Chop.Amount = 1;
 	const TOptional<FTechnologyEffect> ChopRules = Chop.ToRules();
-	TestTrue(TEXT("A Chop effect converts"), ChopRules.IsSet() && ChopRules->IsType<FChopBonus>() && ChopRules->Get<FChopBonus>().ExtraMaterials == 1);
+	TestTrue(TEXT("A Chop effect converts"), ChopRules.IsSet() && ChopRules->IsType<FChopMaterialsBonus>() && ChopRules->Get<FChopMaterialsBonus>().ExtraMaterials == 1);
 	// The condition plays no part, so even an invalid one does not matter.
 	Chop.Condition = EDoETechnologyCondition::Trait;
 	TestTrue(TEXT("Whatever its condition"), Chop.ToRules().IsSet());
@@ -99,7 +99,7 @@ bool FDoETechnologyEffectKindsTest::RunTest(const FString& Parameters)
 	Ship.Kind = EDoETechnologyEffectKind::ShipStorehouseSectors;
 	Ship.Amount = 1;
 	const TOptional<FTechnologyEffect> ShipRules = Ship.ToRules();
-	TestTrue(TEXT("A Ship effect converts"), ShipRules.IsSet() && ShipRules->IsType<FStorehouseBonus>() && ShipRules->Get<FStorehouseBonus>().ExtraSectors == 1);
+	TestTrue(TEXT("A Ship effect converts"), ShipRules.IsSet() && ShipRules->IsType<FShipStorehouseSectorsBonus>() && ShipRules->Get<FShipStorehouseSectorsBonus>().ExtraSectors == 1);
 	Ship.Amount = 0;
 	TestFalse(TEXT("A Ship effect of 0 Sectors is invalid"), Ship.ToRules().IsSet());
 	return true;

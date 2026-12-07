@@ -462,8 +462,11 @@ private:
 	void OnRep_Military();
 
 	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
-	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	UPROPERTY(ReplicatedUsing = OnRep_Science)
 	int32 Science = 0;
+
+	UFUNCTION()
+	void OnRep_Science();
 
 	UFUNCTION()
 	void OnRep_Technologies();
