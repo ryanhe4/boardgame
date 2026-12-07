@@ -88,4 +88,56 @@ bool FDoEPastureScoresSameAnimalTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** A tile of another kind splits a Pasture (#179): a Cattle beyond a Farm is in another Pasture and does not count. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPastureSplitTest, "DynastyOfEras.Game.GameMode.Pasture.OtherTileSplitsPasture",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPastureSplitTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Cattle2 = AddPastureScoreLivestock(Test, TEXT("Cattle2"), TEXT("Cattle"), 2);
+	const UDoETileDefinition* Cattle3 = AddPastureScoreLivestock(Test, TEXT("Cattle3"), TEXT("Cattle"), 3);
+	Test.GameMode->Scoring->LeaderAdjacencyVictoryPoints = 0;
+	if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	// (3,-1) - Cattle (3,0) - Farm (2,1) - Cattle (1,2): the Farm cuts the last Cattle off.
+	const UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	FDoEGameTestWorld::Place(Player, Farm, DoE::Rules::FHex(2, 0));
+	FDoEGameTestWorld::Place(Player, Cattle3, DoE::Rules::FHex(3, 0));
+	FDoEGameTestWorld::Place(Player, Farm, DoE::Rules::FHex(2, 1));
+	FDoEGameTestWorld::Place(Player, Cattle3, DoE::Rules::FHex(1, 2));
+
+	TestEqual(TEXT("Herd 2, plus only the Cattle 3 of its own Pasture"),
+		BuildForPastureScore(Test, Cattle2, DoE::Rules::FHex(3, -1)), 2 + 3);
+	return true;
+}
+
+/** A Livestock Built with a Free Action scores its Pasture as one Built with an Action Die does (#179). */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPastureFreeActionTest, "DynastyOfEras.Game.GameMode.Pasture.FreeActionBuildScoresTheSame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPastureFreeActionTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Cattle2 = AddPastureScoreLivestock(Test, TEXT("Cattle2"), TEXT("Cattle"), 2);
+	const UDoETileDefinition* Sheep3 = AddPastureScoreLivestock(Test, TEXT("Sheep3"), TEXT("Sheep"), 3);
+	Test.GameMode->Scoring->LeaderAdjacencyVictoryPoints = 0;
+	if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	const UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	FDoEGameTestWorld::Place(Player, Farm, DoE::Rules::FHex(2, 0));
+	FDoEGameTestWorld::Place(Player, Cattle2, DoE::Rules::FHex(3, 0));
+	FDoEGameTestWorld::Place(Player, Sheep3, DoE::Rules::FHex(3, -2));
+
+	TestEqual(TEXT("Herd 2, plus the other Cattle's 2, and not the Sheep's 3"),
+		BuildForPastureScore(Test, Cattle2, DoE::Rules::FHex(3, -1), true), 2 + 2);
+	return true;
+}
+
 #endif
