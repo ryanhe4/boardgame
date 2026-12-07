@@ -68,6 +68,8 @@ Rejection.TileNotPlaceable,"위인은 영토에 놓을 수 없습니다","EDoEAc
 Rejection.TerrainNotAllowed,"이 타일을 놓을 수 없는 지형입니다","EDoEActionRejection::TerrainNotAllowed"
 Rejection.SettlementTooClose,"다른 정착지와 너무 가깝습니다","EDoEActionRejection::SettlementTooClose"
 Rejection.BuildingAlreadyInCityRing,"이 도시 고리에는 같은 건물이 이미 있습니다","EDoEActionRejection::BuildingAlreadyInCityRing"
+Rejection.LivestockInCityRing,"가축은 도시 고리 밖에만 지을 수 있습니다","EDoEActionRejection::LivestockInCityRing"
+Rejection.CityRingHoldsLivestock,"이 정착지의 도시 고리 안에 가축이 있습니다","EDoEActionRejection::CityRingHoldsLivestock"
 Rejection.NoConnectingNeighbor,"주사위 값과 이어지는 이웃 타일이 없습니다","EDoEActionRejection::NoConnectingNeighbor"
 Rejection.NothingToTrade,"교역할 자원을 고르세요","EDoEActionRejection::NothingToTrade"
 Rejection.TradeExceedsActionDie,"주사위 값보다 많이 교역할 수 없습니다","EDoEActionRejection::TradeExceedsActionDie"

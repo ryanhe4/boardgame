@@ -805,6 +805,8 @@ private:
 
 	/** A tile's definition: the server's own (a listen server, offline), else the asset the Asset Manager has registered. */
 	const class UDoETileDefinition* FindTileDefinition(FName TileId) const;
+	/** A tile type's rules, from FindTileDefinition; unset for an unknown type (as for the Capital). */
+	TOptional<DoE::Rules::FTileSpec> FindTileSpec(FName TileId) const;
 
 	/**
 	 * The checks every choice of Task opens with: off with NoInput when the composer takes no input or Task is not the

@@ -36,6 +36,8 @@
 	X(TerrainNotAllowed) \
 	X(SettlementTooClose) \
 	/** A City Ring of the hex already holds a Building of the tile's type (GLOSSARY: Building). */ X(BuildingAlreadyInCityRing) \
+	/** A Livestock goes only on a hex outside every City Ring, the Capital's included. */ X(LivestockInCityRing) \
+	/** The Settlement's City Ring would hold a Livestock. */ X(CityRingHoldsLivestock) \
 	/** No neighboring tile is the Capital or has a Tile Value within 1 of the Action Die value. */ X(NoConnectingNeighbor) \
 	/* Trade */ \
 	/** No goods, or a negative amount of some good. */ X(NothingToTrade) \
@@ -352,9 +354,14 @@ namespace DoE::Rules
 	 * the tile's cost): the hex is on the Territory and empty, the tile is not a Great Person and allows
 	 * the hex's Terrain (or Modifiers.TerrainExceptions let its category on it), a Settlement stays at least
 	 * Modifiers.MinSettlementDistance from every other Settlement, a Building joins no City Ring (of any Settlement
-	 * next to the hex, the Capital included) that already holds one of its type, and some neighbor is the Capital or has a
+	 * next to the hex, the Capital included) that already holds one of its type (BuildingAlreadyInCityRing), no City
+	 * Ring holds a Livestock (a Livestock touches no Settlement, LivestockInCityRing; a Settlement touches no Livestock,
+	 * CityRingHoldsLivestock; Lookup tells which placed tiles are Livestock), and some neighbor is the Capital or has a
 	 * Tile Value connected to DieValue.
 	 */
+	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	/** CheckBuildPlacement on a Territory none of whose placed tiles is a Livestock. */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers);
 
@@ -375,9 +382,13 @@ namespace DoE::Rules
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers);
 
 	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
+	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
 		const FRuleModifiers& Modifiers);
 

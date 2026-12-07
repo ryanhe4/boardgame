@@ -52,6 +52,8 @@ enum class EDoEActionRejection : uint8
 	TerrainNotAllowed,
 	SettlementTooClose,
 	BuildingAlreadyInCityRing,
+	LivestockInCityRing,
+	CityRingHoldsLivestock,
 	NoConnectingNeighbor,
 	NothingToTrade,
 	TradeExceedsActionDie,
