@@ -50,6 +50,9 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, Pantheon);
 	// So are the Great People each Player received, however they chose for them (#84).
 	DOREPLIFETIME(ADoEPlayerState, ReceivedGreatPeople);
+	// What each Player has Sold is public, like the Stockpile it came from, and end-game Passives count it (#175).
+	DOREPLIFETIME(ADoEPlayerState, SoldWareKinds);
+	DOREPLIFETIME(ADoEPlayerState, SoldWares);
 	// Seats and Player Colors tell every client whose Leader is whose (#12).
 	DOREPLIFETIME(ADoEPlayerState, SeatState);
 	// Whether a Player can still Purchase this Round is public too, and a reconnecting client needs it (#117).
@@ -101,6 +104,16 @@ bool ADoEPlayerState::AddReceivedGreatPerson(FName GreatPersonId)
 	ReceivedGreatPeople.Add(GreatPersonId);
 	ForceNetUpdate();
 	return true;
+}
+
+void ADoEPlayerState::RecordSell(FName Kind, int32 NumWares)
+{
+	if (HasAuthority() && !Kind.IsNone() && NumWares > 0)
+	{
+		SoldWareKinds.AddUnique(Kind);
+		SoldWares += NumWares;
+		ForceNetUpdate();
+	}
 }
 
 DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const

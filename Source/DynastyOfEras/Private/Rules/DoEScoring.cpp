@@ -38,13 +38,66 @@ namespace DoE::Rules
 			{
 				return Tile->Category == *Category;
 			}
-			return Tile->TileId == Bonus.Neighbor.Get<FTileTypeRef>().TileId;
+			const FTileTypeRef* Type = Bonus.Neighbor.TryGet<FTileTypeRef>();
+			return Type != nullptr && Tile->TileId == Type->TileId;
+		}
+	}
+
+	namespace
+	{
+		/** The tile's animals: its Traits below the Livestock Trait. */
+		TArray<FName> LivestockAnimalsOf(const FTileSpec& Tile)
+		{
+			const FString AnimalPrefix = LivestockTrait.ToString() + TEXT(".");
+			return Tile.Traits.FilterByPredicate([&AnimalPrefix](FName Trait) { return Trait.ToString().StartsWith(AnimalPrefix); });
+		}
+
+		/**
+		 * The base Victory Points of the other tiles of the Built tile's animal in its Pasture: the Livestock joined to Hex
+		 * through neighboring hexes, found from the board as it stands, any animal carrying the group on.
+		 */
+		int32 PastureSameAnimalPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup)
+		{
+			const TArray<FName> Animals = LivestockAnimalsOf(Tile);
+			int32 Points = 0;
+			TSet<FHex> Reached{ Hex };
+			TArray<FHex> Frontier{ Hex };
+			while (!Frontier.IsEmpty())
+			{
+				for (const FHex& Neighbor : Frontier.Pop().Neighbors())
+				{
+					const FPlacedTile* Placed = Territory.Contains(Neighbor) ? Territory.GetTile(Neighbor) : nullptr;
+					if (Placed == nullptr || Reached.Contains(Neighbor))
+					{
+						continue;
+					}
+					const TOptional<FTileSpec> Spec = Lookup(Placed->TileId);
+					if (!Spec.IsSet() || !Spec->IsLivestock())
+					{
+						continue;
+					}
+					Reached.Add(Neighbor);
+					Frontier.Add(Neighbor);
+					if (Animals.ContainsByPredicate([&Spec](FName Animal) { return Spec->Traits.Contains(Animal); }))
+					{
+						Points += Spec->BaseVictoryPoints;
+					}
+				}
+			}
+			return Points;
 		}
 	}
 
 	int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		int32 Points = Tile.BaseVictoryPoints;
+		for (const FAdjacencyBonus& Bonus : Tile.AdjacencyBonuses)
+		{
+			if (Bonus.Neighbor.IsType<FSameAnimalInPasture>())
+			{
+				Points += Bonus.VictoryPointsEach * PastureSameAnimalPoints(Territory, Hex, Tile, Lookup);
+			}
+		}
 		for (const FHex& Neighbor : Hex.Neighbors())
 		{
 			if (!Territory.Contains(Neighbor))
@@ -205,6 +258,12 @@ namespace DoE::Rules
 
 	namespace
 	{
+		/** Whether a tile type has the Trait a condition names. */
+		bool HasConditionTrait(const FTileSpec& Spec, const FTileTrait& Trait)
+		{
+			return Spec.Traits.Contains(Trait.Tag);
+		}
+
 		bool MatchesCondition(const FPlacedTile& Tile, const FTileCondition& Condition, FTileSpecLookup Lookup)
 		{
 			if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
@@ -216,7 +275,32 @@ namespace DoE::Rules
 				return Tile.TileId == Type->TileId;
 			}
 			const TOptional<FTileSpec> Spec = Lookup(Tile.TileId);
-			return Spec.IsSet() && Spec->Traits.Contains(Condition.Get<FTileTrait>().Tag);
+			return Spec.IsSet() && HasConditionTrait(Spec.GetValue(), Condition.Get<FTileTrait>());
+		}
+
+		/** Whether a tile type, not yet placed, matches a condition. */
+		bool SpecMatchesCondition(const FTileSpec& Spec, const FTileCondition& Condition)
+		{
+			if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
+			{
+				return Spec.Category == *Category;
+			}
+			if (const FTileTypeRef* Type = Condition.TryGet<FTileTypeRef>())
+			{
+				return Spec.TileId == Type->TileId;
+			}
+			return HasConditionTrait(Spec, Condition.Get<FTileTrait>());
+		}
+
+		/** The ids of the tile types placed on the Territory, each once: a Passive applies once per type. */
+		TSet<FName> FindPlacedTypes(const FTerritory& Territory)
+		{
+			TSet<FName> PlacedTypes;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				PlacedTypes.Add(Placed.Value.TileId);
+			}
+			return PlacedTypes;
 		}
 
 		/** The tile's end-game scoring Passive, if it has one. */
@@ -234,6 +318,47 @@ namespace DoE::Rules
 				Count += MatchesCondition(Placed.Value, Condition, Lookup) ? 1 : 0;
 			}
 			return Count;
+		}
+
+		/** The number of different Livestock animals (Traits below LivestockTrait) among the tiles on the Territory. */
+		int32 CountLivestockKinds(const FTerritory& Territory, FTileSpecLookup Lookup)
+		{
+			const FString AnimalPrefix = LivestockTrait.ToString() + TEXT(".");
+			TSet<FName> Animals;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				if (!Spec.IsSet())
+				{
+					continue;
+				}
+				for (const FName Trait : Spec->Traits)
+				{
+					if (Trait.ToString().StartsWith(AnimalPrefix))
+					{
+						Animals.Add(Trait);
+					}
+				}
+			}
+			return Animals.Num();
+		}
+
+		/** The number of things Counts counts for a Player with this Territory and these Sales. */
+		int32 CountEndGame(const FEndGameCount& Counts, const FTerritory& Territory, FTileSpecLookup Lookup, const FSoldTally& Sold)
+		{
+			if (const FTileCondition* Condition = Counts.TryGet<FTileCondition>())
+			{
+				return CountMatchingTiles(Territory, *Condition, Lookup);
+			}
+			if (Counts.IsType<FLivestockKinds>())
+			{
+				return CountLivestockKinds(Territory, Lookup);
+			}
+			if (Counts.IsType<FCityCompletions>())
+			{
+				return CountCityCompletions(Territory);
+			}
+			return Counts.IsType<FSoldWareKinds>() ? Sold.WareKinds : Sold.Wares;
 		}
 	}
 
@@ -263,21 +388,15 @@ namespace DoE::Rules
 		return RankVictoryPoints(Culture, Rules.CultureRankVictoryPoints);
 	}
 
-	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules)
+	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules, const FSoldTally& Sold)
 	{
-		// A Passive applies once per tile type, however many tiles of that type are placed.
-		TSet<FName> PlacedTypes;
-		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
-		{
-			PlacedTypes.Add(Placed.Value.TileId);
-		}
 		int32 Points = 0;
-		for (const FName TileId : PlacedTypes)
+		for (const FName TileId : FindPlacedTypes(Territory))
 		{
 			const TOptional<FTileSpec> Spec = Lookup(TileId);
 			if (const FEndGameScorePassive* Score = Spec.IsSet() ? FindEndGameScore(Spec.GetValue()) : nullptr)
 			{
-				const int32 Count = Score->Counts.IsSet() ? CountMatchingTiles(Territory, *Score->Counts, Lookup) : 1;
+				const int32 Count = Score->Counts.IsSet() ? CountEndGame(*Score->Counts, Territory, Lookup, Sold) : 1;
 				Points += Score->VictoryPointsEach * Count;
 			}
 		}
@@ -286,6 +405,28 @@ namespace DoE::Rules
 			Points += FMath::Max(LeftoverGold, 0) / Rules.GoldPerVictoryPoint;
 		}
 		return Points;
+	}
+
+	FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup)
+	{
+		FPlayerStock Bonus;
+		for (const FName TileId : FindPlacedTypes(Territory))
+		{
+			const TOptional<FTileSpec> Spec = Lookup(TileId);
+			const FActionBonusPassive* Passive = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FActionBonusPassive>() : nullptr;
+			if (Passive == nullptr || Passive->Action != Action)
+			{
+				continue;
+			}
+			if (Passive->Taken.IsSet() && (Taken == nullptr || !SpecMatchesCondition(*Taken, *Passive->Taken)))
+			{
+				continue;
+			}
+			Bonus.Resources += Passive->Resources;
+			Bonus.Population += Passive->Population;
+			Bonus.VictoryPoints += Passive->VictoryPoints;
+		}
+		return Bonus;
 	}
 
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
