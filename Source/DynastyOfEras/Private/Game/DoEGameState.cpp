@@ -15,6 +15,9 @@ FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction&
 	case DoE::Rules::EPendingActionKind::FreeAction:
 		Mirror.Kind = EDoEPendingActionKind::FreeAction;
 		break;
+	case DoE::Rules::EPendingActionKind::LimitedBuild:
+		Mirror.Kind = EDoEPendingActionKind::LimitedBuild;
+		break;
 	case DoE::Rules::EPendingActionKind::LimitedSell:
 		Mirror.Kind = EDoEPendingActionKind::LimitedSell;
 		break;
@@ -48,6 +51,9 @@ DoE::Rules::FPendingAction FDoEPendingAction::ToRules() const
 	{
 	case EDoEPendingActionKind::FreeAction:
 		Action.Kind = EPendingActionKind::FreeAction;
+		break;
+	case EDoEPendingActionKind::LimitedBuild:
+		Action.Kind = EPendingActionKind::LimitedBuild;
 		break;
 	case EDoEPendingActionKind::LimitedSell:
 		Action.Kind = EPendingActionKind::LimitedSell;

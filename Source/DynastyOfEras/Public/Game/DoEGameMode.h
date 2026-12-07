@@ -178,10 +178,15 @@ private:
 	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
 
 	/**
-	 * Drops the active Player's limited Acquires (ADR-0010) that cannot be taken: in a Bonus Lap turn, which takes nothing
-	 * from the Market, or with no tile in any Market Sector they allow.
+	 * Drops the active Player's limited actions (ADR-0010) that cannot be taken: limited Acquires in a Bonus Lap turn, which
+	 * takes nothing from the Market, or with no tile in any Market Sector they allow; and limited Builds once no tile held
+	 * can be paid for and Built anywhere (CanTakeLimitedBuild), while no Free Action or limited Acquire is left that may
+	 * bring one first. TryEndTurn calls it before ending the turn.
 	 */
 	void DropUntakeableLimitedActions(const ADoEPlayerState& Player);
+
+	/** Whether Player holds a tile they can pay for and Build somewhere with a limited Build (no Tile Value condition). */
+	bool CanTakeLimitedBuild(const ADoEPlayerState& Player) const;
 
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);

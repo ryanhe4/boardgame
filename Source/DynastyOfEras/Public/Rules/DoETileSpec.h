@@ -165,6 +165,8 @@ namespace DoE::Rules
 		FResources BuildEffect;
 		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
 		int32 FreeActions = 0;
+		/** The limited Builds of the tile's Build Effect (ADR-0010): how many the Player gains, 0 or more, when the tile is Built. */
+		int32 LimitedBuilds = 0;
 		/** The limited Sells of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built (ADR-0010). */
 		int32 LimitedSells = 0;
 		/**

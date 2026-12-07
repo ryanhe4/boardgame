@@ -313,7 +313,6 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 			Flow->JoinBonusLap(PlayerIndex);
 		}
 	}
-	DropUntakeableLimitedActions(Player);
 	if (!TryEndTurn(Player) && IsGameInProgress() && Players[Flow->GetActivePlayer()] == &Player)
 	{
 		// An action that spends no Action Die (such as a Golden Age claim) keeps the turn and restarts its timer: after a
@@ -351,6 +350,43 @@ void ADoEGameMode::DropUntakeableLimitedActions(const ADoEPlayerState& Player)
 			Flow->ResolvePendingAction(PlayerIndex, Index);
 		}
 	}
+	// A Free Action or a limited Acquire left may still bring a tile to Build, so the Player may use it first.
+	if (Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedBuild) == 0 || Flow->GetFreeActions(PlayerIndex) > 0
+		|| Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedAcquire) > 0 || CanTakeLimitedBuild(Player))
+	{
+		return;
+	}
+	// Nothing held can be Built anywhere, or paid for: the limited Builds are lost and the turn goes on.
+	while (Flow->SpendPendingAction(PlayerIndex, EPendingActionKind::LimitedBuild))
+	{
+	}
+}
+
+bool ADoEGameMode::CanTakeLimitedBuild(const ADoEPlayerState& Player) const
+{
+	using namespace DoE::Rules;
+	if (Player.GetTerritory() == nullptr)
+	{
+		return false;
+	}
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	const FPlayerStock Stock = DoE::GAS::GetStock(*Player.GetAbilitySystemComponent());
+	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	for (int32 Slot = 1; Slot <= Modifiers.HoldingAreaSlots; ++Slot)
+	{
+		const TOptional<FTileSpec> Tile = FindTileSpec(Player.GetHoldingArea().GetSlot(Slot));
+		if (!Tile.IsSet())
+		{
+			continue;
+		}
+		FPlayerStock Cost;
+		Cost.Resources = Tile->Cost;
+		if (Stock.Covers(Cost) && !FindLimitedBuildableHexes(*Player.GetTerritory(), Tile.GetValue(), Modifiers, Lookup).IsEmpty())
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
@@ -360,6 +396,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	{
 		return false;
 	}
+	DropUntakeableLimitedActions(Player);
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
 	if (!TurnEnd.IsSet())
 	{

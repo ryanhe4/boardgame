@@ -38,6 +38,11 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	if (LimitedBuilds < 0)
+	{
+		return {};
+	}
+	Spec.LimitedBuilds = LimitedBuilds;
 	if (LimitedSells < 0)
 	{
 		return {};

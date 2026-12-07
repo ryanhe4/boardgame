@@ -70,6 +70,13 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	uint8 FreeActionValue = 0;
 
 	/**
+	 * The Tile Value 1-6 the Player chose for the tile a limited Build places (ADR-0010), or 0 when the action names none.
+	 * Other actions ignore it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Build")
+	uint8 TileValue = 0;
+
+	/**
 	 * Spend one of the Player's pending limited actions of this action's kind (a Build Effect's limited Sell, ADR-0010)
 	 * instead of an Action Die. ActionDie is then ignored, and a die adjustment is refused.
 	 */

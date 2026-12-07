@@ -81,7 +81,9 @@
 	/** The request names no Technology of the game. */ X(UnknownTechnology) \
 	/** The Player has already learned the Technology. */ X(TechnologyAlreadyLearned) \
 	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
-	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned)
+	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned) \
+	/* Limited Build */ \
+	/** The Tile Value chosen for a limited Build is not 1-6. */ X(InvalidTileValue)
 
 namespace DoE::Rules
 {
@@ -388,6 +390,22 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	/**
+	 * Whether a limited Build (ADR-0010) may place the tile on Hex: CheckBuildPlacement without the Tile Value condition,
+	 * so a neighbor that is any of the Player's tiles connects (NoConnectingNeighbor only with none). Every other
+	 * condition stands.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	/** Every hex where CheckLimitedBuildPlacement allows the tile, for highlighting in the UI and for telling when a limited Build is impossible. */
+	DYNASTYOFERAS_API TArray<FHex> FindLimitedBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup);
+	/**
+	 * Whether a limited Build may give its tile TileValue: 1-6 (InvalidTileValue). The Build itself is then judged with
+	 * CheckLimitedBuildPlacement and the tile's cost.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildTileValue(int32 TileValue);
+
 	/** CheckBuildPlacement on a Territory none of whose placed tiles is a Livestock. */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers);

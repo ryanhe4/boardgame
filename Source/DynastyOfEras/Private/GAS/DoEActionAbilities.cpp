@@ -33,6 +33,7 @@ namespace
 		switch (Kind)
 		{
 		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+		case EDoEPendingActionKind::LimitedBuild: return EPendingActionKind::LimitedBuild;
 		case EDoEPendingActionKind::LimitedAcquire: return EPendingActionKind::LimitedAcquire;
 		default: return EPendingActionKind::FreeAction;
 		}
@@ -156,10 +157,23 @@ void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTa
 UDoEBuildAbility::UDoEBuildAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Build;
+	LimitedActionKind = EPendingActionKind::LimitedBuild;
 }
 
 EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
+{
+	if (Data.bLimitedAction)
+	{
+		// A limited Build skips the Tile Value condition and gives the tile the Tile Value the Player chose (ADR-0010).
+		const EActionRejection TileValue = CheckLimitedBuildTileValue(Data.TileValue);
+		return TileValue != EActionRejection::None ? ToActionRejection(TileValue) : CheckBuild(Player, Data, {}, InOutCost);
+	}
+	return CheckBuild(Player, Data, DieValue, InOutCost);
+}
+
+EDoEActionRejection UDoEBuildAbility::CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,
+	FPlayerStock& InOutCost)
 {
 	const FBuildTile Tile = FindBuildTile(Player, Data);
 	if (Tile.Rejection != EDoEActionRejection::None)
@@ -172,8 +186,11 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 		return EDoEActionRejection::MissingActionData;
 	}
 	const IDoEActionHost& Host = *Player.GetActionHost();
-	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue,
-		Player.GetRuleModifiers(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	// A limited Build (no die value) skips only the Tile Value condition (ADR-0010).
+	const EActionRejection Placement = DieValue.IsSet()
+		? CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue.GetValue(), Player.GetRuleModifiers(), Lookup)
+		: CheckLimitedBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), Player.GetRuleModifiers(), Lookup);
 	if (Placement != EActionRejection::None)
 	{
 		return ToActionRejection(Placement);
@@ -213,7 +230,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const int32 ScienceBefore = TerritoryScience(Territory, Lookup, Modifiers);
 	// Found before the tile is placed: its own action bonus applies from the next action on.
 	const FPlayerStock Bonus = FindActionBonus(Player, EBonusAction::Build, Tile.Spec.GetPtrOrNull());
-	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+	// A limited Build reads no die: the tile takes the Tile Value the Player chose.
+	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, Data.bLimitedAction ? Data.TileValue : DieValue));
 	// Each Science threshold reached leaves a Technology to choose in this turn, unless none can be learned (ADR-0009).
 	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup, Modifiers));
 	if (ThresholdsReached > 0 && !FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
@@ -252,6 +270,14 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->FreeActions > 0)
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
+	if (Tile.Spec->LimitedBuilds > 0)
+	{
+		// One with nothing to Build is lost when the turn would end (ADoEGameMode::DropUntakeableLimitedActions).
+		for (int32 Granted = 0; Granted < Tile.Spec->LimitedBuilds; ++Granted)
+		{
+			Host.GrantPendingAction(Player, { EPendingActionKind::LimitedBuild });
+		}
 	}
 	if (!Tile.Spec->LimitedAcquireTargets.IsEmpty())
 	{

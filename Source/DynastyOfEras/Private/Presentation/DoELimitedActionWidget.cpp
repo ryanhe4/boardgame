@@ -20,7 +20,13 @@ void UDoELimitedActionWidget::NativeOnInitialized()
 	}
 	const TPair<UButton*, FName> Clicks[] = {
 		{ TakeButton, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, ClickTake) },
-		{ DeclineButton, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, ClickDecline) } };
+		{ DeclineButton, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, ClickDecline) },
+		{ TileValue1Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue1Clicked) },
+		{ TileValue2Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue2Clicked) },
+		{ TileValue3Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue3Clicked) },
+		{ TileValue4Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue4Clicked) },
+		{ TileValue5Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue5Clicked) },
+		{ TileValue6Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue6Clicked) } };
 	DoE::Presentation::BindClicks(*this, Clicks);
 	RefreshComposer();
 }
@@ -33,6 +39,27 @@ void UDoELimitedActionWidget::BuildDefaultLayout()
 	UHorizontalBox* Row = AddButtonRow(*Column);
 	TakeButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetLimitedActionText(TEXT("Button.Take")));
 	DeclineButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetLimitedActionText(TEXT("Button.Decline")));
+	UHorizontalBox* TileValueRow = AddButtonRow(*Column);
+	TObjectPtr<UButton>* TileValueButtons[] = { &TileValue1Button, &TileValue2Button, &TileValue3Button, &TileValue4Button,
+		&TileValue5Button, &TileValue6Button };
+	for (int32 Value = 1; Value <= UE_ARRAY_COUNT(TileValueButtons); ++Value)
+	{
+		*TileValueButtons[Value - 1] = DoE::Presentation::AddTextButton(*WidgetTree, *TileValueRow, FText::AsNumber(Value));
+	}
+}
+
+UButton* UDoELimitedActionWidget::GetTileValueButton(int32 Value) const
+{
+	switch (Value)
+	{
+	case 1: return TileValue1Button;
+	case 2: return TileValue2Button;
+	case 3: return TileValue3Button;
+	case 4: return TileValue4Button;
+	case 5: return TileValue5Button;
+	case 6: return TileValue6Button;
+	default: return nullptr;
+	}
 }
 
 bool UDoELimitedActionWidget::ShouldShowPanel() const
@@ -53,6 +80,26 @@ void UDoELimitedActionWidget::RefreshPanel(bool bShown)
 	DoE::Presentation::ShowOption(TakeButton, Next != 0 ? ActionComposer->GetLimitedActionOption(Next) : Off,
 		bShown && ActionComposer->GetChosenLimitedAction() != 0);
 	DoE::Presentation::ShowOption(DeclineButton, bShown ? ActionComposer->GetDeclineLimitedActionOption() : Off);
+	for (int32 Value = 1; Value <= 6; ++Value)
+	{
+		// Off but for a limited Build taken up; the chosen one stands out.
+		DoE::Presentation::ShowOption(GetTileValueButton(Value), bShown ? ActionComposer->GetTileValueOption(Value) : Off,
+			bShown && ActionComposer->GetChosenTileValue() == Value);
+	}
+}
+
+bool UDoELimitedActionWidget::IsTileValueEnabled(int32 Value) const
+{
+	const UButton* Button = GetTileValueButton(Value);
+	return Button && Button->GetIsEnabled();
+}
+
+void UDoELimitedActionWidget::ClickTileValue(int32 Value)
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseTileValue(Value);
+	}
 }
 
 int32 UDoELimitedActionWidget::GetNextPlace() const
