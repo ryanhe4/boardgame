@@ -215,6 +215,33 @@ bool FDoEStandardMilitaryContentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** Some Wonders give Military too (#154 story 30, #159): the Great Lighthouse and the Grand Cathedral. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardWonderMilitaryContentTest, "DynastyOfEras.Content.Standard.SomeWondersGiveMilitary",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardWonderMilitaryContentTest::RunTest(const FString& Parameters)
+{
+	const TPair<const TCHAR*, int32> MilitaryWonders[] = {
+		{ TEXT("/Game/Data/Tiles/DA_Tile_GreatLighthouse.DA_Tile_GreatLighthouse"), 2 },
+		{ TEXT("/Game/Data/Tiles/DA_Tile_GrandCathedral.DA_Tile_GrandCathedral"), 3 },
+	};
+	for (const TPair<const TCHAR*, int32>& Wonder : MilitaryWonders)
+	{
+		const UDoETileDefinition* Tile = LoadObject<UDoETileDefinition>(nullptr, Wonder.Key);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Wonder.Key), Tile))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s is a Wonder"), Wonder.Key), Tile->Category, EDoETileCategory::Wonder);
+		const TOptional<DoE::Rules::FTileSpec> Spec = Tile->ToTileSpec();
+		if (TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Wonder.Key), Spec.IsSet()))
+		{
+			TestEqual(FString::Printf(TEXT("%s gives Military"), Wonder.Key), Spec->Military, Wonder.Value);
+		}
+	}
+	return true;
+}
+
 /** Every Era reveals a Barbarian card (#161): each lists candidates that convert, with a name to show. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBarbarianContentTest, "DynastyOfEras.Content.Standard.EveryEraHasBarbarianCards",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
