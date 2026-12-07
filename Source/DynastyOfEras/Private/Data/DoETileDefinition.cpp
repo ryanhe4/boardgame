@@ -155,6 +155,11 @@ EDataValidationResult UDoETileDefinition::IsDataValid(FDataValidationContext& Co
 			Result = EDataValidationResult::Invalid;
 		}
 	}
+	if (FreeActions != 0 && Category != EDoETileCategory::Settlement)
+	{
+		Context.AddError(FText::FromString(TEXT("Only a Settlement gives Free Actions (ADR-0010).")));
+		Result = EDataValidationResult::Invalid;
+	}
 	return Result;
 }
 #endif
