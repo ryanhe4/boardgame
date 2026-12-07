@@ -68,6 +68,13 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
 	uint8 FreeActionValue = 0;
 
+	/**
+	 * Spend one of the Player's pending limited actions of this action's kind (a Build Effect's limited Sell, ADR-0010)
+	 * instead of an Action Die. ActionDie is then ignored, and a die adjustment is refused.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Action")
+	bool bLimitedAction = false;
+
 	/** Market Sector 1–6, or 0 when the action names none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 MarketSector = 0;

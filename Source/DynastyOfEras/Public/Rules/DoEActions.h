@@ -49,6 +49,9 @@
 	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
 	/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */ X(FreeActionAdjusted) \
 	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction) \
+	/* Limited action (ADR-0010) */ \
+	/** A limited action was requested without one of the action's kind left. */ X(NoLimitedAction) \
+	/** The action has no limited form a Build Effect grants (only Acquire, Build and Sell do), or the request also names a Free Action. */ X(NotALimitedAction) \
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
@@ -183,6 +186,11 @@ namespace DoE::Rules
 	 * (InvalidSoldWareKind). Every Ware of that kind is sold; other kinds of the same number stay.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
+	/**
+	 * Whether a limited Sell of kind SoldKind is allowed (GLOSSARY: Sell): SoldKind is named and held, whatever its number
+	 * (InvalidSoldWareKind). Every Ware of that kind is sold.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 

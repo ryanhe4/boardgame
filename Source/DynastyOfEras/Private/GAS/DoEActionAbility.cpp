@@ -102,7 +102,12 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 
-	if (Data->bFreeAction)
+	if (Data->bLimitedAction)
+	{
+		// CheckRequest found a limited action of this kind left. The Action Dice stay as they are.
+		Player->GetActionHost()->SpendPendingAction(*Player, LimitedActionKind.GetValue());
+	}
+	else if (Data->bFreeAction)
 	{
 		// CheckRequest found a Free Action left, so spending it succeeds. The Action Dice stay as they are.
 		Player->GetActionHost()->SpendFreeAction(*Player);
@@ -153,7 +158,28 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 	{
 		return ToActionRejection(EActionRejection::GoldenAgeChoicePending);
 	}
-	if (Data.bFreeAction)
+	if (Data.bLimitedAction)
+	{
+		if (!LimitedActionKind.IsSet() || Data.bFreeAction)
+		{
+			return ToActionRejection(EActionRejection::NotALimitedAction);
+		}
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host == nullptr)
+		{
+			return EDoEActionRejection::GameNotReady;
+		}
+		if (Host->CountPendingActions(Player, LimitedActionKind.GetValue()) <= 0)
+		{
+			return ToActionRejection(EActionRejection::NoLimitedAction);
+		}
+		if (Data.HasDieAdjustment())
+		{
+			// A limited action reads no die, so paying to adjust one is never what the Player meant.
+			return EDoEActionRejection::InvalidDieAdjustment;
+		}
+	}
+	else if (Data.bFreeAction)
 	{
 		const EActionRejection FreeActionPays = CheckFreeActionPays();
 		if (FreeActionPays != EActionRejection::None)

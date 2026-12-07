@@ -73,6 +73,8 @@ enum class EDoEPendingActionKind : uint8
 {
 	/** An action of any kind, with any die value the Player picks. */
 	FreeAction,
+	/** A Sell of every Ware of one kind the Player picks, whatever its number, without an Action Die (ADR-0010). */
+	LimitedSell,
 };
 
 /** An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. */
