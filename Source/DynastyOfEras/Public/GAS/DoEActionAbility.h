@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoEGameFlow.h"
 #include "DoEActionAbility.generated.h"
 
 class ADoEPlayerState;
@@ -19,7 +20,9 @@ struct FDoEActionTargetData;
  * Die, its adjustment, the subclass's CheckAction and the total cost), and only then pays the cost as the
  * Ability Cost, sets the adjusted Action Die value, marks the die used and calls ApplyAction. A Free Action
  * request (bFreeAction) pays with one of the Player's Free
- * Actions instead: the action is judged with the chosen value, and no Action Die is changed or marked used.
+ * Actions instead: the action is judged with the chosen value, and no Action Die is changed or marked used. A limited
+ * action request (LimitedAction, ADR-0010) takes the pending action of LimitedActionKind it names instead: no die value,
+ * no Action Die, and NotALimitedAction when no such action waits there.
  * A refused request changes nothing and reports its reason to the PlayerState's action entry point.
  */
 UCLASS(Abstract, Blueprintable)
@@ -91,6 +94,12 @@ protected:
 	 * Sell sets NoSellAsFreeAction: such a request is refused before the Free Action is judged.
 	 */
 	DoE::Rules::EActionRejection FreeActionRejection = DoE::Rules::EActionRejection::None;
+
+	/**
+	 * The kind of pending limited action that can pay for this action in place of an Action Die (ADR-0010), or unset if
+	 * none can: a request with bLimitedAction is then refused with NotALimitedAction.
+	 */
+	TOptional<DoE::Rules::EPendingActionKind> LimitedActionKind;
 
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;

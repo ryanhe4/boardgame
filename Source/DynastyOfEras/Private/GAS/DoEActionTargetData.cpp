@@ -61,8 +61,12 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
 	uint8 bHasGrowFood = GrowFood != 0;
 	uint8 bHasTechnology = !TechnologyId.IsNone();
+	uint8 bHasTileValue = TileValue != 0;
+	uint8 bLimited = bLimitedAction;
+	uint8 bHasDeclinedAction = DeclinedAction != EDoEPendingActionKind::FreeAction;
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood, &bHasTechnology })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood, &bHasTechnology, &bLimited,
+		&bHasDeclinedAction, &bHasTileValue })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -74,6 +78,7 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 		ActionDie = Die;
 		bHasTargetHex = bHasHex != 0;
 		bFreeAction = bFree != 0;
+		bLimitedAction = bLimited != 0;
 	}
 	if (bHasAdjustment)
 	{
@@ -153,6 +158,14 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		UPackageMap::StaticSerializeName(Ar, TechnologyId);
 	}
+	if (bHasTileValue)
+	{
+		Ar << TileValue;
+	}
+	if (bHasDeclinedAction)
+	{
+		Ar << DeclinedAction;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -168,6 +181,18 @@ FString FDoEActionTargetData::ToString() const
 	if (bFreeAction)
 	{
 		Result += FString::Printf(TEXT(" FreeAction=%d"), FreeActionValue);
+	}
+	if (TileValue != 0)
+	{
+		Result += FString::Printf(TEXT(" TileValue=%d"), TileValue);
+	}
+	if (bLimitedAction)
+	{
+		Result += TEXT(" LimitedAction");
+	}
+	if (DeclinedAction != EDoEPendingActionKind::FreeAction)
+	{
+		Result += TEXT(" Declined=") + StaticEnum<EDoEPendingActionKind>()->GetNameStringByValue(static_cast<int64>(DeclinedAction));
 	}
 	if (HasMarketSector())
 	{

@@ -321,6 +321,74 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 	}
 }
 
+void ADoEGameMode::DropUntakeableLimitedActions(const ADoEPlayerState& Player)
+{
+	using namespace DoE::Rules;
+	const int32 PlayerIndex = FindFlowPlayer(Player);
+	if (PlayerIndex == INDEX_NONE)
+	{
+		return;
+	}
+	TArray<FTileSpec> MarketTiles;
+	for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+	{
+		for (const FName TileId : GetMarketSector(Sector))
+		{
+			if (const TOptional<FTileSpec> Spec = FindTileSpec(TileId))
+			{
+				MarketTiles.Add(Spec.GetValue());
+			}
+		}
+	}
+	const TArray<FPendingAction> Pending(Flow->GetPendingActions(PlayerIndex));
+	for (int32 Index = Pending.Num() - 1; Index >= 0; --Index)
+	{
+		const FPendingAction& Action = Pending[Index];
+		if (Action.Kind == EPendingActionKind::LimitedAcquire && (Player.IsBonusLapTurn()
+			|| !MarketTiles.ContainsByPredicate([&Action](const FTileSpec& Tile) { return AllowsLimitedAcquire(Tile, Action.Targets, Action.ExcludedTraits); })))
+		{
+			Flow->ResolvePendingAction(PlayerIndex, Index);
+		}
+	}
+	// A Free Action or a limited Acquire left may still bring a tile to Build, so the Player may use it first.
+	if (Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedBuild) == 0 || Flow->CountPendingActions(PlayerIndex, EPendingActionKind::FreeAction) > 0
+		|| Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedAcquire) > 0 || CanTakeLimitedBuild(Player))
+	{
+		return;
+	}
+	// Nothing held can be Built anywhere, or paid for: the limited Builds are lost and the turn goes on.
+	while (Flow->SpendPendingAction(PlayerIndex, EPendingActionKind::LimitedBuild))
+	{
+	}
+}
+
+bool ADoEGameMode::CanTakeLimitedBuild(const ADoEPlayerState& Player) const
+{
+	using namespace DoE::Rules;
+	if (Player.GetTerritory() == nullptr)
+	{
+		return false;
+	}
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	const FPlayerStock Stock = DoE::GAS::GetStock(*Player.GetAbilitySystemComponent());
+	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	for (int32 Slot = 1; Slot <= Modifiers.HoldingAreaSlots; ++Slot)
+	{
+		const TOptional<FTileSpec> Tile = FindTileSpec(Player.GetHoldingArea().GetSlot(Slot));
+		if (!Tile.IsSet())
+		{
+			continue;
+		}
+		FPlayerStock Cost;
+		Cost.Resources = Tile->Cost;
+		if (Stock.Covers(Cost) && !FindLimitedBuildableHexes(*Player.GetTerritory(), Tile.GetValue(), Modifiers, Lookup).IsEmpty())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 {
 	const int32 PlayerIndex = FindFlowPlayer(Player);
@@ -328,6 +396,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	{
 		return false;
 	}
+	DropUntakeableLimitedActions(Player);
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
 	if (!TurnEnd.IsSet())
 	{
@@ -478,9 +547,9 @@ void ADoEGameMode::HandleTurnTimeout()
 		}
 		return;
 	}
-	if (Flow->SpendFreeAction(Active))
+	if (Flow->DropFirstPendingAction(Active))
 	{
-		// A Free Action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
+		// A Free Action or limited action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
 		EndTurnOrPublishProgress(*Player);
 		return;
 	}
@@ -523,7 +592,10 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
 	if (Progress.ActivePlayer)
 	{
-		Progress.FreeActions = Flow->GetFreeActions(Active);
+		for (const DoE::Rules::FPendingAction& Action : Flow->GetPendingActions(Active))
+		{
+			Progress.PendingActions.Add(FDoEPendingAction::FromRules(Action));
+		}
 		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
 		Progress.TechnologyChoices = Flow->GetTechnologyChoices(Active);
 	}
@@ -703,25 +775,31 @@ int32 ADoEGameMode::FindFlowPlayer(const ADoEPlayerState& Player) const
 	return Flow.IsSet() ? Players.IndexOfByKey(&Player) : INDEX_NONE;
 }
 
-int32 ADoEGameMode::GetFreeActions(const ADoEPlayerState& Player) const
+TArray<DoE::Rules::FPendingAction> ADoEGameMode::GetPendingActions(const ADoEPlayerState& Player) const
 {
 	const int32 Index = FindFlowPlayer(Player);
-	return Index != INDEX_NONE ? Flow->GetFreeActions(Index) : 0;
+	return Index != INDEX_NONE ? TArray<DoE::Rules::FPendingAction>(Flow->GetPendingActions(Index)) : TArray<DoE::Rules::FPendingAction>();
 }
 
-void ADoEGameMode::GrantFreeActions(const ADoEPlayerState& Player, int32 Count)
+int32 ADoEGameMode::CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->CountPendingActions(Index, Kind) : 0;
+}
+
+void ADoEGameMode::GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	if (Index != INDEX_NONE)
 	{
-		Flow->GrantFreeActions(Index, Count);
+		Flow->GrantPendingAction(Index, Action);
 	}
 }
 
-bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
+bool ADoEGameMode::SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind)
 {
 	const int32 Index = FindFlowPlayer(Player);
-	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
+	return Index != INDEX_NONE && Flow->SpendPendingAction(Index, Kind);
 }
 
 void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop)

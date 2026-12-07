@@ -60,12 +60,12 @@ namespace
 	/** The Player declines one Free Action. Returns the request's result. */
 	FDoEActionResult Decline(ADoEPlayerState* Player)
 	{
-		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData().MakeHandle());
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, FDoEActionTargetData().MakeHandle());
 	}
 
 	int32 FreeActionsLeft(const FDoEGameTestWorld& Test)
 	{
-		return Test.GameState->GetProgress().FreeActions;
+		return Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction);
 	}
 
 	float PopulationOf(const ADoEPlayerState* Player)
@@ -118,6 +118,37 @@ bool FDoEFreeActionKeepsTurnTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("The Free Action does not use Action Die 2"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
 	TestFalse(TEXT("Using the last Free Action passes the turn"), Test.Active() == Player);
 	TestEqual(TEXT("The next turn starts without Free Actions"), FreeActionsLeft(Test), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionPendingListTest, "DynastyOfEras.Game.GameMode.FreeAction.ProgressListsItAsAPendingAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionPendingListTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test, 2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	const TArray<FDoEPendingAction>& Pending = Test.GameState->GetProgress().PendingActions;
+	if (TestEqual(TEXT("The progress lists each Free Action as a pending action"), Pending.Num(), 2))
+	{
+		for (const FDoEPendingAction& Action : Pending)
+		{
+			TestEqual(TEXT("It is a Free Action"), Action.Kind, EDoEPendingActionKind::FreeAction);
+			TestTrue(TEXT("A Free Action has no target condition"), Action.HasNoTargets());
+		}
+	}
+
+	TestTrue(TEXT("The Player declines one"), Decline(Player).IsActivated());
+	TestEqual(TEXT("One pending action is left"), Test.GameState->GetProgress().PendingActions.Num(), 1);
+	TestTrue(TEXT("The Player declines the other"), Decline(Player).IsActivated());
+	TestTrue(TEXT("The next turn starts with no pending action"), Test.GameState->GetProgress().PendingActions.IsEmpty());
 	return true;
 }
 
@@ -357,7 +388,7 @@ bool FDoEFreeActionRejectionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A value of 7 is rejected"), Request(DoE::Tags::Event_Action_Grow, FreeAction(7)), EDoEActionRejection::InvalidFreeActionValue);
 	TestEqual(TEXT("A die adjustment is rejected"), Request(DoE::Tags::Event_Action_Grow, Adjusted), EDoEActionRejection::FreeActionAdjusted);
 	TestEqual(TEXT("An action that spends no Action Die cannot be a Free Action"),
-		Request(DoE::Tags::Event_Action_DeclineFreeAction, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
+		Request(DoE::Tags::Event_Action_DeclinePendingAction, FreeAction(3)), EDoEActionRejection::NotAFreeAction);
 
 	TestEqual(TEXT("Rejected requests keep the Free Action"), FreeActionsLeft(Test), 1);
 	TestTrue(TEXT("and the turn"), Test.Active() == Player);
@@ -449,7 +480,7 @@ bool FDoEFreeActionDeclineTest::RunTest(const FString& Parameters)
 	FDoEActionTargetData Adjusted;
 	Adjusted.DieSteps = 1;
 	TestEqual(TEXT("A decline with a die adjustment is rejected"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Adjusted.MakeHandle()).Rejection,
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Adjusted.MakeHandle()).Rejection,
 		EDoEActionRejection::InvalidDieAdjustment);
 	TestEqual(TEXT("and keeps both Free Actions"), FreeActionsLeft(Test), 2);
 

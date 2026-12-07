@@ -13,10 +13,22 @@ namespace DoE::Rules
 		FName TileId;
 	};
 
-	/** Extra Victory Points a tile earns, when Built, for each neighbor of the given Terrain, tile category or tile type. */
+	/**
+	 * A Livestock's bonus: the other tiles of the Built tile's animal in its Pasture, each counted by its base Victory
+	 * Points. The Pasture is the group of Livestock joined to the Built tile through neighboring hexes, worked out from the
+	 * board at the Build; the animal is the tile's Trait below Tile.Trait.Livestock.
+	 */
+	struct FSameAnimalInPasture
+	{
+	};
+
+	/**
+	 * Extra Victory Points a tile earns, when Built: VictoryPointsEach for each neighbor of the given Terrain, tile
+	 * category or tile type, or for each base Victory Point of the other tiles of its animal in its Pasture.
+	 */
 	struct FAdjacencyBonus
 	{
-		TVariant<ETerrain, ETileCategory, FTileTypeRef> Neighbor;
+		TVariant<ETerrain, ETileCategory, FTileTypeRef, FSameAnimalInPasture> Neighbor;
 		int32 VictoryPointsEach = 0;
 	};
 
@@ -35,20 +47,66 @@ namespace DoE::Rules
 	/** Which placed tiles a Passive counts: those of a tile category, of one tile type, or with a Trait. */
 	using FTileCondition = TVariant<ETileCategory, FTileTypeRef, FTileTrait>;
 
+	/** What an end-game scoring Passive counts instead of tiles: each Ware kind its Player has Sold this game, counted once. */
+	struct FSoldWareKinds
+	{
+	};
+
+	/** What an end-game scoring Passive counts instead of tiles: each Ware its Player has Sold this game. */
+	struct FSoldWares
+	{
+	};
+
+	/** What an end-game scoring Passive counts instead of tiles: the different Livestock animals (Traits below LivestockTrait) placed. */
+	struct FLivestockKinds
+	{
+	};
+
+	/** What an end-game scoring Passive counts instead of tiles: its Player's City Completions. */
+	struct FCityCompletions
+	{
+	};
+
+	/** What an end-game scoring Passive counts: placed tiles that a condition matches, what its Player has Sold, or another tally. */
+	using FEndGameCount = TVariant<FTileCondition, FSoldWareKinds, FSoldWares, FLivestockKinds, FCityCompletions>;
+
 	/**
-	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each tile on the Player's
-	 * Territory that Counts matches, or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
+	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each thing Counts counts (tiles
+	 * on the Player's Territory, or what they Sold), or VictoryPointsEach once when Counts is unset (a Wonder's bonus).
 	 */
 	struct FEndGameScorePassive
 	{
-		TOptional<FTileCondition> Counts;
+		TOptional<FEndGameCount> Counts;
 		int32 VictoryPointsEach = 0;
+	};
+
+	/** The actions an action bonus Passive can reward. */
+	enum class EBonusAction : uint8
+	{
+		Acquire,
+		Build,
+		Trade,
+		Grow,
+		Sell,
+	};
+
+	/**
+	 * A Passive that rewards its Player each time they take Action, from the moment the tile is placed: Resources,
+	 * Population and VictoryPoints more. For Acquire or Build, Taken limits it to taking or Building a tile it matches.
+	 */
+	struct FActionBonusPassive
+	{
+		EBonusAction Action = EBonusAction::Build;
+		TOptional<FTileCondition> Taken;
+		FResources Resources;
+		int32 Population = 0;
+		int32 VictoryPoints = 0;
 	};
 
 	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
 	struct FPassive
 	{
-		TVariant<FEndGameScorePassive> Effect;
+		TVariant<FEndGameScorePassive, FActionBonusPassive> Effect;
 	};
 
 	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */
@@ -88,6 +146,9 @@ namespace DoE::Rules
 		AdvanceAndKeepOnTop,
 	};
 
+	/** The Trait of every Livestock (Cattle, Sheep, Horses are below it): Built only outside every City Ring. */
+	inline const FName LivestockTrait = TEXT("Tile.Trait.Livestock");
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -104,6 +165,17 @@ namespace DoE::Rules
 		FResources BuildEffect;
 		/** The Free Actions of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built. */
 		int32 FreeActions = 0;
+		/** The limited Builds of the tile's Build Effect (ADR-0010): how many the Player gains, 0 or more, when the tile is Built. */
+		int32 LimitedBuilds = 0;
+		/** The limited Sells of the tile's Build Effect: how many the Player gains, 0 or more, when the tile is Built (ADR-0010). */
+		int32 LimitedSells = 0;
+		/**
+		 * The limited Acquire of the tile's Build Effect (ADR-0010): of a tile matching any one of these, from any Market
+		 * Sector, without an Action Die. Empty when the Build Effect grants none.
+		 */
+		TArray<FTileCondition> LimitedAcquireTargets;
+		/** The Traits the limited Acquire never takes, even of a tile LimitedAcquireTargets match. */
+		TArray<FName> LimitedAcquireExcludedTraits;
 		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
 		bool bAdvancesOnPlayOrderTrack = false;
 		/** Whether the tile's Build Effect takes every Ware of a Storehouse Sector the Player chooses into their Stockpile: a Ship's. */
@@ -117,7 +189,10 @@ namespace DoE::Rules
 		/** What the tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain. */
 		TArray<FNeighborTerrainValue> NeighborTerrainValues;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
-		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
+		/**
+		 * The tile's Traits (Tile.Trait.* tag names), which Passives can count. A Trait's parents below Tile.Trait are
+		 * listed too, so a tile with Tile.Trait.Livestock.Cattle also has Tile.Trait.Livestock.
+		 */
 		TArray<FName> Traits;
 		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
 		TOptional<FPassive> Passive;
@@ -127,5 +202,10 @@ namespace DoE::Rules
 		TOptional<EGreatPersonOneShot> GreatPersonOneShot;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
+		/** Whether the tile is a Livestock: it has the Livestock Trait (any animal below it brings it along). */
+		bool IsLivestock() const { return Traits.Contains(LivestockTrait); }
 	};
+
+	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
+	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
 }

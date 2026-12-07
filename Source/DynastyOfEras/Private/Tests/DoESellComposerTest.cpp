@@ -163,7 +163,7 @@ bool FDoESellComposerFreeActionTest::RunTest(const FString& Parameters)
 	Build.HoldingAreaSlot = 1;
 	Build.SetTargetHex(FHex(3, 0));
 	if (!TestTrue(TEXT("The Village earns a Free Action"), First->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated()
-		&& Composer->GetTask() == EDoEComposerTask::FreeAction))
+		&& Composer->GetTask() == EDoEComposerTask::PendingAction))
 	{
 		return false;
 	}

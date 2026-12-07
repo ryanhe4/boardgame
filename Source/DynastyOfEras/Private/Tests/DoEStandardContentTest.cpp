@@ -4,6 +4,8 @@
 
 #include "Data/DoEBarbarianDefinition.h"
 #include "DoEGameTestWorld.h"
+#include "Misc/DataValidation.h"
+#include "Algo/AllOf.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -48,14 +50,18 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			NumTiles += Entry.Count;
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Entry.Tile->GetName()), Entry.Tile->ToTileSpec().IsSet());
-			if (Entry.Tile->Category == EDoETileCategory::Settlement)
-			{
-				TestEqual(FString::Printf(TEXT("Settlement %s gives one Free Action"), *Entry.Tile->GetName()), Entry.Tile->FreeActions, 1);
-			}
+#if WITH_EDITOR
+			FDataValidationContext Context;
+			TestNotEqual(FString::Printf(TEXT("%s passes data validation"), *Entry.Tile->GetName()), Entry.Tile->IsDataValid(Context),
+				EDataValidationResult::Invalid);
+#endif
+			// Only a Settlement gives a Free Action (ADR-0010), and every one gives one.
+			TestEqual(FString::Printf(TEXT("%s gives a Free Action only as a Settlement"), *Entry.Tile->GetName()), Entry.Tile->FreeActions,
+				Entry.Tile->Category == EDoETileCategory::Settlement ? 1 : 0);
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
 
-		// Burgundy's 44 black-backed tiles, 9 per Era and 8 in the last (docs/content/m1-draft-balance.md), and no Wonder.
+		// 10 Black Market tiles per Era, 8 of them dealt (docs/content/m1-draft-balance.md), and no Wonder.
 		int32 NumBlackMarketTiles = 0;
 		for (const FDoEEraMarketEntry& Entry : Era->BlackMarketTiles)
 		{
@@ -66,8 +72,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 					EDoETileCategory::Wonder);
 			}
 		}
-		TestEqual(FString::Printf(TEXT("%s brings its own Black Market tiles"), Path), NumBlackMarketTiles,
-			Era->Era == EDoEEra::Industrial ? 8 : 9);
+		TestEqual(FString::Printf(TEXT("%s brings its own Black Market tiles"), Path), NumBlackMarketTiles, 10);
 		Test.GameMode->Eras.Add(Era);
 	}
 	for (const TCHAR* Path : StandardGreatPeople)
@@ -77,15 +82,6 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("It is a Great Person"), GreatPerson->Category, EDoETileCategory::GreatPerson);
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), GreatPerson->ToTileSpec().IsSet());
-		}
-	}
-	for (const TCHAR* Name : { TEXT("Amphitheater"), TEXT("University"), TEXT("Observatory"), TEXT("RailwayStation") })
-	{
-		const FString Path = FString::Printf(TEXT("/Game/Data/Tiles/DA_Tile_%s.DA_Tile_%s"), Name, Name);
-		const UDoETileDefinition* Building = LoadObject<UDoETileDefinition>(nullptr, *Path);
-		if (TestNotNull(FString::Printf(TEXT("%s loads"), Name), Building))
-		{
-			TestEqual(FString::Printf(TEXT("The %s gives one Free Action"), Name), Building->FreeActions, 1);
 		}
 	}
 	const UDoETileDefinition* TradingPost = LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_TradingPost.DA_Tile_TradingPost"));
@@ -425,6 +421,381 @@ bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
 	{
 		const int32 Count = PerEra.FindRef(Era);
 		TestTrue(FString::Printf(TEXT("Era %d has 3 to 4 Technologies (has %d)"), static_cast<int32>(Era), Count), Count >= 3 && Count <= 4);
+	}
+	return true;
+}
+
+namespace
+{
+	/** One row of the draft table (docs/content/m1-draft-balance.md, #181) for a Building or the Harbor. */
+	struct FDraftTileRow
+	{
+		const TCHAR* Name = nullptr;
+		EDoETileCategory Category = EDoETileCategory::Building;
+		TArray<EDoETerrain> Terrain;
+		int32 VictoryPoints = 0;
+		int32 Culture = 0;
+		int32 Science = 0;
+		int32 LimitedBuilds = 0;
+		int32 LimitedSells = 0;
+		TArray<EDoETileCategory> AcquireCategories;
+		TArray<const TCHAR*> AcquireTraits;
+		/** The Traits a limited Acquire's categories leave out: Livestock for "a production Development". */
+		TArray<const TCHAR*> AcquireExcludedTraits;
+		/** The Passive, as its kind and what it rewards or counts; None for no Passive. */
+		EDoEPassiveKind PassiveKind = EDoEPassiveKind::None;
+		EDoEBonusAction BonusAction = EDoEBonusAction::Build;
+		EDoEPassiveCondition Condition = EDoEPassiveCondition::None;
+		const TCHAR* ConditionTrait = nullptr;
+		int32 BonusGold = 0;
+		int32 BonusPopulation = 0;
+		int32 BonusVictoryPoints = 0;
+		int32 EndGameVictoryPoints = 0;
+	};
+
+	TArray<FDraftTileRow> DraftTileRows()
+	{
+		TArray<FDraftTileRow> Rows;
+		auto Add = [&Rows](const TCHAR* Name, TArray<EDoETerrain> Terrain, int32 VictoryPoints, int32 Culture, int32 Science) -> FDraftTileRow&
+		{
+			FDraftTileRow& Row = Rows.AddDefaulted_GetRef();
+			Row.Name = Name;
+			Row.Terrain = MoveTemp(Terrain);
+			Row.VictoryPoints = VictoryPoints;
+			Row.Culture = Culture;
+			Row.Science = Science;
+			return Row;
+		};
+		// Ancient
+		Add(TEXT("ChieftainsHall"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 1, 1, 0).LimitedBuilds = 1;
+		Add(TEXT("Watchtower"), { EDoETerrain::Hills }, 4, 1, 0);
+		Add(TEXT("Oracle"), { EDoETerrain::Plains, EDoETerrain::Hills }, 1, 0, 2);
+		// Classical
+		{
+			FDraftTileRow& Forum = Add(TEXT("Forum"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0);
+			Forum.AcquireCategories = { EDoETileCategory::Ship };
+			Forum.AcquireTraits = { TEXT("Tile.Trait.Livestock") };
+		}
+		Add(TEXT("Granary"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 1, 0).LimitedSells = 1;
+		{
+			FDraftTileRow& Stables = Add(TEXT("Stables"), { EDoETerrain::Plains, EDoETerrain::Hills }, 2, 0, 1);
+			Stables.PassiveKind = EDoEPassiveKind::ActionBonus;
+			Stables.BonusAction = EDoEBonusAction::Build;
+			Stables.Condition = EDoEPassiveCondition::Trait;
+			Stables.ConditionTrait = TEXT("Tile.Trait.Livestock");
+			Stables.BonusVictoryPoints = 1;
+		}
+		// Medieval
+		Add(TEXT("GuildHall"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0).AcquireCategories = { EDoETileCategory::Building };
+		{
+			// "Settlement or production Development": every Development but Livestock.
+			FDraftTileRow& Diocese = Add(TEXT("Diocese"), { EDoETerrain::Plains, EDoETerrain::Hills }, 3, 2, 0);
+			Diocese.AcquireCategories = { EDoETileCategory::Settlement, EDoETileCategory::Development };
+			Diocese.AcquireExcludedTraits = { TEXT("Tile.Trait.Livestock") };
+		}
+		{
+			FDraftTileRow& University = Add(TEXT("University"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 0, 3);
+			University.PassiveKind = EDoEPassiveKind::ActionBonus;
+			University.BonusAction = EDoEBonusAction::Sell;
+			University.BonusPopulation = 1;
+		}
+		// Renaissance
+		Add(TEXT("CustomsHouse"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 3, 0).LimitedSells = 1;
+		{
+			FDraftTileRow& PrintingHouse = Add(TEXT("PrintingHouse"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 0, 3);
+			PrintingHouse.PassiveKind = EDoEPassiveKind::ActionBonus;
+			PrintingHouse.BonusAction = EDoEBonusAction::Sell;
+			PrintingHouse.BonusGold = 1;
+		}
+		{
+			FDraftTileRow& Harbor = Add(TEXT("Harbor"), { EDoETerrain::Coast }, 3, 0, 0);
+			Harbor.Category = EDoETileCategory::Development;
+			Harbor.PassiveKind = EDoEPassiveKind::ActionBonus;
+			Harbor.BonusAction = EDoEBonusAction::Sell;
+			Harbor.BonusGold = 1;
+		}
+		Add(TEXT("Observatory"), { EDoETerrain::Hills }, 3, 0, 4);
+		// Industrial
+		Add(TEXT("RailwayStation"), { EDoETerrain::Plains, EDoETerrain::River }, 4, 0, 0).LimitedBuilds = 1;
+		Add(TEXT("ClockTower"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 7, 3, 0);
+		{
+			FDraftTileRow& ResearchLab = Add(TEXT("ResearchLab"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 4, 0, 4);
+			ResearchLab.PassiveKind = EDoEPassiveKind::EndGameScore;
+			ResearchLab.Condition = EDoEPassiveCondition::SoldWareKind;
+			ResearchLab.EndGameVictoryPoints = 3;
+		}
+		{
+			FDraftTileRow& Fairground = Add(TEXT("Fairground"), { EDoETerrain::Plains, EDoETerrain::Hills }, 4, 0, 2);
+			Fairground.PassiveKind = EDoEPassiveKind::EndGameScore;
+			Fairground.Condition = EDoEPassiveCondition::LivestockKinds;
+			Fairground.EndGameVictoryPoints = 4;
+		}
+		return Rows;
+	}
+
+	UDoETileDefinition* LoadStandardTile(const TCHAR* Name)
+	{
+		return LoadObject<UDoETileDefinition>(nullptr, *FString::Printf(TEXT("/Game/Data/Tiles/DA_Tile_%s.DA_Tile_%s"), Name, Name));
+	}
+}
+
+/**
+ * The new Buildings, the Harbor and the Buildings whose role changed (#181) carry the draft table's role, Victory
+ * Points, Terrain, Culture and Science (docs/content/m1-draft-balance.md), and give no Free Action.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBuildingRolesTest, "DynastyOfEras.Content.Standard.BuildingRolesMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBuildingRolesTest::RunTest(const FString& Parameters)
+{
+	for (const FDraftTileRow& Row : DraftTileRows())
+	{
+		const UDoETileDefinition* Tile = LoadStandardTile(Row.Name);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Row.Name), Tile))
+		{
+			continue;
+		}
+		const auto Say = [&Row](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), Row.Name, What); };
+		TestEqual(Say(TEXT("category")), Tile->Category, Row.Category);
+		TestTrue(Say(TEXT("has a name to show")), !Tile->DisplayName.IsEmpty());
+		TestTrue(Say(TEXT("Terrain")), Tile->AllowedTerrain.Num() == Row.Terrain.Num()
+			&& Algo::AllOf(Row.Terrain, [Tile](EDoETerrain Terrain) { return Tile->AllowedTerrain.Contains(Terrain); }));
+		TestEqual(Say(TEXT("Victory Points")), Tile->BaseVictoryPoints, Row.VictoryPoints);
+		TestEqual(Say(TEXT("Culture")), Tile->Culture, Row.Culture);
+		TestEqual(Say(TEXT("Science")), Tile->Science, Row.Science);
+		TestEqual(Say(TEXT("no Free Action")), Tile->FreeActions, 0);
+		TestEqual(Say(TEXT("limited Builds")), Tile->LimitedBuilds, Row.LimitedBuilds);
+		TestEqual(Say(TEXT("limited Sells")), Tile->LimitedSells, Row.LimitedSells);
+		TestTrue(Say(TEXT("limited Acquire categories")), Tile->LimitedAcquireCategories.Num() == Row.AcquireCategories.Num()
+			&& Algo::AllOf(Row.AcquireCategories, [Tile](EDoETileCategory Category) { return Tile->LimitedAcquireCategories.Contains(Category); }));
+		FGameplayTagContainer Traits;
+		for (const TCHAR* Trait : Row.AcquireTraits)
+		{
+			Traits.AddTag(FGameplayTag::RequestGameplayTag(Trait));
+		}
+		TestTrue(Say(TEXT("limited Acquire Traits")), Tile->LimitedAcquireTraits == Traits);
+		FGameplayTagContainer ExcludedTraits;
+		for (const TCHAR* Trait : Row.AcquireExcludedTraits)
+		{
+			ExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(Trait));
+		}
+		TestTrue(Say(TEXT("limited Acquire excluded Traits")), Tile->LimitedAcquireExcludedTraits == ExcludedTraits);
+		TestTrue(Say(TEXT("no resources as Build Effect")), Tile->BuildEffect.ToRules() == DoE::Rules::FResources{});
+
+		const FDoEPassive& Passive = Tile->Passive;
+		TestEqual(Say(TEXT("Passive kind")), Passive.Kind, Row.PassiveKind);
+		if (Row.PassiveKind != EDoEPassiveKind::None)
+		{
+			TestEqual(Say(TEXT("Passive condition")), Passive.Condition, Row.Condition);
+			if (Row.ConditionTrait)
+			{
+				TestEqual(Say(TEXT("Passive Trait")), Passive.ConditionTrait, FGameplayTag::RequestGameplayTag(Row.ConditionTrait));
+			}
+		}
+		if (Row.PassiveKind == EDoEPassiveKind::ActionBonus)
+		{
+			TestEqual(Say(TEXT("bonus action")), Passive.BonusAction, Row.BonusAction);
+			TestTrue(Say(TEXT("bonus resources")), Passive.BonusResources.ToRules() == DoE::Rules::FResources{ Row.BonusGold, 0, 0, 0 });
+			TestEqual(Say(TEXT("bonus Population")), Passive.BonusPopulation, Row.BonusPopulation);
+			TestEqual(Say(TEXT("bonus Victory Points")), Passive.BonusVictoryPoints, Row.BonusVictoryPoints);
+		}
+		if (Row.PassiveKind == EDoEPassiveKind::EndGameScore)
+		{
+			TestEqual(Say(TEXT("end-game Victory Points")), Passive.VictoryPoints, Row.EndGameVictoryPoints);
+		}
+		TestTrue(Say(TEXT("converts for the rule core")), Tile->ToTileSpec().IsSet());
+#if WITH_EDITOR
+		FDataValidationContext Context;
+		TestNotEqual(Say(TEXT("passes data validation")), Tile->IsDataValid(Context), EDataValidationResult::Invalid);
+#endif
+	}
+	return true;
+}
+
+/** The Amphitheater (#181) gives no Free Action any more: Building it gives 4 Population instead. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardAmphitheaterTest, "DynastyOfEras.Content.Standard.AmphitheaterGivesFourPopulation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardAmphitheaterTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Amphitheater = LoadStandardTile(TEXT("Amphitheater"));
+	if (!TestNotNull(TEXT("The Amphitheater loads"), Amphitheater))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The Amphitheater gives no Free Action"), Amphitheater->FreeActions, 0);
+	TestEqual(TEXT("The Amphitheater has 2 Culture"), Amphitheater->Culture, 2);
+
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->Eras[0]->MarketTiles.Add(FDoEEraMarketEntry{ Amphitheater, 1 });
+	if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	UAbilitySystemComponent& Asc = *Player->GetAbilitySystemComponent();
+	DoE::GAS::SetActionDie(Asc, 1, 2);
+	DoE::GAS::SetActionDie(Asc, 2, 3);
+	const int32 Slot = Player->GetMutableHoldingArea().Add(Amphitheater->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots).Get(0);
+	Player->PublishPlayerMirrors();
+	const float PopulationBefore = Asc.GetNumericAttribute(UDoEAttributeSet::GetPopulationAttribute());
+
+	FDoEActionTargetData Build = Test.Die(1);
+	Build.HoldingAreaSlot = Slot;
+	Build.SetTargetHex(DoE::Rules::FHex(1, 0));
+	TestTrue(TEXT("The Amphitheater is Built next to the Capital"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated());
+	TestEqual(TEXT("Building it gives 4 Population"), Asc.GetNumericAttribute(UDoEAttributeSet::GetPopulationAttribute()), PopulationBefore + 4.f);
+	TestEqual(TEXT("It leaves no Free Action"), Test.GameState->GetProgress().PendingActions.Num(), 0);
+	return true;
+}
+
+/**
+ * The nine Livestock (#182): one asset per animal and herd size, worth its herd size in base Victory Points, producing
+ * 1 Food, Built on Plains or Hills, and scoring the same animal in its Pasture (docs/content/m1-draft-balance.md).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardLivestockTest, "DynastyOfEras.Content.Standard.LivestockMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardLivestockTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Animal : { TEXT("Sheep"), TEXT("Cattle"), TEXT("Horse") })
+	{
+		for (int32 HerdSize = 2; HerdSize <= 4; ++HerdSize)
+		{
+			const FString Name = FString::Printf(TEXT("%s%d"), Animal, HerdSize);
+			const UDoETileDefinition* Tile = LoadStandardTile(*Name);
+			if (!TestNotNull(FString::Printf(TEXT("%s loads"), *Name), Tile))
+			{
+				continue;
+			}
+			const auto Say = [&Name](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), *Name, What); };
+			TestEqual(Say(TEXT("is a Development")), Tile->Category, EDoETileCategory::Development);
+			TestTrue(Say(TEXT("has a name to show")), !Tile->DisplayName.IsEmpty());
+			TestTrue(Say(TEXT("is Built on Plains and Hills")), Tile->AllowedTerrain.Num() == 2
+				&& Tile->AllowedTerrain.Contains(EDoETerrain::Plains) && Tile->AllowedTerrain.Contains(EDoETerrain::Hills));
+			TestEqual(Say(TEXT("base Victory Points are the herd size")), Tile->BaseVictoryPoints, HerdSize);
+			TestTrue(Say(TEXT("produces 1 Food")), Tile->Production.ToRules() == DoE::Rules::FResources{ 0, 1, 0, 0 });
+			TestTrue(Say(TEXT("costs nothing")), Tile->Cost.ToRules() == DoE::Rules::FResources{});
+			TestTrue(Say(TEXT("gives no resources as Build Effect")), Tile->BuildEffect.ToRules() == DoE::Rules::FResources{});
+			TestEqual(Say(TEXT("no Free Action")), Tile->FreeActions, 0);
+			TestEqual(Say(TEXT("no Passive")), Tile->Passive.Kind, EDoEPassiveKind::None);
+			FGameplayTagContainer AnimalTrait;
+			AnimalTrait.AddTag(FGameplayTag::RequestGameplayTag(*FString::Printf(TEXT("Tile.Trait.Livestock.%s"), Animal)));
+			TestTrue(Say(TEXT("has its animal's Trait alone")), Tile->TraitTags == AnimalTrait);
+			if (TestEqual(Say(TEXT("has one Adjacency Bonus")), Tile->AdjacencyBonuses.Num(), 1))
+			{
+				TestEqual(Say(TEXT("it scores the same animal in its Pasture")), Tile->AdjacencyBonuses[0].NeighborKind,
+					EDoEAdjacencyNeighbor::SameAnimalInPasture);
+				TestEqual(Say(TEXT("1 Victory Point for each base Victory Point")), Tile->AdjacencyBonuses[0].VictoryPointsEach, 1);
+			}
+			TestTrue(Say(TEXT("converts for the rule core")), Tile->ToTileSpec().IsSet());
+#if WITH_EDITOR
+			FDataValidationContext Context;
+			TestNotEqual(Say(TEXT("passes data validation")), Tile->IsDataValid(Context), EDataValidationResult::Invalid);
+#endif
+		}
+	}
+	return true;
+}
+
+namespace
+{
+	/** One Era's piles in the draft table (docs/content/m1-draft-balance.md, #182): tile name to count. */
+	struct FDraftEraPiles
+	{
+		const TCHAR* Era = nullptr;
+		/** The Market tiles apart from the Military tiles (Barracks, Walls), which come on top of the 40. */
+		TMap<FString, int32> Market;
+		TMap<FString, int32> BlackMarket;
+	};
+
+	TArray<FDraftEraPiles> DraftEraPiles()
+	{
+		return {
+			{ TEXT("Ancient"),
+				{ { TEXT("Village"), 5 }, { TEXT("Farm"), 3 }, { TEXT("Quarry"), 3 }, { TEXT("TradingPost"), 4 }, { TEXT("ChieftainsHall"), 3 },
+					{ TEXT("Watchtower"), 3 }, { TEXT("Shrine"), 3 }, { TEXT("Oracle"), 3 }, { TEXT("MegalithTemple"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep2"), 2 }, { TEXT("Cattle2"), 2 }, { TEXT("Horse2"), 2 } },
+				{ { TEXT("TradingPost"), 1 }, { TEXT("ChieftainsHall"), 1 }, { TEXT("Watchtower"), 1 }, { TEXT("Shrine"), 1 }, { TEXT("Oracle"), 1 },
+					{ TEXT("Sheep2"), 1 }, { TEXT("Cattle2"), 1 }, { TEXT("Ship"), 2 }, { TEXT("Village"), 1 } } },
+			{ TEXT("Classical"),
+				{ { TEXT("Town"), 5 }, { TEXT("IrrigatedFarm"), 2 }, { TEXT("Mine"), 2 }, { TEXT("Vineyard"), 2 }, { TEXT("Amphitheater"), 3 },
+					{ TEXT("Forum"), 3 }, { TEXT("Granary"), 3 }, { TEXT("Library"), 4 }, { TEXT("Stables"), 3 }, { TEXT("GreatLighthouse"), 1 },
+					{ TEXT("Ship"), 6 }, { TEXT("Sheep2"), 2 }, { TEXT("Cattle2"), 2 }, { TEXT("Horse2"), 2 } },
+				{ { TEXT("Library"), 2 }, { TEXT("Amphitheater"), 1 }, { TEXT("Forum"), 1 }, { TEXT("Granary"), 1 }, { TEXT("Stables"), 1 },
+					{ TEXT("Horse2"), 1 }, { TEXT("Sheep2"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Mine"), 1 } } },
+			{ TEXT("Medieval"),
+				{ { TEXT("CastleTown"), 5 }, { TEXT("Manor"), 3 }, { TEXT("Workshop"), 3 }, { TEXT("Marketplace"), 4 }, { TEXT("GuildHall"), 3 },
+					{ TEXT("Diocese"), 3 }, { TEXT("Monastery"), 3 }, { TEXT("University"), 3 }, { TEXT("GrandCathedral"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep3"), 2 }, { TEXT("Cattle3"), 2 }, { TEXT("Horse3"), 2 } },
+				{ { TEXT("Marketplace"), 1 }, { TEXT("GuildHall"), 1 }, { TEXT("Diocese"), 1 }, { TEXT("Monastery"), 1 }, { TEXT("University"), 1 },
+					{ TEXT("Cattle3"), 1 }, { TEXT("Horse3"), 1 }, { TEXT("Ship"), 2 }, { TEXT("CastleTown"), 1 } } },
+			{ TEXT("Renaissance"),
+				{ { TEXT("PortCity"), 5 }, { TEXT("Plantation"), 3 }, { TEXT("Harbor"), 3 }, { TEXT("Bank"), 4 }, { TEXT("CustomsHouse"), 3 },
+					{ TEXT("Theater"), 3 }, { TEXT("Observatory"), 3 }, { TEXT("PrintingHouse"), 3 }, { TEXT("RoyalAcademy"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep3"), 2 }, { TEXT("Cattle3"), 2 }, { TEXT("Horse3"), 2 } },
+				{ { TEXT("Bank"), 2 }, { TEXT("CustomsHouse"), 1 }, { TEXT("Theater"), 1 }, { TEXT("Observatory"), 1 }, { TEXT("PrintingHouse"), 1 },
+					{ TEXT("Sheep3"), 1 }, { TEXT("Cattle3"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Plantation"), 1 } } },
+			{ TEXT("Industrial"),
+				{ { TEXT("Factory"), 4 }, { TEXT("CoalMine"), 4 }, { TEXT("RailwayStation"), 4 }, { TEXT("ClockTower"), 4 }, { TEXT("Museum"), 3 },
+					{ TEXT("ResearchLab"), 4 }, { TEXT("Fairground"), 3 }, { TEXT("ExpositionHall"), 1 }, { TEXT("Ship"), 7 },
+					{ TEXT("Sheep4"), 2 }, { TEXT("Cattle4"), 2 }, { TEXT("Horse4"), 2 } },
+				{ { TEXT("RailwayStation"), 2 }, { TEXT("ClockTower"), 1 }, { TEXT("Museum"), 1 }, { TEXT("ResearchLab"), 1 }, { TEXT("Fairground"), 1 },
+					{ TEXT("Horse4"), 1 }, { TEXT("Sheep4"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Factory"), 1 } } },
+		};
+	}
+
+	/** An Era pile as tile name (without the DA_Tile_ prefix) to count. */
+	TMap<FString, int32> PileCounts(const TArray<FDoEEraMarketEntry>& Entries, bool bSkipMilitary)
+	{
+		TMap<FString, int32> Counts;
+		for (const FDoEEraMarketEntry& Entry : Entries)
+		{
+			if (Entry.Tile && !(bSkipMilitary && Entry.Tile->Military > 0 && Entry.Tile->Category != EDoETileCategory::Wonder))
+			{
+				Counts.FindOrAdd(Entry.Tile->GetName().RightChop(8)) += Entry.Count;
+			}
+		}
+		return Counts;
+	}
+
+	FString DescribePile(const TMap<FString, int32>& Counts)
+	{
+		TArray<FString> Parts;
+		int32 Total = 0;
+		for (const TPair<FString, int32>& Pair : Counts)
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *Pair.Key, Pair.Value));
+			Total += Pair.Value;
+		}
+		Parts.Sort();
+		return FString::Printf(TEXT("%d: %s"), Total, *FString::Join(Parts, TEXT(", ")));
+	}
+}
+
+/**
+ * Every Era's Market brings the draft table's 40 tiles (Building 16, Livestock 6, Ship 6, Settlement 5, production
+ * Development 6, Wonder 1; the Industrial Era Building 18, Ship 7, Development 8 and no Settlement) on top of its
+ * Military tiles, and its own 10 Black Market tiles (#182, docs/content/m1-draft-balance.md).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardEraPilesTest, "DynastyOfEras.Content.Standard.EraPilesMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardEraPilesTest::RunTest(const FString& Parameters)
+{
+	for (const FDraftEraPiles& Draft : DraftEraPiles())
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Data/Eras/DA_Era_%s.DA_Era_%s"), Draft.Era, Draft.Era);
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, *Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Draft.Era), Era))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s Market, Military tiles aside"), Draft.Era), DescribePile(PileCounts(Era->MarketTiles, true)),
+			DescribePile(Draft.Market));
+		TestEqual(FString::Printf(TEXT("%s Black Market"), Draft.Era), DescribePile(PileCounts(Era->BlackMarketTiles, false)),
+			DescribePile(Draft.BlackMarket));
 	}
 	return true;
 }

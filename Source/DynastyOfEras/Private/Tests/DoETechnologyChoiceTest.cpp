@@ -87,7 +87,7 @@ bool FDoETechnologyThresholdTest::RunTest(const FString& Parameters)
 	Test.GrowActive();
 	if (TestTrue(TEXT("The first Player's turn comes again"), Test.Active() == Player))
 	{
-		Test.GameMode->GrantFreeActions(*Player, 1);
+		Test.GameMode->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 		TestTrue(TEXT("A Free Action Builds the Scroll"), Test.BuildNextToCapital(Scroll, /*bFreeAction=*/true, DoE::Rules::FHex(-1, 0)).IsActivated());
 		TestEqual(TEXT("Science 5 reaches no new threshold"), ChoicesLeft(Player), 0);
 	}
@@ -126,7 +126,7 @@ bool FDoETechnologyFreeActionTest::RunTest(const FString& Parameters)
 	const UDoETileDefinition* Library = AddLibrary(Test, 3);
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	Test.GameMode->GrantFreeActions(*Player, 1);
+	Test.GameMode->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 
 	if (!TestTrue(TEXT("A Free Action Builds the Library"), Test.BuildNextToCapital(Library, /*bFreeAction=*/true).IsActivated()))
 	{

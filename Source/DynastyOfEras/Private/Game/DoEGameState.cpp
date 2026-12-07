@@ -1,10 +1,88 @@
 #include "Game/DoEGameState.h"
 
+#include "Algo/Count.h"
 #include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Game/DoEPlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Rules/DoEGameFlow.h"
+
+DoE::Rules::EPendingActionKind DoE::Data::ToRules(EDoEPendingActionKind Kind)
+{
+	using DoE::Rules::EPendingActionKind;
+	switch (Kind)
+	{
+	case EDoEPendingActionKind::LimitedBuild: return EPendingActionKind::LimitedBuild;
+	case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+	case EDoEPendingActionKind::LimitedAcquire: return EPendingActionKind::LimitedAcquire;
+	case EDoEPendingActionKind::FreeAction: return EPendingActionKind::FreeAction;
+	}
+	checkNoEntry();
+	return EPendingActionKind::FreeAction;
+}
+
+EDoEPendingActionKind DoE::Data::FromRules(DoE::Rules::EPendingActionKind Kind)
+{
+	using DoE::Rules::EPendingActionKind;
+	switch (Kind)
+	{
+	case EPendingActionKind::LimitedBuild: return EDoEPendingActionKind::LimitedBuild;
+	case EPendingActionKind::LimitedSell: return EDoEPendingActionKind::LimitedSell;
+	case EPendingActionKind::LimitedAcquire: return EDoEPendingActionKind::LimitedAcquire;
+	case EPendingActionKind::FreeAction: return EDoEPendingActionKind::FreeAction;
+	}
+	checkNoEntry();
+	return EDoEPendingActionKind::FreeAction;
+}
+
+FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction& Action)
+{
+	FDoEPendingAction Mirror;
+	Mirror.Kind = DoE::Data::FromRules(Action.Kind);
+	for (const DoE::Rules::FTileCondition& Target : Action.Targets)
+	{
+		if (const DoE::Rules::ETileCategory* Category = Target.TryGet<DoE::Rules::ETileCategory>())
+		{
+			Mirror.TargetCategories.Add(DoE::Data::FromRules(*Category));
+		}
+		else if (const DoE::Rules::FTileTypeRef* TileType = Target.TryGet<DoE::Rules::FTileTypeRef>())
+		{
+			Mirror.TargetTileIds.Add(TileType->TileId);
+		}
+		else if (const DoE::Rules::FTileTrait* Trait = Target.TryGet<DoE::Rules::FTileTrait>())
+		{
+			Mirror.TargetTraits.Add(Trait->Tag);
+		}
+	}
+	Mirror.ExcludedTraits = Action.ExcludedTraits;
+	return Mirror;
+}
+
+DoE::Rules::FPendingAction FDoEPendingAction::ToRules() const
+{
+	using namespace DoE::Rules;
+	FPendingAction Action;
+	Action.Kind = DoE::Data::ToRules(Kind);
+	for (const EDoETileCategory Category : TargetCategories)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<ETileCategory>(), DoE::Data::ToRules(Category)));
+	}
+	for (const FName TileId : TargetTileIds)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TileId }));
+	}
+	for (const FName Trait : TargetTraits)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<FTileTrait>(), FTileTrait{ Trait }));
+	}
+	Action.ExcludedTraits = ExcludedTraits;
+	return Action;
+}
+
+int32 FDoEGameProgress::CountPendingActions(EDoEPendingActionKind Kind) const
+{
+	return Algo::CountIf(PendingActions, [Kind](const FDoEPendingAction& Action) { return Action.Kind == Kind; });
+}
 
 ADoEGameState::ADoEGameState()
 {

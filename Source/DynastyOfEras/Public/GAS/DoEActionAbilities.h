@@ -6,7 +6,8 @@
 
 /**
  * Acquire: takes MarketTile from MarketSector, which must match the Action Die value, into the Holding Area.
- * When the Holding Area is full, HoldingAreaSlot names the tile to discard first.
+ * When the Holding Area is full, HoldingAreaSlot names the tile to discard first. A limited Acquire (LimitedAction,
+ * ADR-0010) takes, without an Action Die, from any Sector, a tile its targets allow (TileNotAllowed otherwise).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEAcquireAbility : public UDoEActionAbility
@@ -25,8 +26,10 @@ protected:
 /**
  * Build: places the tile in HoldingAreaSlot on the target hex, pays its cost, records the Action Die value as
  * its Tile Value, adds the Victory Points the Build scores (tile, Adjacency Bonus, Leader, City Completion and
- * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions of its Build
- * Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions and limited actions of its Build
+ * Effect (a limited Acquire, limited Builds, limited Sells; ADR-0010), applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * A request with bLimitedAction spends a pending limited Build instead of an Action Die (ADR-0010): the Tile Value
+ * condition is skipped and the tile takes the TileValue 1-6 the request names; every other rule of a Build stands.
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEBuildAbility : public UDoEActionAbility
@@ -40,6 +43,10 @@ protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+
+	/** The Build checks with DieValue as the Action Die value, or with it unset those of a limited Build (no Tile Value condition). */
+	static EDoEActionRejection CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,
+		DoE::Rules::FPlayerStock& InOutCost);
 };
 
 /** Trade: converts up to the Action Die value in Food, Materials and Luxuries into Gold or Victory Points. */
@@ -96,16 +103,17 @@ protected:
 };
 
 /**
- * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
- * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields.
+ * Declines a pending action: discards the first of the active Player's pending actions of the kind DeclinedAction names,
+ * a Free Action or a limited action (ADR-0010), without using it (NoFreeAction or NoLimitedAction when none is left).
+ * Spends no Action Die and changes nothing else.
  */
 UCLASS()
-class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
+class DYNASTYOFERAS_API UDoEDeclinePendingActionAbility : public UDoEActionAbility
 {
 	GENERATED_BODY()
 
 public:
-	UDoEDeclineFreeActionAbility();
+	UDoEDeclinePendingActionAbility();
 
 protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

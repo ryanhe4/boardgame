@@ -35,6 +35,9 @@
 	/** A Great Person is used, not placed on the Territory. */ X(TileNotPlaceable) \
 	X(TerrainNotAllowed) \
 	X(SettlementTooClose) \
+	/** A City Ring of the hex already holds a Building of the tile's type (GLOSSARY: Building). */ X(BuildingAlreadyInCityRing) \
+	/** A Livestock goes only on a hex outside every City Ring, the Capital's included. */ X(LivestockInCityRing) \
+	/** The Settlement's City Ring would hold a Livestock. */ X(CityRingHoldsLivestock) \
 	/** No neighboring tile is the Capital or has a Tile Value within 1 of the Action Die value. */ X(NoConnectingNeighbor) \
 	/* Trade */ \
 	/** No goods, or a negative amount of some good. */ X(NothingToTrade) \
@@ -46,6 +49,10 @@
 	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
 	/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */ X(FreeActionAdjusted) \
 	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction) \
+	/* Limited action (ADR-0010) */ \
+	/** A limited action was requested without one of the action's kind left. */ X(NoLimitedAction) \
+	/** The action has no limited form a Build Effect grants (only Acquire, Build and Sell do), or the request also names a Free Action. */ X(NotALimitedAction) \
+	/** The tile is of no category, type or Trait the limited Acquire allows. */ X(TileNotAllowed) \
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
@@ -74,7 +81,9 @@
 	/** The request names no Technology of the game. */ X(UnknownTechnology) \
 	/** The Player has already learned the Technology. */ X(TechnologyAlreadyLearned) \
 	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
-	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned)
+	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned) \
+	/* Limited Build */ \
+	/** The Tile Value chosen for a limited Build is not 1-6. */ X(InvalidTileValue)
 
 namespace DoE::Rules
 {
@@ -180,6 +189,11 @@ namespace DoE::Rules
 	 * (InvalidSoldWareKind). Every Ware of that kind is sold; other kinds of the same number stay.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
+	/**
+	 * Whether a limited Sell of kind SoldKind is allowed (GLOSSARY: Sell): SoldKind is named and held, whatever its number
+	 * (InvalidSoldWareKind). Every Ware of that kind is sold.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
@@ -321,6 +335,25 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
 		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, TOptional<ETileCategory> TileCategory = {});
 
+	/** Whether Tile matches Condition: of its category, its tile type, or with its Trait. */
+	DYNASTYOFERAS_API bool MatchesTileCondition(const FTileSpec& Tile, const FTileCondition& Condition);
+
+	/**
+	 * Whether a limited Acquire with Targets may take Tile: a tile that can be Acquired, matching one of Targets (or any
+	 * such tile when Targets is empty), with none of ExcludedTraits.
+	 */
+	DYNASTYOFERAS_API bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets,
+		TConstArrayView<FName> ExcludedTraits);
+
+	/**
+	 * Whether a limited Acquire (ADR-0010) is allowed: as CheckAcquire, but without an Action Die, so from any Sector 1-6,
+	 * and only of a tile matching one of Targets and with none of ExcludedTraits (TileNotAllowed); empty Targets allow any
+	 * tile. Tile is the tile's rules, unset when it has no known definition, which no Targets allow.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles,
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile,
+		TConstArrayView<FTileCondition> Targets, TConstArrayView<FName> ExcludedTraits);
+
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
 	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
 
@@ -350,11 +383,29 @@ namespace DoE::Rules
 	 * Whether a tile may be Built on Hex with the given Action Die value, judging placement only (not
 	 * the tile's cost): the hex is on the Territory and empty, the tile is not a Great Person and allows
 	 * the hex's Terrain (or Modifiers.TerrainExceptions let its category on it), a Settlement stays at least
-	 * Modifiers.MinSettlementDistance from every other Settlement, and some neighbor is the Capital or has a
+	 * Modifiers.MinSettlementDistance from every other Settlement, a Building joins no City Ring (of any Settlement
+	 * next to the hex, the Capital included) that already holds one of its type (BuildingAlreadyInCityRing), no City
+	 * Ring holds a Livestock (a Livestock touches no Settlement, LivestockInCityRing; a Settlement touches no Livestock,
+	 * CityRingHoldsLivestock; Lookup tells which placed tiles are Livestock), and some neighbor is the Capital or has a
 	 * Tile Value connected to DieValue.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers);
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	/**
+	 * Whether a limited Build (ADR-0010) may place the tile on Hex: CheckBuildPlacement without the Tile Value condition,
+	 * so a neighbor that is any of the Player's tiles connects (NoConnectingNeighbor only with none). Every other
+	 * condition stands.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+	/** Every hex where CheckLimitedBuildPlacement allows the tile, for highlighting in the UI and for telling when a limited Build is impossible. */
+	DYNASTYOFERAS_API TArray<FHex> FindLimitedBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup);
+	/**
+	 * Whether a limited Build may give its tile TileValue: 1-6 (InvalidTileValue). The Build itself is then judged with
+	 * CheckLimitedBuildPlacement and the tile's cost.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildTileValue(int32 TileValue);
 
 	/**
 	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile, keeping the Ware
@@ -371,13 +422,19 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<int32> ShipStorehouseSectors(int32 Sector, int32 ExtraSectors);
 
-	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
+	/**
+	 * Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. Lookup finds the rules
+	 * of the placed tiles (for the Livestock rules, ADR-0010), as for CheckBuildPlacement.
+	 */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers);
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
 
-	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
+	/**
+	 * The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI.
+	 * Lookup finds the rules of the placed tiles, as for CheckBuildPlacement.
+	 */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
-		const FRuleModifiers& Modifiers);
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
 
 	/**
 	 * The hexes a Wonder Built on WonderHex may give an Upgrade mark (ADR-0006): its neighbors that lie on the Territory,

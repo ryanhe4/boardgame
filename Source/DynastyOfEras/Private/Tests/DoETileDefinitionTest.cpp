@@ -5,6 +5,7 @@
 #include "Data/DoETileDefinition.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Misc/DataValidation.h"
+#include "Rules/DoEActions.h"
 #include "UObject/Package.h"
 
 using DoE::Rules::ETerrain;
@@ -358,6 +359,34 @@ bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& P
 	TestFalse(TEXT("Other tiles need neither"), IsInvalid(MakePlainsTile()));
 	return true;
 }
+
+/** Only a Settlement gives Free Actions (ADR-0010, #181): any other tile with one is invalid. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionFreeActionOnlySettlementTest, "DynastyOfEras.Data.TileDefinition.FreeActionOnlyOnSettlement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionFreeActionOnlySettlementTest::RunTest(const FString& Parameters)
+{
+	const auto IsInvalid = [](const UDoETileDefinition* Tile)
+	{
+		FDataValidationContext Context;
+		return Tile->IsDataValid(Context) == EDataValidationResult::Invalid;
+	};
+	UDoETileDefinition* Village = MakePlainsTile();
+	Village->Category = EDoETileCategory::Settlement;
+	Village->FreeActions = 1;
+	TestFalse(TEXT("A Settlement with a Free Action is valid"), IsInvalid(Village));
+
+	for (const EDoETileCategory Category : { EDoETileCategory::Development, EDoETileCategory::Building, EDoETileCategory::Wonder,
+		EDoETileCategory::Ship })
+	{
+		UDoETileDefinition* Tile = MakePlainsTile();
+		Tile->Category = Category;
+		TestFalse(FString::Printf(TEXT("Category %d without a Free Action is valid"), static_cast<int32>(Category)), IsInvalid(Tile));
+		Tile->FreeActions = 1;
+		TestTrue(FString::Printf(TEXT("Category %d with a Free Action is invalid"), static_cast<int32>(Category)), IsInvalid(Tile));
+	}
+	return true;
+}
 #endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionShipMilitaryTest, "DynastyOfEras.Data.TileDefinition.ShipHasNoMilitary",
@@ -369,6 +398,87 @@ bool FDoETileDefinitionShipMilitaryTest::RunTest(const FString& Parameters)
 	Ship->Category = EDoETileCategory::Ship;
 	Ship->Military = 2;
 	TestEqual(TEXT("A Ship adds no Military, whatever its asset says"), Ship->ToTileSpec()->Military, 0);
+	return true;
+}
+
+/** An animal Trait brings the Livestock Trait above it (#173), so rules and Passives can name Livestock alone. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionLivestockTraitTest, "DynastyOfEras.Data.TileDefinition.AnimalTraitIsLivestock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionLivestockTraitTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Animal : { TEXT("Tile.Trait.Livestock.Cattle"), TEXT("Tile.Trait.Livestock.Sheep"), TEXT("Tile.Trait.Livestock.Horse") })
+	{
+		UDoETileDefinition* Tile = MakePlainsTile();
+		Tile->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(Animal));
+		const TOptional<DoE::Rules::FTileSpec> Spec = Tile->ToTileSpec();
+		if (!TestTrue(FString::Printf(TEXT("A tile with %s converts"), Animal), Spec.IsSet()))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s is a Livestock"), Animal), Spec->IsLivestock());
+		TestTrue(FString::Printf(TEXT("%s keeps its own Trait"), Animal), Spec->Traits.Contains(FName(Animal)));
+		TestFalse(TEXT("Tile.Trait itself is no Trait"), Spec->Traits.Contains(FName(TEXT("Tile.Trait"))));
+	}
+
+	UDoETileDefinition* Mine = MakePlainsTile();
+	Mine->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Mining")));
+	TestFalse(TEXT("A Mining tile is no Livestock"), Mine->ToTileSpec()->IsLivestock());
+	TestEqual(TEXT("A Mining tile has only its own Trait"), Mine->ToTileSpec()->Traits, TArray<FName>{ TEXT("Tile.Trait.Mining") });
+	return true;
+}
+
+/** A limited Acquire's categories and Traits become its targets (#176); one that can never take a tile makes the tile invalid. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionLimitedAcquireTest, "DynastyOfEras.Data.TileDefinition.LimitedAcquireTargets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionLimitedAcquireTest::RunTest(const FString& Parameters)
+{
+	using namespace DoE::Rules;
+	UDoETileDefinition* Tile = MakePlainsTile();
+	TestTrue(TEXT("A tile without a limited Acquire grants none"), Tile->ToTileSpec()->LimitedAcquireTargets.IsEmpty());
+
+	Tile->LimitedAcquireCategories = { EDoETileCategory::Building, EDoETileCategory::Wonder };
+	Tile->LimitedAcquireTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock")));
+	const TOptional<FTileSpec> Spec = Tile->ToTileSpec();
+	if (!TestTrue(TEXT("A tile with a limited Acquire converts"), Spec.IsSet())
+		|| !TestEqual(TEXT("Each category and Trait is one target"), Spec->LimitedAcquireTargets.Num(), 3))
+	{
+		return false;
+	}
+	FTileSpec Building;
+	Building.Category = ETileCategory::Building;
+	FTileSpec Cattle;
+	Cattle.Traits = { LivestockTrait, TEXT("Tile.Trait.Livestock.Cattle") };
+	FTileSpec Farm;
+	auto Allows = [&Spec](const FTileSpec& Target)
+	{
+		return Spec->LimitedAcquireTargets.ContainsByPredicate([&Target](const FTileCondition& Condition) { return MatchesTileCondition(Target, Condition); });
+	};
+	TestTrue(TEXT("It allows a Building"), Allows(Building));
+	TestTrue(TEXT("It allows a Livestock animal by the Livestock Trait"), Allows(Cattle));
+	TestFalse(TEXT("It allows no Development"), Allows(Farm));
+
+	// "A production Development": the Development category without Livestock (the Diocese, #169).
+	Tile->LimitedAcquireCategories = { EDoETileCategory::Development };
+	Tile->LimitedAcquireTraits.Reset();
+	Tile->LimitedAcquireExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock")));
+	const TOptional<FTileSpec> Production = Tile->ToTileSpec();
+	if (!TestTrue(TEXT("A limited Acquire leaving out a Trait converts"), Production.IsSet()))
+	{
+		return false;
+	}
+	FTileSpec Sheep;
+	Sheep.Traits = { LivestockTrait, TEXT("Tile.Trait.Livestock.Sheep") };
+	TestTrue(TEXT("It allows a Farm"), AllowsLimitedAcquire(Farm, Production->LimitedAcquireTargets, Production->LimitedAcquireExcludedTraits));
+	TestFalse(TEXT("but not Livestock, a Development with the excluded Trait"),
+		AllowsLimitedAcquire(Sheep, Production->LimitedAcquireTargets, Production->LimitedAcquireExcludedTraits));
+	Tile->LimitedAcquireExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait")));
+	TestFalse(TEXT("Leaving out the Tile.Trait root, no Trait at all, is invalid"), Tile->ToTileSpec().IsSet());
+	Tile->LimitedAcquireExcludedTraits.Reset();
+
+	Tile->LimitedAcquireCategories.Add(EDoETileCategory::GreatPerson);
+	TestFalse(TEXT("A limited Acquire of Great People, which cannot be Acquired, is invalid"), Tile->ToTileSpec().IsSet());
 	return true;
 }
 

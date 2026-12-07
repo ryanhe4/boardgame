@@ -1,4 +1,5 @@
 #include "Data/DoETileDefinition.h"
+#include "GAS/DoEGameplayTags.h"
 #include "Rules/DoEActions.h"
 
 #if WITH_EDITOR
@@ -37,6 +38,41 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	if (LimitedBuilds < 0)
+	{
+		return {};
+	}
+	Spec.LimitedBuilds = LimitedBuilds;
+	if (LimitedSells < 0)
+	{
+		return {};
+	}
+	Spec.LimitedSells = LimitedSells;
+	for (const EDoETileCategory TargetCategory : LimitedAcquireCategories)
+	{
+		const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(TargetCategory);
+		if (!DoE::Rules::IsAcquirable(RulesCategory))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireTargets.Add(DoE::Rules::FTileCondition(TInPlaceType<DoE::Rules::ETileCategory>(), RulesCategory));
+	}
+	for (const FGameplayTag& Trait : LimitedAcquireTraits)
+	{
+		if (Trait == DoE::Tags::Tile_Trait || !Trait.MatchesTag(DoE::Tags::Tile_Trait))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireTargets.Add(DoE::Rules::FTileCondition(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ Trait.GetTagName() }));
+	}
+	for (const FGameplayTag& Trait : LimitedAcquireExcludedTraits)
+	{
+		if (Trait == DoE::Tags::Tile_Trait || !Trait.MatchesTag(DoE::Tags::Tile_Trait))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireExcludedTraits.Add(Trait.GetTagName());
+	}
 	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
 	{
@@ -97,9 +133,16 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		}
 		Spec.GreatPersonOneShot = DoE::Data::ToRules(GreatPersonOneShot);
 	}
+	// A Trait brings its parents below Tile.Trait along (Cattle is a Livestock), so a rule can name the parent alone.
 	for (const FGameplayTag& Trait : TraitTags)
 	{
-		Spec.Traits.Add(Trait.GetTagName());
+		for (const FGameplayTag& Tag : Trait.GetGameplayTagParents())
+		{
+			if (Tag != DoE::Tags::Tile_Trait && Tag.MatchesTag(DoE::Tags::Tile_Trait))
+			{
+				Spec.Traits.AddUnique(Tag.GetTagName());
+			}
+		}
 	}
 	return Spec;
 }
@@ -119,6 +162,11 @@ EDataValidationResult UDoETileDefinition::IsDataValid(FDataValidationContext& Co
 				: TEXT("A Great Person needs a Passive or a one-time effect.")));
 			Result = EDataValidationResult::Invalid;
 		}
+	}
+	if (FreeActions != 0 && Category != EDoETileCategory::Settlement)
+	{
+		Context.AddError(FText::FromString(TEXT("Only a Settlement gives Free Actions (ADR-0010).")));
+		Result = EDataValidationResult::Invalid;
 	}
 	return Result;
 }

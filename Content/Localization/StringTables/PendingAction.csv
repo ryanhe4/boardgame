@@ -1,0 +1,8 @@
+Key,SourceString,Comment
+Pending,"기다리는 행동 {Count}개, 지금: {Current}. 원하는 순서로 쓰거나 거절하세요","How many pending actions (Free Actions, limited actions) wait this turn, and the current one's kind"
+Kind.FreeAction,"무료 행동","EDoEPendingActionKind::FreeAction"
+Kind.LimitedBuild,"특수 건설","EDoEPendingActionKind::LimitedBuild"
+Kind.LimitedSell,"특수 판매","EDoEPendingActionKind::LimitedSell"
+Kind.LimitedAcquire,"특수 획득","EDoEPendingActionKind::LimitedAcquire"
+Button.Next,"다음 행동","Make the next pending action the current one, round the list"
+Button.Decline,"거절","Decline the current pending action"

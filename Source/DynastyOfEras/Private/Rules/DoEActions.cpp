@@ -6,6 +6,23 @@ namespace DoE::Rules
 {
 	namespace
 	{
+		/** Whether a City Ring that Hex lies in (of any Settlement next to it, the Capital's too) holds a Building of type TileId. */
+		bool CityRingHoldsBuilding(const FTerritory& Territory, const FHex& Hex, FName TileId)
+		{
+			for (const FHex& SettlementHex : Hex.Neighbors())
+			{
+				for (const FHex& RingHex : Territory.CityRing(SettlementHex))
+				{
+					const FPlacedTile* Placed = Territory.GetTile(RingHex);
+					if (Placed != nullptr && Placed->Category == ETileCategory::Building && Placed->TileId == TileId)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
 		/** A slot to discard is named exactly when the Holding Area is full, and then it is one of its slots. Shared by Acquire and Purchase. */
 		EActionRejection CheckDiscardSlot(int32 DiscardSlot, const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 		{
@@ -65,6 +82,49 @@ namespace DoE::Rules
 		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
+	bool MatchesTileCondition(const FTileSpec& Tile, const FTileCondition& Condition)
+	{
+		if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
+		{
+			return Tile.Category == *Category;
+		}
+		if (const FTileTypeRef* Type = Condition.TryGet<FTileTypeRef>())
+		{
+			return Tile.TileId == Type->TileId;
+		}
+		return Tile.Traits.Contains(Condition.Get<FTileTrait>().Tag);
+	}
+
+	bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets, TConstArrayView<FName> ExcludedTraits)
+	{
+		return IsAcquirable(Tile.Category)
+			&& (Targets.IsEmpty() || Algo::AnyOf(Targets, [&Tile](const FTileCondition& Target) { return MatchesTileCondition(Tile, Target); }))
+			&& !Algo::AnyOf(ExcludedTraits, [&Tile](FName Trait) { return Tile.Traits.Contains(Trait); });
+	}
+
+	EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles, const FHoldingArea& HoldingArea,
+		const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile, TConstArrayView<FTileCondition> Targets,
+		TConstArrayView<FName> ExcludedTraits)
+	{
+		if (Request.Sector < ActionDieMin || Request.Sector > ActionDieMax)
+		{
+			return EActionRejection::InvalidMarketSector;
+		}
+		if (Request.TileId.IsNone() || !SectorTiles.Contains(Request.TileId))
+		{
+			return EActionRejection::TileNotInSector;
+		}
+		if (Tile.IsSet() && !IsAcquirable(Tile->Category))
+		{
+			return EActionRejection::TileNotAcquirable;
+		}
+		if (Tile.IsSet() ? !AllowsLimitedAcquire(Tile.GetValue(), Targets, ExcludedTraits) : !Targets.IsEmpty())
+		{
+			return EActionRejection::TileNotAllowed;
+		}
+		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
+	}
+
 	int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 	{
 		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);
@@ -89,8 +149,48 @@ namespace DoE::Rules
 		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
+	/** CheckBuildPlacement, or with DieValue unset CheckLimitedBuildPlacement. */
+	static EActionRejection CheckPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, TOptional<int32> DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+
 	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers)
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
+	{
+		return CheckPlacement(Territory, Hex, Tile, DieValue, Modifiers, Lookup);
+	}
+
+	EActionRejection CheckLimitedBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
+	{
+		return CheckPlacement(Territory, Hex, Tile, {}, Modifiers, Lookup);
+	}
+
+	TArray<FHex> FindLimitedBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup)
+	{
+		TSet<FHex> Candidates;
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			Candidates.Append(Placed.Key.Neighbors());
+		}
+		TArray<FHex> Buildable;
+		for (const FHex& Hex : Candidates)
+		{
+			if (CheckLimitedBuildPlacement(Territory, Hex, Tile, Modifiers, Lookup) == EActionRejection::None)
+			{
+				Buildable.Add(Hex);
+			}
+		}
+		return Buildable;
+	}
+
+	EActionRejection CheckLimitedBuildTileValue(int32 TileValue)
+	{
+		return TileValue >= ActionDieMin && TileValue <= ActionDieMax ? EActionRejection::None : EActionRejection::InvalidTileValue;
+	}
+
+	static EActionRejection CheckPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, TOptional<int32> DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
 	{
 		const TOptional<ETerrain> Terrain = Territory.GetTerrain(Hex);
 		if (!Terrain.IsSet())
@@ -119,6 +219,11 @@ namespace DoE::Rules
 				}
 			}
 		}
+		if (Tile.Category == ETileCategory::Building && CityRingHoldsBuilding(Territory, Hex, Tile.TileId))
+		{
+			return EActionRejection::BuildingAlreadyInCityRing;
+		}
+		// A City Ring is a Settlement's neighbors on the Territory: a Livestock may touch no Settlement, nor a Settlement a Livestock.
 		for (const FHex& Neighbor : Hex.Neighbors())
 		{
 			const FPlacedTile* NeighborTile = Territory.GetTile(Neighbor);
@@ -126,7 +231,29 @@ namespace DoE::Rules
 			{
 				continue;
 			}
-			if (NeighborTile->bCapital || (NeighborTile->TileValue.IsSet() && AreDieValuesConnected(NeighborTile->TileValue.GetValue(), DieValue)))
+			if (Tile.IsLivestock() && NeighborTile->Category == ETileCategory::Settlement)
+			{
+				return EActionRejection::LivestockInCityRing;
+			}
+			if (Tile.Category == ETileCategory::Settlement)
+			{
+				const TOptional<FTileSpec> NeighborSpec = Lookup(NeighborTile->TileId);
+				if (NeighborSpec.IsSet() && NeighborSpec->IsLivestock())
+				{
+					return EActionRejection::CityRingHoldsLivestock;
+				}
+			}
+		}
+		for (const FHex& Neighbor : Hex.Neighbors())
+		{
+			const FPlacedTile* NeighborTile = Territory.GetTile(Neighbor);
+			if (NeighborTile == nullptr)
+			{
+				continue;
+			}
+			// A limited Build (no DieValue) skips only the Tile Value condition: any of the Player's tiles connects.
+			if (!DieValue.IsSet() || NeighborTile->bCapital
+				|| (NeighborTile->TileValue.IsSet() && AreDieValuesConnected(NeighborTile->TileValue.GetValue(), DieValue.GetValue())))
 			{
 				return EActionRejection::None;
 			}
@@ -167,6 +294,11 @@ namespace DoE::Rules
 		}
 		const TOptional<int32> Number = SoldKind.IsNone() ? TOptional<int32>() : Stockpile.FindNumberOfKind(SoldKind);
 		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
+	}
+
+	EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind)
+	{
+		return !SoldKind.IsNone() && Stockpile.CountOfKind(SoldKind) > 0 ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
 	}
 
 	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)
@@ -308,7 +440,8 @@ namespace DoE::Rules
 		return Gain;
 	}
 
-	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue, const FRuleModifiers& Modifiers)
+	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup)
 	{
 		// Only a neighbor of a placed tile can connect, so those are the only candidates.
 		TSet<FHex> Candidates;
@@ -320,7 +453,7 @@ namespace DoE::Rules
 		TArray<FHex> Buildable;
 		for (const FHex& Hex : Candidates)
 		{
-			if (CheckBuildPlacement(Territory, Hex, Tile, DieValue, Modifiers) == EActionRejection::None)
+			if (CheckBuildPlacement(Territory, Hex, Tile, DieValue, Modifiers, Lookup) == EActionRejection::None)
 			{
 				Buildable.Add(Hex);
 			}
@@ -328,12 +461,13 @@ namespace DoE::Rules
 		return Buildable;
 	}
 
-	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FRuleModifiers& Modifiers)
+	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup)
 	{
 		TArray<int32> Values;
 		for (int32 Value = ActionDieMin; Value <= ActionDieMax; ++Value)
 		{
-			if (CheckBuildPlacement(Territory, Hex, Tile, Value, Modifiers) == EActionRejection::None)
+			if (CheckBuildPlacement(Territory, Hex, Tile, Value, Modifiers, Lookup) == EActionRejection::None)
 			{
 				Values.Add(Value);
 			}

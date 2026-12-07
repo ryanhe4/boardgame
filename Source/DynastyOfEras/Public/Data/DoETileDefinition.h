@@ -27,11 +27,11 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if a value per neighboring Terrain, an Adjacency Bonus or the Passive is invalid (see FDoENeighborTerrainValue::ToRules, FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if one Terrain and total has two values per neighboring Terrain. */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions or LimitedBuilds is negative, if a limited Acquire names a category that cannot be Acquired or a tag that is no Trait, if a Wonder's UpgradeMarks is not 1 or 2, or if a value per neighboring Terrain, an Adjacency Bonus or the Passive is invalid (see FDoENeighborTerrainValue::ToRules, FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if one Terrain and total has two values per neighboring Terrain. */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 #if WITH_EDITOR
-	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006). */
+	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006), and for a tile other than a Settlement with Free Actions (ADR-0010). */
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
 
@@ -63,10 +63,45 @@ public:
 
 	/**
 	 * The Free Actions of this tile's Build Effect: how many the Player gains when they Build it. Each is an Acquire, Build,
-	 * Trade or Grow with a die value the Player chooses, without an Action Die. Negative makes the definition invalid.
+	 * Trade or Grow with a die value the Player chooses, without an Action Die. Negative makes the definition invalid, and
+	 * only a Settlement may have any (ADR-0010; see IsDataValid).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;
+
+	/**
+	 * The limited Builds of this tile's Build Effect (ADR-0010): how many the Player gains when they Build it. Each Builds a
+	 * tile from the Holding Area without an Action Die and without the Tile Value condition, giving it a Tile Value 1-6 the
+	 * Player chooses. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 LimitedBuilds = 0;
+
+	/**
+	 * The limited Sells of this tile's Build Effect (ADR-0010): how many the Player gains when they Build it. Each sells
+	 * every Ware of one kind in their Stockpile, whatever its number, without an Action Die. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 LimitedSells = 0;
+
+	/**
+	 * A limited Acquire in this tile's Build Effect (ADR-0010): the Player who Builds it may take, without an Action Die
+	 * and from any Market Sector, one tile of a category listed here or with a Trait in LimitedAcquireTraits. With both
+	 * empty the Build Effect grants none. A category that cannot be Acquired (Great Person) makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|Limited Acquire")
+	TArray<EDoETileCategory> LimitedAcquireCategories;
+
+	/** The Traits (Tile.Trait.*) a limited Acquire in this tile's Build Effect may take, besides LimitedAcquireCategories. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|Limited Acquire", meta = (Categories = "Tile.Trait"))
+	FGameplayTagContainer LimitedAcquireTraits;
+
+	/**
+	 * The Traits (Tile.Trait.*) a limited Acquire in this tile's Build Effect never takes, even of a category or Trait
+	 * listed above: Tile.Trait.Livestock with the Development category takes "a production Development" (the Diocese).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|Limited Acquire", meta = (Categories = "Tile.Trait"))
+	FGameplayTagContainer LimitedAcquireExcludedTraits;
 
 	/**
 	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top

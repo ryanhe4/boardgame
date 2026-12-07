@@ -51,6 +51,9 @@ enum class EDoEActionRejection : uint8
 	TileNotPlaceable,
 	TerrainNotAllowed,
 	SettlementTooClose,
+	BuildingAlreadyInCityRing,
+	LivestockInCityRing,
+	CityRingHoldsLivestock,
 	NoConnectingNeighbor,
 	NothingToTrade,
 	TradeExceedsActionDie,
@@ -59,6 +62,9 @@ enum class EDoEActionRejection : uint8
 	InvalidFreeActionValue,
 	FreeActionAdjusted,
 	NotAFreeAction,
+	NoLimitedAction,
+	NotALimitedAction,
+	TileNotAllowed,
 	NoGreatPersonChoice,
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
@@ -81,6 +87,7 @@ enum class EDoEActionRejection : uint8
 	TechnologyAlreadyLearned,
 	TechnologyOfLaterEra,
 	TechnologyPrerequisiteNotLearned,
+	InvalidTileValue,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -299,6 +306,20 @@ public:
 	bool AddReceivedGreatPerson(FName GreatPersonId);
 
 	/**
+	 * Every Ware kind this Player has Sold this game, each once, in the order first Sold. Replicated to every client,
+	 * like the Stockpile it came from; end-game scoring Passives count it.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Wares")
+	const TArray<FName>& GetSoldWareKinds() const { return SoldWareKinds; }
+
+	/** How many Wares this Player has Sold this game, of every kind. Replicated to every client; end-game scoring Passives count it. */
+	UFUNCTION(BlueprintPure, Category = "Wares")
+	int32 GetSoldWares() const { return SoldWares; }
+
+	/** Tallies a Sell of NumWares Wares of Kind (GetSoldWareKinds, GetSoldWares). Does nothing off the server, for None or for no Wares. Server only. */
+	void RecordSell(FName Kind, int32 NumWares);
+
+	/**
 	 * Keeps a Great Person in this Player's Pantheon for good, with its Passive, which applies from now on. Returns
 	 * false, changing nothing, off the server, for None, or if the Pantheon is full. Does not judge whether the Great
 	 * Person has a Passive: the choice Ability does. Server only.
@@ -492,6 +513,12 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<FName> ReceivedGreatPeople;
+
+	UPROPERTY(Replicated)
+	TArray<FName> SoldWareKinds;
+
+	UPROPERTY(Replicated)
+	int32 SoldWares = 0;
 
 	UFUNCTION()
 	void OnRep_PurchasedThisRound();

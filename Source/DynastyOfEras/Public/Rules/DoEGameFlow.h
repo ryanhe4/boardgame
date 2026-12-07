@@ -5,6 +5,7 @@
 #include "Rules/DoEActionDie.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoEPlayOrderTrack.h"
+#include "Rules/DoETileSpec.h"
 #include "Rules/DoEWares.h"
 
 namespace DoE::Rules
@@ -22,6 +23,34 @@ namespace DoE::Rules
 		NextEra,
 		/** The last Round of the last Era is over. */
 		GameOver,
+	};
+
+	/** The kinds of action a Build Effect leaves waiting in the active Player's turn (ADR-0010). A closed list. */
+	enum class EPendingActionKind : uint8
+	{
+		/** An action of any kind, with any die value the Player picks. */
+		FreeAction,
+		/** A Build from the Holding Area that skips only the Tile Value condition, with a Tile Value the Player picks. */
+		LimitedBuild,
+		/** A Sell of every Ware of one kind the Player picks, whatever its number, without an Action Die (GLOSSARY: Sell). */
+		LimitedSell,
+		/** A limited Acquire: without an Action Die, from any Market Sector, of a tile its targets allow (GLOSSARY: Acquire). */
+		LimitedAcquire,
+	};
+
+	/**
+	 * One action a Build Effect left waiting in the active Player's turn: its kind, and which tiles it may target. Every
+	 * kind but FreeAction is a limited action (ADR-0010).
+	 */
+	struct FPendingAction
+	{
+		EPendingActionKind Kind = EPendingActionKind::FreeAction;
+		/** The tiles the action may target: those matching any one condition; empty for any tile its kind allows. A Free Action has none. */
+		TArray<FTileCondition> Targets;
+		/** The Traits (tag names) of tiles the action never targets, even when one of Targets matches. */
+		TArray<FName> ExcludedTraits;
+
+		bool IsLimited() const { return Kind != EPendingActionKind::FreeAction; }
 	};
 
 	/**
@@ -190,26 +219,38 @@ namespace DoE::Rules
 		/**
 		 * Ends the active Player's turn and passes it on. Every turn spends exactly one Action Die, so UsedDice
 		 * (the Player's Used state from the GAS layer) must show one Action Die used in Lap 1 and both in Lap 2.
-		 * Unset, changing nothing, for any other Player, any other Used state, while the Player has Free Actions left,
+		 * Unset, changing nothing, for any other Player, any other Used state, while the Player has pending actions left,
 		 * before the Round is rolled, or once the game is over. A Bonus Lap turn ends with both Action Dice used, and
 		 * only once its die is rolled.
 		 */
 		TOptional<ETurnEnd> EndTurn(int32 Player, const FUsedActionDice& UsedDice);
 
 		/**
-		 * The Free Actions Player has left this turn: Build Effects give them, and the turn does not end while any are
-		 * left. Always 0 for a Player who is not active, and once the game is over.
+		 * The actions Build Effects left waiting in Player's turn, in the order granted; the turn does not end while any is
+		 * left. Always empty for a Player who is not active, and once the game is over.
 		 */
-		int32 GetFreeActions(int32 Player) const;
+		TConstArrayView<FPendingAction> GetPendingActions(int32 Player) const;
+
+		/** Leaves Action waiting in the active Player's turn. False, changing nothing, for any other Player or once the game is over. */
+		bool GrantPendingAction(int32 Player, const FPendingAction& Action);
+
+		/** The pending actions of kind Kind Player has left this turn. */
+		int32 CountPendingActions(int32 Player, EPendingActionKind Kind) const;
+
+		/** Spends (or discards) the first of the active Player's pending actions of kind Kind. False, changing nothing, if Player has none left. */
+		bool SpendPendingAction(int32 Player, EPendingActionKind Kind);
 
 		/**
-		 * Gives the active Player Count more Free Actions for this turn. False, changing nothing, for any other
-		 * Player, a negative Count, or once the game is over.
+		 * Discards the first of the active Player's pending actions, whatever its kind, for when its time runs out. False,
+		 * changing nothing, if Player has none left.
 		 */
-		bool GrantFreeActions(int32 Player, int32 Count);
+		bool DropFirstPendingAction(int32 Player);
 
-		/** Spends (or discards) one of the active Player's Free Actions. False, changing nothing, if Player has none left. */
-		bool SpendFreeAction(int32 Player);
+		/**
+		 * Removes the pending action at Index (from 0) of GetPendingActions: it was taken, declined, ran out of time, or cannot
+		 * be taken. The Player resolves them in any order. False, changing nothing, for another Player or an Index out of range.
+		 */
+		bool ResolvePendingAction(int32 Player, int32 Index);
 
 		/**
 		 * The active Player earns a Great Person for each of Count City Completions, each drawn from InRandom (the game's
@@ -303,8 +344,8 @@ namespace DoE::Rules
 		/** Whether this Round's Action Dice have been rolled. */
 		bool bRoundRolled = false;
 		FBonusLap BonusLap;
-		/** The active Player's Free Actions left this turn; 0 whenever a turn ends. */
-		int32 FreeActions = 0;
+		/** The actions Build Effects left waiting in the active Player's turn; empty whenever a turn ends. */
+		TArray<FPendingAction> PendingActions;
 		/** The Great People nobody has earned yet. */
 		TArray<FName> GreatPersonPool;
 		/** The active Player's Great People still to choose for; empty whenever a turn ends. */

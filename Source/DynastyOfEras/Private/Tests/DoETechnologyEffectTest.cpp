@@ -198,7 +198,8 @@ bool FDoETechnologyScienceEffectTest::RunTest(const FString& Parameters)
 	Library->Science = 1;
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
-	FDoEGameTestWorld::Place(Player, Library, FHex(0, 1));
+	// Outside the Capital's City Ring, so a second Library may be Built in it.
+	FDoEGameTestWorld::Place(Player, Library, FHex(0, 2));
 	Player->PublishPlayerMirrors();
 	TestEqual(TEXT("One Library: Science 1"), Player->GetScience(), 1);
 	NoGoldenAge(Player);

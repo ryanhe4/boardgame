@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameplayTagContainer.h"
+#include "Game/DoEPendingActionKind.h"
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoEGameFlow.h"
 #include "Rules/DoETechnologies.h"
 #include "UObject/Object.h"
 #include "DoEActionComposer.generated.h"
@@ -32,10 +34,13 @@ enum class EDoEComposerTask : uint8
 	 */
 	GoldenAge,
 	/**
-	 * Use or decline one of the Free Actions the turn holds: choose a value 1-6 in place of an Action Die, then Acquire,
-	 * Build, Trade or Grow with it (no die adjustment), or decline. Comes after the Great Person and Golden Age choices.
+	 * Use or decline the pending actions Build Effects left in the turn (Free Actions and limited actions, ADR-0010), one
+	 * at a time in the order the Player likes: the current one is the one chosen (ChoosePendingAction), else the first
+	 * granted. A Free Action takes a value 1-6 in place of an Action Die, then Acquire, Build, Trade or Grow with it (no die
+	 * adjustment); a limited Acquire, Build or Sell takes its own action, without an Action Die. Comes after the Great
+	 * Person, Technology and Golden Age choices; the Action Dice wait until no pending action is left.
 	 */
-	FreeAction,
+	PendingAction,
 	/**
 	 * Choose a Technology to learn for a Science threshold a Build reached (ADR-0009), then confirm. Comes after a Great
 	 * Person choice and before every other task; with several, one at a time. A choice not made in time learns one at random.
@@ -117,6 +122,8 @@ enum class EDoEComposerBlock : uint8
 	NoAcquirableTile,
 	/** No Forest next to the Player's tiles has the action value as its Chop number: Chop is off. */
 	NoChoppableHex,
+	/** No pending action (a Free Action or a limited action) waits at the place chosen. */
+	NoPendingAction,
 };
 
 /** A good a Trade can pay with. */
@@ -323,15 +330,33 @@ public:
 	bool ChooseGoldenAge(EDoEGoldenAgeChoice Choice);
 
 	/**
-	 * Free Action: chooses the value (1 to 6) to act with in place of an Action Die. A new value drops any action chosen
-	 * for the last one. Refused while GetFreeActionValueOption is off.
+	 * Free Action: chooses the value (1 to 6) the current pending action, a Free Action, acts with in place of an Action
+	 * Die. A new value drops any action chosen for the last one. Refused while GetFreeActionValueOption is off.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
 	bool ChooseFreeActionValue(int32 Value);
 
-	/** Free Action: sends the request to decline one Free Action (Event.Action.DeclineFreeAction) at once. Refused while GetDeclineFreeActionOption is off. */
-	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
-	bool DeclineFreeAction();
+	/**
+	 * Pending action: makes the one at Place (from 1) of the turn's pending actions the current one, so the Player takes
+	 * them in the order they like. A limited action comes with its action (a limited Acquire's is Acquire, a limited
+	 * Build's Build, a limited Sell's Sell), whose targets are then chosen as for that action, and only those it allows are
+	 * highlighted: a limited Acquire's from any Market Sector, a limited Build's hexes without the Tile Value condition,
+	 * with a Tile Value chosen (ChooseTileValue). A Free Action takes its value next (ChooseFreeActionValue). Drops any
+	 * value or action chosen before. Refused while GetPendingActionOption is off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Pending Action")
+	bool ChoosePendingAction(int32 Place);
+
+	/**
+	 * Pending action: sends the request to decline the current one (Event.Action.DeclinePendingAction, DeclinedAction its
+	 * kind) at once. Refused while GetDeclinePendingActionOption is off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Pending Action")
+	bool DeclinePendingAction();
+
+	/** Limited Build: chooses the Tile Value, 1 to 6, the Built tile takes. Refused while GetTileValueOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Pending Action")
+	bool ChooseTileValue(int32 Value);
 
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
@@ -550,6 +575,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<int32> GetHighlightedMarketSectors() const;
 
+	/**
+	 * The tiles of Market Sector Sector to highlight one by one, each once: while a limited Acquire is chosen, those it may
+	 * take (ADR-0010); empty otherwise, when whole Sectors are highlighted instead. Local only.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	TArray<FName> GetHighlightedMarketTiles(int32 Sector) const;
+
 	/** Whether a Holding Area slot is needed and can be chosen now, and why not. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetHoldingAreaSlotOption(int32 SlotIndex) const;
@@ -642,7 +674,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Golden Age")
 	FDoEComposerOption GetGoldenAgeOption(EDoEGoldenAgeChoice Choice) const;
 
-	/** Free Action: how many Free Actions the local Player's turn has left; 0 outside a Free Action. */
+	/** Free Action: how many Free Actions the local Player's turn has left; 0 outside the pending actions. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	int32 GetFreeActionsLeft() const;
 
@@ -650,13 +682,40 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	int32 GetFreeActionValue() const { return FreeActionValue; }
 
-	/** Free Action: whether Value can be chosen now, and why not (InvalidFreeActionValue outside 1-6). */
+	/**
+	 * Free Action: whether Value can be chosen now, and why not: NotAFreeAction while the current pending action is a
+	 * limited one, InvalidFreeActionValue outside 1-6.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetFreeActionValueOption(int32 Value) const;
 
-	/** Free Action: whether one can be declined now, and why not (NoFreeAction outside a Free Action). */
-	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
-	FDoEComposerOption GetDeclineFreeActionOption() const;
+	/** Pending action: the places (from 1) of every action waiting in the turn, Free Actions and limited ones, ascending; empty outside the pending actions. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	TArray<int32> GetPendingActionPlaces() const;
+
+	/** Pending action: whether the one at Place (from 1) can be made the current one now, and why not (NoPendingAction when none waits there). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	FDoEComposerOption GetPendingActionOption(int32 Place) const;
+
+	/** Pending action: the place (from 1) of the current one: the one chosen, else the first; 0 outside the pending actions. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	int32 GetCurrentPendingAction() const;
+
+	/** Pending action: the kind of the current one; a Free Action outside the pending actions too (see GetCurrentPendingAction). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	EDoEPendingActionKind GetCurrentPendingActionKind() const;
+
+	/** Pending action: whether the current one can be declined now, and why not (NoPendingAction outside the pending actions). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	FDoEComposerOption GetDeclinePendingActionOption() const;
+
+	/** Limited Build: whether Tile Value Value can be chosen now, and why not (NotALimitedAction unless the current pending action is a limited Build, InvalidTileValue outside 1-6). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	FDoEComposerOption GetTileValueOption(int32 Value) const;
+
+	/** Limited Build: the chosen Tile Value, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Pending Action")
+	int32 GetChosenTileValue() const { return ChosenTileValue; }
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -805,6 +864,8 @@ private:
 
 	/** A tile's definition: the server's own (a listen server, offline), else the asset the Asset Manager has registered. */
 	const class UDoETileDefinition* FindTileDefinition(FName TileId) const;
+	/** A tile type's rules, from FindTileDefinition; unset for an unknown type (as for the Capital). */
+	TOptional<DoE::Rules::FTileSpec> FindTileSpec(FName TileId) const;
 
 	/**
 	 * The checks every choice of Task opens with: off with NoInput when the composer takes no input or Task is not the
@@ -813,7 +874,7 @@ private:
 	 */
 	FDoEComposerOption JudgeInputFor(EDoEComposerTask Task) const;
 
-	/** The task the action choices (actions, their targets) belong to now: a Free Action, else an Action Die. */
+	/** The task the action choices (actions, their targets) belong to now: a pending action, else an Action Die. */
 	EDoEComposerTask GetActionTask() const;
 
 	/** Whether a choice the turn cannot go on without (a Great Person, a Golden Age) waits: every action is off until it is made. */
@@ -844,6 +905,24 @@ private:
 	/** Whether some Market tile in reach of the action value can be Acquired (a Great Person cannot, an empty Sector holds none). */
 	bool HasAcquirableMarketTile() const;
 
+	/**
+	 * The current pending action, in the rules' form: the first waiting of the current one's kind, as the server spends
+	 * and judges by the first of a kind (SpendPendingAction); unset outside the pending actions.
+	 */
+	TOptional<DoE::Rules::FPendingAction> FindCurrentPendingAction() const;
+
+	/** Whether the current pending action is a limited one (ADR-0010), which pays only for its own action. */
+	bool IsLimitedActionCurrent() const;
+
+	/** Whether the current pending action is a Free Action. */
+	bool IsFreeActionCurrent() const;
+
+	/** Whether the current pending action is a limited Build. */
+	bool IsLimitedBuildCurrent() const;
+
+	/** The action a pending action of Kind is taken as: a limited Acquire's is Acquire, a limited Build's Build, a limited Sell's Sell; None for a Free Action, which takes any. */
+	static EDoEComposedAction GetPendingActionComposedAction(EDoEPendingActionKind Kind);
+
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
 	FDoEComposerOption JudgeTradeInput() const;
 
@@ -853,8 +932,6 @@ private:
 	/** Whether the action is paid by an Action Die (all but Purchase). */
 	static bool SpendsActionDie(EDoEComposedAction Action);
 
-	/** Whether the action, taken during a Free Action, spends it (all but Purchase, which is no action). */
-	static bool SpendsFreeAction(EDoEComposedAction Action);
 
 	/** Whether the action takes a Holding Area slot: the slot to discard for an Acquire or a Purchase, the tile for a Build. */
 	static bool UsesHoldingAreaSlot(EDoEComposedAction Action);
@@ -895,8 +972,12 @@ private:
 	/** The kept Ware kinds a request names: the chosen ones while a keep step is asked, none otherwise. */
 	TArray<FName> GetRequestKeptWareTypes() const;
 
-	/** The first held Ware kind whose number is the action value; None when none is. */
+	/** The first held Ware kind the Sell can sell (IsSellable); None when none is. */
 	FName FindFirstSellableKind() const;
+	/** Whether the Sell being put together can sell the held Wares of Held: any kind for a limited Sell, else those of the action value's number. */
+	bool IsSellable(const DoE::Rules::FStockpileSlot& Held) const;
+	/** The Sell rule for selling Kind: CheckLimitedSell for a limited Sell, else CheckSell with the action value. */
+	DoE::Rules::EActionRejection CheckSellOf(FName Kind) const;
 	/** Every Forest a Chop with the action value can clear (DoE::Rules::FindChoppableHexes), X = Q, Y = R; none without a value. */
 	TArray<FIntPoint> FindChoppableHexes() const;
 
@@ -1001,15 +1082,19 @@ private:
 	FName ChosenTechnology;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
 	int32 FreeActionValue = 0;
-	/** The Free Actions left as last seen, to tell when one was used or declined. */
-	int32 SeenFreeActions = 0;
+	/** The place (from 1) of the pending action chosen as the current one; 0 while none is (the first is then current). */
+	int32 ChosenPendingAction = 0;
+	/** The Tile Value chosen for a limited Build, 1 to 6; 0 while none is. */
+	int32 ChosenTileValue = 0;
+	/** The pending actions (Free Actions and limited ones) left as last seen, to tell when one was used or declined. */
+	int32 SeenPendingActions = 0;
 	/** The Technology choices left as last seen, to tell when one was made or a Build left one. */
 	int32 SeenTechnologyChoices = 0;
 	/**
-	 * Whether the request awaited spends a Free Action. Its effect shows as a progress change even when the count stays
-	 * (a Free Action Build of a Settlement earns the next one), so any progress change is its result.
+	 * Whether the request awaited uses or declines a pending action. Its effect shows as a progress change even when the
+	 * count stays (a Free Action Build of a Settlement earns the next one), so any progress change is its result.
 	 */
-	bool bAwaitingFreeActionResult = false;
+	bool bAwaitingPendingActionResult = false;
 	/** The Great People waiting as last seen, to tell when one was chosen for. */
 	TArray<FName> SeenGreatPersonChoices;
 	EDoEActionRejection LastRejection = EDoEActionRejection::None;

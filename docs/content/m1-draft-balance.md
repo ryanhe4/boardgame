@@ -39,7 +39,7 @@
 
 ## 시대별 타일
 
-시대마다 40장이고, 무작위로 섞어 Market에 Sector당 (인원 + 1)장씩 깐다. 4인이면 30장이 깔린다. 구성은 버건디의 성 일반 뒷면 타일의 비율을 따른다.
+시대마다 40장이고, 무작위로 섞어 Market에 Sector당 (인원 + 1)장씩 깐다. 4인이면 30장이 깔린다. 아래 Military 타일(병영, 성벽)은 이 40장과 따로 Market 더미에 더 들어간다(#182). 산업 Era의 `DA_Tile_IndustrialCity`는 어느 더미에도 넣지 않는다. 구성은 버건디의 성 일반 뒷면 타일의 비율을 따른다.
 
 | 분류 | 장수 | 산업 Era |
 |---|---|---|
@@ -63,7 +63,7 @@
 | DA_Tile_Sheep3 / Cattle3 / Horse3 | 양·소·말 떼 (3) | Livestock | 중세·르네상스 각 2 | P H | 3 | 1F | - | Pasture 안 같은 동물 |
 | DA_Tile_Sheep4 / Cattle4 / Horse4 | 양·소·말 떼 (4) | Livestock | 산업 각 2 | P H | 4 | 1F | - | Pasture 안 같은 동물 |
 
-`DA_Tile_Sheep2`는 기존 `DA_Tile_Pasture`(목초지)의 이름을 바꾼 것이다.
+`DA_Tile_Sheep2`는 기존 `DA_Tile_Pasture`(목초지)의 이름을 바꾼 것이다(#182). 가축 에셋은 모두 인접 보너스 `SameAnimalInPasture` 1을 갖는다.
 
 ### Military 타일 (#159)
 
@@ -146,7 +146,7 @@ Military 타일 말고도 Wonder 두 개가 Military를 준다(#154 이야기 30
 | DA_Tile_Fairground | **품평회장** | Building | 3 | P H | - | 4 | - | - | 게임 끝 Livestock 동물 종류당 4 VP | 과학 2 | - |
 | DA_Tile_ExpositionHall | 박람회장 | Wonder | 1 | P R | 7M | 7 | - | - | 게임 끝 10 VP | 문화 3, 과학 3 | - |
 
-**굵게** 쓴 이름은 새 타일이고, *기울임*은 이번에 바뀐 값이다. Coast에는 Ship과 Harbor만, Mountain에는 아무 타일도 놓을 수 없으므로(GLOSSARY의 **Terrain**) 다른 타일의 지형에서 C와 M을 뺐다. 항구(Harbor)는 조선소 자리를 대신해 르네상스 Market에 3장 나오고, Black Market의 조선소 장수도 항구가 이어받는다. 항구의 *Sell 시 +1G* Passive는 아직 에셋에 없다. 지형 제한과 항구는 `Scripts/content/t164_coast_mountain_harbor.py`로 다시 맞출 수 있다. 산업 Era에는 Settlement를 넣지 않는다. 마지막 Era에는 새 도시로 City Completion을 노릴 시간이 거의 없기 때문이다.
+**굵게** 쓴 이름은 새 타일이고, *기울임*은 이번에 바뀐 값이다. Coast에는 Ship과 Harbor만, Mountain에는 아무 타일도 놓을 수 없으므로(GLOSSARY의 **Terrain**) 다른 타일의 지형에서 C와 M을 뺐다. 항구(Harbor)는 조선소 자리를 대신해 르네상스 Market에 3장 나온다. 르네상스 Black Market에는 항구가 없다(아래 표). 교구청의 "생산 Development"는 가축을 뺀 Development이고, 에셋은 `LimitedAcquireExcludedTraits`에 `Tile.Trait.Livestock`을 둔다. 원형극장의 Population +4는 `OnBuildEffects`의 `GE_BuildEffect_Population4`(`/Game/Data/Effects`)로 준다(#181). "X 시 ±1" Passive(채석장, 도서관, 공방, 신탁소, 천문대)는 Passive 종류에 아직 없어서 에셋에 넣지 않았다. 지형 제한과 항구는 `Scripts/content/t164_coast_mountain_harbor.py`로 다시 맞출 수 있다. 산업 Era에는 Settlement를 넣지 않는다. 마지막 Era에는 새 도시로 City Completion을 노릴 시간이 거의 없기 때문이다.
 
 Market에 나오는 Science 합계는 고대 6, 고전 11, 중세 12, 르네상스 21, 산업 22이다. Technology 기준치(#167)는 이 공급량에 맞춰 정한다.
 

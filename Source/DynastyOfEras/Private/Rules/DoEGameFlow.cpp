@@ -1,5 +1,6 @@
 #include "Rules/DoEGameFlow.h"
 
+#include "Algo/Count.h"
 #include "Rules/DoEEconomy.h"
 
 namespace DoE::Rules
@@ -146,7 +147,7 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty()
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || !PendingActions.IsEmpty() || !GreatPersonChoices.IsEmpty()
 			|| TechnologyChoices > 0)
 		{
 			return {};
@@ -174,28 +175,53 @@ namespace DoE::Rules
 		return BonusLap.Start(GetRoundOrder()) ? ETurnEnd::BonusLap : EndRound();
 	}
 
-	int32 FGameFlow::GetFreeActions(int32 Player) const
+	TConstArrayView<FPendingAction> FGameFlow::GetPendingActions(int32 Player) const
 	{
-		return !bGameOver && Player == GetActivePlayer() ? FreeActions : 0;
+		return !bGameOver && Player == GetActivePlayer() ? TConstArrayView<FPendingAction>(PendingActions) : TConstArrayView<FPendingAction>();
 	}
 
-	bool FGameFlow::GrantFreeActions(int32 Player, int32 Count)
+	bool FGameFlow::GrantPendingAction(int32 Player, const FPendingAction& Action)
 	{
-		if (bGameOver || Count < 0 || Player != GetActivePlayer())
+		if (bGameOver || Player != GetActivePlayer())
 		{
 			return false;
 		}
-		FreeActions += Count;
+		PendingActions.Add(Action);
 		return true;
 	}
 
-	bool FGameFlow::SpendFreeAction(int32 Player)
+	int32 FGameFlow::CountPendingActions(int32 Player, EPendingActionKind Kind) const
 	{
-		if (GetFreeActions(Player) <= 0)
+		return Algo::CountIf(GetPendingActions(Player), [Kind](const FPendingAction& Action) { return Action.Kind == Kind; });
+	}
+
+	bool FGameFlow::SpendPendingAction(int32 Player, EPendingActionKind Kind)
+	{
+		if (CountPendingActions(Player, Kind) <= 0)
 		{
 			return false;
 		}
-		--FreeActions;
+		PendingActions.RemoveAt(PendingActions.IndexOfByPredicate([Kind](const FPendingAction& Action) { return Action.Kind == Kind; }));
+		return true;
+	}
+
+	bool FGameFlow::DropFirstPendingAction(int32 Player)
+	{
+		if (GetPendingActions(Player).IsEmpty())
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(0);
+		return true;
+	}
+
+	bool FGameFlow::ResolvePendingAction(int32 Player, int32 Index)
+	{
+		if (!GetPendingActions(Player).IsValidIndex(Index))
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(Index);
 		return true;
 	}
 

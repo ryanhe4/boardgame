@@ -31,8 +31,7 @@ void UDoEFreeActionWidget::NativeOnInitialized()
 		{ Value3Button, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleValue3Clicked) },
 		{ Value4Button, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleValue4Clicked) },
 		{ Value5Button, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleValue5Clicked) },
-		{ Value6Button, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleValue6Clicked) },
-		{ DeclineButton, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleDeclineClicked) } };
+		{ Value6Button, GET_FUNCTION_NAME_CHECKED(UDoEFreeActionWidget, HandleValue6Clicked) } };
 	DoE::Presentation::BindClicks(*this, Clicks);
 	if (TimeoutText)
 	{
@@ -59,7 +58,6 @@ void UDoEFreeActionWidget::BuildDefaultLayout()
 	{
 		*ValueButtons[Value - 1] = DoE::Presentation::AddTextButton(*WidgetTree, *ValueRow, FText::AsNumber(Value));
 	}
-	DeclineButton = DoE::Presentation::AddTextButton(*WidgetTree, *ValueRow, GetFreeActionText(TEXT("Button.Decline")));
 	TimeoutText = AddTextLine(*Column);
 }
 
@@ -75,6 +73,11 @@ UButton* UDoEFreeActionWidget::GetValueButton(int32 Value) const
 	case 6: return Value6Button;
 	default: return nullptr;
 	}
+}
+
+bool UDoEFreeActionWidget::ShouldShowPanel() const
+{
+	return Super::ShouldShowPanel() && ActionComposer->GetCurrentPendingActionKind() == EDoEPendingActionKind::FreeAction;
 }
 
 void UDoEFreeActionWidget::RefreshPanel(bool bShown)
@@ -95,7 +98,6 @@ void UDoEFreeActionWidget::RefreshPanel(bool bShown)
 		DoE::Presentation::ShowOption(GetValueButton(Value), Composer ? Composer->GetFreeActionValueOption(Value) : Off, bChosen);
 		ShownValue = bChosen && GetValueButton(Value) ? Value : ShownValue;
 	}
-	DoE::Presentation::ShowOption(DeclineButton, Composer ? Composer->GetDeclineFreeActionOption() : Off);
 	// A new Free Action restarts the time: draw it now, not on the next tick.
 	DrawnSeconds = -1;
 	RefreshTimer();
@@ -143,11 +145,6 @@ bool UDoEFreeActionWidget::IsValueEnabled(int32 Value) const
 	return Button && Button->GetIsEnabled();
 }
 
-bool UDoEFreeActionWidget::IsDeclineEnabled() const
-{
-	return DeclineButton && DeclineButton->GetIsEnabled();
-}
-
 void UDoEFreeActionWidget::HandleValueClicked(int32 Value)
 {
 	if (ActionComposer)
@@ -186,10 +183,3 @@ void UDoEFreeActionWidget::HandleValue6Clicked()
 	HandleValueClicked(6);
 }
 
-void UDoEFreeActionWidget::HandleDeclineClicked()
-{
-	if (ActionComposer)
-	{
-		ActionComposer->DeclineFreeAction();
-	}
-}

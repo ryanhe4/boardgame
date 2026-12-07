@@ -8,7 +8,7 @@ namespace DoE::Tags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Trade, "Event.Action.Trade", "Triggers the Trade action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Grow, "Event.Action.Grow", "Triggers the Grow action Ability");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ClaimGoldenAge, "Event.Action.ClaimGoldenAge", "Takes a pending Golden Age as Gold or a Bonus Lap turn");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_DeclineFreeAction, "Event.Action.DeclineFreeAction", "Discards one Free Action without using it");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_DeclinePendingAction, "Event.Action.DeclinePendingAction", "Discards one pending action (a Free Action or a limited action) without using it");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ChooseGreatPerson, "Event.Action.ChooseGreatPerson", "Decides what to do with a Great Person just earned");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_ChooseTechnology, "Event.Action.ChooseTechnology", "Learns a Technology after reaching a Science threshold");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Action_Purchase, "Event.Action.Purchase", "Purchases a Black Market tile for Gold, keeping the turn");

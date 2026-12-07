@@ -47,7 +47,7 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionWidgetTest, "DynastyOfEras.Presentation.FreeActionWidget.ShowsValuesAndDeclineDuringAFreeAction",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionWidgetTest, "DynastyOfEras.Presentation.FreeActionWidget.ShowsValuesDuringAFreeAction",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEFreeActionWidgetTest::RunTest(const FString& Parameters)
@@ -84,13 +84,10 @@ bool FDoEFreeActionWidgetTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(FString::Printf(TEXT("Value %d's button is on"), Value), Widget->IsValueEnabled(Value));
 	}
-	TestTrue(TEXT("Decline is on"), Widget->IsDeclineEnabled());
-	const FText DeclineLabel = UDoEFreeActionWidget::GetFreeActionText(TEXT("Button.Decline"));
-	TestTrue(TEXT("Decline's label is written in Korean"), FreeActionPanelHasHangul(DeclineLabel.ToString()));
 
 	Composer->ChooseFreeActionValue(3);
 	TestEqual(TEXT("The chosen value is shown"), Widget->GetShownValue(), 3);
-	Composer->DeclineFreeAction();
+	Composer->DeclinePendingAction();
 	TestFalse(TEXT("Once declined and the turn passes, the panel hides"), Widget->IsPanelShown());
 	return true;
 }
@@ -123,8 +120,8 @@ bool FDoEFreeActionWidgetTimerTest::RunTest(const FString& Parameters)
 	Test.World->TimeSeconds += 12.5f;
 	TestEqual(TEXT("Time passing counts down, rounding up"), Widget->GetShownSecondsLeft(), 18);
 
-	TestTrue(TEXT("One Free Action is declined"), Composer->DeclineFreeAction());
-	TestEqual(TEXT("One is left"), Test.GameState->GetProgress().FreeActions, 1);
+	TestTrue(TEXT("One Free Action is declined"), Composer->DeclinePendingAction());
+	TestEqual(TEXT("One is left"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 1);
 	TestEqual(TEXT("The next Free Action gets the whole time again"), Widget->GetShownSecondsLeft(), 30);
 	return true;
 }

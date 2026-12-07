@@ -8,6 +8,7 @@
 #include "Presentation/DoEGreatPersonChoiceWidget.h"
 #include "Presentation/DoETechnologyChoiceWidget.h"
 #include "Presentation/DoEFreeActionWidget.h"
+#include "Presentation/DoEPendingActionWidget.h"
 #include "Presentation/DoEWareKeepWidget.h"
 #include "Presentation/DoESellKindWidget.h"
 #include "Presentation/DoEBoardView.h"
@@ -31,6 +32,7 @@ ADoEPlayerController::ADoEPlayerController()
 	TechnologyChoiceClass = UDoETechnologyChoiceWidget::StaticClass();
 	GoldenAgeChoiceClass = UDoEGoldenAgeChoiceWidget::StaticClass();
 	FreeActionClass = UDoEFreeActionWidget::StaticClass();
+	PendingActionClass = UDoEPendingActionWidget::StaticClass();
 	WareKeepClass = UDoEWareKeepWidget::StaticClass();
 	SellKindClass = UDoESellKindWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
@@ -72,6 +74,8 @@ void ADoEPlayerController::ReceivedPlayer()
 	TechnologyChoiceWidget = PutUpComposerPanel(TechnologyChoiceClass);
 	GoldenAgeChoiceWidget = PutUpComposerPanel(GoldenAgeChoiceClass);
 	FreeActionWidget = PutUpComposerPanel(FreeActionClass);
+	// Shown only while a limited action waits, beside the dice or a Free Action.
+	PendingActionWidget = PutUpComposerPanel(PendingActionClass);
 	// Shown only while a Ship's Sector overflows the Stockpile.
 	WareKeepWidget = PutUpComposerPanel(WareKeepClass);
 	// Shown only while a Sell matches two held Ware kinds.
@@ -176,6 +180,11 @@ void ADoEPlayerController::RefreshBoardHighlight()
 	if (ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
 	{
 		MarketBoard->SetHighlightedSectors(ActionComposer ? ActionComposer->GetHighlightedMarketSectors() : TArray<int32>());
+		// A limited Acquire's targets stand out one by one (ADR-0010).
+		for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+		{
+			MarketBoard->SetHighlightedTiles(Sector, ActionComposer ? ActionComposer->GetHighlightedMarketTiles(Sector) : TArray<FName>());
+		}
 		MarketBoard->SetChosenTile(ActionComposer ? ActionComposer->GetChosenMarketSector() : 0,
 			ActionComposer ? ActionComposer->GetChosenMarketTile() : NAME_None);
 	}
@@ -195,7 +204,7 @@ void ADoEPlayerController::RefreshBoardHighlight()
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, WareKeepWidget, SellKindWidget, HudWidget };
+	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, PendingActionWidget, WareKeepWidget, SellKindWidget, HudWidget };
 	for (UUserWidget* Widget : Widgets)
 	{
 		if (Widget)

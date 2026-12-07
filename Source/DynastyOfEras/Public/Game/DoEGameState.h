@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
+#include "Game/DoEPendingActionKind.h"
 #include "GameFramework/GameStateBase.h"
 #include "Rules/DoEWares.h"
 #include "DoEGameState.generated.h"
 
 class ADoEPlayerState;
+namespace DoE::Rules { struct FPendingAction; }
 class UDoEBarbarianDefinition;
 class UDoELeaderDefinition;
 
@@ -67,6 +69,47 @@ struct DYNASTYOFERAS_API FDoEStorehouseSector
 };
 
 /**
+ * An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. Its
+ * targets are the tiles matching any one entry of TargetCategories, TargetTileIds or TargetTraits; with all three empty,
+ * any tile its kind allows. A tile with one of ExcludedTraits is never a target.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEPendingAction
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoEPendingActionKind Kind = EDoEPendingActionKind::FreeAction;
+
+	/** The tile categories the action may target. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<EDoETileCategory> TargetCategories;
+
+	/** The tile ids of the tile types the action may target. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> TargetTileIds;
+
+	/** The Tile.Trait.* tag names whose tiles the action may target. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> TargetTraits;
+
+	/** The Tile.Trait.* tag names whose tiles the action never targets, even when a target above matches. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	TArray<FName> ExcludedTraits;
+
+	/** Whether it is a limited action: every kind but a Free Action. */
+	bool IsLimited() const { return Kind != EDoEPendingActionKind::FreeAction; }
+
+	/** Whether it names no target, so it may target any tile its kind allows. */
+	bool HasNoTargets() const { return TargetCategories.IsEmpty() && TargetTileIds.IsEmpty() && TargetTraits.IsEmpty(); }
+
+	static FDoEPendingAction FromRules(const DoE::Rules::FPendingAction& Action);
+
+	/** The rules form, for the rules core to judge a request against, as the server does. */
+	DoE::Rules::FPendingAction ToRules() const;
+};
+
+/**
  * Who acts now, in which Era, Round and Lap, and until when, and the play order. Replicated as one unit so clients
  * never see half a turn change.
  */
@@ -93,9 +136,9 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TObjectPtr<ADoEPlayerState> ActivePlayer;
 
-	/** The Free Actions the active Player has left this turn; the turn does not pass while any are left. */
+	/** The actions Build Effects left waiting in the active Player's turn, in the order granted; the turn does not pass while any is left. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	int32 FreeActions = 0;
+	TArray<FDoEPendingAction> PendingActions;
 
 	/**
 	 * The Great People the active Player earned this turn and has not chosen for yet, as tile ids in the order earned:
@@ -151,6 +194,9 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
 	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
+
+	/** The pending actions of Kind among PendingActions. */
+	int32 CountPendingActions(EDoEPendingActionKind Kind) const;
 };
 
 /** What one Player lost to a Barbarian card: each part stopped at what they held. */

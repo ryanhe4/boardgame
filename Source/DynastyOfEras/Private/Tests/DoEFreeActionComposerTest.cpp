@@ -47,7 +47,7 @@ namespace
 		Build.HoldingAreaSlot = 1;
 		Build.SetTargetHex(FreeActionComposerSettlementHex);
 		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated()
-			&& Test.GameState->GetProgress().FreeActions == 1;
+			&& Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction) == 1;
 	}
 
 	/** Gives the Player exactly Food Food. */
@@ -83,7 +83,7 @@ bool FDoEFreeActionComposerValueTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("The Free Action is the task now"), Composer->GetTask(), EDoEComposerTask::FreeAction);
+	TestEqual(TEXT("The Free Action is the task now"), Composer->GetTask(), EDoEComposerTask::PendingAction);
 	TestEqual(TEXT("One Free Action is left"), Composer->GetFreeActionsLeft(), 1);
 	TestFalse(TEXT("The unused Action Die is off"), Composer->GetDieOption(2).bEnabled);
 	TestFalse(TEXT("Choosing it is refused"), Composer->ChooseDie(2));
@@ -183,19 +183,19 @@ bool FDoEFreeActionComposerDeclineTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
-	const FDoEComposerOption Before = Composer->GetDeclineFreeActionOption();
+	const FDoEComposerOption Before = Composer->GetDeclinePendingActionOption();
 	TestFalse(TEXT("Declining is off without a Free Action"), Before.bEnabled);
-	TestFalse(TEXT("And refused"), Composer->DeclineFreeAction());
+	TestFalse(TEXT("And refused"), Composer->DeclinePendingAction());
 	if (!TestTrue(TEXT("Building the Village earns a Free Action"), FreeActionComposerEarnOne(Test, Village)))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("Declining is on during a Free Action"), Composer->GetDeclineFreeActionOption().bEnabled);
+	TestTrue(TEXT("Declining is on during a Free Action"), Composer->GetDeclinePendingActionOption().bEnabled);
 	Composer->ChooseFreeActionValue(3);
 	const float PopulationBefore = FreeActionComposerPopulationOf(Player);
-	TestTrue(TEXT("The Free Action is declined"), Composer->DeclineFreeAction());
-	TestEqual(TEXT("No Free Action is left"), Test.GameState->GetProgress().FreeActions, 0);
+	TestTrue(TEXT("The Free Action is declined"), Composer->DeclinePendingAction());
+	TestEqual(TEXT("No Free Action is left"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 0);
 	TestEqual(TEXT("Nothing is gained"), FreeActionComposerPopulationOf(Player), PopulationBefore);
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	TestEqual(TEXT("The value is cleared"), Composer->GetFreeActionValue(), 0);
@@ -230,7 +230,7 @@ bool FDoEFreeActionComposerChainTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("The second Settlement is Built"), Player->GetTerritory()->GetLeaderHex() == SecondSettlement);
 	TestTrue(TEXT("The turn goes on"), Test.Active() == Player);
-	TestEqual(TEXT("Its Build Effect gives the next Free Action"), Composer->GetTask(), EDoEComposerTask::FreeAction);
+	TestEqual(TEXT("Its Build Effect gives the next Free Action"), Composer->GetTask(), EDoEComposerTask::PendingAction);
 	TestEqual(TEXT("One is left"), Composer->GetFreeActionsLeft(), 1);
 	TestEqual(TEXT("The last value is cleared"), Composer->GetFreeActionValue(), 0);
 	TestEqual(TEXT("And the action"), Composer->GetChosenAction(), EDoEComposedAction::None);
@@ -275,7 +275,7 @@ bool FDoEFreeActionComposerRejectedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestFalse(TEXT("No other value is taken meanwhile"), Composer->ChooseFreeActionValue(3));
-	TestFalse(TEXT("Nor a decline"), Composer->DeclineFreeAction());
+	TestFalse(TEXT("Nor a decline"), Composer->DeclinePendingAction());
 	// The Food is gone before the request arrives: a refusal the composer could not foresee.
 	FreeActionComposerSetFood(Player, 0);
 	Controller->ServerRequestAction(InFlight[0].Key, InFlight[0].Value);
@@ -306,7 +306,7 @@ bool FDoEFreeActionComposerTimeoutTest::RunTest(const FString& Parameters)
 	Composer->ChooseAction(EDoEComposedAction::Grow);
 
 	Test.TimeOutActive();
-	TestEqual(TEXT("The Free Action is lost"), Test.GameState->GetProgress().FreeActions, 0);
+	TestEqual(TEXT("The Free Action is lost"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 0);
 	TestEqual(TEXT("The value is cleared"), Composer->GetFreeActionValue(), 0);
 	TestEqual(TEXT("And the action"), Composer->GetChosenAction(), EDoEComposedAction::None);
 	return true;

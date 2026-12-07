@@ -26,9 +26,6 @@ namespace DoE::Rules
 		int32 GoldPerVictoryPoint = 0;
 	};
 
-	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
-	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
-
 	/**
 	 * The Victory Points a Build of Tile on Hex scores at once: its base Victory Points; its Adjacency Bonuses for the
 	 * neighbors on the Territory; the Adjacency Bonuses of each placed neighbor (found with Lookup) that count the Built
@@ -103,12 +100,31 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API TArray<int32> EraEndVictoryPoints(TConstArrayView<const FTerritory*> Territories, FTileSpecLookup Lookup, const FScoringRules& Rules,
 		TConstArrayView<FRuleModifiers> Modifiers = {});
 
+	/** What a Player has Sold this game, which end-game scoring Passives can count. */
+	struct FSoldTally
+	{
+		/** How many different Ware kinds they Sold. */
+		int32 WareKinds = 0;
+		/** How many Wares they Sold, of every kind. */
+		int32 Wares = 0;
+	};
+
 	/**
 	 * The Victory Points a Player scores at the end of the game: the end-game scoring Passives of the tiles on their
-	 * Territory (such as a Wonder's bonus), plus one per GoldPerVictoryPoint leftover Gold, rounded down. Leftover Food,
-	 * Materials and Luxuries score nothing. Leftover Gold is counted, not spent: it still breaks ties.
+	 * Territory (such as a Wonder's bonus), those that count Sales counting Sold, plus one per GoldPerVictoryPoint leftover
+	 * Gold, rounded down. Leftover Food, Materials and Luxuries score nothing. Leftover Gold is counted, not spent: it
+	 * still breaks ties.
 	 */
-	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules);
+	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules,
+		const FSoldTally& Sold = FSoldTally());
+
+	/**
+	 * What the action bonus Passives of the tiles on a Player's Territory add when they take Action: the sum of each
+	 * placed tile type's bonus for Action, once per type however many of its tiles are placed. Taken is the tile an
+	 * Acquire takes or a Build places, which a bonus with a condition must match; null for other actions. For a Build,
+	 * pass the Territory as it was before the tile was placed: a tile's bonus applies from the next action on.
+	 */
+	DYNASTYOFERAS_API FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup);
 
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding
