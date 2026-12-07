@@ -100,6 +100,12 @@ public:
 	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) { return false; }
 
 	/**
+	 * The actions Build Effects left waiting in Player's turn (DoE::Rules::FGameFlow::GetPendingActions), Free Actions and
+	 * limited actions (ADR-0010), in the order granted; empty unless it is their turn.
+	 */
+	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const { return {}; }
+
+	/**
 	 * Advances Player one place on the Play Order Track, onto the top of that place (a Build Effect, ADR-0007), and if
 	 * bKeepOnTop keeps them on top of it until they leave it (a Great Person's one-time effect). The new place counts
 	 * from the next Round's play order on.

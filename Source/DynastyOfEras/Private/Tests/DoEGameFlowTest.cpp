@@ -811,7 +811,7 @@ bool FDoEGameFlowPendingFreeActionsTest::RunTest(const FString& Parameters)
 		for (const FPendingAction& Action : Pending)
 		{
 			TestTrue(TEXT("It is a Free Action"), Action.Kind == EPendingActionKind::FreeAction);
-			TestFalse(TEXT("A Free Action has no target condition"), Action.Target.IsSet());
+			TestTrue(TEXT("A Free Action has no target condition"), Action.Targets.IsEmpty());
 		}
 	}
 	TestTrue(TEXT("Another Player has no pending action"), Flow.GetPendingActions(Order[1]).IsEmpty());
@@ -827,6 +827,34 @@ bool FDoEGameFlowPendingFreeActionsTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("No Free Action is left to spend"), Flow.SpendFreeAction(Order[0]));
 	TestTrue(TEXT("Spending them empties the list"), Flow.GetPendingActions(Order[0]).IsEmpty());
+	TestEqual(TEXT("The turn then ends"), Flow.EndTurn(Order[0], Die1Used), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowResolvePendingTest, "DynastyOfEras.Rules.GameFlow.PendingActions.AnyOneIsResolvedByItsPlace",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowResolvePendingTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7, TrackPlaces).GetValue();
+	const TArray<int32> Order = Flow.GetRoundOrder();
+	Flow.RollActionDice();
+
+	FPendingAction Acquire{ EPendingActionKind::LimitedAcquire };
+	Acquire.Targets.Add(FTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Building));
+	TestTrue(TEXT("A Free Action is granted"), Flow.GrantFreeActions(Order[0], 1));
+	TestTrue(TEXT("A limited Acquire is granted after it"), Flow.GrantPendingAction(Order[0], Acquire));
+
+	TestFalse(TEXT("Another Player resolves nothing"), Flow.ResolvePendingAction(Order[1], 0));
+	TestFalse(TEXT("A place past the list resolves nothing"), Flow.ResolvePendingAction(Order[0], 2));
+	TestTrue(TEXT("The second pending action is resolved first, as the Player chose"), Flow.ResolvePendingAction(Order[0], 1));
+	const TConstArrayView<FPendingAction> Pending = Flow.GetPendingActions(Order[0]);
+	if (TestEqual(TEXT("One pending action is left"), Pending.Num(), 1))
+	{
+		TestTrue(TEXT("It is the Free Action"), Pending[0].Kind == EPendingActionKind::FreeAction);
+	}
+	TestFalse(TEXT("The turn waits for it"), Flow.EndTurn(Order[0], Die1Used).IsSet());
+	TestTrue(TEXT("It is resolved too"), Flow.ResolvePendingAction(Order[0], 0));
 	TestEqual(TEXT("The turn then ends"), Flow.EndTurn(Order[0], Die1Used), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 	return true;
 }

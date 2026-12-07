@@ -102,6 +102,18 @@ public:
 	bool IsSectorHighlighted(int32 Sector) const { return HighlightedSectors.Contains(Sector); }
 
 	/**
+	 * Raises by HighlightedTileLift every tile of Market Sector 1 to 6 whose id is in TileIds, and lowers back the others
+	 * of that Sector, as the action composer asks for a limited Acquire's targets (ADR-0010). Local only, never
+	 * replicated; it follows the Sector when the Market is redrawn.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Board")
+	void SetHighlightedTiles(int32 Sector, const TArray<FName>& TileIds);
+
+	/** Whether the tile at Index (from 0) among those drawn in Sector is raised as highlighted. */
+	UFUNCTION(BlueprintPure, Category = "Board")
+	bool IsTileHighlighted(int32 Sector, int32 Index) const;
+
+	/**
 	 * Outlines the first tile TileId drawn in Market Sector 1 to 6, as the action composer's chosen tile, in place of the
 	 * one outlined before. Sector 0 or a tile the Sector does not show outlines none. Local only, never replicated; it
 	 * follows the Sector when the Market is redrawn.
@@ -210,6 +222,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FLinearColor HighlightTint = FLinearColor(0.9f, 0.8f, 0.3f);
 
+	/** How far a highlighted tile (SetHighlightedTiles) stands raised above the others. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks", meta = (ClampMin = 0))
+	float HighlightedTileLift = 8.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Board|Looks")
 	FDoETileLooks TileLooks;
 
@@ -261,6 +277,16 @@ private:
 
 	/** Draws the chosen tile, if it is drawn, into the Custom Stencil, and takes the one drawn before out of it. */
 	void RefreshChosenTile();
+
+	/** Raises each highlighted tile (HighlightedTiles) and lowers back each other one. */
+	void RefreshTileLift();
+
+	/** The tile ids to raise per Sector, as the action composer last asked. */
+	TMap<int32, TArray<FName>> HighlightedTiles;
+
+	/** The tile meshes now raised by HighlightedTileLift. */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> LiftedTileMeshes;
 
 	/** The highlighted Sectors, as the action composer last asked. */
 	TSet<int32> HighlightedSectors;

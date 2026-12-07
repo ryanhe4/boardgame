@@ -151,6 +151,55 @@ void ADoEMarketBoard::RefreshHighlight()
 	}
 }
 
+void ADoEMarketBoard::SetHighlightedTiles(int32 Sector, const TArray<FName>& TileIds)
+{
+	if (TileIds.IsEmpty())
+	{
+		HighlightedTiles.Remove(Sector);
+	}
+	else
+	{
+		HighlightedTiles.Add(Sector, TileIds);
+	}
+	RefreshTileLift();
+}
+
+bool ADoEMarketBoard::IsTileHighlighted(int32 Sector, int32 Index) const
+{
+	return Sectors.IsValidIndex(Sector - 1) && Sectors[Sector - 1].TileMeshes.IsValidIndex(Index)
+		&& LiftedTileMeshes.Contains(Sectors[Sector - 1].TileMeshes[Index]);
+}
+
+void ADoEMarketBoard::RefreshTileLift()
+{
+	// Meshes the Market was redrawn without are gone, raised or not.
+	LiftedTileMeshes.RemoveAll([](const TObjectPtr<UStaticMeshComponent>& Mesh) { return !IsValid(Mesh); });
+	for (int32 Sector = 1; Sector <= Sectors.Num(); ++Sector)
+	{
+		const FDoEMarketSectorVisual& Visual = Sectors[Sector - 1];
+		const TArray<FName>* Wanted = HighlightedTiles.Find(Sector);
+		for (int32 Index = 0; Index < Visual.TileMeshes.Num(); ++Index)
+		{
+			UStaticMeshComponent* Mesh = Visual.TileMeshes[Index];
+			const bool bWanted = Wanted && Visual.TileIds.IsValidIndex(Index) && Wanted->Contains(Visual.TileIds[Index]);
+			const bool bLifted = LiftedTileMeshes.Contains(Mesh);
+			if (!Mesh || bWanted == bLifted)
+			{
+				continue;
+			}
+			Mesh->AddRelativeLocation(FVector(0., 0., bWanted ? HighlightedTileLift : -HighlightedTileLift));
+			if (bWanted)
+			{
+				LiftedTileMeshes.Add(Mesh);
+			}
+			else
+			{
+				LiftedTileMeshes.Remove(Mesh);
+			}
+		}
+	}
+}
+
 void ADoEMarketBoard::SetChosenTile(int32 Sector, FName TileId)
 {
 	ChosenSector = Sector;
@@ -472,5 +521,6 @@ void ADoEMarketBoard::Refresh()
 		}
 	}
 	RefreshHighlight();
+	RefreshTileLift();
 	RefreshChosenTile();
 }

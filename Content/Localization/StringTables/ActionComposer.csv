@@ -80,6 +80,7 @@ Rejection.FreeActionAdjusted,"무료 행동에서는 주사위 눈을 조정할 
 Rejection.NotAFreeAction,"무료 행동으로 할 수 없는 선택입니다","EDoEActionRejection::NotAFreeAction"
 Rejection.NoLimitedAction,"남은 특수 행동이 없습니다","EDoEActionRejection::NoLimitedAction"
 Rejection.NotALimitedAction,"특수 행동으로 할 수 없는 선택입니다","EDoEActionRejection::NotALimitedAction"
+Rejection.TileNotAllowed,"특수 획득이 허용하지 않는 타일입니다","EDoEActionRejection::TileNotAllowed"
 Rejection.NoGreatPersonChoice,"고를 위인이 없습니다","EDoEActionRejection::NoGreatPersonChoice"
 Rejection.GreatPersonChoiceNotAllowed,"이 위인에게는 고를 수 없는 선택지입니다","EDoEActionRejection::GreatPersonChoiceNotAllowed"
 Rejection.PantheonFull,"판테온이 가득 찼습니다","EDoEActionRejection::PantheonFull"

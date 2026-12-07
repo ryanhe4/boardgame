@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Data/DoETileDefinition.h"
+#include "Algo/Count.h"
 #include "GAS/DoEActionHost.h"
 #include "DoETestActionHost.generated.h"
 
@@ -89,6 +90,24 @@ public:
 		return true;
 	}
 
+	/** One list for whoever acts, apart from FreeActions: the action tests have a single Player. */
+	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const override { return PendingActions; }
+	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override { PendingActions.Add(Action); }
+	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const override
+	{
+		return Algo::CountIf(PendingActions, [Kind](const DoE::Rules::FPendingAction& Action) { return Action.Kind == Kind; });
+	}
+	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) override
+	{
+		const int32 Index = PendingActions.IndexOfByPredicate([Kind](const DoE::Rules::FPendingAction& Action) { return Action.Kind == Kind; });
+		if (Index == INDEX_NONE)
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(Index);
+		return true;
+	}
+
 	/** The action tests have no Play Order Track. */
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override {}
 
@@ -150,6 +169,8 @@ public:
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 	int32 FreeActions = 0;
+	/** Limited actions only; the Free Actions are counted in FreeActions. */
+	TArray<DoE::Rules::FPendingAction> PendingActions;
 	TArray<FName> GreatPersonChoices;
 	int32 GreatPeopleEarned = 0;
 	int32 TechnologyChoices = 0;

@@ -6,7 +6,8 @@
 
 /**
  * Acquire: takes MarketTile from MarketSector, which must match the Action Die value, into the Holding Area.
- * When the Holding Area is full, HoldingAreaSlot names the tile to discard first.
+ * When the Holding Area is full, HoldingAreaSlot names the tile to discard first. A limited Acquire (LimitedAction,
+ * ADR-0010) takes, without an Action Die, from any Sector, a tile its targets allow (TileNotAllowed otherwise).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEAcquireAbility : public UDoEActionAbility
@@ -26,7 +27,7 @@ protected:
  * Build: places the tile in HoldingAreaSlot on the target hex, pays its cost, records the Action Die value as
  * its Tile Value, adds the Victory Points the Build scores (tile, Adjacency Bonus, Leader, City Completion and
  * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions and limited actions of its Build
- * Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * Effect (a limited Acquire, limited Builds, limited Sells; ADR-0010), applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
  * A request with bLimitedAction spends a pending limited Build instead of an Action Die (ADR-0010): the Tile Value
  * condition is skipped and the tile takes the TileValue 1-6 the request names; every other rule of a Build stands.
  */

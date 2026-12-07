@@ -321,6 +321,74 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 	}
 }
 
+void ADoEGameMode::DropUntakeableLimitedActions(const ADoEPlayerState& Player)
+{
+	using namespace DoE::Rules;
+	const int32 PlayerIndex = FindFlowPlayer(Player);
+	if (PlayerIndex == INDEX_NONE)
+	{
+		return;
+	}
+	TArray<FTileSpec> MarketTiles;
+	for (int32 Sector = 1; Sector <= FGameFlow::NumMarketSectors; ++Sector)
+	{
+		for (const FName TileId : GetMarketSector(Sector))
+		{
+			if (const TOptional<FTileSpec> Spec = FindTileSpec(TileId))
+			{
+				MarketTiles.Add(Spec.GetValue());
+			}
+		}
+	}
+	const TArray<FPendingAction> Pending(Flow->GetPendingActions(PlayerIndex));
+	for (int32 Index = Pending.Num() - 1; Index >= 0; --Index)
+	{
+		const FPendingAction& Action = Pending[Index];
+		if (Action.Kind == EPendingActionKind::LimitedAcquire && (Player.IsBonusLapTurn()
+			|| !MarketTiles.ContainsByPredicate([&Action](const FTileSpec& Tile) { return AllowsLimitedAcquire(Tile, Action.Targets); })))
+		{
+			Flow->ResolvePendingAction(PlayerIndex, Index);
+		}
+	}
+	// A Free Action or a limited Acquire left may still bring a tile to Build, so the Player may use it first.
+	if (Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedBuild) == 0 || Flow->GetFreeActions(PlayerIndex) > 0
+		|| Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedAcquire) > 0 || CanTakeLimitedBuild(Player))
+	{
+		return;
+	}
+	// Nothing held can be Built anywhere, or paid for: the limited Builds are lost and the turn goes on.
+	while (Flow->SpendPendingAction(PlayerIndex, EPendingActionKind::LimitedBuild))
+	{
+	}
+}
+
+bool ADoEGameMode::CanTakeLimitedBuild(const ADoEPlayerState& Player) const
+{
+	using namespace DoE::Rules;
+	if (Player.GetTerritory() == nullptr)
+	{
+		return false;
+	}
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	const FPlayerStock Stock = DoE::GAS::GetStock(*Player.GetAbilitySystemComponent());
+	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	for (int32 Slot = 1; Slot <= Modifiers.HoldingAreaSlots; ++Slot)
+	{
+		const TOptional<FTileSpec> Tile = FindTileSpec(Player.GetHoldingArea().GetSlot(Slot));
+		if (!Tile.IsSet())
+		{
+			continue;
+		}
+		FPlayerStock Cost;
+		Cost.Resources = Tile->Cost;
+		if (Stock.Covers(Cost) && !FindLimitedBuildableHexes(*Player.GetTerritory(), Tile.GetValue(), Modifiers, Lookup).IsEmpty())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 {
 	const int32 PlayerIndex = FindFlowPlayer(Player);
@@ -328,7 +396,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	{
 		return false;
 	}
-	DropImpossibleLimitedBuilds(Player);
+	DropUntakeableLimitedActions(Player);
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
 	if (!TurnEnd.IsSet())
 	{
@@ -359,35 +427,6 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		break;
 	}
 	return true;
-}
-
-void ADoEGameMode::DropImpossibleLimitedBuilds(const ADoEPlayerState& Player)
-{
-	const int32 PlayerIndex = FindFlowPlayer(Player);
-	if (PlayerIndex == INDEX_NONE || Flow->CountPendingActions(PlayerIndex, DoE::Rules::EPendingActionKind::LimitedBuild) == 0
-		|| Flow->GetFreeActions(PlayerIndex) > 0 || Player.GetTerritory() == nullptr)
-	{
-		// A Free Action left may still bring a tile to Build, so the Player may use it first.
-		return;
-	}
-	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
-	const DoE::Rules::FPlayerStock Stock = DoE::GAS::GetStock(*Player.GetAbilitySystemComponent());
-	const DoE::Rules::FRuleModifiers Modifiers = Player.GetRuleModifiers();
-	const DoE::Rules::FHoldingArea& HoldingArea = Player.GetHoldingArea();
-	for (int32 Slot = 1; Slot <= Modifiers.HoldingAreaSlots; ++Slot)
-	{
-		const TOptional<DoE::Rules::FTileSpec> Tile = FindTileSpec(HoldingArea.GetSlot(Slot));
-		DoE::Rules::FPlayerStock Cost;
-		Cost.Resources = Tile.IsSet() ? Tile->Cost : DoE::Rules::FResources();
-		if (Tile.IsSet() && Stock.Covers(Cost) && !FindLimitedBuildableHexes(*Player.GetTerritory(), Tile.GetValue(), Modifiers, Lookup).IsEmpty())
-		{
-			return;
-		}
-	}
-	// Nothing held can be Built anywhere, or paid for: the limited Builds are lost and the turn goes on (ADR-0010).
-	while (Flow->SpendPendingAction(PlayerIndex, DoE::Rules::EPendingActionKind::LimitedBuild))
-	{
-	}
 }
 
 void ADoEGameMode::EndTurnOrPublishProgress(ADoEPlayerState& Player)
@@ -755,6 +794,12 @@ bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
+}
+
+TArray<DoE::Rules::FPendingAction> ADoEGameMode::GetPendingActions(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? TArray<DoE::Rules::FPendingAction>(Flow->GetPendingActions(Index)) : TArray<DoE::Rules::FPendingAction>();
 }
 
 int32 ADoEGameMode::CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const
