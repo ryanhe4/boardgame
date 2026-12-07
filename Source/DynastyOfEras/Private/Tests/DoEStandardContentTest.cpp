@@ -4,6 +4,8 @@
 
 #include "Data/DoEBarbarianDefinition.h"
 #include "DoEGameTestWorld.h"
+#include "Misc/DataValidation.h"
+#include "Algo/AllOf.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -48,10 +50,14 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			NumTiles += Entry.Count;
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), *Entry.Tile->GetName()), Entry.Tile->ToTileSpec().IsSet());
-			if (Entry.Tile->Category == EDoETileCategory::Settlement)
-			{
-				TestEqual(FString::Printf(TEXT("Settlement %s gives one Free Action"), *Entry.Tile->GetName()), Entry.Tile->FreeActions, 1);
-			}
+#if WITH_EDITOR
+			FDataValidationContext Context;
+			TestNotEqual(FString::Printf(TEXT("%s passes data validation"), *Entry.Tile->GetName()), Entry.Tile->IsDataValid(Context),
+				EDataValidationResult::Invalid);
+#endif
+			// Only a Settlement gives a Free Action (ADR-0010), and every one gives one.
+			TestEqual(FString::Printf(TEXT("%s gives a Free Action only as a Settlement"), *Entry.Tile->GetName()), Entry.Tile->FreeActions,
+				Entry.Tile->Category == EDoETileCategory::Settlement ? 1 : 0);
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
 
@@ -77,15 +83,6 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("It is a Great Person"), GreatPerson->Category, EDoETileCategory::GreatPerson);
 			TestTrue(FString::Printf(TEXT("%s converts for the rule core"), Path), GreatPerson->ToTileSpec().IsSet());
-		}
-	}
-	for (const TCHAR* Name : { TEXT("Amphitheater"), TEXT("University"), TEXT("Observatory"), TEXT("RailwayStation") })
-	{
-		const FString Path = FString::Printf(TEXT("/Game/Data/Tiles/DA_Tile_%s.DA_Tile_%s"), Name, Name);
-		const UDoETileDefinition* Building = LoadObject<UDoETileDefinition>(nullptr, *Path);
-		if (TestNotNull(FString::Printf(TEXT("%s loads"), Name), Building))
-		{
-			TestEqual(FString::Printf(TEXT("The %s gives one Free Action"), Name), Building->FreeActions, 1);
 		}
 	}
 	const UDoETileDefinition* TradingPost = LoadObject<UDoETileDefinition>(nullptr, TEXT("/Game/Data/Tiles/DA_Tile_TradingPost.DA_Tile_TradingPost"));
@@ -426,6 +423,218 @@ bool FDoEStandardTechnologiesTest::RunTest(const FString& Parameters)
 		const int32 Count = PerEra.FindRef(Era);
 		TestTrue(FString::Printf(TEXT("Era %d has 3 to 4 Technologies (has %d)"), static_cast<int32>(Era), Count), Count >= 3 && Count <= 4);
 	}
+	return true;
+}
+
+namespace
+{
+	/** One row of the draft table (docs/content/m1-draft-balance.md, #181) for a Building or the Harbor. */
+	struct FDraftTileRow
+	{
+		const TCHAR* Name = nullptr;
+		EDoETileCategory Category = EDoETileCategory::Building;
+		TArray<EDoETerrain> Terrain;
+		int32 VictoryPoints = 0;
+		int32 Culture = 0;
+		int32 Science = 0;
+		int32 LimitedBuilds = 0;
+		int32 LimitedSells = 0;
+		TArray<EDoETileCategory> AcquireCategories;
+		TArray<const TCHAR*> AcquireTraits;
+		/** The Passive, as its kind and what it rewards or counts; None for no Passive. */
+		EDoEPassiveKind PassiveKind = EDoEPassiveKind::None;
+		EDoEBonusAction BonusAction = EDoEBonusAction::Build;
+		EDoEPassiveCondition Condition = EDoEPassiveCondition::None;
+		const TCHAR* ConditionTrait = nullptr;
+		int32 BonusGold = 0;
+		int32 BonusPopulation = 0;
+		int32 BonusVictoryPoints = 0;
+		int32 EndGameVictoryPoints = 0;
+	};
+
+	TArray<FDraftTileRow> DraftTileRows()
+	{
+		TArray<FDraftTileRow> Rows;
+		auto Add = [&Rows](const TCHAR* Name, TArray<EDoETerrain> Terrain, int32 VictoryPoints, int32 Culture, int32 Science) -> FDraftTileRow&
+		{
+			FDraftTileRow& Row = Rows.AddDefaulted_GetRef();
+			Row.Name = Name;
+			Row.Terrain = MoveTemp(Terrain);
+			Row.VictoryPoints = VictoryPoints;
+			Row.Culture = Culture;
+			Row.Science = Science;
+			return Row;
+		};
+		// Ancient
+		Add(TEXT("ChieftainsHall"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 1, 1, 0).LimitedBuilds = 1;
+		Add(TEXT("Watchtower"), { EDoETerrain::Hills }, 4, 1, 0);
+		Add(TEXT("Oracle"), { EDoETerrain::Plains, EDoETerrain::Hills }, 1, 0, 2);
+		// Classical
+		{
+			FDraftTileRow& Forum = Add(TEXT("Forum"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0);
+			Forum.AcquireCategories = { EDoETileCategory::Ship };
+			Forum.AcquireTraits = { TEXT("Tile.Trait.Livestock") };
+		}
+		Add(TEXT("Granary"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 1, 0).LimitedSells = 1;
+		{
+			FDraftTileRow& Stables = Add(TEXT("Stables"), { EDoETerrain::Plains, EDoETerrain::Hills }, 2, 0, 1);
+			Stables.PassiveKind = EDoEPassiveKind::ActionBonus;
+			Stables.BonusAction = EDoEBonusAction::Build;
+			Stables.Condition = EDoEPassiveCondition::Trait;
+			Stables.ConditionTrait = TEXT("Tile.Trait.Livestock");
+			Stables.BonusVictoryPoints = 1;
+		}
+		// Medieval
+		Add(TEXT("GuildHall"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0).AcquireCategories = { EDoETileCategory::Building };
+		Add(TEXT("Diocese"), { EDoETerrain::Plains, EDoETerrain::Hills }, 3, 2, 0).AcquireCategories = { EDoETileCategory::Settlement, EDoETileCategory::Development };
+		{
+			FDraftTileRow& University = Add(TEXT("University"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 0, 3);
+			University.PassiveKind = EDoEPassiveKind::ActionBonus;
+			University.BonusAction = EDoEBonusAction::Sell;
+			University.BonusPopulation = 1;
+		}
+		// Renaissance
+		Add(TEXT("CustomsHouse"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 3, 0).LimitedSells = 1;
+		{
+			FDraftTileRow& PrintingHouse = Add(TEXT("PrintingHouse"), { EDoETerrain::Plains, EDoETerrain::River }, 3, 0, 3);
+			PrintingHouse.PassiveKind = EDoEPassiveKind::ActionBonus;
+			PrintingHouse.BonusAction = EDoEBonusAction::Sell;
+			PrintingHouse.BonusGold = 1;
+		}
+		{
+			FDraftTileRow& Harbor = Add(TEXT("Harbor"), { EDoETerrain::Coast }, 3, 0, 0);
+			Harbor.Category = EDoETileCategory::Development;
+			Harbor.PassiveKind = EDoEPassiveKind::ActionBonus;
+			Harbor.BonusAction = EDoEBonusAction::Sell;
+			Harbor.BonusGold = 1;
+		}
+		Add(TEXT("Observatory"), { EDoETerrain::Hills }, 3, 0, 4);
+		// Industrial
+		Add(TEXT("RailwayStation"), { EDoETerrain::Plains, EDoETerrain::River }, 4, 0, 0).LimitedBuilds = 1;
+		Add(TEXT("ClockTower"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 7, 3, 0);
+		{
+			FDraftTileRow& ResearchLab = Add(TEXT("ResearchLab"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 4, 0, 4);
+			ResearchLab.PassiveKind = EDoEPassiveKind::EndGameScore;
+			ResearchLab.Condition = EDoEPassiveCondition::SoldWareKind;
+			ResearchLab.EndGameVictoryPoints = 3;
+		}
+		{
+			FDraftTileRow& Fairground = Add(TEXT("Fairground"), { EDoETerrain::Plains, EDoETerrain::Hills }, 4, 0, 2);
+			Fairground.PassiveKind = EDoEPassiveKind::EndGameScore;
+			Fairground.Condition = EDoEPassiveCondition::LivestockKinds;
+			Fairground.EndGameVictoryPoints = 4;
+		}
+		return Rows;
+	}
+
+	UDoETileDefinition* LoadStandardTile(const TCHAR* Name)
+	{
+		return LoadObject<UDoETileDefinition>(nullptr, *FString::Printf(TEXT("/Game/Data/Tiles/DA_Tile_%s.DA_Tile_%s"), Name, Name));
+	}
+}
+
+/**
+ * The new Buildings, the Harbor and the Buildings whose role changed (#181) carry the draft table's role, Victory
+ * Points, Terrain, Culture and Science (docs/content/m1-draft-balance.md), and give no Free Action.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardBuildingRolesTest, "DynastyOfEras.Content.Standard.BuildingRolesMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardBuildingRolesTest::RunTest(const FString& Parameters)
+{
+	for (const FDraftTileRow& Row : DraftTileRows())
+	{
+		const UDoETileDefinition* Tile = LoadStandardTile(Row.Name);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Row.Name), Tile))
+		{
+			continue;
+		}
+		const auto Say = [&Row](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), Row.Name, What); };
+		TestEqual(Say(TEXT("category")), Tile->Category, Row.Category);
+		TestTrue(Say(TEXT("has a name to show")), !Tile->DisplayName.IsEmpty());
+		TestTrue(Say(TEXT("Terrain")), Tile->AllowedTerrain.Num() == Row.Terrain.Num()
+			&& Algo::AllOf(Row.Terrain, [Tile](EDoETerrain Terrain) { return Tile->AllowedTerrain.Contains(Terrain); }));
+		TestEqual(Say(TEXT("Victory Points")), Tile->BaseVictoryPoints, Row.VictoryPoints);
+		TestEqual(Say(TEXT("Culture")), Tile->Culture, Row.Culture);
+		TestEqual(Say(TEXT("Science")), Tile->Science, Row.Science);
+		TestEqual(Say(TEXT("no Free Action")), Tile->FreeActions, 0);
+		TestEqual(Say(TEXT("limited Builds")), Tile->LimitedBuilds, Row.LimitedBuilds);
+		TestEqual(Say(TEXT("limited Sells")), Tile->LimitedSells, Row.LimitedSells);
+		TestTrue(Say(TEXT("limited Acquire categories")), Tile->LimitedAcquireCategories.Num() == Row.AcquireCategories.Num()
+			&& Algo::AllOf(Row.AcquireCategories, [Tile](EDoETileCategory Category) { return Tile->LimitedAcquireCategories.Contains(Category); }));
+		FGameplayTagContainer Traits;
+		for (const TCHAR* Trait : Row.AcquireTraits)
+		{
+			Traits.AddTag(FGameplayTag::RequestGameplayTag(Trait));
+		}
+		TestTrue(Say(TEXT("limited Acquire Traits")), Tile->LimitedAcquireTraits == Traits);
+		TestTrue(Say(TEXT("no resources as Build Effect")), Tile->BuildEffect.ToRules() == DoE::Rules::FResources{});
+
+		const FDoEPassive& Passive = Tile->Passive;
+		TestEqual(Say(TEXT("Passive kind")), Passive.Kind, Row.PassiveKind);
+		if (Row.PassiveKind != EDoEPassiveKind::None)
+		{
+			TestEqual(Say(TEXT("Passive condition")), Passive.Condition, Row.Condition);
+			if (Row.ConditionTrait)
+			{
+				TestEqual(Say(TEXT("Passive Trait")), Passive.ConditionTrait, FGameplayTag::RequestGameplayTag(Row.ConditionTrait));
+			}
+		}
+		if (Row.PassiveKind == EDoEPassiveKind::ActionBonus)
+		{
+			TestEqual(Say(TEXT("bonus action")), Passive.BonusAction, Row.BonusAction);
+			TestTrue(Say(TEXT("bonus resources")), Passive.BonusResources.ToRules() == DoE::Rules::FResources{ Row.BonusGold, 0, 0, 0 });
+			TestEqual(Say(TEXT("bonus Population")), Passive.BonusPopulation, Row.BonusPopulation);
+			TestEqual(Say(TEXT("bonus Victory Points")), Passive.BonusVictoryPoints, Row.BonusVictoryPoints);
+		}
+		if (Row.PassiveKind == EDoEPassiveKind::EndGameScore)
+		{
+			TestEqual(Say(TEXT("end-game Victory Points")), Passive.VictoryPoints, Row.EndGameVictoryPoints);
+		}
+		TestTrue(Say(TEXT("converts for the rule core")), Tile->ToTileSpec().IsSet());
+#if WITH_EDITOR
+		FDataValidationContext Context;
+		TestNotEqual(Say(TEXT("passes data validation")), Tile->IsDataValid(Context), EDataValidationResult::Invalid);
+#endif
+	}
+	return true;
+}
+
+/** The Amphitheater (#181) gives no Free Action any more: Building it gives 4 Population instead. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardAmphitheaterTest, "DynastyOfEras.Content.Standard.AmphitheaterGivesFourPopulation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardAmphitheaterTest::RunTest(const FString& Parameters)
+{
+	UDoETileDefinition* Amphitheater = LoadStandardTile(TEXT("Amphitheater"));
+	if (!TestNotNull(TEXT("The Amphitheater loads"), Amphitheater))
+	{
+		return false;
+	}
+	TestEqual(TEXT("The Amphitheater gives no Free Action"), Amphitheater->FreeActions, 0);
+	TestEqual(TEXT("The Amphitheater has 2 Culture"), Amphitheater->Culture, 2);
+
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->Eras[0]->MarketTiles.Add(FDoEEraMarketEntry{ Amphitheater, 1 });
+	if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	UAbilitySystemComponent& Asc = *Player->GetAbilitySystemComponent();
+	DoE::GAS::SetActionDie(Asc, 1, 2);
+	DoE::GAS::SetActionDie(Asc, 2, 3);
+	const int32 Slot = Player->GetMutableHoldingArea().Add(Amphitheater->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots).Get(0);
+	Player->PublishPlayerMirrors();
+	const float PopulationBefore = Asc.GetNumericAttribute(UDoEAttributeSet::GetPopulationAttribute());
+
+	FDoEActionTargetData Build = Test.Die(1);
+	Build.HoldingAreaSlot = Slot;
+	Build.SetTargetHex(DoE::Rules::FHex(1, 0));
+	TestTrue(TEXT("The Amphitheater is Built next to the Capital"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated());
+	TestEqual(TEXT("Building it gives 4 Population"), Asc.GetNumericAttribute(UDoEAttributeSet::GetPopulationAttribute()), PopulationBefore + 4.f);
+	TestEqual(TEXT("It leaves no Free Action"), Test.GameState->GetProgress().PendingActions.Num(), 0);
 	return true;
 }
 

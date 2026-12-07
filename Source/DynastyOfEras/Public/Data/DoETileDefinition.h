@@ -31,7 +31,7 @@ public:
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 #if WITH_EDITOR
-	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006). */
+	/** Invalid for a Great Person with both or neither of a Passive and a one-time effect (ADR-0006), and for a tile other than a Settlement with Free Actions (ADR-0010). */
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
 
@@ -63,7 +63,8 @@ public:
 
 	/**
 	 * The Free Actions of this tile's Build Effect: how many the Player gains when they Build it. Each is an Acquire, Build,
-	 * Trade or Grow with a die value the Player chooses, without an Action Die. Negative makes the definition invalid.
+	 * Trade or Grow with a die value the Player chooses, without an Action Die. Negative makes the definition invalid, and
+	 * only a Settlement may have any (ADR-0010; see IsDataValid).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;

@@ -359,6 +359,34 @@ bool FDoETileDefinitionGreatPersonEffectValidationTest::RunTest(const FString& P
 	TestFalse(TEXT("Other tiles need neither"), IsInvalid(MakePlainsTile()));
 	return true;
 }
+
+/** Only a Settlement gives Free Actions (ADR-0010, #181): any other tile with one is invalid. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionFreeActionOnlySettlementTest, "DynastyOfEras.Data.TileDefinition.FreeActionOnlyOnSettlement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionFreeActionOnlySettlementTest::RunTest(const FString& Parameters)
+{
+	const auto IsInvalid = [](const UDoETileDefinition* Tile)
+	{
+		FDataValidationContext Context;
+		return Tile->IsDataValid(Context) == EDataValidationResult::Invalid;
+	};
+	UDoETileDefinition* Village = MakePlainsTile();
+	Village->Category = EDoETileCategory::Settlement;
+	Village->FreeActions = 1;
+	TestFalse(TEXT("A Settlement with a Free Action is valid"), IsInvalid(Village));
+
+	for (const EDoETileCategory Category : { EDoETileCategory::Development, EDoETileCategory::Building, EDoETileCategory::Wonder,
+		EDoETileCategory::Ship })
+	{
+		UDoETileDefinition* Tile = MakePlainsTile();
+		Tile->Category = Category;
+		TestFalse(FString::Printf(TEXT("Category %d without a Free Action is valid"), static_cast<int32>(Category)), IsInvalid(Tile));
+		Tile->FreeActions = 1;
+		TestTrue(FString::Printf(TEXT("Category %d with a Free Action is invalid"), static_cast<int32>(Category)), IsInvalid(Tile));
+	}
+	return true;
+}
 #endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionShipMilitaryTest, "DynastyOfEras.Data.TileDefinition.ShipHasNoMilitary",
