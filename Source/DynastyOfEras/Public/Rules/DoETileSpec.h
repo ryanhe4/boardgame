@@ -57,8 +57,18 @@ namespace DoE::Rules
 	{
 	};
 
-	/** What an end-game scoring Passive counts: placed tiles that a condition matches, or what its Player has Sold. */
-	using FEndGameCount = TVariant<FTileCondition, FSoldWareKinds, FSoldWares>;
+	/** What an end-game scoring Passive counts instead of tiles: the different Livestock animals (Traits below LivestockTrait) placed. */
+	struct FLivestockKinds
+	{
+	};
+
+	/** What an end-game scoring Passive counts instead of tiles: its Player's City Completions. */
+	struct FCityCompletions
+	{
+	};
+
+	/** What an end-game scoring Passive counts: placed tiles that a condition matches, what its Player has Sold, or another tally. */
+	using FEndGameCount = TVariant<FTileCondition, FSoldWareKinds, FSoldWares, FLivestockKinds, FCityCompletions>;
 
 	/**
 	 * A Passive that scores Victory Points at the end of the game: VictoryPointsEach for each thing Counts counts (tiles

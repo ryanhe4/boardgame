@@ -214,6 +214,12 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	case EDoEPassiveCondition::SoldWare:
 		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FSoldWares>());
 		break;
+	case EDoEPassiveCondition::LivestockKinds:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FLivestockKinds>());
+		break;
+	case EDoEPassiveCondition::CityCompletions:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FCityCompletions>());
+		break;
 	}
 	switch (Kind)
 	{
