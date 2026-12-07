@@ -190,6 +190,16 @@ namespace DoE::Rules
 		return true;
 	}
 
+	bool FGameFlow::ResolvePendingAction(int32 Player, int32 Index)
+	{
+		if (!GetPendingActions(Player).IsValidIndex(Index))
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(Index);
+		return true;
+	}
+
 	int32 FGameFlow::GetFreeActions(int32 Player) const
 	{
 		return Algo::CountIf(GetPendingActions(Player),

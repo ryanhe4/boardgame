@@ -5,6 +5,7 @@
 #include "Data/DoETileDefinition.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Misc/DataValidation.h"
+#include "Rules/DoEActions.h"
 #include "UObject/Package.h"
 
 using DoE::Rules::ETerrain;
@@ -396,6 +397,42 @@ bool FDoETileDefinitionLivestockTraitTest::RunTest(const FString& Parameters)
 	Mine->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Mining")));
 	TestFalse(TEXT("A Mining tile is no Livestock"), Mine->ToTileSpec()->IsLivestock());
 	TestEqual(TEXT("A Mining tile has only its own Trait"), Mine->ToTileSpec()->Traits, TArray<FName>{ TEXT("Tile.Trait.Mining") });
+	return true;
+}
+
+/** A limited Acquire's categories and Traits become its targets (#176); one that can never take a tile makes the tile invalid. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionLimitedAcquireTest, "DynastyOfEras.Data.TileDefinition.LimitedAcquireTargets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionLimitedAcquireTest::RunTest(const FString& Parameters)
+{
+	using namespace DoE::Rules;
+	UDoETileDefinition* Tile = MakePlainsTile();
+	TestTrue(TEXT("A tile without a limited Acquire grants none"), Tile->ToTileSpec()->LimitedAcquireTargets.IsEmpty());
+
+	Tile->LimitedAcquireCategories = { EDoETileCategory::Building, EDoETileCategory::Wonder };
+	Tile->LimitedAcquireTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock")));
+	const TOptional<FTileSpec> Spec = Tile->ToTileSpec();
+	if (!TestTrue(TEXT("A tile with a limited Acquire converts"), Spec.IsSet())
+		|| !TestEqual(TEXT("Each category and Trait is one target"), Spec->LimitedAcquireTargets.Num(), 3))
+	{
+		return false;
+	}
+	FTileSpec Building;
+	Building.Category = ETileCategory::Building;
+	FTileSpec Cattle;
+	Cattle.Traits = { LivestockTrait, TEXT("Tile.Trait.Livestock.Cattle") };
+	FTileSpec Farm;
+	auto Allows = [&Spec](const FTileSpec& Target)
+	{
+		return Spec->LimitedAcquireTargets.ContainsByPredicate([&Target](const FTileCondition& Condition) { return MatchesTileCondition(Target, Condition); });
+	};
+	TestTrue(TEXT("It allows a Building"), Allows(Building));
+	TestTrue(TEXT("It allows a Livestock animal by the Livestock Trait"), Allows(Cattle));
+	TestFalse(TEXT("It allows no Development"), Allows(Farm));
+
+	Tile->LimitedAcquireCategories.Add(EDoETileCategory::GreatPerson);
+	TestFalse(TEXT("A limited Acquire of Great People, which cannot be Acquired, is invalid"), Tile->ToTileSpec().IsSet());
 	return true;
 }
 

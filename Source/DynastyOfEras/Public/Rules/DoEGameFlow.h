@@ -30,14 +30,21 @@ namespace DoE::Rules
 	{
 		/** An action of any kind, with any die value the Player picks. */
 		FreeAction,
+		/** A limited Acquire: without an Action Die, from any Market Sector, of a tile its targets allow (GLOSSARY: Acquire). */
+		Acquire,
 	};
 
-	/** One action a Build Effect left waiting in the active Player's turn: its kind, and which tiles it may target. */
+	/**
+	 * One action a Build Effect left waiting in the active Player's turn: its kind, and which tiles it may target. Every
+	 * kind but FreeAction is a limited action (ADR-0010).
+	 */
 	struct FPendingAction
 	{
 		EPendingActionKind Kind = EPendingActionKind::FreeAction;
-		/** The tiles the action may target; unset for any tile its kind allows. A Free Action has none. */
-		TOptional<FTileCondition> Target;
+		/** The tiles the action may target: those matching any one condition; empty for any tile its kind allows. A Free Action has none. */
+		TArray<FTileCondition> Targets;
+
+		bool IsLimited() const { return Kind != EPendingActionKind::FreeAction; }
 	};
 
 	/**
@@ -220,6 +227,12 @@ namespace DoE::Rules
 
 		/** Leaves Action waiting in the active Player's turn. False, changing nothing, for any other Player or once the game is over. */
 		bool GrantPendingAction(int32 Player, const FPendingAction& Action);
+
+		/**
+		 * Removes the pending action at Index (from 0) of GetPendingActions: it was taken, declined, ran out of time, or cannot
+		 * be taken. The Player resolves them in any order. False, changing nothing, for another Player or an Index out of range.
+		 */
+		bool ResolvePendingAction(int32 Player, int32 Index);
 
 		/** The pending actions of kind FreeAction Player has left this turn. */
 		int32 GetFreeActions(int32 Player) const;

@@ -15,32 +15,64 @@ FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction&
 	case DoE::Rules::EPendingActionKind::FreeAction:
 		Mirror.Kind = EDoEPendingActionKind::FreeAction;
 		break;
+	case DoE::Rules::EPendingActionKind::Acquire:
+		Mirror.Kind = EDoEPendingActionKind::Acquire;
+		break;
 	}
-	if (Action.Target.IsSet())
+	for (const DoE::Rules::FTileCondition& Target : Action.Targets)
 	{
-		const DoE::Rules::FTileCondition& Target = Action.Target.GetValue();
 		if (const DoE::Rules::ETileCategory* Category = Target.TryGet<DoE::Rules::ETileCategory>())
 		{
-			Mirror.TargetCondition = EDoEPassiveCondition::TileCategory;
-			Mirror.TargetCategory = DoE::Data::FromRules(*Category);
+			Mirror.TargetCategories.Add(DoE::Data::FromRules(*Category));
 		}
 		else if (const DoE::Rules::FTileTypeRef* TileType = Target.TryGet<DoE::Rules::FTileTypeRef>())
 		{
-			Mirror.TargetCondition = EDoEPassiveCondition::TileType;
-			Mirror.TargetTileId = TileType->TileId;
+			Mirror.TargetTileIds.Add(TileType->TileId);
 		}
 		else if (const DoE::Rules::FTileTrait* Trait = Target.TryGet<DoE::Rules::FTileTrait>())
 		{
-			Mirror.TargetCondition = EDoEPassiveCondition::Trait;
-			Mirror.TargetTrait = Trait->Tag;
+			Mirror.TargetTraits.Add(Trait->Tag);
 		}
 	}
 	return Mirror;
 }
 
+DoE::Rules::FPendingAction FDoEPendingAction::ToRules() const
+{
+	using namespace DoE::Rules;
+	FPendingAction Action;
+	switch (Kind)
+	{
+	case EDoEPendingActionKind::FreeAction:
+		Action.Kind = EPendingActionKind::FreeAction;
+		break;
+	case EDoEPendingActionKind::Acquire:
+		Action.Kind = EPendingActionKind::Acquire;
+		break;
+	}
+	for (const EDoETileCategory Category : TargetCategories)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<ETileCategory>(), DoE::Data::ToRules(Category)));
+	}
+	for (const FName TileId : TargetTileIds)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TileId }));
+	}
+	for (const FName Trait : TargetTraits)
+	{
+		Action.Targets.Add(FTileCondition(TInPlaceType<FTileTrait>(), FTileTrait{ Trait }));
+	}
+	return Action;
+}
+
 int32 FDoEGameProgress::CountFreeActions() const
 {
 	return Algo::CountIf(PendingActions, [](const FDoEPendingAction& Action) { return Action.Kind == EDoEPendingActionKind::FreeAction; });
+}
+
+int32 FDoEGameProgress::CountLimitedActions() const
+{
+	return Algo::CountIf(PendingActions, [](const FDoEPendingAction& Action) { return Action.IsLimited(); });
 }
 
 ADoEGameState::ADoEGameState()

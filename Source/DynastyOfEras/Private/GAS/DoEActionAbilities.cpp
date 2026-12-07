@@ -79,6 +79,7 @@ namespace
 UDoEAcquireAbility::UDoEAcquireAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Acquire;
+	LimitedActionKind = EPendingActionKind::Acquire;
 }
 
 EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -95,6 +96,13 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 		return EDoEActionRejection::GameNotReady;
 	}
 	const FAcquireRequest Request = ToAcquireRequest(Data);
+	if (Data.IsLimitedAction())
+	{
+		// The base found the limited Acquire there.
+		const TOptional<FPendingAction> Limited = FindLimitedAction(Player, Data);
+		return ToActionRejection(CheckLimitedAcquire(Request, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(),
+			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited.IsSet() ? Limited->Targets : TArray<FTileCondition>()));
+	}
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
 	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Player.GetRuleModifiers(), Category));
@@ -205,6 +213,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->FreeActions > 0)
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
+	if (!Tile.Spec->LimitedAcquireTargets.IsEmpty())
+	{
+		// The host drops it if the Market holds nothing it may take, or in a Bonus Lap turn.
+		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::Acquire, Tile.Spec->LimitedAcquireTargets });
 	}
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
@@ -339,6 +352,37 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 {
 	// CheckAction found a Free Action left, so spending it succeeds.
 	Player.GetActionHost()->SpendFreeAction(Player);
+}
+
+UDoEDeclineLimitedActionAbility::UDoEDeclineLimitedActionAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_DeclineLimitedAction;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEDeclineLimitedActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for an action not taken is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	const TArray<FPendingAction> Pending = Host->GetPendingActions(Player);
+	const int32 Index = Data.GetLimitedActionIndex();
+	return Pending.IsValidIndex(Index) && Pending[Index].IsLimited() ? EDoEActionRejection::None
+		: ToActionRejection(EActionRejection::NotALimitedAction);
+}
+
+void UDoEDeclineLimitedActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found the limited action there, so dropping it succeeds.
+	Player.GetActionHost()->ResolvePendingAction(Player, Data.GetLimitedActionIndex());
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
@@ -549,6 +593,6 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
-		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
+		UDoEDeclineLimitedActionAbility::StaticClass(), UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(),
+		UDoESellAbility::StaticClass(), UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

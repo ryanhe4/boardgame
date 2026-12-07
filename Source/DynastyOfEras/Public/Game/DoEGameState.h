@@ -73,9 +73,15 @@ enum class EDoEPendingActionKind : uint8
 {
 	/** An action of any kind, with any die value the Player picks. */
 	FreeAction,
+	/** A limited Acquire: without an Action Die, from any Market Sector, of a tile its targets allow (ADR-0010). */
+	Acquire,
 };
 
-/** An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. */
+/**
+ * An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. Its
+ * targets are the tiles matching any one entry of TargetCategories, TargetTileIds or TargetTraits; with all three empty,
+ * any tile its kind allows.
+ */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEPendingAction
 {
@@ -84,22 +90,28 @@ struct DYNASTYOFERAS_API FDoEPendingAction
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	EDoEPendingActionKind Kind = EDoEPendingActionKind::FreeAction;
 
-	/** Which tiles the action may target; None for any tile its kind allows. The Target* field it names holds the condition. */
+	/** The tile categories the action may target. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	EDoEPassiveCondition TargetCondition = EDoEPassiveCondition::None;
+	TArray<EDoETileCategory> TargetCategories;
 
+	/** The tile ids of the tile types the action may target. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	EDoETileCategory TargetCategory = EDoETileCategory::Development;
+	TArray<FName> TargetTileIds;
 
-	/** The tile id of the one tile type the action may target. */
+	/** The Tile.Trait.* tag names whose tiles the action may target. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	FName TargetTileId;
+	TArray<FName> TargetTraits;
 
-	/** The Tile.Trait.* tag name the action's targets carry. */
-	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	FName TargetTrait;
+	/** Whether it is a limited action: every kind but a Free Action. */
+	bool IsLimited() const { return Kind != EDoEPendingActionKind::FreeAction; }
+
+	/** Whether it names no target, so it may target any tile its kind allows. */
+	bool HasNoTargets() const { return TargetCategories.IsEmpty() && TargetTileIds.IsEmpty() && TargetTraits.IsEmpty(); }
 
 	static FDoEPendingAction FromRules(const DoE::Rules::FPendingAction& Action);
+
+	/** The rules form, for the rules core to judge a request against, as the server does. */
+	DoE::Rules::FPendingAction ToRules() const;
 };
 
 /**
@@ -190,6 +202,9 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 
 	/** The Free Actions among PendingActions. */
 	int32 CountFreeActions() const;
+
+	/** The limited actions among PendingActions: every kind but a Free Action. */
+	int32 CountLimitedActions() const;
 };
 
 /** What one Player lost to a Barbarian card: each part stopped at what they held. */

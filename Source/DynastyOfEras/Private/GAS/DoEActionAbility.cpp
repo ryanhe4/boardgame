@@ -102,7 +102,12 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 
-	if (Data->bFreeAction)
+	if (Data->IsLimitedAction() && bSpendsActionDie)
+	{
+		// CheckRequest found the limited action there, so resolving it succeeds. The Action Dice stay as they are.
+		Player->GetActionHost()->ResolvePendingAction(*Player, Data->GetLimitedActionIndex());
+	}
+	else if (Data->bFreeAction)
 	{
 		// CheckRequest found a Free Action left, so spending it succeeds. The Action Dice stay as they are.
 		Player->GetActionHost()->SpendFreeAction(*Player);
@@ -118,6 +123,23 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	ApplyAction(*Player, *Data, DieValue);
 	Player->CompleteCurrentAction(bAffectsTurn);
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+TOptional<DoE::Rules::FPendingAction> UDoEActionAbility::FindLimitedAction(const ADoEPlayerState& Player,
+	const FDoEActionTargetData& Data) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr || !LimitedActionKind.IsSet())
+	{
+		return {};
+	}
+	const TArray<DoE::Rules::FPendingAction> Pending = Host->GetPendingActions(Player);
+	const int32 Index = Data.GetLimitedActionIndex();
+	if (!Pending.IsValidIndex(Index) || Pending[Index].Kind != LimitedActionKind.GetValue())
+	{
+		return {};
+	}
+	return Pending[Index];
 }
 
 DoE::Rules::EActionRejection UDoEActionAbility::CheckFreeActionPays() const
@@ -153,7 +175,23 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 	{
 		return ToActionRejection(EActionRejection::GoldenAgeChoicePending);
 	}
-	if (Data.bFreeAction)
+	if (Data.IsLimitedAction() && bSpendsActionDie)
+	{
+		if (Player.GetActionHost() == nullptr)
+		{
+			return EDoEActionRejection::GameNotReady;
+		}
+		if (Data.bFreeAction || !FindLimitedAction(Player, Data).IsSet())
+		{
+			return ToActionRejection(EActionRejection::NotALimitedAction);
+		}
+		if (Data.HasDieAdjustment())
+		{
+			// A limited action has no die value to adjust.
+			return EDoEActionRejection::InvalidDieAdjustment;
+		}
+	}
+	else if (Data.bFreeAction)
 	{
 		const EActionRejection FreeActionPays = CheckFreeActionPays();
 		if (FreeActionPays != EActionRejection::None)

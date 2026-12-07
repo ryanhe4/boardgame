@@ -6,7 +6,8 @@
 
 /**
  * Acquire: takes MarketTile from MarketSector, which must match the Action Die value, into the Holding Area.
- * When the Holding Area is full, HoldingAreaSlot names the tile to discard first.
+ * When the Holding Area is full, HoldingAreaSlot names the tile to discard first. A limited Acquire (LimitedAction,
+ * ADR-0010) takes, without an Action Die, from any Sector, a tile its targets allow (TileNotAllowed otherwise).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEAcquireAbility : public UDoEActionAbility
@@ -25,8 +26,8 @@ protected:
 /**
  * Build: places the tile in HoldingAreaSlot on the target hex, pays its cost, records the Action Die value as
  * its Tile Value, adds the Victory Points the Build scores (tile, Adjacency Bonus, Leader, City Completion and
- * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions of its Build
- * Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions and leaves the limited
+ * Acquire (ADR-0010) of its Build Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEBuildAbility : public UDoEActionAbility
@@ -106,6 +107,24 @@ class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
 
 public:
 	UDoEDeclineFreeActionAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
+/**
+ * Declines a limited action (ADR-0010): drops the pending limited action at LimitedAction without taking it
+ * (NotALimitedAction when none waits there). Spends no Action Die and changes nothing else.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoEDeclineLimitedActionAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEDeclineLimitedActionAbility();
 
 protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

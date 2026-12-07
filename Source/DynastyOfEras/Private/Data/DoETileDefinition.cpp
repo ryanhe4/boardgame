@@ -38,6 +38,23 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	for (const EDoETileCategory TargetCategory : LimitedAcquireCategories)
+	{
+		const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(TargetCategory);
+		if (!DoE::Rules::IsAcquirable(RulesCategory))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireTargets.Add(DoE::Rules::FTileCondition(TInPlaceType<DoE::Rules::ETileCategory>(), RulesCategory));
+	}
+	for (const FGameplayTag& Trait : LimitedAcquireTraits)
+	{
+		if (Trait == DoE::Tags::Tile_Trait || !Trait.MatchesTag(DoE::Tags::Tile_Trait))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireTargets.Add(DoE::Rules::FTileCondition(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ Trait.GetTagName() }));
+	}
 	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
 	{

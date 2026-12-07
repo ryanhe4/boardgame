@@ -89,6 +89,19 @@ public:
 		return true;
 	}
 
+	/** One list for whoever acts, apart from FreeActions: the action tests have a single Player. */
+	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const override { return PendingActions; }
+	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override { PendingActions.Add(Action); }
+	virtual bool ResolvePendingAction(const ADoEPlayerState& Player, int32 Index) override
+	{
+		if (!PendingActions.IsValidIndex(Index))
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(Index);
+		return true;
+	}
+
 	/** The action tests have no Play Order Track. */
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override {}
 
@@ -150,6 +163,8 @@ public:
 	DoE::Rules::FScoringRules ScoringRules;
 	DoE::Rules::FEraPioneers EraPioneers;
 	int32 FreeActions = 0;
+	/** Limited actions only; the Free Actions are counted in FreeActions. */
+	TArray<DoE::Rules::FPendingAction> PendingActions;
 	TArray<FName> GreatPersonChoices;
 	int32 GreatPeopleEarned = 0;
 	int32 TechnologyChoices = 0;

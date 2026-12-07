@@ -68,6 +68,14 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
 	uint8 FreeActionValue = 0;
 
+	/**
+	 * Take, or decline, the limited action (ADR-0010) at this place, from 1, of the turn's pending actions
+	 * (FDoEGameProgress::PendingActions), instead of spending an Action Die: no die value, no die adjustment, and no Free
+	 * Action. 0 when the request is not a limited action. ActionDie is then ignored.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Action")
+	uint8 LimitedAction = 0;
+
 	/** Market Sector 1–6, or 0 when the action names none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 MarketSector = 0;
@@ -133,6 +141,9 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	bool HasStorehouseSector() const { return StorehouseSector != 0; }
 	bool HasDieAdjustment() const { return DieSteps != 0; }
 	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0; }
+	bool IsLimitedAction() const { return LimitedAction != 0; }
+	/** The place of LimitedAction among the pending actions, from 0; INDEX_NONE when the request is not a limited action. */
+	int32 GetLimitedActionIndex() const { return IsLimitedAction() ? LimitedAction - 1 : INDEX_NONE; }
 
 	TOptional<DoE::Rules::FHex> GetTargetHex() const;
 	void SetTargetHex(const DoE::Rules::FHex& Hex);

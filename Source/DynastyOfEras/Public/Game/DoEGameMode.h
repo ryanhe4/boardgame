@@ -139,6 +139,9 @@ public:
 	virtual int32 GetFreeActions(const ADoEPlayerState& Player) const override;
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
+	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const override;
+	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override;
+	virtual bool ResolvePendingAction(const ADoEPlayerState& Player, int32 Index) override;
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override;
 	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override;
 	virtual FName GetGreatPersonToChoose(const ADoEPlayerState& Player) const override;
@@ -172,6 +175,12 @@ private:
 	void HandleActionActivated(ADoEPlayerState& Player, const FGameplayTag& EventTag, bool bAffectsTurn);
 	/** Player's FGameFlow Player index; INDEX_NONE outside a started game or for a Player not in it. */
 	int32 FindFlowPlayer(const ADoEPlayerState& Player) const;
+
+	/**
+	 * Drops the active Player's limited Acquires (ADR-0010) that cannot be taken: in a Bonus Lap turn, which takes nothing
+	 * from the Market, or with no tile in any Market Sector they allow.
+	 */
+	void DropUntakeableLimitedActions(const ADoEPlayerState& Player);
 
 	/** Ends the active Player's turn if their Used Action Dice allow it; returns whether it ended. */
 	bool TryEndTurn(ADoEPlayerState& Player);
