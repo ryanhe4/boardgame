@@ -133,7 +133,37 @@ bool FDoEBuildSettlementTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBuildQueryHexesTest, "DynastyOfEras.Rules.Actions.Build.QueryBuildableHexes",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBuildCityRingBuildingTest, "DynastyOfEras.Rules.Actions.Build.OneBuildingOfATypePerCityRing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBuildCityRingBuildingTest::RunTest(const FString& Parameters)
+{
+	FTerritory Territory = MakeTerritory();
+	// A Library valued 3 in the Capital's City Ring, east of the Capital.
+	Territory.PlaceTile(FHex(1, 0), FPlacedTile(TEXT("Library"), ETileCategory::Building, 3));
+	const FTileSpec Library = MakeTile(TEXT("Library"), ETileCategory::Building);
+	const FTileSpec Temple = MakeTile(TEXT("Temple"), ETileCategory::Building);
+	const FTileSpec Farm = MakeTile(TEXT("Farm"));
+
+	TestEqual(TEXT("A second Library in the Capital's City Ring is rejected"),
+		CheckBuildPlacement(Territory, FHex(-1, 0), Library, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
+	TestEqual(TEXT("Another Building type may join it"), CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A Development is not limited"), CheckBuildPlacement(Territory, FHex(-1, 0), Farm, 3, FRuleModifiers()), EActionRejection::None);
+	TestEqual(TEXT("A hex in no City Ring takes a Library next to one"),
+		CheckBuildPlacement(Territory, FHex(2, 0), Library, 3, FRuleModifiers()), EActionRejection::None);
+
+	// A Town two hexes from the Capital, so (1, -1) lies in both City Rings; a Temple in the Town's ring only.
+	Territory.PlaceTile(FHex(2, -1), FPlacedTile(TEXT("Town"), ETileCategory::Settlement, 3));
+	Territory.PlaceTile(FHex(3, -1), FPlacedTile(TEXT("Temple"), ETileCategory::Building, 3));
+	TestEqual(TEXT("A hex in two City Rings checks the Town's ring too"),
+		CheckBuildPlacement(Territory, FHex(1, -1), Temple, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
+	TestEqual(TEXT("And the Capital's"), CheckBuildPlacement(Territory, FHex(1, -1), Library, 3, FRuleModifiers()), EActionRejection::BuildingAlreadyInCityRing);
+	TestEqual(TEXT("A hex in the Capital's ring only takes the Temple"),
+		CheckBuildPlacement(Territory, FHex(-1, 0), Temple, 3, FRuleModifiers()), EActionRejection::None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBuildQueryHexesTest,"DynastyOfEras.Rules.Actions.Build.QueryBuildableHexes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEBuildQueryHexesTest::RunTest(const FString& Parameters)

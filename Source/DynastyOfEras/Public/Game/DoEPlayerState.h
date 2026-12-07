@@ -51,6 +51,7 @@ enum class EDoEActionRejection : uint8
 	TileNotPlaceable,
 	TerrainNotAllowed,
 	SettlementTooClose,
+	BuildingAlreadyInCityRing,
 	LivestockInCityRing,
 	CityRingHoldsLivestock,
 	NoConnectingNeighbor,
