@@ -372,6 +372,33 @@ bool FDoETileDefinitionShipMilitaryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** An animal Trait brings the Livestock Trait above it (#173), so rules and Passives can name Livestock alone. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionLivestockTraitTest, "DynastyOfEras.Data.TileDefinition.AnimalTraitIsLivestock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETileDefinitionLivestockTraitTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Animal : { TEXT("Tile.Trait.Livestock.Cattle"), TEXT("Tile.Trait.Livestock.Sheep"), TEXT("Tile.Trait.Livestock.Horse") })
+	{
+		UDoETileDefinition* Tile = MakePlainsTile();
+		Tile->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(Animal));
+		const TOptional<DoE::Rules::FTileSpec> Spec = Tile->ToTileSpec();
+		if (!TestTrue(FString::Printf(TEXT("A tile with %s converts"), Animal), Spec.IsSet()))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s is a Livestock"), Animal), Spec->IsLivestock());
+		TestTrue(FString::Printf(TEXT("%s keeps its own Trait"), Animal), Spec->Traits.Contains(FName(Animal)));
+		TestFalse(TEXT("Tile.Trait itself is no Trait"), Spec->Traits.Contains(FName(TEXT("Tile.Trait"))));
+	}
+
+	UDoETileDefinition* Mine = MakePlainsTile();
+	Mine->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Mining")));
+	TestFalse(TEXT("A Mining tile is no Livestock"), Mine->ToTileSpec()->IsLivestock());
+	TestEqual(TEXT("A Mining tile has only its own Trait"), Mine->ToTileSpec()->Traits, TArray<FName>{ TEXT("Tile.Trait.Mining") });
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETileDefinitionCategoryTest,"DynastyOfEras.Data.TileDefinition.EveryCategoryConverts",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
