@@ -180,6 +180,11 @@ private:
 	bool TryEndTurn(ADoEPlayerState& Player);
 	/** Ends the active Player's turn if it can end (TryEndTurn); otherwise publishes the progress, restarting the turn timer. */
 	void EndTurnOrPublishProgress(ADoEPlayerState& Player);
+	/**
+	 * Discards the Player's pending limited Builds when none can be used (ADR-0010): no tile held can be paid for and Built
+	 * anywhere. Waits while a Free Action is left, since it may bring a tile first. TryEndTurn calls it before ending the turn.
+	 */
+	void DropImpossibleLimitedBuilds(const ADoEPlayerState& Player);
 	/** Applies the Era end and end-game scoring and publishes the winners. */
 	void EndGame();
 

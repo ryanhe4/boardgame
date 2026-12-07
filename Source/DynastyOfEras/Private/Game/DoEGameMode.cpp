@@ -328,6 +328,7 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 	{
 		return false;
 	}
+	DropImpossibleLimitedBuilds(Player);
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
 	if (!TurnEnd.IsSet())
 	{
@@ -358,6 +359,35 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		break;
 	}
 	return true;
+}
+
+void ADoEGameMode::DropImpossibleLimitedBuilds(const ADoEPlayerState& Player)
+{
+	const int32 PlayerIndex = FindFlowPlayer(Player);
+	if (PlayerIndex == INDEX_NONE || Flow->CountPendingActions(PlayerIndex, DoE::Rules::EPendingActionKind::LimitedBuild) == 0
+		|| Flow->GetFreeActions(PlayerIndex) > 0 || Player.GetTerritory() == nullptr)
+	{
+		// A Free Action left may still bring a tile to Build, so the Player may use it first.
+		return;
+	}
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	const DoE::Rules::FPlayerStock Stock = DoE::GAS::GetStock(*Player.GetAbilitySystemComponent());
+	const DoE::Rules::FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	const DoE::Rules::FHoldingArea& HoldingArea = Player.GetHoldingArea();
+	for (int32 Slot = 1; Slot <= Modifiers.HoldingAreaSlots; ++Slot)
+	{
+		const TOptional<DoE::Rules::FTileSpec> Tile = FindTileSpec(HoldingArea.GetSlot(Slot));
+		DoE::Rules::FPlayerStock Cost;
+		Cost.Resources = Tile.IsSet() ? Tile->Cost : DoE::Rules::FResources();
+		if (Tile.IsSet() && Stock.Covers(Cost) && !FindLimitedBuildableHexes(*Player.GetTerritory(), Tile.GetValue(), Modifiers, Lookup).IsEmpty())
+		{
+			return;
+		}
+	}
+	// Nothing held can be Built anywhere, or paid for: the limited Builds are lost and the turn goes on (ADR-0010).
+	while (Flow->SpendPendingAction(PlayerIndex, DoE::Rules::EPendingActionKind::LimitedBuild))
+	{
+	}
 }
 
 void ADoEGameMode::EndTurnOrPublishProgress(ADoEPlayerState& Player)
@@ -478,9 +508,9 @@ void ADoEGameMode::HandleTurnTimeout()
 		}
 		return;
 	}
-	if (Flow->SpendFreeAction(Active))
+	if (Flow->SpendFreeAction(Active) || Flow->SpendPendingAction(Active, DoE::Rules::EPendingActionKind::LimitedBuild))
 	{
-		// A Free Action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
+		// A pending action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
 		EndTurnOrPublishProgress(*Player);
 		return;
 	}
