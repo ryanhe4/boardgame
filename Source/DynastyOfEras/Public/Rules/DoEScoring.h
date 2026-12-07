@@ -26,9 +26,6 @@ namespace DoE::Rules
 		int32 GoldPerVictoryPoint = 0;
 	};
 
-	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
-	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
-
 	/**
 	 * The Victory Points a Build of Tile on Hex scores at once: its base Victory Points; its Adjacency Bonuses for the
 	 * neighbors on the Territory; the Adjacency Bonuses of each placed neighbor (found with Lookup) that count the Built

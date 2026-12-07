@@ -88,6 +88,9 @@ namespace DoE::Rules
 		AdvanceAndKeepOnTop,
 	};
 
+	/** The Trait of every Livestock (Cattle, Sheep, Horses are below it): Built only outside every City Ring. */
+	inline const FName LivestockTrait = TEXT("Tile.Trait.Livestock");
+
 	/** The rules-relevant definition of a tile type, converted from its content DataAsset (ADR-0002). */
 	struct FTileSpec
 	{
@@ -117,7 +120,10 @@ namespace DoE::Rules
 		/** What the tile adds to its Player's Culture, Science or Military for each neighboring hex of a Terrain. */
 		TArray<FNeighborTerrainValue> NeighborTerrainValues;
 		TArray<FAdjacencyBonus> AdjacencyBonuses;
-		/** The tile's Traits (Tile.Trait.* tag names), which Passives can count. */
+		/**
+		 * The tile's Traits (Tile.Trait.* tag names), which Passives can count. A Trait's parents below Tile.Trait are
+		 * listed too, so a tile with Tile.Trait.Livestock.Cattle also has Tile.Trait.Livestock.
+		 */
 		TArray<FName> Traits;
 		/** What the tile applies to its Player while placed, if anything. Several tiles of one type apply it once. */
 		TOptional<FPassive> Passive;
@@ -127,5 +133,10 @@ namespace DoE::Rules
 		TOptional<EGreatPersonOneShot> GreatPersonOneShot;
 
 		bool AllowsTerrain(ETerrain Terrain) const { return AllowedTerrain.Contains(Terrain); }
+		/** Whether the tile is a Livestock: it has the Livestock Trait (any animal below it brings it along). */
+		bool IsLivestock() const { return Traits.Contains(LivestockTrait); }
 	};
+
+	/** Finds the rules of a tile type by its tile id; unset if there is no such type (as for the Capital). */
+	using FTileSpecLookup = TFunctionRef<TOptional<FTileSpec>(FName TileId)>;
 }

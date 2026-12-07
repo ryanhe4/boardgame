@@ -1,4 +1,5 @@
 #include "Data/DoETileDefinition.h"
+#include "GAS/DoEGameplayTags.h"
 #include "Rules/DoEActions.h"
 
 #if WITH_EDITOR
@@ -97,9 +98,16 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		}
 		Spec.GreatPersonOneShot = DoE::Data::ToRules(GreatPersonOneShot);
 	}
+	// A Trait brings its parents below Tile.Trait along (Cattle is a Livestock), so a rule can name the parent alone.
 	for (const FGameplayTag& Trait : TraitTags)
 	{
-		Spec.Traits.Add(Trait.GetTagName());
+		for (const FGameplayTag& Tag : Trait.GetGameplayTagParents())
+		{
+			if (Tag != DoE::Tags::Tile_Trait && Tag.MatchesTag(DoE::Tags::Tile_Trait))
+			{
+				Spec.Traits.AddUnique(Tag.GetTagName());
+			}
+		}
 	}
 	return Spec;
 }
