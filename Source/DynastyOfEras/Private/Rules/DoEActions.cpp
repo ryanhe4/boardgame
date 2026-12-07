@@ -106,6 +106,10 @@ namespace DoE::Rules
 		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
+	/** CheckBuildPlacement, or with DieValue unset CheckLimitedBuildPlacement. */
+	static EActionRejection CheckPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, TOptional<int32> DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
+
 	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers)
 	{
@@ -113,6 +117,50 @@ namespace DoE::Rules
 	}
 
 	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
+	{
+		return CheckPlacement(Territory, Hex, Tile, DieValue, Modifiers, Lookup);
+	}
+
+	EActionRejection CheckLimitedBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
+		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
+	{
+		return CheckPlacement(Territory, Hex, Tile, {}, Modifiers, Lookup);
+	}
+
+	TArray<FHex> FindLimitedBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
+		FTileSpecLookup Lookup)
+	{
+		TSet<FHex> Candidates;
+		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+		{
+			Candidates.Append(Placed.Key.Neighbors());
+		}
+		TArray<FHex> Buildable;
+		for (const FHex& Hex : Candidates)
+		{
+			if (CheckLimitedBuildPlacement(Territory, Hex, Tile, Modifiers, Lookup) == EActionRejection::None)
+			{
+				Buildable.Add(Hex);
+			}
+		}
+		return Buildable;
+	}
+
+	EActionRejection CheckLimitedBuildRequest(int32 LimitedBuildsLeft, int32 TileValue, const FDieAdjustment& Adjustment)
+	{
+		if (LimitedBuildsLeft <= 0)
+		{
+			return EActionRejection::NoLimitedBuild;
+		}
+		if (Adjustment.Steps != 0)
+		{
+			return EActionRejection::InvalidDieAdjustment;
+		}
+		return TileValue >= ActionDieMin && TileValue <= ActionDieMax ? EActionRejection::None : EActionRejection::InvalidTileValue;
+	}
+
+	static EActionRejection CheckPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, TOptional<int32> DieValue,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
 	{
 		const TOptional<ETerrain> Terrain = Territory.GetTerrain(Hex);
@@ -174,7 +222,9 @@ namespace DoE::Rules
 			{
 				continue;
 			}
-			if (NeighborTile->bCapital || (NeighborTile->TileValue.IsSet() && AreDieValuesConnected(NeighborTile->TileValue.GetValue(), DieValue)))
+			// A limited Build (no DieValue) skips only the Tile Value condition: any of the Player's tiles connects.
+			if (!DieValue.IsSet() || NeighborTile->bCapital
+				|| (NeighborTile->TileValue.IsSet() && AreDieValuesConnected(NeighborTile->TileValue.GetValue(), DieValue.GetValue())))
 			{
 				return EActionRejection::None;
 			}

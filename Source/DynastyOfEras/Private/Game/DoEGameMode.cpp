@@ -727,6 +727,30 @@ bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
 	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }
 
+int32 ADoEGameMode::CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->CountPendingActions(Index, Kind) : 0;
+}
+
+void ADoEGameMode::GrantPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind, int32 Count)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		for (int32 Granted = 0; Granted < Count; ++Granted)
+		{
+			Flow->GrantPendingAction(Index, { Kind });
+		}
+	}
+}
+
+bool ADoEGameMode::SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->SpendPendingAction(Index, Kind);
+}
+
 void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop)
 {
 	// The track mirror is published with the progress, which every action that advances goes on to publish.

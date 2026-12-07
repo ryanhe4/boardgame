@@ -89,6 +89,23 @@ public:
 		return true;
 	}
 
+	/** The action tests keep no pending actions but Free Actions. */
+	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const override
+	{
+		return Kind == DoE::Rules::EPendingActionKind::FreeAction ? FreeActions : 0;
+	}
+	virtual void GrantPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind, int32 Count) override
+	{
+		if (Kind == DoE::Rules::EPendingActionKind::FreeAction)
+		{
+			FreeActions += Count;
+		}
+	}
+	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) override
+	{
+		return Kind == DoE::Rules::EPendingActionKind::FreeAction && SpendFreeAction(Player);
+	}
+
 	/** The action tests have no Play Order Track. */
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override {}
 

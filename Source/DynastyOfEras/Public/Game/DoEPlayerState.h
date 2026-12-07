@@ -84,6 +84,8 @@ enum class EDoEActionRejection : uint8
 	TechnologyAlreadyLearned,
 	TechnologyOfLaterEra,
 	TechnologyPrerequisiteNotLearned,
+	NoLimitedBuild,
+	InvalidTileValue,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */

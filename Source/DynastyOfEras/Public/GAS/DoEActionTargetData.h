@@ -68,6 +68,13 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Free Action")
 	uint8 FreeActionValue = 0;
 
+	/**
+	 * The Tile Value 1-6 the Player chose for the tile a limited Build places (ADR-0010), or 0 when the action names none.
+	 * Other actions ignore it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Build")
+	uint8 TileValue = 0;
+
 	/** Market Sector 1–6, or 0 when the action names none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	uint8 MarketSector = 0;

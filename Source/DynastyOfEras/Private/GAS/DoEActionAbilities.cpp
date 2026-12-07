@@ -130,6 +130,12 @@ UDoEBuildAbility::UDoEBuildAbility()
 EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
+	return CheckBuild(Player, Data, DieValue, InOutCost);
+}
+
+EDoEActionRejection UDoEBuildAbility::CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,
+	FPlayerStock& InOutCost)
+{
 	const FBuildTile Tile = FindBuildTile(Player, Data);
 	if (Tile.Rejection != EDoEActionRejection::None)
 	{
@@ -141,8 +147,11 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 		return EDoEActionRejection::MissingActionData;
 	}
 	const IDoEActionHost& Host = *Player.GetActionHost();
-	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue,
-		Player.GetRuleModifiers(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	// A limited Build (no die value) skips only the Tile Value condition (ADR-0010).
+	const EActionRejection Placement = DieValue.IsSet()
+		? CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue.GetValue(), Player.GetRuleModifiers(), Lookup)
+		: CheckLimitedBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), Player.GetRuleModifiers(), Lookup);
 	if (Placement != EActionRejection::None)
 	{
 		return ToActionRejection(Placement);
@@ -221,6 +230,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->FreeActions > 0)
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
+	if (Tile.Spec->LimitedBuilds > 0)
+	{
+		Host.GrantPendingActions(Player, EPendingActionKind::LimitedBuild, Tile.Spec->LimitedBuilds);
 	}
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
@@ -355,6 +368,65 @@ void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FD
 {
 	// CheckAction found a Free Action left, so spending it succeeds.
 	Player.GetActionHost()->SpendFreeAction(Player);
+}
+
+UDoELimitedBuildAbility::UDoELimitedBuildAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_LimitedBuild;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoELimitedBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	const EActionRejection Request = CheckLimitedBuildRequest(Host->CountPendingActions(Player, EPendingActionKind::LimitedBuild), Data.TileValue,
+		FDieAdjustment{ Data.DieSteps });
+	if (Request != EActionRejection::None)
+	{
+		return ToActionRejection(Request);
+	}
+	return CheckBuild(Player, Data, {}, InOutCost);
+}
+
+void UDoELimitedBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found a limited Build left, so spending it succeeds; the tile's own Build Effect may then grant more.
+	Player.GetActionHost()->SpendPendingAction(Player, EPendingActionKind::LimitedBuild);
+	Super::ApplyAction(Player, Data, Data.TileValue);
+}
+
+UDoEDeclineLimitedBuildAbility::UDoEDeclineLimitedBuildAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_DeclineLimitedBuild;
+	bSpendsActionDie = false;
+}
+
+EDoEActionRejection UDoEDeclineLimitedBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for an action not taken is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	return Host->CountPendingActions(Player, EPendingActionKind::LimitedBuild) > 0 ? EDoEActionRejection::None
+		: ToActionRejection(EActionRejection::NoLimitedBuild);
+}
+
+void UDoEDeclineLimitedBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found a limited Build left, so discarding it succeeds.
+	Player.GetActionHost()->SpendPendingAction(Player, EPendingActionKind::LimitedBuild);
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
@@ -568,5 +640,6 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
 		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
-		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
+		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass(), UDoELimitedBuildAbility::StaticClass(),
+		UDoEDeclineLimitedBuildAbility::StaticClass() };
 }

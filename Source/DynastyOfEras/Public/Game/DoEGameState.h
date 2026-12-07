@@ -73,6 +73,8 @@ enum class EDoEPendingActionKind : uint8
 {
 	/** An action of any kind, with any die value the Player picks. */
 	FreeAction,
+	/** A Build from the Holding Area that skips only the Tile Value condition, with a Tile Value the Player picks. */
+	LimitedBuild,
 };
 
 /** An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. */

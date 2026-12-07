@@ -40,6 +40,45 @@ protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+
+	/** The Build checks with DieValue as the Action Die value, or with it unset those of a limited Build (no Tile Value condition). */
+	static EDoEActionRejection CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,
+		DoE::Rules::FPlayerStock& InOutCost);
+};
+
+/**
+ * Limited Build (ADR-0010): spends one of the Player's pending limited Builds, not an Action Die, to Build the tile in
+ * HoldingAreaSlot on the target hex like a Build, except that the Tile Value condition is skipped and the tile's Tile
+ * Value is the TileValue 1-6 the Player chose. Its cost, placement rules, Build Effect (chained), scoring, Leader move and
+ * City Completion are a Build's.
+ */
+UCLASS()
+class DYNASTYOFERAS_API UDoELimitedBuildAbility : public UDoEBuildAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoELimitedBuildAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+};
+
+/** Discards one of the Player's pending limited Builds without using it. Spends no Action Die. */
+UCLASS()
+class DYNASTYOFERAS_API UDoEDeclineLimitedBuildAbility : public UDoEActionAbility
+{
+	GENERATED_BODY()
+
+public:
+	UDoEDeclineLimitedBuildAbility();
+
+protected:
+	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+		DoE::Rules::FPlayerStock& InOutCost) const override;
+	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
 /** Trade: converts up to the Action Die value in Food, Materials and Luxuries into Gold or Victory Points. */

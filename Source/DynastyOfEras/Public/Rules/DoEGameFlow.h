@@ -30,6 +30,8 @@ namespace DoE::Rules
 	{
 		/** An action of any kind, with any die value the Player picks. */
 		FreeAction,
+		/** A Build from the Holding Area that skips only the Tile Value condition, with a Tile Value the Player picks. */
+		LimitedBuild,
 	};
 
 	/** One action a Build Effect left waiting in the active Player's turn: its kind, and which tiles it may target. */
@@ -220,6 +222,15 @@ namespace DoE::Rules
 
 		/** Leaves Action waiting in the active Player's turn. False, changing nothing, for any other Player or once the game is over. */
 		bool GrantPendingAction(int32 Player, const FPendingAction& Action);
+
+		/** The pending actions of Kind Player has left this turn. */
+		int32 CountPendingActions(int32 Player, EPendingActionKind Kind) const;
+
+		/**
+		 * Spends (or discards) the first of the active Player's pending actions of Kind. False, changing nothing, if Player has
+		 * none of that kind left.
+		 */
+		bool SpendPendingAction(int32 Player, EPendingActionKind Kind);
 
 		/** The pending actions of kind FreeAction Player has left this turn. */
 		int32 GetFreeActions(int32 Player) const;

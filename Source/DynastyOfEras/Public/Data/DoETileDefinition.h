@@ -27,7 +27,7 @@ public:
 	/** The tile's id in the rule core and the Market: its asset name. */
 	FName GetTileId() const { return GetFName(); }
 
-	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if a value per neighboring Terrain, an Adjacency Bonus or the Passive is invalid (see FDoENeighborTerrainValue::ToRules, FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if one Terrain and total has two values per neighboring Terrain. */
+	/** The tile's rules, for the pure C++ rule core. Unset if AllowedTerrain is empty or repeats a Terrain, if FreeActions or LimitedBuilds is negative, if a Wonder's UpgradeMarks is not 1 or 2, or if a value per neighboring Terrain, an Adjacency Bonus or the Passive is invalid (see FDoENeighborTerrainValue::ToRules, FDoEAdjacencyBonus::ToRules, FDoEPassive::ToRules), or if one Terrain and total has two values per neighboring Terrain. */
 	TOptional<DoE::Rules::FTileSpec> ToTileSpec() const;
 
 #if WITH_EDITOR
@@ -67,6 +67,14 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
 	int32 FreeActions = 0;
+
+	/**
+	 * The limited Builds of this tile's Build Effect (ADR-0010): how many the Player gains when they Build it. Each Builds a
+	 * tile from the Holding Area without an Action Die and without the Tile Value condition, giving it a Tile Value 1-6 the
+	 * Player chooses. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 LimitedBuilds = 0;
 
 	/**
 	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top

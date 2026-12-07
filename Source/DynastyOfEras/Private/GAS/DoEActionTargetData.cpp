@@ -61,8 +61,9 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	uint8 bHasSoldWareKind = !SoldWareKind.IsNone();
 	uint8 bHasGrowFood = GrowFood != 0;
 	uint8 bHasTechnology = !TechnologyId.IsNone();
+	uint8 bHasTileValue = TileValue != 0;
 	for (uint8* Bit : { &bHasAdjustment, &bHasSector, &bHasTile, &bHasSlot, &bHasHex, &bHasTrade, &bHasChoice, &bFree,
-		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood, &bHasTechnology })
+		&bHasGreatPersonChoice, &bHasStorehouseSector, &bHasKeptWareTypes, &bHasSoldWareKind, &bHasGrowFood, &bHasTechnology, &bHasTileValue })
 	{
 		Ar.SerializeBits(Bit, 1);
 	}
@@ -153,6 +154,10 @@ bool FDoEActionTargetData::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bO
 	{
 		UPackageMap::StaticSerializeName(Ar, TechnologyId);
 	}
+	if (bHasTileValue)
+	{
+		Ar << TileValue;
+	}
 
 	bOutSuccess = !Ar.IsError();
 	return true;
@@ -168,6 +173,10 @@ FString FDoEActionTargetData::ToString() const
 	if (bFreeAction)
 	{
 		Result += FString::Printf(TEXT(" FreeAction=%d"), FreeActionValue);
+	}
+	if (TileValue != 0)
+	{
+		Result += FString::Printf(TEXT(" TileValue=%d"), TileValue);
 	}
 	if (HasMarketSector())
 	{

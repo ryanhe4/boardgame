@@ -190,10 +190,24 @@ namespace DoE::Rules
 		return true;
 	}
 
+	int32 FGameFlow::CountPendingActions(int32 Player, EPendingActionKind Kind) const
+	{
+		return Algo::CountIf(GetPendingActions(Player), [Kind](const FPendingAction& Action) { return Action.Kind == Kind; });
+	}
+
+	bool FGameFlow::SpendPendingAction(int32 Player, EPendingActionKind Kind)
+	{
+		if (CountPendingActions(Player, Kind) <= 0)
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(PendingActions.IndexOfByPredicate([Kind](const FPendingAction& Action) { return Action.Kind == Kind; }));
+		return true;
+	}
+
 	int32 FGameFlow::GetFreeActions(int32 Player) const
 	{
-		return Algo::CountIf(GetPendingActions(Player),
-			[](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::FreeAction; });
+		return CountPendingActions(Player, EPendingActionKind::FreeAction);
 	}
 
 	bool FGameFlow::GrantFreeActions(int32 Player, int32 Count)
@@ -211,13 +225,7 @@ namespace DoE::Rules
 
 	bool FGameFlow::SpendFreeAction(int32 Player)
 	{
-		if (GetFreeActions(Player) <= 0)
-		{
-			return false;
-		}
-		PendingActions.RemoveAt(PendingActions.IndexOfByPredicate(
-			[](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::FreeAction; }));
-		return true;
+		return SpendPendingAction(Player, EPendingActionKind::FreeAction);
 	}
 
 	TArray<FName> FGameFlow::EarnGreatPeople(int32 Player, int32 Count, FRandomStream& InRandom)
