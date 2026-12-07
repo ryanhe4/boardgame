@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoEGameFlow.h"
 #include "DoEActionAbility.generated.h"
 
 class ADoEPlayerState;
@@ -91,6 +92,12 @@ protected:
 	 * Sell sets NoSellAsFreeAction: such a request is refused before the Free Action is judged.
 	 */
 	DoE::Rules::EActionRejection FreeActionRejection = DoE::Rules::EActionRejection::None;
+
+	/**
+	 * The kind of pending limited action that can pay for this action in place of an Action Die (ADR-0010), or unset if
+	 * none can: a request with bLimitedAction is then refused with NotALimitedAction.
+	 */
+	TOptional<DoE::Rules::EPendingActionKind> LimitedActionKind;
 
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;

@@ -16,6 +16,27 @@ using namespace DoE::Rules;
 
 namespace
 {
+	bool HoldsAnyWare(const FStockpile& Stockpile)
+	{
+		for (int32 Slot = 1; Slot <= FStockpile::NumSlots; ++Slot)
+		{
+			if (!Stockpile.GetSlot(Slot).IsEmpty())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	EPendingActionKind ToRulesPendingActionKind(EDoEPendingActionKind Kind)
+	{
+		switch (Kind)
+		{
+		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+		default: return EPendingActionKind::FreeAction;
+		}
+	}
+
 	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
 	{
 		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
@@ -237,6 +258,14 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		}
 		Player.GetMutableStockpile().Take(Taken, Data.KeptWareTypes);
 	}
+	// A limited Sell with no Ware to sell is lost at once (ADR-0010). Granted after a Ship's Wares arrive.
+	if (Tile.Spec->LimitedSells > 0 && HoldsAnyWare(Player.GetStockpile()))
+	{
+		for (int32 Granted = 0; Granted < Tile.Spec->LimitedSells; ++Granted)
+		{
+			Host.GrantPendingAction(Player, { EPendingActionKind::LimitedSell });
+		}
+	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
 	{
@@ -348,13 +377,18 @@ EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerSt
 		// Paying to adjust a die for an action not taken is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
+	if (Data.DeclinedAction != EDoEPendingActionKind::FreeAction)
+	{
+		return Host->CountPendingActions(Player, ToRulesPendingActionKind(Data.DeclinedAction)) > 0 ? EDoEActionRejection::None
+			: ToActionRejection(EActionRejection::NoLimitedAction);
+	}
 	return Host->GetFreeActions(Player) > 0 ? EDoEActionRejection::None : ToActionRejection(EActionRejection::NoFreeAction);
 }
 
 void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	// CheckAction found a Free Action left, so spending it succeeds.
-	Player.GetActionHost()->SpendFreeAction(Player);
+	// CheckAction found a pending action of the kind left, so spending it succeeds.
+	Player.GetActionHost()->SpendPendingAction(Player, ToRulesPendingActionKind(Data.DeclinedAction));
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
@@ -506,12 +540,19 @@ UDoESellAbility::UDoESellAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Sell;
 	FreeActionRejection = EActionRejection::NoSellAsFreeAction;
+	LimitedActionKind = EPendingActionKind::LimitedSell;
 }
 
 EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
-	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
+	if (Player.GetActionHost() == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	// A limited Sell sells a held kind whatever its number (ADR-0010).
+	return ToActionRejection(Data.bLimitedAction ? CheckLimitedSell(Player.GetStockpile(), Data.SoldWareKind)
+		: CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
 }
 
 void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)

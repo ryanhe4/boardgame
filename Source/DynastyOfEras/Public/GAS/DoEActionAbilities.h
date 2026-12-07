@@ -97,7 +97,8 @@ protected:
 
 /**
  * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
- * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields.
+ * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields. A request whose
+ * DeclinedAction names a limited action kind (ADR-0010) discards one of those instead (NoLimitedAction when none is left).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility

@@ -15,6 +15,9 @@ FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction&
 	case DoE::Rules::EPendingActionKind::FreeAction:
 		Mirror.Kind = EDoEPendingActionKind::FreeAction;
 		break;
+	case DoE::Rules::EPendingActionKind::LimitedSell:
+		Mirror.Kind = EDoEPendingActionKind::LimitedSell;
+		break;
 	}
 	if (Action.Target.IsSet())
 	{

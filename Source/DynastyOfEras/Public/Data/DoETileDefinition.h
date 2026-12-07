@@ -69,6 +69,13 @@ public:
 	int32 FreeActions = 0;
 
 	/**
+	 * The limited Sells of this tile's Build Effect (ADR-0010): how many the Player gains when they Build it. Each sells
+	 * every Ware of one kind in their Stockpile, whatever its number, without an Action Die. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 LimitedSells = 0;
+
+	/**
 	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top
 	 * of that place (ADR-0007). The new place counts from the next Round's play order on.
 	 */

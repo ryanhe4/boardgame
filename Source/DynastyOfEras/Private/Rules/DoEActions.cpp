@@ -217,6 +217,11 @@ namespace DoE::Rules
 		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
 	}
 
+	EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind)
+	{
+		return !SoldKind.IsNone() && Stockpile.CountOfKind(SoldKind) > 0 ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
+	}
+
 	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)
 	{
 		FPlayerStock Gain;

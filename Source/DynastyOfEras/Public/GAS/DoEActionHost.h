@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Math/RandomStream.h"
 #include "UObject/Interface.h"
+#include "Rules/DoEGameFlow.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
 #include "Rules/DoETechnologies.h"
@@ -88,6 +89,15 @@ public:
 
 	/** Spends one of Player's Free Actions. Returns false, changing nothing, if they have none left. */
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) = 0;
+
+	/** The pending actions of kind Kind Player has left this turn (ADR-0010); 0 unless it is their turn. */
+	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const { return 0; }
+
+	/** Leaves Action waiting in the turn of Player, whose turn it is (a Build Effect). */
+	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) {}
+
+	/** Spends one of Player's pending actions of kind Kind. Returns false, changing nothing, if they have none left. */
+	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) { return false; }
 
 	/**
 	 * Advances Player one place on the Play Order Track, onto the top of that place (a Build Effect, ADR-0007), and if

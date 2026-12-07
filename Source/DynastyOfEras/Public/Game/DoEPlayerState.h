@@ -62,6 +62,8 @@ enum class EDoEActionRejection : uint8
 	InvalidFreeActionValue,
 	FreeActionAdjusted,
 	NotAFreeAction,
+	NoLimitedAction,
+	NotALimitedAction,
 	NoGreatPersonChoice,
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
