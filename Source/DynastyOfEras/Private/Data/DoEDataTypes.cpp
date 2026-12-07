@@ -144,6 +144,9 @@ TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 		}
 		Bonus.Neighbor.Set<DoE::Rules::FTileTypeRef>({ NeighborTile->GetTileId() });
 		break;
+	case EDoEAdjacencyNeighbor::SameAnimalInPasture:
+		Bonus.Neighbor.Set<DoE::Rules::FSameAnimalInPasture>({});
+		break;
 	}
 	Bonus.VictoryPointsEach = VictoryPointsEach;
 	return Bonus;
