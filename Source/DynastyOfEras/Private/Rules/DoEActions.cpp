@@ -6,6 +6,23 @@ namespace DoE::Rules
 {
 	namespace
 	{
+		/** Whether a City Ring that Hex lies in (of any Settlement next to it, the Capital's too) holds a Building of type TileId. */
+		bool CityRingHoldsBuilding(const FTerritory& Territory, const FHex& Hex, FName TileId)
+		{
+			for (const FHex& SettlementHex : Hex.Neighbors())
+			{
+				for (const FHex& RingHex : Territory.CityRing(SettlementHex))
+				{
+					const FPlacedTile* Placed = Territory.GetTile(RingHex);
+					if (Placed != nullptr && Placed->Category == ETileCategory::Building && Placed->TileId == TileId)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
 		/** A slot to discard is named exactly when the Holding Area is full, and then it is one of its slots. Shared by Acquire and Purchase. */
 		EActionRejection CheckDiscardSlot(int32 DiscardSlot, const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 		{
@@ -118,6 +135,10 @@ namespace DoE::Rules
 					return EActionRejection::SettlementTooClose;
 				}
 			}
+		}
+		if (Tile.Category == ETileCategory::Building && CityRingHoldsBuilding(Territory, Hex, Tile.TileId))
+		{
+			return EActionRejection::BuildingAlreadyInCityRing;
 		}
 		for (const FHex& Neighbor : Hex.Neighbors())
 		{

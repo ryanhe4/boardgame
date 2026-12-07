@@ -35,6 +35,7 @@
 	/** A Great Person is used, not placed on the Territory. */ X(TileNotPlaceable) \
 	X(TerrainNotAllowed) \
 	X(SettlementTooClose) \
+	/** A City Ring of the hex already holds a Building of the tile's type (GLOSSARY: Building). */ X(BuildingAlreadyInCityRing) \
 	/** No neighboring tile is the Capital or has a Tile Value within 1 of the Action Die value. */ X(NoConnectingNeighbor) \
 	/* Trade */ \
 	/** No goods, or a negative amount of some good. */ X(NothingToTrade) \
@@ -350,7 +351,8 @@ namespace DoE::Rules
 	 * Whether a tile may be Built on Hex with the given Action Die value, judging placement only (not
 	 * the tile's cost): the hex is on the Territory and empty, the tile is not a Great Person and allows
 	 * the hex's Terrain (or Modifiers.TerrainExceptions let its category on it), a Settlement stays at least
-	 * Modifiers.MinSettlementDistance from every other Settlement, and some neighbor is the Capital or has a
+	 * Modifiers.MinSettlementDistance from every other Settlement, a Building joins no City Ring (of any Settlement
+	 * next to the hex, the Capital included) that already holds one of its type, and some neighbor is the Capital or has a
 	 * Tile Value connected to DieValue.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,

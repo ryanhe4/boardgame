@@ -67,6 +67,7 @@ Rejection.HexOccupied,"이미 타일이 있는 칸입니다","EDoEActionRejectio
 Rejection.TileNotPlaceable,"위인은 영토에 놓을 수 없습니다","EDoEActionRejection::TileNotPlaceable"
 Rejection.TerrainNotAllowed,"이 타일을 놓을 수 없는 지형입니다","EDoEActionRejection::TerrainNotAllowed"
 Rejection.SettlementTooClose,"다른 정착지와 너무 가깝습니다","EDoEActionRejection::SettlementTooClose"
+Rejection.BuildingAlreadyInCityRing,"이 도시 고리에는 같은 건물이 이미 있습니다","EDoEActionRejection::BuildingAlreadyInCityRing"
 Rejection.NoConnectingNeighbor,"주사위 값과 이어지는 이웃 타일이 없습니다","EDoEActionRejection::NoConnectingNeighbor"
 Rejection.NothingToTrade,"교역할 자원을 고르세요","EDoEActionRejection::NothingToTrade"
 Rejection.TradeExceedsActionDie,"주사위 값보다 많이 교역할 수 없습니다","EDoEActionRejection::TradeExceedsActionDie"
