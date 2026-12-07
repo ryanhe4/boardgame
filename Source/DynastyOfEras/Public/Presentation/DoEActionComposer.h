@@ -6,6 +6,7 @@
 #include "Game/DoEPlayerState.h"
 #include "GAS/DoEActionTargetData.h"
 #include "Rules/DoEActions.h"
+#include "Rules/DoEGameFlow.h"
 #include "Rules/DoETechnologies.h"
 #include "UObject/Object.h"
 #include "DoEActionComposer.generated.h"
@@ -333,6 +334,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
 	bool DeclineFreeAction();
 
+	/**
+	 * Limited action (ADR-0010): chooses the pending limited action at Place (from 1) of the turn's pending actions, in
+	 * place of an Action Die or a Free Action, as its action (a limited Acquire's is Acquire). Its targets are then chosen
+	 * as for that action, from any Market Sector, and only those it allows are highlighted. Drops any die, Free Action
+	 * value or action chosen before. Refused while GetLimitedActionOption is off.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
+	bool ChooseLimitedAction(int32 Place);
+
+	/** Limited action: sends the request to decline the chosen limited action (Event.Action.DeclineLimitedAction) at once. Refused while GetDeclineLimitedActionOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
+	bool DeclineLimitedAction();
+
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
 	bool IncreaseTradeGood(EDoETradeGood Good);
@@ -550,6 +564,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	TArray<int32> GetHighlightedMarketSectors() const;
 
+	/**
+	 * The tiles of Market Sector Sector to highlight one by one, each once: while a limited Acquire is chosen, those it may
+	 * take (ADR-0010); empty otherwise, when whole Sectors are highlighted instead. Local only.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Action Composer")
+	TArray<FName> GetHighlightedMarketTiles(int32 Sector) const;
+
 	/** Whether a Holding Area slot is needed and can be chosen now, and why not. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
 	FDoEComposerOption GetHoldingAreaSlotOption(int32 SlotIndex) const;
@@ -657,6 +678,22 @@ public:
 	/** Free Action: whether one can be declined now, and why not (NoFreeAction outside a Free Action). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetDeclineFreeActionOption() const;
+
+	/** Limited action: the places (from 1) of the limited actions among the turn's pending actions, ascending; empty off turn. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	TArray<int32> GetLimitedActionPlaces() const;
+
+	/** Limited action: whether the pending action at Place (from 1) can be chosen now, and why not (NotALimitedAction when no limited action waits there). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	FDoEComposerOption GetLimitedActionOption(int32 Place) const;
+
+	/** Limited action: the place (from 1) of the chosen limited action; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	int32 GetChosenLimitedAction() const { return ChosenLimitedAction; }
+
+	/** Limited action: whether the chosen limited action can be declined now, and why not (NotALimitedAction while none is chosen). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	FDoEComposerOption GetDeclineLimitedActionOption() const;
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -846,6 +883,12 @@ private:
 	/** Whether some Market tile in reach of the action value can be Acquired (a Great Person cannot, an empty Sector holds none). */
 	bool HasAcquirableMarketTile() const;
 
+	/** The limited action at Place (from 1) of the turn's pending actions, in the rules' form; unset if none waits there. */
+	TOptional<DoE::Rules::FPendingAction> FindLimitedAction(int32 Place) const;
+
+	/** The action a limited action of Kind is taken as: a limited Acquire's is Acquire. */
+	static EDoEComposedAction GetLimitedActionComposedAction(DoE::Rules::EPendingActionKind Kind);
+
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
 	FDoEComposerOption JudgeTradeInput() const;
 
@@ -1003,6 +1046,10 @@ private:
 	FName ChosenTechnology;
 	/** The value chosen for a Free Action, 1 to 6; 0 while none is. */
 	int32 FreeActionValue = 0;
+	/** The place (from 1) of the chosen limited action among the pending actions; 0 while none is. */
+	int32 ChosenLimitedAction = 0;
+	/** How many pending actions there were as last seen, to tell when one was taken, declined, lost or newly left by a Build. */
+	int32 SeenPendingActions = 0;
 	/** The Free Actions left as last seen, to tell when one was used or declined. */
 	int32 SeenFreeActions = 0;
 	/** The Technology choices left as last seen, to tell when one was made or a Build left one. */

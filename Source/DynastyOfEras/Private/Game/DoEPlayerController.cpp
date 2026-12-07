@@ -176,6 +176,11 @@ void ADoEPlayerController::RefreshBoardHighlight()
 	if (ADoEMarketBoard* MarketBoard = BoardView ? BoardView->GetMarketBoard() : nullptr)
 	{
 		MarketBoard->SetHighlightedSectors(ActionComposer ? ActionComposer->GetHighlightedMarketSectors() : TArray<int32>());
+		// A limited Acquire's targets stand out one by one (ADR-0010).
+		for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+		{
+			MarketBoard->SetHighlightedTiles(Sector, ActionComposer ? ActionComposer->GetHighlightedMarketTiles(Sector) : TArray<FName>());
+		}
 		MarketBoard->SetChosenTile(ActionComposer ? ActionComposer->GetChosenMarketSector() : 0,
 			ActionComposer ? ActionComposer->GetChosenMarketTile() : NAME_None);
 	}
