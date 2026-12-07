@@ -1,10 +1,47 @@
 #include "Game/DoEGameState.h"
 
+#include "Algo/Count.h"
 #include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoELeaderDefinition.h"
 #include "Game/DoEPlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "Rules/DoEGameFlow.h"
+
+FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction& Action)
+{
+	FDoEPendingAction Mirror;
+	switch (Action.Kind)
+	{
+	case DoE::Rules::EPendingActionKind::FreeAction:
+		Mirror.Kind = EDoEPendingActionKind::FreeAction;
+		break;
+	}
+	if (Action.Target.IsSet())
+	{
+		const DoE::Rules::FTileCondition& Target = Action.Target.GetValue();
+		if (const DoE::Rules::ETileCategory* Category = Target.TryGet<DoE::Rules::ETileCategory>())
+		{
+			Mirror.TargetCondition = EDoEPassiveCondition::TileCategory;
+			Mirror.TargetCategory = DoE::Data::FromRules(*Category);
+		}
+		else if (const DoE::Rules::FTileTypeRef* TileType = Target.TryGet<DoE::Rules::FTileTypeRef>())
+		{
+			Mirror.TargetCondition = EDoEPassiveCondition::TileType;
+			Mirror.TargetTileId = TileType->TileId;
+		}
+		else if (const DoE::Rules::FTileTrait* Trait = Target.TryGet<DoE::Rules::FTileTrait>())
+		{
+			Mirror.TargetCondition = EDoEPassiveCondition::Trait;
+			Mirror.TargetTrait = Trait->Tag;
+		}
+	}
+	return Mirror;
+}
+
+int32 FDoEGameProgress::CountFreeActions() const
+{
+	return Algo::CountIf(PendingActions, [](const FDoEPendingAction& Action) { return Action.Kind == EDoEPendingActionKind::FreeAction; });
+}
 
 ADoEGameState::ADoEGameState()
 {
