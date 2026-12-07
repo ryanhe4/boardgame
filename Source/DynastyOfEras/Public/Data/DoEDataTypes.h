@@ -89,7 +89,7 @@ enum class EDoEPassiveKind : uint8
 	EndGameScore,
 };
 
-/** Which placed tiles of its Player a Passive counts. */
+/** What of its Player a Passive counts: placed tiles, or what they Sold. */
 UENUM(BlueprintType)
 enum class EDoEPassiveCondition : uint8
 {
@@ -101,6 +101,10 @@ enum class EDoEPassiveCondition : uint8
 	TileType,
 	/** Tiles with one Trait, a Tile.Trait.* tag. */
 	Trait,
+	/** Not tiles: each Ware kind the Player has Sold this game, counted once. */
+	SoldWareKind,
+	/** Not tiles: each Ware the Player has Sold this game. */
+	SoldWare,
 };
 
 /** An amount of each resource. */

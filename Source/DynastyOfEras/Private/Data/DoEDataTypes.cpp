@@ -181,6 +181,8 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		return true;
 	}
 	TOptional<DoE::Rules::FTileCondition> Counts;
+	// What an end-game scoring Passive counts: what was Sold, or (set below) the tiles Counts matches.
+	TOptional<DoE::Rules::FEndGameCount> EndGameCounts;
 	switch (Condition)
 	{
 	case EDoEPassiveCondition::None:
@@ -203,6 +205,12 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		}
 		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() });
 		break;
+	case EDoEPassiveCondition::SoldWareKind:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FSoldWareKinds>());
+		break;
+	case EDoEPassiveCondition::SoldWare:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FSoldWares>());
+		break;
 	}
 	switch (Kind)
 	{
@@ -211,7 +219,11 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		{
 			return false;
 		}
-		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ Counts, VictoryPoints });
+		if (Counts.IsSet())
+		{
+			EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FTileCondition>(), Counts.GetValue());
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ EndGameCounts, VictoryPoints });
 		return true;
 	default:
 		return false;
