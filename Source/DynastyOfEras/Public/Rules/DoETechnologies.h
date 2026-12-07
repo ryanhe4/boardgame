@@ -77,6 +77,12 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API FString FindTechnologiesProblem(TConstArrayView<FTechnologySpec> Technologies);
 
+	/**
+	 * Whether the tile placed on Hex of the Territory, whose rules are Spec, is one a Technology's per-tile effect Counts.
+	 * Only placed tiles with a spec count: the Capital never does.
+	 */
+	DYNASTYOFERAS_API bool TechnologyCounts(const FTechnologyTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec& Spec);
+
 	/** Adds what the learned Technologies among Technologies change in the rules to Modifiers. Ids not among them change nothing. */
 	DYNASTYOFERAS_API void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies,
 		TConstArrayView<FName> Learned);

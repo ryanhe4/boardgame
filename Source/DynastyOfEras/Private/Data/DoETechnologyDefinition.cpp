@@ -39,7 +39,7 @@ TOptional<DoE::Rules::FTechnologyEffect> FDoETechnologyEffect::ToRules() const
 		return Effect;
 	}
 
-	FProductionTileCondition Counts;
+	FTechnologyTileCondition Counts;
 	switch (Condition)
 	{
 	case EDoETechnologyCondition::Terrain:

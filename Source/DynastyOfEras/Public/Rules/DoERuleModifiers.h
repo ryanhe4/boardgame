@@ -20,19 +20,19 @@ namespace DoE::Rules
 	 * Which placed tiles a Technology's per-tile effect counts (extra Production, or extra Culture, Science or Military):
 	 * those on a Terrain, of a tile category, or with a Trait.
 	 */
-	using FProductionTileCondition = TVariant<ETerrain, ETileCategory, FTileTrait>;
+	using FTechnologyTileCondition = TVariant<ETerrain, ETileCategory, FTileTrait>;
 
 	/** Extra Production a Technology gives its Player at the end of every Era: ProductionEach for each placed tile Counts matches. */
 	struct FTileProductionBonus
 	{
-		FProductionTileCondition Counts;
+		FTechnologyTileCondition Counts;
 		FResources ProductionEach;
 	};
 
 	/** Culture, Science or Military a Technology adds to its Player's Territory total: AmountEach for each placed tile Counts matches. */
 	struct FTileValueBonus
 	{
-		FProductionTileCondition Counts;
+		FTechnologyTileCondition Counts;
 		ETerritoryStat Stat = ETerritoryStat::Science;
 		int32 AmountEach = 0;
 	};

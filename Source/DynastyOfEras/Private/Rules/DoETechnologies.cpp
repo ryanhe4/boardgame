@@ -120,6 +120,20 @@ namespace DoE::Rules
 		return FString();
 	}
 
+	bool TechnologyCounts(const FTechnologyTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec& Spec)
+	{
+		if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
+		{
+			return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
+		}
+		if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
+		{
+			const FPlacedTile* Tile = Territory.GetTile(Hex);
+			return Tile != nullptr && Tile->Category == *Category;
+		}
+		return Spec.Traits.Contains(Counts.Get<FTileTrait>().Tag);
+	}
+
 	void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies, TConstArrayView<FName> Learned)
 	{
 		for (const FName TechnologyId : Learned)
