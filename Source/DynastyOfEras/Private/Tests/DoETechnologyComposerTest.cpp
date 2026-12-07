@@ -133,7 +133,10 @@ bool FDoETechnologyHudTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The learned Technology is listed"), Hud->GetShownTechnologies(), TArray<FName>{ TEXT("Pottery") });
 	TestTrue(TEXT("By name"), Hud->GetTechnologiesText().ToString().Contains(TEXT("도기")));
 	TestEqual(TEXT("Science 4: the next threshold, 6, is 2 away"), Hud->GetShownScienceToNext(), 2);
-	TestTrue(TEXT("The Science line says it leads to Technologies"), Hud->GetScienceText().ToString().Contains(TEXT("2")));
+	const FString ScienceLine = Hud->GetScienceText().ToString();
+	TestTrue(TEXT("The Science line shows what is left to the next threshold"), ScienceLine.Contains(TEXT("2")));
+	TestTrue(TEXT("And says it leads to a Technology (기술)"), ScienceLine.Contains(TEXT("기술")));
+	TestFalse(TEXT("Not to points (점)"), ScienceLine.Contains(TEXT("점")));
 	Hud->RemoveFromParent();
 	return true;
 }
