@@ -205,6 +205,12 @@ namespace DoE::Rules
 
 	namespace
 	{
+		/** Whether a tile type has the Trait a condition names. */
+		bool HasConditionTrait(const FTileSpec& Spec, const FTileTrait& Trait)
+		{
+			return Spec.Traits.Contains(Trait.Tag);
+		}
+
 		bool MatchesCondition(const FPlacedTile& Tile, const FTileCondition& Condition, FTileSpecLookup Lookup)
 		{
 			if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
@@ -216,7 +222,32 @@ namespace DoE::Rules
 				return Tile.TileId == Type->TileId;
 			}
 			const TOptional<FTileSpec> Spec = Lookup(Tile.TileId);
-			return Spec.IsSet() && Spec->Traits.Contains(Condition.Get<FTileTrait>().Tag);
+			return Spec.IsSet() && HasConditionTrait(Spec.GetValue(), Condition.Get<FTileTrait>());
+		}
+
+		/** Whether a tile type, not yet placed, matches a condition. */
+		bool SpecMatchesCondition(const FTileSpec& Spec, const FTileCondition& Condition)
+		{
+			if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
+			{
+				return Spec.Category == *Category;
+			}
+			if (const FTileTypeRef* Type = Condition.TryGet<FTileTypeRef>())
+			{
+				return Spec.TileId == Type->TileId;
+			}
+			return HasConditionTrait(Spec, Condition.Get<FTileTrait>());
+		}
+
+		/** The ids of the tile types placed on the Territory, each once: a Passive applies once per type. */
+		TSet<FName> FindPlacedTypes(const FTerritory& Territory)
+		{
+			TSet<FName> PlacedTypes;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				PlacedTypes.Add(Placed.Value.TileId);
+			}
+			return PlacedTypes;
 		}
 
 		/** The tile's end-game scoring Passive, if it has one. */
@@ -275,14 +306,8 @@ namespace DoE::Rules
 
 	int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules, const FSoldTally& Sold)
 	{
-		// A Passive applies once per tile type, however many tiles of that type are placed.
-		TSet<FName> PlacedTypes;
-		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
-		{
-			PlacedTypes.Add(Placed.Value.TileId);
-		}
 		int32 Points = 0;
-		for (const FName TileId : PlacedTypes)
+		for (const FName TileId : FindPlacedTypes(Territory))
 		{
 			const TOptional<FTileSpec> Spec = Lookup(TileId);
 			if (const FEndGameScorePassive* Score = Spec.IsSet() ? FindEndGameScore(Spec.GetValue()) : nullptr)
@@ -296,6 +321,28 @@ namespace DoE::Rules
 			Points += FMath::Max(LeftoverGold, 0) / Rules.GoldPerVictoryPoint;
 		}
 		return Points;
+	}
+
+	FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup)
+	{
+		FPlayerStock Bonus;
+		for (const FName TileId : FindPlacedTypes(Territory))
+		{
+			const TOptional<FTileSpec> Spec = Lookup(TileId);
+			const FActionBonusPassive* Passive = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FActionBonusPassive>() : nullptr;
+			if (Passive == nullptr || Passive->Action != Action)
+			{
+				continue;
+			}
+			if (Passive->Taken.IsSet() && (Taken == nullptr || !SpecMatchesCondition(*Taken, *Passive->Taken)))
+			{
+				continue;
+			}
+			Bonus.Resources += Passive->Resources;
+			Bonus.Population += Passive->Population;
+			Bonus.VictoryPoints += Passive->VictoryPoints;
+		}
+		return Bonus;
 	}
 
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)

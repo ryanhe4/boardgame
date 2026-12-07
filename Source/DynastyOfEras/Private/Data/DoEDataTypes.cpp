@@ -225,6 +225,46 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		}
 		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ EndGameCounts, VictoryPoints });
 		return true;
+	case EDoEPassiveKind::ActionBonus:
+	{
+		DoE::Rules::FActionBonusPassive Bonus;
+		switch (BonusAction)
+		{
+		case EDoEBonusAction::Acquire: Bonus.Action = DoE::Rules::EBonusAction::Acquire; break;
+		case EDoEBonusAction::Build: Bonus.Action = DoE::Rules::EBonusAction::Build; break;
+		case EDoEBonusAction::Trade: Bonus.Action = DoE::Rules::EBonusAction::Trade; break;
+		case EDoEBonusAction::Grow: Bonus.Action = DoE::Rules::EBonusAction::Grow; break;
+		case EDoEBonusAction::Sell: Bonus.Action = DoE::Rules::EBonusAction::Sell; break;
+		default: return false;
+		}
+		// Only Acquire and Build take a tile the condition could match.
+		const bool bTakesTile = Bonus.Action == DoE::Rules::EBonusAction::Acquire || Bonus.Action == DoE::Rules::EBonusAction::Build;
+		if (Counts.IsSet() && !bTakesTile)
+		{
+			return false;
+		}
+		Bonus.Taken = Counts;
+		Bonus.Resources = BonusResources.ToRules();
+		Bonus.Population = BonusPopulation;
+		Bonus.VictoryPoints = BonusVictoryPoints;
+		const DoE::Rules::FResources& Gain = Bonus.Resources;
+		const int32 Amounts[] = { Gain.Gold, Gain.Food, Gain.Materials, Gain.Luxuries, Bonus.Population, Bonus.VictoryPoints };
+		int32 Total = 0;
+		for (const int32 Amount : Amounts)
+		{
+			if (Amount < 0)
+			{
+				return false;
+			}
+			Total += Amount;
+		}
+		if (Total == 0)
+		{
+			return false;
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FActionBonusPassive>(MoveTemp(Bonus));
+		return true;
+	}
 	default:
 		return false;
 	}
