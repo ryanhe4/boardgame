@@ -28,6 +28,15 @@ namespace
 		return false;
 	}
 
+	EPendingActionKind ToRulesPendingActionKind(EDoEPendingActionKind Kind)
+	{
+		switch (Kind)
+		{
+		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+		default: return EPendingActionKind::FreeAction;
+		}
+	}
+
 	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
 	{
 		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
@@ -368,13 +377,18 @@ EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerSt
 		// Paying to adjust a die for an action not taken is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
+	if (Data.DeclinedAction != EDoEPendingActionKind::FreeAction)
+	{
+		return Host->CountPendingActions(Player, ToRulesPendingActionKind(Data.DeclinedAction)) > 0 ? EDoEActionRejection::None
+			: ToActionRejection(EActionRejection::NoLimitedAction);
+	}
 	return Host->GetFreeActions(Player) > 0 ? EDoEActionRejection::None : ToActionRejection(EActionRejection::NoFreeAction);
 }
 
 void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	// CheckAction found a Free Action left, so spending it succeeds.
-	Player.GetActionHost()->SpendFreeAction(Player);
+	// CheckAction found a pending action of the kind left, so spending it succeeds.
+	Player.GetActionHost()->SpendPendingAction(Player, ToRulesPendingActionKind(Data.DeclinedAction));
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
