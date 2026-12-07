@@ -41,9 +41,8 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, Military);
 	DOREPLIFETIME(ADoEPlayerState, Science);
-	// Learned Technologies are public, like the Pantheon; the choices left keep a reconnecting Player's waiting choice (#167).
+	// Learned Technologies are public, like the Pantheon. The choices left are turn state, in the GameState's progress.
 	DOREPLIFETIME(ADoEPlayerState, LearnedTechnologies);
-	DOREPLIFETIME(ADoEPlayerState, TechnologyChoicesLeft);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 	// So are Stockpiles: other Players read from them which numbers a Player can Sell (#142).
 	DOREPLIFETIME(ADoEPlayerState, StockpileSlots);
@@ -117,44 +116,37 @@ DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
 		}
 	}
 	DoE::Rules::FRuleModifiers Modifiers = DoE::Rules::PantheonRuleModifiers(Passives);
-	if (const IDoEActionHost* Host = GetActionHost())
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
 	{
-		DoE::Rules::AddTechnologyRuleModifiers(Modifiers, Host->GetTechnologySpecs(), LearnedTechnologies);
+		// The GameMode checked every Technology's definition when the game started, so each converts.
+		if (const TOptional<DoE::Rules::FTechnologyEffect> Effect = Learned.Effect.ToRules())
+		{
+			DoE::Rules::AddTechnologyEffect(Modifiers, Effect.GetValue());
+		}
 	}
 	return Modifiers;
 }
 
-void ADoEPlayerState::AddTechnologyChoices(int32 Count)
+TArray<FName> ADoEPlayerState::GetLearnedTechnologies() const
 {
-	if (HasAuthority() && Count > 0)
+	TArray<FName> Ids;
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
 	{
-		TechnologyChoicesLeft += Count;
-		ForceNetUpdate();
-		OnTechnologiesChanged.Broadcast(this);
+		Ids.Add(Learned.TechnologyId);
 	}
+	return Ids;
 }
 
-bool ADoEPlayerState::LearnTechnology(FName TechnologyId)
+bool ADoEPlayerState::LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect)
 {
-	if (!HasAuthority() || TechnologyId.IsNone() || TechnologyChoicesLeft <= 0 || LearnedTechnologies.Contains(TechnologyId))
+	if (!HasAuthority() || TechnologyId.IsNone() || GetLearnedTechnologies().Contains(TechnologyId))
 	{
 		return false;
 	}
-	LearnedTechnologies.Add(TechnologyId);
-	--TechnologyChoicesLeft;
+	LearnedTechnologies.Add(FDoELearnedTechnology{ TechnologyId, Effect });
 	ForceNetUpdate();
 	OnTechnologiesChanged.Broadcast(this);
 	return true;
-}
-
-void ADoEPlayerState::ClearTechnologyChoices()
-{
-	if (HasAuthority() && TechnologyChoicesLeft != 0)
-	{
-		TechnologyChoicesLeft = 0;
-		ForceNetUpdate();
-		OnTechnologiesChanged.Broadcast(this);
-	}
 }
 
 void ADoEPlayerState::OnRep_Technologies()
@@ -419,6 +411,11 @@ void ADoEPlayerState::OnRep_TerritoryState()
 }
 
 void ADoEPlayerState::OnRep_Military()
+{
+	OnTerritoryChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_Science()
 {
 	OnTerritoryChanged.Broadcast(this);
 }

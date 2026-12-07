@@ -105,6 +105,13 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	TArray<FName> GreatPersonChoices;
 
 	/**
+	 * How many Technologies the active Player still has to choose this turn, one for each Science threshold the turn
+	 * reached (ADR-0009). Turn state, like GreatPersonChoices: the turn does not pass while any is left.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	int32 TechnologyChoices = 0;
+
+	/**
 	 * The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is
 	 * running. While the active Player's Golden Age is pending (State.GoldenAge.Pending), it is that choice's deadline.
 	 */
@@ -156,19 +163,7 @@ struct DYNASTYOFERAS_API FDoEBarbarianLoss
 	TObjectPtr<ADoEPlayerState> Player;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Gold = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Food = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Materials = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Luxuries = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 VictoryPoints = 0;
+	FDoEStockAmounts Lost;
 };
 
 /** A Barbarian card striking at the end of an Era: which card, and who lost what. */

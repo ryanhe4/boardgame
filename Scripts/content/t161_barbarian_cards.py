@@ -34,7 +34,15 @@ ERAS = {
     "DA_Era_Industrial": ["DA_Barbarian_Insurgents", "DA_Barbarian_Anarchists"],
 }
 
-LOSSES = ["gold_loss", "food_loss", "materials_loss", "luxuries_loss", "victory_points_loss"]
+# Each loss key in CARDS above, and the field of the card's `loss` (FDoEStockAmounts) it sets. Since the #154 review
+# fixes a card's losses are one `loss` struct (resources and Victory Points) instead of five loose properties.
+LOSSES = {
+    "gold_loss": ("resources", "gold"),
+    "food_loss": ("resources", "food"),
+    "materials_loss": ("resources", "materials"),
+    "luxuries_loss": ("resources", "luxuries"),
+    "victory_points_loss": (None, "victory_points"),
+}
 
 
 def make_or_load_card(name):
@@ -51,8 +59,13 @@ cards = {}
 for name, values in CARDS.items():
     card = make_or_load_card(name)
     card.set_editor_property("display_name", values["display_name"])
-    for loss in LOSSES:
-        card.set_editor_property(loss, values.get(loss, 0))
+    loss = unreal.DoEStockAmounts()
+    resources = unreal.DoEResourceAmounts()
+    for key, (part, field) in LOSSES.items():
+        (resources if part == "resources" else loss).set_editor_property(field, values.get(key, 0))
+    loss.set_editor_property("resources", resources)
+    card.set_editor_property("loss", loss)
+    unreal.log("T161 card %s: %s" % (name, card.get_editor_property("loss")))
     if not unreal.EditorAssetLibrary.save_loaded_asset(card):
         raise RuntimeError("could not save %s" % name)
     cards[name] = card

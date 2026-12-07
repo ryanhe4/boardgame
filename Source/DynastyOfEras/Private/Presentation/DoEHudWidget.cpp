@@ -277,15 +277,7 @@ void UDoEHudWidget::RefreshTechnologies()
 		TArray<FString> Names;
 		for (const FName TechnologyId : ShownTechnologies)
 		{
-			const UDoETechnologyDefinition* Definition = DoE::Presentation::FindTechnologyDefinition(this, TechnologyId);
-			if (!Definition)
-			{
-				if (const IDoEActionHost* Host = Viewer->GetActionHost())
-				{
-					Definition = Host->FindTechnologyDefinition(TechnologyId);
-				}
-			}
-			Names.Add(Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName.ToString() : TechnologyId.ToString());
+			Names.Add(DoE::Presentation::GetTechnologyDisplayName(this, Viewer, TechnologyId).ToString());
 		}
 		FFormatNamedArguments Arguments;
 		Arguments.Add(TEXT("Names"), FText::FromString(FString::Join(Names, TEXT(", "))));
@@ -358,14 +350,14 @@ FText UDoEHudWidget::GetBarbarianDisplayName(const UDoEBarbarianDefinition& Card
 	return Card.DisplayName.IsEmpty() ? FText::FromName(Card.GetBarbarianId()) : Card.DisplayName;
 }
 
-FText UDoEHudWidget::FormatBarbarianLoss(int32 Gold, int32 Food, int32 Materials, int32 Luxuries, int32 VictoryPoints)
+FText UDoEHudWidget::FormatBarbarianLoss(const FDoEStockAmounts& Loss)
 {
 	const TPair<const TCHAR*, int32> Parts[] = {
-		{ TEXT("Stat.Gold"), Gold },
-		{ TEXT("Stat.Food"), Food },
-		{ TEXT("Stat.Materials"), Materials },
-		{ TEXT("Stat.Luxuries"), Luxuries },
-		{ TEXT("Stat.VictoryPoints"), VictoryPoints },
+		{ TEXT("Stat.Gold"), Loss.Resources.Gold },
+		{ TEXT("Stat.Food"), Loss.Resources.Food },
+		{ TEXT("Stat.Materials"), Loss.Resources.Materials },
+		{ TEXT("Stat.Luxuries"), Loss.Resources.Luxuries },
+		{ TEXT("Stat.VictoryPoints"), Loss.VictoryPoints },
 	};
 	TArray<FText> Shown;
 	for (const TPair<const TCHAR*, int32>& Part : Parts)
@@ -394,8 +386,7 @@ void UDoEHudWidget::RefreshBarbarians()
 		{
 			FFormatNamedArguments Arguments;
 			Arguments.Add(TEXT("Card"), GetBarbarianDisplayName(*Card));
-			Arguments.Add(TEXT("Penalty"), FormatBarbarianLoss(Card->GoldLoss, Card->FoodLoss, Card->MaterialsLoss, Card->LuxuriesLoss,
-				Card->VictoryPointsLoss));
+			Arguments.Add(TEXT("Penalty"), FormatBarbarianLoss(Card->Loss));
 			Text = FText::Format(FromHudStringTable(TEXT("Barbarian.Card")), Arguments);
 		}
 		BarbarianCardText->SetText(Text);
@@ -411,7 +402,7 @@ void UDoEHudWidget::RefreshBarbarians()
 			{
 				FFormatNamedArguments LossArguments;
 				LossArguments.Add(TEXT("Name"), FText::FromString(Loss.Player ? Loss.Player->GetPlayerName() : FString()));
-				LossArguments.Add(TEXT("Loss"), FormatBarbarianLoss(Loss.Gold, Loss.Food, Loss.Materials, Loss.Luxuries, Loss.VictoryPoints));
+				LossArguments.Add(TEXT("Loss"), FormatBarbarianLoss(Loss.Lost));
 				Losses.Add(FText::Format(FromHudStringTable(TEXT("Barbarian.Loss")), LossArguments));
 			}
 			FFormatNamedArguments Arguments;

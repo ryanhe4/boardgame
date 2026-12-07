@@ -14,6 +14,15 @@ namespace DoE::Rules
 		int32 Luxuries = 0;
 
 		bool operator==(const FResources& Other) const = default;
+
+		FResources& operator+=(const FResources& Other)
+		{
+			Gold += Other.Gold;
+			Food += Other.Food;
+			Materials += Other.Materials;
+			Luxuries += Other.Luxuries;
+			return *this;
+		}
 	};
 
 	/** The Territory totals a tile adds to while placed. */

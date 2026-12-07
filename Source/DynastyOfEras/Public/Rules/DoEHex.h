@@ -37,6 +37,15 @@ namespace DoE::Rules
 			return Result;
 		}
 
+		/**
+		 * Sorts Hexes by Q, then R: the one fixed order the rules walk hexes in where the order matters (a seeded draw
+		 * per hex, a list shown to the Player), since map and Territory containers keep no order.
+		 */
+		static void SortByQThenR(TArray<FHex>& Hexes)
+		{
+			Hexes.Sort([](const FHex& A, const FHex& B) { return A.Q != B.Q ? A.Q < B.Q : A.R < B.R; });
+		}
+
 		/** Number of steps between two hexes (cube distance). */
 		static int32 Distance(const FHex& A, const FHex& B)
 		{

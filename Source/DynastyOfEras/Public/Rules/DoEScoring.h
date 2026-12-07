@@ -96,9 +96,6 @@ namespace DoE::Rules
 	/** The Military of every tile placed on the Territory, added up: what protects its Player against Barbarians. */
 	DYNASTYOFERAS_API int32 TerritoryMilitary(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers = FRuleModifiers());
 
-	/** Whether the tile placed on Hex of the Territory, whose rules are Spec (null when unknown), is one a Technology's per-tile effect Counts. */
-	DYNASTYOFERAS_API bool TechnologyCounts(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec);
-
 	/**
 	 * The Victory Points each Player scores at the end of an Era, indexed like Territories: their Culture place. Science
 	 * scores nothing (ADR-0009). Modifiers, indexed like Territories when given, are each Player's (for Technologies' Culture).

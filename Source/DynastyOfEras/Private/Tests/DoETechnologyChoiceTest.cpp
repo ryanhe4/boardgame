@@ -30,7 +30,7 @@ namespace
 
 	int32 ChoicesLeft(const ADoEPlayerState* Player)
 	{
-		return Player->GetTechnologyChoicesLeft();
+		return Player->GetActionHost()->GetTechnologyChoicesLeft(*Player);
 	}
 }
 
@@ -266,16 +266,14 @@ bool FDoETechnologyReconnectTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Into the same PlayerState"), Test.PlayerOf(Returning) == Player);
 	TestEqual(TEXT("The learned Technology is kept"), Player->GetLearnedTechnologies(), TArray<FName>{ TEXT("Pottery") });
 	TestEqual(TEXT("The choice still waiting is kept"), ChoicesLeft(Player), 1);
+	// The choices left are turn state in the GameState's replicated progress, like a Great Person choice, so a
+	// reconnecting client receives them.
+	TestEqual(TEXT("And published in the progress"), Test.GameState->GetProgress().TechnologyChoices, 1);
 	TestTrue(TEXT("And can still be made"), FDoEGameTestWorld::ChooseTechnology(Player, TEXT("Masonry")).IsActivated());
 
-	// Both are replicated, so a reconnecting client receives them.
-	auto IsReplicated = [](FName Property)
-	{
-		const FProperty* Found = ADoEPlayerState::StaticClass()->FindPropertyByName(Property);
-		return Found && Found->HasAnyPropertyFlags(CPF_Net);
-	};
-	TestTrue(TEXT("The learned Technologies replicate"), IsReplicated(TEXT("LearnedTechnologies")));
-	TestTrue(TEXT("The choices left replicate"), IsReplicated(TEXT("TechnologyChoicesLeft")));
+	// The learned Technologies replicate on the PlayerState.
+	const FProperty* Learned = ADoEPlayerState::StaticClass()->FindPropertyByName(TEXT("LearnedTechnologies"));
+	TestTrue(TEXT("The learned Technologies replicate"), Learned && Learned->HasAnyPropertyFlags(CPF_Net));
 	return true;
 }
 

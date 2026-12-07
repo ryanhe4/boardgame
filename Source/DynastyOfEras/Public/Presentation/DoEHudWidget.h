@@ -103,7 +103,7 @@ public:
 	FText GetBarbarianStrikeText() const;
 
 	/** The Korean text for a Barbarian loss, such as "자재 2, 승점 3": each nonzero part. */
-	static FText FormatBarbarianLoss(int32 Gold, int32 Food, int32 Materials, int32 Luxuries, int32 VictoryPoints);
+	static FText FormatBarbarianLoss(const FDoEStockAmounts& Loss);
 
 	/** The name shown for a Barbarian card: its DisplayName, or its id when it has none. */
 	static FText GetBarbarianDisplayName(const UDoEBarbarianDefinition& Card);

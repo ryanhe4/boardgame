@@ -74,7 +74,7 @@ Military는 Barbarian 페널티를 막는 영지 합계 값이다(GLOSSARY의 **
 | DA_Tile_Barracks | **병영** | Building | 모든 Era 3 | P H R | 2M | 1 | 2 |
 | DA_Tile_Walls | **성벽** | Building | 고전부터 각 2 | P H R | 3M | 1 | 3 |
 
-일부 Wonder의 Military 값은 아직 정하지 않았다(Wonder는 모두 0). 에셋은 `Scripts/content/t159_military_tiles.py`로 다시 만들 수 있다.
+Military 타일 말고도 Wonder 두 개가 Military를 준다(#154 이야기 30): **대등대 2**, **대성당 3**. 나머지 Wonder는 0이다. Wonder는 원래 Materials 비용이 있으므로(#160) 비용 규칙은 그대로다. 병영·성벽 에셋은 `Scripts/content/t159_military_tiles.py`로, Wonder의 Military는 `Scripts/content/t154_wonder_military.py`로 다시 맞출 수 있다.
 
 ### 고대 (Ancient)
 
@@ -103,7 +103,7 @@ Military는 Barbarian 페널티를 막는 영지 합계 값이다(GLOSSARY의 **
 | DA_Tile_Granary | **곡물 창고** | Building (창고형) | 3 | P R | - | 2 | - | 특수 Sell | - | 문화 1 | - |
 | DA_Tile_Library | 도서관 | Building | 4 | P H R | - | 2 | - | - | Acquire 시 ±1 | 과학 2 | - |
 | DA_Tile_Stables | **마구간** | Building | 3 | P H | - | 2 | - | - | Livestock Build 시 +1 VP | 과학 1 | - |
-| DA_Tile_GreatLighthouse | 대등대 | Wonder | 1 | *P R* | 4M | 4 | - | 3G | 게임 끝 7 VP | - | - |
+| DA_Tile_GreatLighthouse | 대등대 | Wonder | 1 | *P R* | 4M | 4 | - | 3G | 게임 끝 7 VP | *Military 2* | - |
 
 ### 중세 (Medieval)
 
@@ -117,7 +117,7 @@ Military는 Barbarian 페널티를 막는 영지 합계 값이다(GLOSSARY의 **
 | DA_Tile_Diocese | **교구청** | Building (개척형) | 3 | P H | - | 3 | - | 특수 Acquire: Settlement 또는 생산 Development | - | 문화 2 | - |
 | DA_Tile_Monastery | 수도원 | Building | 3 | H | - | 3 | - | - | 게임 끝 Building당 1 VP | 문화 2, 과학 1 | - |
 | DA_Tile_University | 대학 | Building | 3 | P R | - | 3 | - | - | *Sell 시 Population +1* | 과학 3 | - |
-| DA_Tile_GrandCathedral | 대성당 | Wonder | 1 | P H | 5M | 5 | - | - | 게임 끝 8 VP | 문화 4 | - |
+| DA_Tile_GrandCathedral | 대성당 | Wonder | 1 | P H | 5M | 5 | - | - | 게임 끝 8 VP | 문화 4, *Military 3* | - |
 
 ### 르네상스 (Renaissance)
 
@@ -249,7 +249,7 @@ Capital의 이웃은 평원 3, 언덕 1, 강 2칸이다.
 ## 그 밖의 에셋
 
 - **DA_Leader_Warrior** (`Data/Leaders`): 이름은 "왕조의 지도자"이고, 메시는 `SK_CharM_Warrior`, Scale은 약 0.6이다(#96). 메시는 공개 저장소에 없는 서드파티 애셋이다(`docs/content/third-party-assets.md`). `BP_DoEGameMode`의 LeaderDefinition에 연결한다.
-- **DA_Scoring_Standard**: ScoringDefinition 기본값을 그대로 쓴다(City Completion 10/8/6/4/2, Era Pioneer 5/2, 문화·과학 순위 3/2/1, Leader 인접 1, 남은 Gold 3개당 1 VP, 남은 재화는 0점).
+- **DA_Scoring_Standard**: ScoringDefinition 기본값을 그대로 쓴다(City Completion 10/8/6/4/2, Era Pioneer 5/2, 문화 순위 3/2/1(과학은 점수 없이 Technology만 얻는다, ADR-0009), Leader 인접 1, 남은 Gold 3개당 1 VP, 남은 재화는 0점).
 - **DA_Era_Ancient … DA_Era_Industrial**: 위 표의 장수대로 만든다. `BP_DoEGameMode`의 Eras, TerritoryMap, Scoring에 연결한다.
 
 ## 40분 목표 계산

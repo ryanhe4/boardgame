@@ -120,30 +120,47 @@ namespace DoE::Rules
 		return FString();
 	}
 
+	bool TechnologyCounts(const FTechnologyTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec& Spec)
+	{
+		if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
+		{
+			return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
+		}
+		if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
+		{
+			const FPlacedTile* Tile = Territory.GetTile(Hex);
+			return Tile != nullptr && Tile->Category == *Category;
+		}
+		return Spec.Traits.Contains(Counts.Get<FTileTrait>().Tag);
+	}
+
+	void AddTechnologyEffect(FRuleModifiers& Modifiers, const FTechnologyEffect& Effect)
+	{
+		if (const FTileProductionBonus* Production = Effect.TryGet<FTileProductionBonus>())
+		{
+			Modifiers.TileProductionBonuses.Add(*Production);
+		}
+		else if (const FTileValueBonus* Value = Effect.TryGet<FTileValueBonus>())
+		{
+			Modifiers.TileValueBonuses.Add(*Value);
+		}
+		else if (const FChopMaterialsBonus* Chop = Effect.TryGet<FChopMaterialsBonus>())
+		{
+			Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
+		}
+		else if (const FShipStorehouseSectorsBonus* Storehouse = Effect.TryGet<FShipStorehouseSectorsBonus>())
+		{
+			Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
+		}
+	}
+
 	void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies, TConstArrayView<FName> Learned)
 	{
 		for (const FName TechnologyId : Learned)
 		{
-			const FTechnologySpec* Technology = FindTechnology(Technologies, TechnologyId);
-			if (Technology == nullptr)
+			if (const FTechnologySpec* Technology = FindTechnology(Technologies, TechnologyId))
 			{
-				continue;
-			}
-			if (const FTileProductionBonus* Production = Technology->Effect.TryGet<FTileProductionBonus>())
-			{
-				Modifiers.TileProductionBonuses.Add(*Production);
-			}
-			else if (const FTileValueBonus* Value = Technology->Effect.TryGet<FTileValueBonus>())
-			{
-				Modifiers.TileValueBonuses.Add(*Value);
-			}
-			else if (const FChopBonus* Chop = Technology->Effect.TryGet<FChopBonus>())
-			{
-				Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
-			}
-			else if (const FStorehouseBonus* Storehouse = Technology->Effect.TryGet<FStorehouseBonus>())
-			{
-				Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
+				AddTechnologyEffect(Modifiers, Technology->Effect);
 			}
 		}
 	}

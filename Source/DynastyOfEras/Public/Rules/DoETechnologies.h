@@ -26,14 +26,20 @@ namespace DoE::Rules
 	/** The Science a Territory with Science still needs to reach the next threshold; unset once it has reached the last. */
 	DYNASTYOFERAS_API TOptional<int32> ScienceToNextThreshold(int32 Science);
 
+	/*
+	 * A Technology effect's rules struct is named after its content kind (EDoETechnologyEffectKind) with "Bonus":
+	 * TileProduction -> FTileProductionBonus, TileValue -> FTileValueBonus, ChopMaterials -> FChopMaterialsBonus,
+	 * ShipStorehouseSectors -> FShipStorehouseSectorsBonus.
+	 */
+
 	/** A Technology's effect: every Chop gains ExtraMaterials more Materials. */
-	struct FChopBonus
+	struct FChopMaterialsBonus
 	{
 		int32 ExtraMaterials = 0;
 	};
 
 	/** A Technology's effect: a Ship's Build Effect also takes the ExtraSectors Storehouse Sectors after the chosen one (ShipStorehouseSectors). */
-	struct FStorehouseBonus
+	struct FShipStorehouseSectorsBonus
 	{
 		int32 ExtraSectors = 0;
 	};
@@ -43,7 +49,7 @@ namespace DoE::Rules
 	 * Production or extra Culture, Science or Military per matching tile, more Materials per Chop, and more Storehouse
 	 * Sectors per Ship. None of them is a Build prerequisite: a Technology never stops a Build.
 	 */
-	using FTechnologyEffect = TVariant<FTileProductionBonus, FTileValueBonus, FChopBonus, FStorehouseBonus>;
+	using FTechnologyEffect = TVariant<FTileProductionBonus, FTileValueBonus, FChopMaterialsBonus, FShipStorehouseSectorsBonus>;
 
 	/** The rules-relevant definition of a Technology, converted from its content DataAsset (ADR-0002). */
 	struct FTechnologySpec
@@ -76,6 +82,15 @@ namespace DoE::Rules
 	 * round in a circle.
 	 */
 	DYNASTYOFERAS_API FString FindTechnologiesProblem(TConstArrayView<FTechnologySpec> Technologies);
+
+	/**
+	 * Whether the tile placed on Hex of the Territory, whose rules are Spec, is one a Technology's per-tile effect Counts.
+	 * Only placed tiles with a spec count: the Capital never does.
+	 */
+	DYNASTYOFERAS_API bool TechnologyCounts(const FTechnologyTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec& Spec);
+
+	/** Adds what one learned Technology's Effect changes in the rules to Modifiers. */
+	DYNASTYOFERAS_API void AddTechnologyEffect(FRuleModifiers& Modifiers, const FTechnologyEffect& Effect);
 
 	/** Adds what the learned Technologies among Technologies change in the rules to Modifiers. Ids not among them change nothing. */
 	DYNASTYOFERAS_API void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies,

@@ -12,11 +12,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBarbarianDefinitionToPenaltyTest, "DynastyO
 bool FDoEBarbarianDefinitionToPenaltyTest::RunTest(const FString& Parameters)
 {
 	UDoEBarbarianDefinition* Card = NewObject<UDoEBarbarianDefinition>(GetTransientPackage(), TEXT("Raiders"));
-	Card->GoldLoss = 1;
-	Card->FoodLoss = 2;
-	Card->MaterialsLoss = 3;
-	Card->LuxuriesLoss = 4;
-	Card->VictoryPointsLoss = 5;
+	Card->Loss.Resources.Gold = 1;
+	Card->Loss.Resources.Food = 2;
+	Card->Loss.Resources.Materials = 3;
+	Card->Loss.Resources.Luxuries = 4;
+	Card->Loss.VictoryPoints = 5;
 	const TOptional<DoE::Rules::FPlayerStock> Penalty = Card->ToPenalty();
 	if (!TestTrue(TEXT("A card with losses converts"), Penalty.IsSet()))
 	{
@@ -30,7 +30,7 @@ bool FDoEBarbarianDefinitionToPenaltyTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("No Population"), Penalty->Population, 0);
 
 	UDoEBarbarianDefinition* Negative = NewObject<UDoEBarbarianDefinition>(GetTransientPackage(), TEXT("Gift"));
-	Negative->GoldLoss = -2;
+	Negative->Loss.Resources.Gold = -2;
 	TestFalse(TEXT("A negative loss (a gain) is invalid"), Negative->ToPenalty().IsSet());
 
 	UDoEBarbarianDefinition* Empty = NewObject<UDoEBarbarianDefinition>(GetTransientPackage(), TEXT("Nothing"));
@@ -47,7 +47,7 @@ bool FDoEEraBarbarianCardsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("An Era without Barbarian cards is valid: no card is revealed in it"), Era->ToEraSpec().IsSet());
 
 	UDoEBarbarianDefinition* Raiders = NewObject<UDoEBarbarianDefinition>(GetTransientPackage(), TEXT("Raiders"));
-	Raiders->GoldLoss = 2;
+	Raiders->Loss.Resources.Gold = 2;
 	Era->BarbarianCards = { Raiders };
 	TestTrue(TEXT("An Era with a valid Barbarian card is valid"), Era->ToEraSpec().IsSet());
 

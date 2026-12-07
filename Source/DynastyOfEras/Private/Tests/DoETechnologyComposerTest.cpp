@@ -5,6 +5,7 @@
 #include "DoEGameTestWorld.h"
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEHudWidget.h"
+#include "Presentation/DoEPlayerPortraitBar.h"
 #include "Presentation/DoETechnologyChoiceWidget.h"
 
 using DoE::Test::FDoEGameTestWorld;
@@ -133,8 +134,36 @@ bool FDoETechnologyHudTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The learned Technology is listed"), Hud->GetShownTechnologies(), TArray<FName>{ TEXT("Pottery") });
 	TestTrue(TEXT("By name"), Hud->GetTechnologiesText().ToString().Contains(TEXT("도기")));
 	TestEqual(TEXT("Science 4: the next threshold, 6, is 2 away"), Hud->GetShownScienceToNext(), 2);
-	TestTrue(TEXT("The Science line says it leads to Technologies"), Hud->GetScienceText().ToString().Contains(TEXT("2")));
+	const FString ScienceLine = Hud->GetScienceText().ToString();
+	TestTrue(TEXT("The Science line shows what is left to the next threshold"), ScienceLine.Contains(TEXT("2")));
+	TestTrue(TEXT("And says it leads to a Technology (기술)"), ScienceLine.Contains(TEXT("기술")));
+	TestFalse(TEXT("Not to points (점)"), ScienceLine.Contains(TEXT("점")));
 	Hud->RemoveFromParent();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETechnologyPortraitTest, "DynastyOfEras.Presentation.PortraitBar.ShowsEachPlayersTechnologies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETechnologyPortraitTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Learner = StartTechnologyComposerGame(Test);
+	ADoEPlayerState* Viewer = Test.Waiting();
+	FDoEGameTestWorld::MakeLocal(Test.ControllerOf(Viewer));
+	const UDoEPlayerPortraitBar* Bar = CreateWidget<UDoEPlayerPortraitBar>(Test.ControllerOf(Viewer), UDoEPlayerPortraitBar::StaticClass());
+	TestFalse(TEXT("No Technology shows before one is learned"), Bar->GetPortraitToolTipText(Learner).ToString().Contains(TEXT("도기")));
+
+	Test.BuildNextToCapital(LibraryOf(Test));
+	if (!TestTrue(TEXT("Another Player learns Pottery"), FDoEGameTestWorld::ChooseTechnology(Learner, TEXT("Pottery")).IsActivated()))
+	{
+		return false;
+	}
+	// No frame passes: the portrait follows the learned Technologies as they change (and arrive on a client).
+	const FString Shown = Bar->GetPortraitToolTipText(Learner).ToString();
+	TestTrue(TEXT("Their portrait shows it by name"), Shown.Contains(TEXT("도기")));
+	TestTrue(TEXT("Labelled as Technologies (기술)"), Shown.Contains(TEXT("기술")));
+	TestFalse(TEXT("The viewer's own portrait does not"), Bar->GetPortraitToolTipText(Viewer).ToString().Contains(TEXT("도기")));
 	return true;
 }
 

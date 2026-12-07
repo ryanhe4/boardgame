@@ -63,6 +63,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Portraits")
 	FText GetPortraitStockpileText(ADoEPlayerState* Player) const;
 
+	/**
+	 * Player's Technologies as their portrait shows them, in its tooltip under the Stockpile (story 55): the learned ones
+	 * by name, in the order learned. Empty if Player has no portrait.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Portraits")
+	FText GetPortraitTechnologiesText(ADoEPlayerState* Player) const;
+
+	/** The tooltip drawn on Player's portrait: their Stockpile, then their Technologies. Empty if Player has no portrait. */
+	UFUNCTION(BlueprintPure, Category = "Portraits")
+	FText GetPortraitToolTipText(ADoEPlayerState* Player) const;
+
 	/** What a click on Player's portrait does: moves the owning player's board camera there. */
 	UFUNCTION(BlueprintCallable, Category = "Portraits")
 	void SelectPlayer(ADoEPlayerState* Player);
@@ -99,7 +110,11 @@ private:
 	UFUNCTION()
 	void HandleTerritoryChanged(ADoEPlayerState* Player);
 
-	/** Stops following the Territories of the Players drawn. */
+	/** A Player learned a Technology (or it arrived on a client). */
+	UFUNCTION()
+	void HandleTechnologiesChanged(ADoEPlayerState* Player);
+
+	/** Stops following the Territories and Technologies of the Players drawn. */
 	void UnbindPortraitPlayers();
 
 	UPROPERTY()

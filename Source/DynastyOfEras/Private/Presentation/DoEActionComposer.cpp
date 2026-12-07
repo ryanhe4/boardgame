@@ -124,6 +124,7 @@ bool UDoEActionComposer::TryBind()
 	GameState->OnBlackMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
 	SeenFreeActions = GameState->GetProgress().FreeActions;
+	SeenTechnologyChoices = GameState->GetProgress().TechnologyChoices;
 	OnChanged.Broadcast();
 	return true;
 }
@@ -177,7 +178,7 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::GreatPerson;
 	}
-	if (Player->GetTechnologyChoicesLeft() > 0)
+	if (Progress.TechnologyChoices > 0)
 	{
 		return EDoEComposerTask::Technology;
 	}
@@ -230,7 +231,7 @@ FDoEComposerOption UDoEActionComposer::JudgePendingChoices() const
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::GreatPersonChoicePending);
 	}
-	if (GetPlayer()->GetTechnologyChoicesLeft() > 0)
+	if (GetGameState()->GetProgress().TechnologyChoices > 0)
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::TechnologyChoicePending);
 	}
@@ -1702,7 +1703,7 @@ void UDoEActionComposer::HandleGoldenAgePendingChanged(const FGameplayTag Tag, i
 
 void UDoEActionComposer::HandleTechnologiesChanged(ADoEPlayerState* Player)
 {
-	// A Technology was learned (the request went through, or the timeout), or a Build left one to choose.
+	// A Technology was learned (the request went through, or the timeout).
 	ClearSelection();
 	OnChanged.Broadcast();
 }
@@ -1714,6 +1715,12 @@ void UDoEActionComposer::HandleProgressChanged()
 	{
 		// A Great Person was chosen for (the request went through) or a new one earned: what was chosen is done with.
 		SeenGreatPersonChoices = Progress.GreatPersonChoices;
+		ClearSelection();
+	}
+	if (Progress.TechnologyChoices != SeenTechnologyChoices)
+	{
+		// A Technology choice was made, dropped, or newly left by a Build: what was chosen is done with.
+		SeenTechnologyChoices = Progress.TechnologyChoices;
 		ClearSelection();
 	}
 	if (Progress.FreeActions != SeenFreeActions || bAwaitingFreeActionResult)
@@ -1927,16 +1934,7 @@ bool UDoEActionComposer::ChooseGreatPerson(EDoEGreatPersonChoice Choice)
 
 const UDoETechnologyDefinition* UDoEActionComposer::FindTechnologyDefinition(FName TechnologyId) const
 {
-	// The server's own rules host knows every Technology of the game; a client finds it through the Asset Manager.
-	const ADoEPlayerState* Player = GetPlayer();
-	if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
-	{
-		if (const UDoETechnologyDefinition* Definition = Host->FindTechnologyDefinition(TechnologyId))
-		{
-			return Definition;
-		}
-	}
-	return DoE::Presentation::FindTechnologyDefinition(Controller, TechnologyId);
+	return DoE::Presentation::FindTechnologyDefinition(Controller, GetPlayer(), TechnologyId);
 }
 
 TArray<DoE::Rules::FTechnologySpec> UDoEActionComposer::GetTechnologySpecs() const
@@ -1967,10 +1965,12 @@ TArray<FName> UDoEActionComposer::GetTechnologiesShown() const
 	}
 	const DoE::Rules::EEra Era = DoE::Data::ToRules(GetGameState()->GetProgress().Era);
 	const TArray<FName>& Learned = GetPlayer()->GetLearnedTechnologies();
-	for (const DoE::Rules::FTechnologySpec& Technology : GetTechnologySpecs())
+	const TArray<DoE::Rules::FTechnologySpec> Technologies = GetTechnologySpecs();
+	for (const DoE::Rules::FTechnologySpec& Technology : Technologies)
 	{
 		// A Technology of a later Era is not offered yet; one waiting for its prerequisite is, to say what it needs.
-		if (Technology.Era <= Era && !Learned.Contains(Technology.TechnologyId))
+		const DoE::Rules::EActionRejection Rejection = DoE::Rules::CheckTechnologyChoice(Technology.TechnologyId, Technologies, Learned, Era);
+		if (Rejection == DoE::Rules::EActionRejection::None || Rejection == DoE::Rules::EActionRejection::TechnologyPrerequisiteNotLearned)
 		{
 			Shown.Add(Technology.TechnologyId);
 		}
@@ -1980,13 +1980,12 @@ TArray<FName> UDoEActionComposer::GetTechnologiesShown() const
 
 int32 UDoEActionComposer::GetTechnologiesLeftToChoose() const
 {
-	return GetTask() == EDoEComposerTask::Technology ? GetPlayer()->GetTechnologyChoicesLeft() : 0;
+	return GetTask() == EDoEComposerTask::Technology ? GetGameState()->GetProgress().TechnologyChoices : 0;
 }
 
 FText UDoEActionComposer::GetTechnologyName(FName TechnologyId) const
 {
-	const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(TechnologyId);
-	return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TechnologyId);
+	return DoE::Presentation::GetTechnologyDisplayName(Controller, GetPlayer(), TechnologyId);
 }
 
 FText UDoEActionComposer::GetTechnologyDescription(FName TechnologyId) const

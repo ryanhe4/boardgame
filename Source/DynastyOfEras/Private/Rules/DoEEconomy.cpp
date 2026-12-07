@@ -1,5 +1,7 @@
 #include "Rules/DoEEconomy.h"
 
+#include "Rules/DoETechnologies.h"
+
 namespace DoE::Rules
 {
 	FPlayerStock StartingStock(int32 PlayOrderPosition, FRandomStream& Random)
@@ -31,22 +33,21 @@ namespace DoE::Rules
 		FResources Total;
 		for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 		{
+			// A tile without a spec (the Capital) produces nothing, and Technologies add nothing for it either.
 			const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
-			if (Spec.IsSet() && Spec->Category == ETileCategory::Development)
+			if (!Spec.IsSet())
 			{
-				Total.Gold += Spec->Production.Gold;
-				Total.Food += Spec->Production.Food;
-				Total.Materials += Spec->Production.Materials;
-				Total.Luxuries += Spec->Production.Luxuries;
+				continue;
+			}
+			if (Spec->Category == ETileCategory::Development)
+			{
+				Total += Spec->Production;
 			}
 			for (const FTileProductionBonus& Bonus : Modifiers.TileProductionBonuses)
 			{
-				if (TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
+				if (TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetValue()))
 				{
-					Total.Gold += Bonus.ProductionEach.Gold;
-					Total.Food += Bonus.ProductionEach.Food;
-					Total.Materials += Bonus.ProductionEach.Materials;
-					Total.Luxuries += Bonus.ProductionEach.Luxuries;
+					Total += Bonus.ProductionEach;
 				}
 			}
 		}

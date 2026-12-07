@@ -5,6 +5,7 @@
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/PlayerState.h"
 #include "Data/DoEDataTypes.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Game/DoEReplicatedTypes.h"
 #include "GAS/DoEActionHost.h"
 #include "Rules/DoEActions.h"
@@ -120,6 +121,22 @@ struct FDoEPantheonEntry
 
 	UPROPERTY(BlueprintReadOnly, Category = "Great People")
 	FDoEGreatPersonPassive Passive;
+};
+
+/**
+ * One Technology a Player learned, with its effect, so clients judge the rules (such as Chop and Ship previews) without
+ * the Technology definitions, like a Pantheon entry.
+ */
+USTRUCT(BlueprintType)
+struct FDoELearnedTechnology
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Technologies")
+	FName TechnologyId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Technologies")
+	FDoETechnologyEffect Effect;
 };
 
 /** A Player's Seat and the Player Color it gives them, replicated together so a client never sees one without the other. */
@@ -260,7 +277,7 @@ public:
 	/**
 	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes: the
 	 * normal rules changed by the Passives of the Great People in their Pantheon and by the Technologies they learned.
-	 * Works on clients too, but the Technologies' part only where the game's Technologies are known (an action host).
+	 * Works on clients too: the Pantheon and the learned Technologies replicate with their effects.
 	 */
 	DoE::Rules::FRuleModifiers GetRuleModifiers() const;
 
@@ -344,29 +361,16 @@ public:
 	 * every Player's are public, and kept across a reconnect.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Technologies")
-	const TArray<FName>& GetLearnedTechnologies() const { return LearnedTechnologies; }
+	TArray<FName> GetLearnedTechnologies() const;
 
 	/**
-	 * How many Technologies this Player still has to choose this turn, one for each Science threshold the turn's Builds
-	 * reached. While above 0 every action but a Great Person or Technology choice waits, and the turn does not end.
-	 * Replicated to every client and kept across a reconnect.
+	 * Learns TechnologyId, whose effect is Effect (applied from now on, also in clients' rules). Returns false, changing
+	 * nothing, off the server, for None, or for one already learned. Does not judge whether it can be learned, nor use up
+	 * the choice: the choice Ability does both. The choices left are turn state (FGameFlow::GetTechnologyChoices). Server only.
 	 */
-	UFUNCTION(BlueprintPure, Category = "Technologies")
-	int32 GetTechnologyChoicesLeft() const { return TechnologyChoicesLeft; }
+	bool LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect);
 
-	/** Leaves Count more Technologies to choose. Server only. */
-	void AddTechnologyChoices(int32 Count);
-
-	/**
-	 * Learns TechnologyId, using up one choice left. Returns false, changing nothing, off the server, for None, for one
-	 * already learned, or with no choice left. Does not judge whether it can be learned: the choice Ability does. Server only.
-	 */
-	bool LearnTechnology(FName TechnologyId);
-
-	/** Drops every choice left, for when nothing is left to choose. Server only. */
-	void ClearTechnologyChoices();
-
-	/** The learned Technologies or the choices left changed: fires on the server and on every client. */
+	/** The learned Technologies changed: fires on the server and on every client. */
 	UPROPERTY(BlueprintAssignable, Category = "Technologies")
 	FDoEOnPlayerHoldingsChanged OnTechnologiesChanged;
 
@@ -462,17 +466,17 @@ private:
 	void OnRep_Military();
 
 	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
-	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	UPROPERTY(ReplicatedUsing = OnRep_Science)
 	int32 Science = 0;
+
+	UFUNCTION()
+	void OnRep_Science();
 
 	UFUNCTION()
 	void OnRep_Technologies();
 
 	UPROPERTY(ReplicatedUsing = OnRep_Technologies)
-	TArray<FName> LearnedTechnologies;
-
-	UPROPERTY(ReplicatedUsing = OnRep_Technologies)
-	int32 TechnologyChoicesLeft = 0;
+	TArray<FDoELearnedTechnology> LearnedTechnologies;
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;

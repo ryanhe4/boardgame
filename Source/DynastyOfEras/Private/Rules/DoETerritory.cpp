@@ -64,7 +64,7 @@ namespace DoE::Rules
 				Forests.Add(Entry.Key);
 			}
 		}
-		Forests.Sort([](const FHex& A, const FHex& B) { return A.Q != B.Q ? A.Q < B.Q : A.R < B.R; });
+		FHex::SortByQThenR(Forests);
 		Map.ChopNumbers.Reset();
 		for (const FHex& Forest : Forests)
 		{

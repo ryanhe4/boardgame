@@ -103,6 +103,25 @@ DoE::Rules::FResources FDoEResourceAmounts::ToRules() const
 	return { Gold, Food, Materials, Luxuries };
 }
 
+DoE::Rules::FPlayerStock FDoEStockAmounts::ToRules() const
+{
+	DoE::Rules::FPlayerStock Stock;
+	Stock.Resources = Resources.ToRules();
+	Stock.VictoryPoints = VictoryPoints;
+	return Stock;
+}
+
+FDoEStockAmounts FDoEStockAmounts::FromRules(const DoE::Rules::FPlayerStock& Stock)
+{
+	FDoEStockAmounts Amounts;
+	Amounts.Resources.Gold = Stock.Resources.Gold;
+	Amounts.Resources.Food = Stock.Resources.Food;
+	Amounts.Resources.Materials = Stock.Resources.Materials;
+	Amounts.Resources.Luxuries = Stock.Resources.Luxuries;
+	Amounts.VictoryPoints = Stock.VictoryPoints;
+	return Amounts;
+}
+
 TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 {
 	if (VictoryPointsEach < 1)

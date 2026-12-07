@@ -20,8 +20,8 @@ namespace
 		int32 VictoryPoints = 0)
 	{
 		UDoEBarbarianDefinition* Card = NewObject<UDoEBarbarianDefinition>(Test.GameMode, Name);
-		Card->MaterialsLoss = Materials;
-		Card->VictoryPointsLoss = VictoryPoints;
+		Card->Loss.Resources.Materials = Materials;
+		Card->Loss.VictoryPoints = VictoryPoints;
 		Test.GameMode->Eras[EraIndex]->BarbarianCards.Add(Card);
 		return Card;
 	}
@@ -328,9 +328,9 @@ bool FDoEBarbarianStrikePublishedTest::RunTest(const FString& Parameters)
 	}
 	const FDoEBarbarianLoss& Loss = Strike.Losses[0];
 	TestTrue(TEXT("The weak Player is named"), Loss.Player.Get() == Weak);
-	TestEqual(TEXT("with the Materials they lost"), Loss.Materials, 3);
-	TestEqual(TEXT("and the Victory Points they lost, stopped at 0"), Loss.VictoryPoints, 1);
-	TestEqual(TEXT("and nothing else"), Loss.Gold + Loss.Food + Loss.Luxuries, 0);
+	TestEqual(TEXT("with the Materials they lost"), Loss.Lost.Resources.Materials, 3);
+	TestEqual(TEXT("and the Victory Points they lost, stopped at 0"), Loss.Lost.VictoryPoints, 1);
+	TestEqual(TEXT("and nothing else"), Loss.Lost.Resources.Gold + Loss.Lost.Resources.Food + Loss.Lost.Resources.Luxuries, 0);
 	return true;
 }
 

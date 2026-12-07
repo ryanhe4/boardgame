@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "Rules/DoEEconomy.h"
+#include "Rules/DoEScoring.h"
 #include "Rules/DoETechnologies.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -17,7 +18,7 @@ namespace
 		return Spec;
 	}
 
-	FTechnologySpec MakeProductionTechnology(FName Id, const FProductionTileCondition& Counts, const FResources& ProductionEach)
+	FTechnologySpec MakeProductionTechnology(FName Id, const FTechnologyTileCondition& Counts, const FResources& ProductionEach)
 	{
 		FTechnologySpec Spec = MakeTechnology(Id, EEra::Ancient);
 		Spec.Effect.Set<FTileProductionBonus>(FTileProductionBonus{ Counts, ProductionEach });
@@ -157,10 +158,10 @@ bool FDoETechnologyProductionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Without Technologies, Farms without Production produce nothing"), TerritoryProduction(Territory, Lookup) == FResources());
 
 	const TArray<FTechnologySpec> Technologies = {
-		MakeProductionTechnology(TEXT("Irrigation"), FProductionTileCondition(TInPlaceType<ETerrain>(), ETerrain::River), FResources{ 0, 1, 0, 0 }),
-		MakeProductionTechnology(TEXT("Agriculture"), FProductionTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Development),
+		MakeProductionTechnology(TEXT("Irrigation"), FTechnologyTileCondition(TInPlaceType<ETerrain>(), ETerrain::River), FResources{ 0, 1, 0, 0 }),
+		MakeProductionTechnology(TEXT("Agriculture"), FTechnologyTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Development),
 			FResources{ 0, 0, 2, 0 }),
-		MakeProductionTechnology(TEXT("Priesthood"), FProductionTileCondition(TInPlaceType<FTileTrait>(), FTileTrait{ TEXT("Tile.Trait.Faith") }),
+		MakeProductionTechnology(TEXT("Priesthood"), FTechnologyTileCondition(TInPlaceType<FTileTrait>(), FTileTrait{ TEXT("Tile.Trait.Faith") }),
 			FResources{ 1, 0, 0, 0 }) };
 
 	FRuleModifiers Irrigation;
@@ -175,6 +176,43 @@ bool FDoETechnologyProductionTest::RunTest(const FString& Parameters)
 	FRuleModifiers Unlearned;
 	AddTechnologyRuleModifiers(Unlearned, Technologies, {});
 	TestTrue(TEXT("Technologies not learned change nothing"), Unlearned.TileProductionBonuses.IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETechnologyBonusSkipsCapitalTest, "DynastyOfEras.Rules.Technologies.PerTileBonusesSkipTheCapital",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETechnologyBonusSkipsCapitalTest::RunTest(const FString& Parameters)
+{
+	// An all-Plains Territory with only the Capital, whose tile id has no tile spec, as in a real game.
+	FTerritoryMap Map;
+	for (int32 Q = -3; Q <= 3; ++Q)
+	{
+		for (int32 R = -3; R <= 3; ++R)
+		{
+			if (FMath::Abs(Q + R) <= 3)
+			{
+				Map.Terrain.Add(FHex(Q, R), ETerrain::Plains);
+			}
+		}
+	}
+	const FTerritory Territory = FTerritory::CreateInitial(Map).GetValue();
+	auto NoSpecs = [](FName) { return TOptional<FTileSpec>(); };
+
+	FRuleModifiers Modifiers;
+	Modifiers.TileProductionBonuses.Add(FTileProductionBonus{ FTechnologyTileCondition(TInPlaceType<ETerrain>(), ETerrain::Plains), FResources{ 1, 1, 1, 1 } });
+	Modifiers.TileProductionBonuses.Add(
+		FTileProductionBonus{ FTechnologyTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Settlement), FResources{ 1, 0, 0, 0 } });
+	for (const ETerritoryStat Stat : { ETerritoryStat::Culture, ETerritoryStat::Science, ETerritoryStat::Military })
+	{
+		Modifiers.TileValueBonuses.Add(FTileValueBonus{ FTechnologyTileCondition(TInPlaceType<ETerrain>(), ETerrain::Plains), Stat, 2 });
+		Modifiers.TileValueBonuses.Add(FTileValueBonus{ FTechnologyTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Settlement), Stat, 2 });
+	}
+
+	TestTrue(TEXT("The Capital on Plains, a Settlement, produces nothing extra"), TerritoryProduction(Territory, NoSpecs, Modifiers) == FResources());
+	TestEqual(TEXT("Nor adds Culture"), TerritoryCulture(Territory, NoSpecs, Modifiers), 0);
+	TestEqual(TEXT("Nor Science"), TerritoryScience(Territory, NoSpecs, Modifiers), 0);
+	TestEqual(TEXT("Nor Military"), TerritoryMilitary(Territory, NoSpecs, Modifiers), 0);
 	return true;
 }
 

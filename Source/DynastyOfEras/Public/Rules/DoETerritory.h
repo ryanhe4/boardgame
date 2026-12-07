@@ -117,7 +117,7 @@ namespace DoE::Rules
 		int32 CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const;
 
 		/**
-		 * Clears the Forest on a hex (a Chop): it becomes Plains and loses its Chop number. Returns false, changing nothing,
+		 * Chops the Forest on a hex: it becomes Plains and loses its Chop number. Returns false, changing nothing,
 		 * for a hex that is not Forest or is off the Territory. Does not check the Chop rules (CheckChop).
 		 */
 		bool ChopForest(const FHex& Hex);

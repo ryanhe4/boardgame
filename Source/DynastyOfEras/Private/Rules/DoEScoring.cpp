@@ -1,5 +1,7 @@
 #include "Rules/DoEScoring.h"
 
+#include "Rules/DoETechnologies.h"
+
 namespace DoE::Rules
 {
 	namespace
@@ -171,19 +173,20 @@ namespace DoE::Rules
 			int32 Sum = 0;
 			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
 			{
+				// A tile without a spec (the Capital) has no values, and Technologies add none for it either.
 				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
-				for (const FTileValueBonus& Bonus : Modifiers.TileValueBonuses)
-				{
-					if (Bonus.Stat == Stat && TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetPtrOrNull()))
-					{
-						Sum += Bonus.AmountEach;
-					}
-				}
 				if (!Spec.IsSet())
 				{
 					continue;
 				}
 				Sum += Spec.GetValue().*Field;
+				for (const FTileValueBonus& Bonus : Modifiers.TileValueBonuses)
+				{
+					if (Bonus.Stat == Stat && TechnologyCounts(Bonus.Counts, Territory, Placed.Key, Spec.GetValue()))
+					{
+						Sum += Bonus.AmountEach;
+					}
+				}
 				for (const FNeighborTerrainValue& Value : Spec->NeighborTerrainValues)
 				{
 					if (Value.Stat != Stat)
@@ -232,21 +235,6 @@ namespace DoE::Rules
 			}
 			return Count;
 		}
-	}
-
-	bool TechnologyCounts(const FProductionTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec* Spec)
-	{
-		if (const ETerrain* Terrain = Counts.TryGet<ETerrain>())
-		{
-			return Territory.GetTerrain(Hex) == TOptional<ETerrain>(*Terrain);
-		}
-		if (const ETileCategory* Category = Counts.TryGet<ETileCategory>())
-		{
-			const FPlacedTile* Tile = Territory.GetTile(Hex);
-			return Tile != nullptr && Tile->Category == *Category;
-		}
-		const FTileTrait& Trait = Counts.Get<FTileTrait>();
-		return Spec != nullptr && Spec->Traits.Contains(Trait.Tag);
 	}
 
 	int32 TerritoryCulture(const FTerritory& Territory, FTileSpecLookup Lookup, const FRuleModifiers& Modifiers)
