@@ -134,30 +134,33 @@ namespace DoE::Rules
 		return Spec.Traits.Contains(Counts.Get<FTileTrait>().Tag);
 	}
 
+	void AddTechnologyEffect(FRuleModifiers& Modifiers, const FTechnologyEffect& Effect)
+	{
+		if (const FTileProductionBonus* Production = Effect.TryGet<FTileProductionBonus>())
+		{
+			Modifiers.TileProductionBonuses.Add(*Production);
+		}
+		else if (const FTileValueBonus* Value = Effect.TryGet<FTileValueBonus>())
+		{
+			Modifiers.TileValueBonuses.Add(*Value);
+		}
+		else if (const FChopMaterialsBonus* Chop = Effect.TryGet<FChopMaterialsBonus>())
+		{
+			Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
+		}
+		else if (const FShipStorehouseSectorsBonus* Storehouse = Effect.TryGet<FShipStorehouseSectorsBonus>())
+		{
+			Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
+		}
+	}
+
 	void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies, TConstArrayView<FName> Learned)
 	{
 		for (const FName TechnologyId : Learned)
 		{
-			const FTechnologySpec* Technology = FindTechnology(Technologies, TechnologyId);
-			if (Technology == nullptr)
+			if (const FTechnologySpec* Technology = FindTechnology(Technologies, TechnologyId))
 			{
-				continue;
-			}
-			if (const FTileProductionBonus* Production = Technology->Effect.TryGet<FTileProductionBonus>())
-			{
-				Modifiers.TileProductionBonuses.Add(*Production);
-			}
-			else if (const FTileValueBonus* Value = Technology->Effect.TryGet<FTileValueBonus>())
-			{
-				Modifiers.TileValueBonuses.Add(*Value);
-			}
-			else if (const FChopMaterialsBonus* Chop = Technology->Effect.TryGet<FChopMaterialsBonus>())
-			{
-				Modifiers.ChopExtraMaterials += Chop->ExtraMaterials;
-			}
-			else if (const FShipStorehouseSectorsBonus* Storehouse = Technology->Effect.TryGet<FShipStorehouseSectorsBonus>())
-			{
-				Modifiers.ExtraStorehouseSectors += Storehouse->ExtraSectors;
+				AddTechnologyEffect(Modifiers, Technology->Effect);
 			}
 		}
 	}

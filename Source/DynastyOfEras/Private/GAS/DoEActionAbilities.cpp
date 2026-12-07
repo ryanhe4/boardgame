@@ -433,7 +433,8 @@ void UDoEChooseTechnologyAbility::ApplyAction(ADoEPlayerState& Player, const FDo
 	const int32 ScienceBefore = TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers());
 	// CheckAction found a choice left and a Technology that can be learned, so learning it succeeds. Its effect applies
 	// from here on (GetRuleModifiers).
-	Player.LearnTechnology(Data.TechnologyId);
+	const UDoETechnologyDefinition* Definition = Host.FindTechnologyDefinition(Data.TechnologyId);
+	Player.LearnTechnology(Data.TechnologyId, Definition ? Definition->Effect : FDoETechnologyEffect());
 	// A Technology that adds Science may itself reach the next threshold, which leaves one more choice.
 	Player.AddTechnologyChoices(CountScienceThresholdsReached(ScienceBefore,
 		TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers())));

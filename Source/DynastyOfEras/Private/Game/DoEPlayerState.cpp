@@ -117,9 +117,13 @@ DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
 		}
 	}
 	DoE::Rules::FRuleModifiers Modifiers = DoE::Rules::PantheonRuleModifiers(Passives);
-	if (const IDoEActionHost* Host = GetActionHost())
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
 	{
-		DoE::Rules::AddTechnologyRuleModifiers(Modifiers, Host->GetTechnologySpecs(), LearnedTechnologies);
+		// The GameMode checked every Technology's definition when the game started, so each converts.
+		if (const TOptional<DoE::Rules::FTechnologyEffect> Effect = Learned.Effect.ToRules())
+		{
+			DoE::Rules::AddTechnologyEffect(Modifiers, Effect.GetValue());
+		}
 	}
 	return Modifiers;
 }
@@ -134,13 +138,23 @@ void ADoEPlayerState::AddTechnologyChoices(int32 Count)
 	}
 }
 
-bool ADoEPlayerState::LearnTechnology(FName TechnologyId)
+TArray<FName> ADoEPlayerState::GetLearnedTechnologies() const
 {
-	if (!HasAuthority() || TechnologyId.IsNone() || TechnologyChoicesLeft <= 0 || LearnedTechnologies.Contains(TechnologyId))
+	TArray<FName> Ids;
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
+	{
+		Ids.Add(Learned.TechnologyId);
+	}
+	return Ids;
+}
+
+bool ADoEPlayerState::LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect)
+{
+	if (!HasAuthority() || TechnologyId.IsNone() || TechnologyChoicesLeft <= 0 || GetLearnedTechnologies().Contains(TechnologyId))
 	{
 		return false;
 	}
-	LearnedTechnologies.Add(TechnologyId);
+	LearnedTechnologies.Add(FDoELearnedTechnology{ TechnologyId, Effect });
 	--TechnologyChoicesLeft;
 	ForceNetUpdate();
 	OnTechnologiesChanged.Broadcast(this);

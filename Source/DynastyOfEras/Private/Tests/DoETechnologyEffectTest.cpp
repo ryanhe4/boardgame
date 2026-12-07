@@ -268,4 +268,39 @@ bool FDoETechnologyNeverBlocksBuildTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETechnologyClientModifiersTest, "DynastyOfEras.Game.GameMode.Technology.Effect.ClientRulesSeeLearnedTechnologies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETechnologyClientModifiersTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.AddTechnologyWith(TEXT("Masonry"), AmountEffect(EDoETechnologyEffectKind::ChopMaterials, 2));
+	Test.AddTechnologyWith(TEXT("Cartography"), AmountEffect(EDoETechnologyEffectKind::ShipStorehouseSectors, 1));
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	NoGoldenAge(Player);
+	TestTrue(TEXT("Masonry is learned"), FDoEGameTestWorld::Learn(Player, TEXT("Masonry")).IsActivated());
+	TestTrue(TEXT("Cartography is learned"), FDoEGameTestWorld::Learn(Player, TEXT("Cartography")).IsActivated());
+
+	// A client's copy of the Player, as its net driver makes it: no action host, the learned Technologies as replicated.
+	ADoEPlayerState* Client = Test.World->SpawnActorDeferred<ADoEPlayerState>(ADoEPlayerState::StaticClass(), FTransform::Identity);
+	Client->SwapRoles();
+	Client->FinishSpawning(FTransform::Identity);
+	const FProperty* Learned = ADoEPlayerState::StaticClass()->FindPropertyByName(TEXT("LearnedTechnologies"));
+	if (!TestNotNull(TEXT("The learned Technologies are a property"), Learned)
+		|| !TestTrue(TEXT("That replicates"), Learned->HasAnyPropertyFlags(CPF_Net)))
+	{
+		return false;
+	}
+	Learned->CopyCompleteValue(Learned->ContainerPtrToValuePtr<void>(Client), Learned->ContainerPtrToValuePtr<void>(Player));
+	Client->ProcessEvent(Client->FindFunctionChecked(Learned->RepNotifyFunc), nullptr);
+
+	TestTrue(TEXT("The client has no action host"), Client->GetActionHost() == nullptr);
+	TestEqual(TEXT("The client knows what was learned"), Client->GetLearnedTechnologies(), TArray<FName>({ TEXT("Masonry"), TEXT("Cartography") }));
+	const DoE::Rules::FRuleModifiers Modifiers = Client->GetRuleModifiers();
+	TestEqual(TEXT("A client's Chop preview gains the Technology's Materials"), Modifiers.ChopExtraMaterials, 2);
+	TestEqual(TEXT("A client's Ship preview takes the next Sector too"), Modifiers.ExtraStorehouseSectors, 1);
+	return true;
+}
+
 #endif

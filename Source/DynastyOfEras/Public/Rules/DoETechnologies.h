@@ -89,6 +89,9 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API bool TechnologyCounts(const FTechnologyTileCondition& Counts, const FTerritory& Territory, const FHex& Hex, const FTileSpec& Spec);
 
+	/** Adds what one learned Technology's Effect changes in the rules to Modifiers. */
+	DYNASTYOFERAS_API void AddTechnologyEffect(FRuleModifiers& Modifiers, const FTechnologyEffect& Effect);
+
 	/** Adds what the learned Technologies among Technologies change in the rules to Modifiers. Ids not among them change nothing. */
 	DYNASTYOFERAS_API void AddTechnologyRuleModifiers(FRuleModifiers& Modifiers, TConstArrayView<FTechnologySpec> Technologies,
 		TConstArrayView<FName> Learned);
