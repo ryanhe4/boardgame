@@ -1,5 +1,6 @@
 #include "Rules/DoEGameFlow.h"
 
+#include "Algo/Count.h"
 #include "Rules/DoEEconomy.h"
 
 namespace DoE::Rules
@@ -146,7 +147,7 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty()
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || !PendingActions.IsEmpty() || !GreatPersonChoices.IsEmpty()
 			|| TechnologyChoices > 0)
 		{
 			return {};
@@ -174,9 +175,25 @@ namespace DoE::Rules
 		return BonusLap.Start(GetRoundOrder()) ? ETurnEnd::BonusLap : EndRound();
 	}
 
+	TConstArrayView<FPendingAction> FGameFlow::GetPendingActions(int32 Player) const
+	{
+		return !bGameOver && Player == GetActivePlayer() ? TConstArrayView<FPendingAction>(PendingActions) : TConstArrayView<FPendingAction>();
+	}
+
+	bool FGameFlow::GrantPendingAction(int32 Player, const FPendingAction& Action)
+	{
+		if (bGameOver || Player != GetActivePlayer())
+		{
+			return false;
+		}
+		PendingActions.Add(Action);
+		return true;
+	}
+
 	int32 FGameFlow::GetFreeActions(int32 Player) const
 	{
-		return !bGameOver && Player == GetActivePlayer() ? FreeActions : 0;
+		return Algo::CountIf(GetPendingActions(Player),
+			[](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::FreeAction; });
 	}
 
 	bool FGameFlow::GrantFreeActions(int32 Player, int32 Count)
@@ -185,7 +202,10 @@ namespace DoE::Rules
 		{
 			return false;
 		}
-		FreeActions += Count;
+		for (int32 Granted = 0; Granted < Count; ++Granted)
+		{
+			PendingActions.Add({ EPendingActionKind::FreeAction });
+		}
 		return true;
 	}
 
@@ -195,7 +215,8 @@ namespace DoE::Rules
 		{
 			return false;
 		}
-		--FreeActions;
+		PendingActions.RemoveAt(PendingActions.IndexOfByPredicate(
+			[](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::FreeAction; }));
 		return true;
 	}
 

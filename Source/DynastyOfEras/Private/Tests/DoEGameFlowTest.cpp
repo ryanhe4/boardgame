@@ -794,4 +794,41 @@ bool FDoEGameFlowAdvanceRejectsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameFlowPendingFreeActionsTest, "DynastyOfEras.Rules.GameFlow.PendingActions.FreeActionsAreListedByKind",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameFlowPendingFreeActionsTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = FGameFlow::Start(2, MakeEras(), 7, TrackPlaces).GetValue();
+	const TArray<int32> Order = Flow.GetRoundOrder();
+	Flow.RollActionDice();
+
+	TestTrue(TEXT("A turn starts with no pending action"), Flow.GetPendingActions(Order[0]).IsEmpty());
+	TestTrue(TEXT("Two Free Actions are granted"), Flow.GrantFreeActions(Order[0], 2));
+	const TConstArrayView<FPendingAction> Pending = Flow.GetPendingActions(Order[0]);
+	if (TestEqual(TEXT("Each Free Action is one pending action"), Pending.Num(), 2))
+	{
+		for (const FPendingAction& Action : Pending)
+		{
+			TestTrue(TEXT("It is a Free Action"), Action.Kind == EPendingActionKind::FreeAction);
+			TestFalse(TEXT("A Free Action has no target condition"), Action.Target.IsSet());
+		}
+	}
+	TestTrue(TEXT("Another Player has no pending action"), Flow.GetPendingActions(Order[1]).IsEmpty());
+
+	TestFalse(TEXT("Another Player is granted no pending action"), Flow.GrantPendingAction(Order[1], { EPendingActionKind::FreeAction }));
+	TestTrue(TEXT("A Free Action is granted as a pending action"), Flow.GrantPendingAction(Order[0], { EPendingActionKind::FreeAction }));
+	TestEqual(TEXT("It counts as a Free Action"), Flow.GetFreeActions(Order[0]), 3);
+
+	TestFalse(TEXT("The turn waits for the pending actions"), Flow.EndTurn(Order[0], Die1Used).IsSet());
+	for (int32 Spent = 0; Spent < 3; ++Spent)
+	{
+		TestTrue(TEXT("A Free Action is spent"), Flow.SpendFreeAction(Order[0]));
+	}
+	TestFalse(TEXT("No Free Action is left to spend"), Flow.SpendFreeAction(Order[0]));
+	TestTrue(TEXT("Spending them empties the list"), Flow.GetPendingActions(Order[0]).IsEmpty());
+	TestEqual(TEXT("The turn then ends"), Flow.EndTurn(Order[0], Die1Used), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
+	return true;
+}
+
 #endif
