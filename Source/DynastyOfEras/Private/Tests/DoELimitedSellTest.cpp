@@ -246,4 +246,16 @@ bool FDoELimitedSellRefusedTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELimitedSellNegativeRefusesStartTest, "DynastyOfEras.Game.GameMode.LimitedSell.NegativeLimitedSellsRefuseStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoELimitedSellNegativeRefusesStartTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	AddLimitedSellGranary(Test)->LimitedSells = -1;
+	TestFalse(TEXT("A tile with negative limited Sells refuses the start"), Test.StartGame());
+	TestEqual(TEXT("Nothing is in progress"), Test.GameState->GetProgress().Phase, EDoEGamePhase::WaitingToStart);
+	return true;
+}
+
 #endif
