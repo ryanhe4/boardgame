@@ -82,6 +82,47 @@ namespace DoE::Rules
 		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
 	}
 
+	bool MatchesTileCondition(const FTileSpec& Tile, const FTileCondition& Condition)
+	{
+		if (const ETileCategory* Category = Condition.TryGet<ETileCategory>())
+		{
+			return Tile.Category == *Category;
+		}
+		if (const FTileTypeRef* Type = Condition.TryGet<FTileTypeRef>())
+		{
+			return Tile.TileId == Type->TileId;
+		}
+		return Tile.Traits.Contains(Condition.Get<FTileTrait>().Tag);
+	}
+
+	bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets)
+	{
+		return IsAcquirable(Tile.Category) && (Targets.IsEmpty()
+			|| Algo::AnyOf(Targets, [&Tile](const FTileCondition& Target) { return MatchesTileCondition(Tile, Target); }));
+	}
+
+	EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles, const FHoldingArea& HoldingArea,
+		const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile, TConstArrayView<FTileCondition> Targets)
+	{
+		if (Request.Sector < ActionDieMin || Request.Sector > ActionDieMax)
+		{
+			return EActionRejection::InvalidMarketSector;
+		}
+		if (Request.TileId.IsNone() || !SectorTiles.Contains(Request.TileId))
+		{
+			return EActionRejection::TileNotInSector;
+		}
+		if (Tile.IsSet() && !IsAcquirable(Tile->Category))
+		{
+			return EActionRejection::TileNotAcquirable;
+		}
+		if (Tile.IsSet() ? !AllowsLimitedAcquire(Tile.GetValue(), Targets) : !Targets.IsEmpty())
+		{
+			return EActionRejection::TileNotAllowed;
+		}
+		return CheckDiscardSlot(Request.DiscardSlot, HoldingArea, Modifiers);
+	}
+
 	int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers)
 	{
 		return TakeIntoHoldingArea(Request.TileId, Request.DiscardSlot, HoldingArea, Modifiers);

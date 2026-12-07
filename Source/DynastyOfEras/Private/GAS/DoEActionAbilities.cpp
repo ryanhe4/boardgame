@@ -33,6 +33,7 @@ namespace
 		switch (Kind)
 		{
 		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+		case EDoEPendingActionKind::LimitedAcquire: return EPendingActionKind::LimitedAcquire;
 		default: return EPendingActionKind::FreeAction;
 		}
 	}
@@ -107,6 +108,7 @@ namespace
 UDoEAcquireAbility::UDoEAcquireAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Acquire;
+	LimitedActionKind = EPendingActionKind::LimitedAcquire;
 }
 
 EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -123,6 +125,14 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 		return EDoEActionRejection::GameNotReady;
 	}
 	const FAcquireRequest Request = ToAcquireRequest(Data);
+	if (Data.bLimitedAction)
+	{
+		// The base found a limited Acquire left; the first one is the one spent, so its targets judge the tile.
+		const TArray<FPendingAction> Pending = Host->GetPendingActions(Player);
+		const FPendingAction* Limited = Pending.FindByPredicate([](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::LimitedAcquire; });
+		return ToActionRejection(CheckLimitedAcquire(Request, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(),
+			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited ? Limited->Targets : TArray<FTileCondition>()));
+	}
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
 	return ToActionRejection(CheckAcquire(Request, DieValue, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(), Player.GetRuleModifiers(), Category));
@@ -242,6 +252,11 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->FreeActions > 0)
 	{
 		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
+	}
+	if (!Tile.Spec->LimitedAcquireTargets.IsEmpty())
+	{
+		// The host drops it if the Market holds nothing it may take, or in a Bonus Lap turn.
+		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::LimitedAcquire, Tile.Spec->LimitedAcquireTargets });
 	}
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
@@ -608,6 +623,6 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
-		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(),
+		UDoESellAbility::StaticClass(), UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

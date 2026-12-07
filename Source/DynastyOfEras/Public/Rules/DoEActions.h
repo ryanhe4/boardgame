@@ -52,6 +52,7 @@
 	/* Limited action (ADR-0010) */ \
 	/** A limited action was requested without one of the action's kind left. */ X(NoLimitedAction) \
 	/** The action has no limited form a Build Effect grants (only Acquire, Build and Sell do), or the request also names a Free Action. */ X(NotALimitedAction) \
+	/** The tile is of no category, type or Trait the limited Acquire allows. */ X(TileNotAllowed) \
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
@@ -331,6 +332,24 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckAcquire(const FAcquireRequest& Request, int32 DieValue, TConstArrayView<FName> SectorTiles,
 		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, TOptional<ETileCategory> TileCategory = {});
+
+	/** Whether Tile matches Condition: of its category, its tile type, or with its Trait. */
+	DYNASTYOFERAS_API bool MatchesTileCondition(const FTileSpec& Tile, const FTileCondition& Condition);
+
+	/**
+	 * Whether a limited Acquire with Targets may take Tile: a tile that can be Acquired, matching one of Targets, or any
+	 * such tile when Targets is empty.
+	 */
+	DYNASTYOFERAS_API bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets);
+
+	/**
+	 * Whether a limited Acquire (ADR-0010) is allowed: as CheckAcquire, but without an Action Die, so from any Sector 1-6,
+	 * and only of a tile matching one of Targets (TileNotAllowed); empty Targets allow any tile. Tile is the tile's rules,
+	 * unset when it has no known definition, which no Targets allow.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles,
+		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile,
+		TConstArrayView<FTileCondition> Targets);
 
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
 	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);

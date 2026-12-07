@@ -192,10 +192,13 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::GoldenAge;
 	}
-	if (!Progress.PendingActions.IsEmpty())
+	// The Free Action or limited Sell granted first is the one to use or decline now. A limited Acquire waits beside the
+	// task, which goes on, for the Player to take when they like (ChooseLimitedAction).
+	const FDoEPendingAction* First = Progress.PendingActions.FindByPredicate(
+		[](const FDoEPendingAction& Action) { return Action.Kind != EDoEPendingActionKind::LimitedAcquire; });
+	if (First)
 	{
-		// The pending action granted first is the one to use or decline now.
-		return Progress.PendingActions[0].Kind == EDoEPendingActionKind::LimitedSell ? EDoEComposerTask::LimitedSell : EDoEComposerTask::FreeAction;
+		return First->Kind == EDoEPendingActionKind::LimitedSell ? EDoEComposerTask::LimitedSell : EDoEComposerTask::FreeAction;
 	}
 	return EDoEComposerTask::ActionDie;
 }
@@ -331,7 +334,16 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 		return Input;
 	}
-	if (Task == EDoEComposerTask::LimitedSell)
+	if (ChosenLimitedAction != 0)
+	{
+		// The limited action chosen pays, without a die or a Free Action, for its own action only.
+		const TOptional<DoE::Rules::FPendingAction> Limited = FindLimitedAction(ChosenLimitedAction);
+		if (!Limited.IsSet() || GetLimitedActionComposedAction(Limited->Kind) != Action)
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NotALimitedAction);
+		}
+	}
+	else if (Task == EDoEComposerTask::LimitedSell)
 	{
 		// A limited Sell pays for a Sell only, without a die (ADR-0010).
 		if (Action != EDoEComposedAction::Sell)
@@ -575,6 +587,11 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 
 int32 UDoEActionComposer::GetActionValue() const
 {
+	if (ChosenLimitedAction != 0)
+	{
+		// A limited action has no die value.
+		return 0;
+	}
 	if (GetTask() == EDoEComposerTask::FreeAction)
 	{
 		return FreeActionValue;
@@ -910,11 +927,12 @@ bool UDoEActionComposer::ChooseDie(int32 DieIndex)
 	{
 		return false;
 	}
-	if (ChosenDie != DieIndex)
+	if (ChosenDie != DieIndex || ChosenLimitedAction != 0)
 	{
 		ChosenDie = DieIndex;
 		DieSteps = 0;
 		ChosenAction = EDoEComposedAction::None;
+		ChosenLimitedAction = 0;
 		ClearTargets();
 	}
 	NoteChoiceChanged();
@@ -950,12 +968,57 @@ bool UDoEActionComposer::IsHoldingAreaFull() const
 
 TArray<int32> UDoEActionComposer::GetHighlightedMarketSectors() const
 {
+	if (ChosenLimitedAction != 0)
+	{
+		// A limited Acquire takes from any Sector: those holding a tile it may take.
+		TArray<int32> Sectors;
+		for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+		{
+			if (!GetHighlightedMarketTiles(Sector).IsEmpty())
+			{
+				Sectors.Add(Sector);
+			}
+		}
+		return Sectors;
+	}
 	// Acquire is chosen only while it is on, and the selection is cleared once the game moves on.
 	return GetMarketSectorsInReach(ChosenAction == EDoEComposedAction::Acquire ? GetActionValue() : 0);
 }
 
+TArray<FName> UDoEActionComposer::GetHighlightedMarketTiles(int32 Sector) const
+{
+	TArray<FName> Tiles;
+	if (ChosenLimitedAction == 0 || ChosenAction != EDoEComposedAction::Acquire || !GetGameState())
+	{
+		return Tiles;
+	}
+	for (const FName TileId : GetGameState()->GetMarketSector(Sector))
+	{
+		// The tile alone, as GetMarketTileOption judges it: the discard is chosen after.
+		if (!Tiles.Contains(TileId) && JudgeAcquire(Sector, TileId, 0, DoE::Rules::FHoldingArea()).bEnabled)
+		{
+			Tiles.Add(TileId);
+		}
+	}
+	return Tiles;
+}
+
 bool UDoEActionComposer::HasAcquirableMarketTile() const
 {
+	if (ChosenLimitedAction != 0)
+	{
+		for (int32 Sector = DoE::Rules::ActionDieMin; Sector <= DoE::Rules::ActionDieMax; ++Sector)
+		{
+			for (const FName TileId : GetGameState()->GetMarketSector(Sector))
+			{
+				if (JudgeAcquire(Sector, TileId, 0, DoE::Rules::FHoldingArea()).bEnabled)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 	for (const int32 Sector : GetMarketSectorsInReach(GetActionValue()))
 	{
 		for (const FName TileId : GetGameState()->GetMarketSector(Sector))
@@ -991,6 +1054,14 @@ TArray<int32> UDoEActionComposer::GetMarketSectorsInReach(int32 Value) const
 FDoEComposerOption UDoEActionComposer::JudgeAcquire(int32 Sector, FName TileId, int32 DiscardSlot,
 	const DoE::Rules::FHoldingArea& HoldingArea) const
 {
+	if (ChosenLimitedAction != 0)
+	{
+		// From any Sector, of a tile the limited Acquire allows, as the server judges it (UDoEAcquireAbility).
+		const TOptional<DoE::Rules::FPendingAction> Limited = FindLimitedAction(ChosenLimitedAction);
+		return FromRejection(DoE::Rules::CheckLimitedAcquire(DoE::Rules::FAcquireRequest{ Sector, TileId, DiscardSlot },
+			GetGameState()->GetMarketSector(Sector), HoldingArea, GetPlayer()->GetRuleModifiers(), FindTileSpec(TileId),
+			Limited.IsSet() ? Limited->Targets : TArray<DoE::Rules::FTileCondition>()));
+	}
 	const UDoETileDefinition* Tile = FindTileDefinition(TileId);
 	const TOptional<DoE::Rules::ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<DoE::Rules::ETileCategory>();
 	return FromRejection(DoE::Rules::CheckAcquire(DoE::Rules::FAcquireRequest{ Sector, TileId, DiscardSlot }, GetActionValue(),
@@ -1460,7 +1531,9 @@ void UDoEActionComposer::Back()
 	}
 	else if (ChosenAction != EDoEComposedAction::None)
 	{
+		// A limited action's action is part of choosing it, so both go.
 		ChosenAction = EDoEComposedAction::None;
+		ChosenLimitedAction = 0;
 		ClearTargets();
 	}
 	else if (FreeActionValue != 0)
@@ -1489,8 +1562,13 @@ void UDoEActionComposer::Cancel()
 FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 {
 	FDoEActionTargetData Request;
-	switch (GetTask())
+	switch (ChosenLimitedAction != 0 ? EDoEComposerTask::None : GetTask())
 	{
+	case EDoEComposerTask::None:
+		// A limited action pays in place of a die or a Free Action.
+		// The server spends the first pending limited action of its kind (ADR-0010), which FindLimitedAction judges by.
+		Request.bLimitedAction = true;
+		break;
 	case EDoEComposerTask::GreatPerson:
 		Request.GreatPersonChoice = ChosenGreatPersonChoice;
 		return Request;
@@ -1617,9 +1695,10 @@ bool UDoEActionComposer::ChooseFreeActionValue(int32 Value)
 	{
 		return false;
 	}
-	if (FreeActionValue != Value)
+	if (FreeActionValue != Value || ChosenLimitedAction != 0)
 	{
 		FreeActionValue = Value;
+		ChosenLimitedAction = 0;
 		ChosenAction = EDoEComposedAction::None;
 		ClearTargets();
 	}
@@ -1655,6 +1734,95 @@ bool UDoEActionComposer::DeclineFreeAction()
 	return true;
 }
 
+TOptional<DoE::Rules::FPendingAction> UDoEActionComposer::FindLimitedAction(int32 Place) const
+{
+	const ADoEGameState* GameState = GetGameState();
+	const TArray<FDoEPendingAction>* Pending = GameState ? &GameState->GetProgress().PendingActions : nullptr;
+	// A limited Sell is its own task (EDoEComposerTask::LimitedSell): only a limited Acquire is chosen by place.
+	if (!Pending || !Pending->IsValidIndex(Place - 1) || (*Pending)[Place - 1].Kind != EDoEPendingActionKind::LimitedAcquire)
+	{
+		return {};
+	}
+	// The server takes the first one of the kind (SpendPendingAction), so its targets are the ones to judge by.
+	return Pending->FindByPredicate([](const FDoEPendingAction& Action) { return Action.Kind == EDoEPendingActionKind::LimitedAcquire; })->ToRules();
+}
+
+EDoEComposedAction UDoEActionComposer::GetLimitedActionComposedAction(DoE::Rules::EPendingActionKind Kind)
+{
+	return Kind == DoE::Rules::EPendingActionKind::LimitedAcquire ? EDoEComposedAction::Acquire : EDoEComposedAction::None;
+}
+
+TArray<int32> UDoEActionComposer::GetLimitedActionPlaces() const
+{
+	TArray<int32> Places;
+	if (GetTask() == EDoEComposerTask::None)
+	{
+		return Places;
+	}
+	const TArray<FDoEPendingAction>& Pending = GetGameState()->GetProgress().PendingActions;
+	for (int32 Index = 0; Index < Pending.Num(); ++Index)
+	{
+		if (Pending[Index].Kind == EDoEPendingActionKind::LimitedAcquire)
+		{
+			Places.Add(Index + 1);
+		}
+	}
+	return Places;
+}
+
+FDoEComposerOption UDoEActionComposer::GetLimitedActionOption(int32 Place) const
+{
+	// A limited action is taken beside the Action Dice or the Free Actions, in the order the Player likes.
+	const FDoEComposerOption Input = JudgeInputFor(GetActionTask());
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return FindLimitedAction(Place).IsSet() ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::NotALimitedAction);
+}
+
+bool UDoEActionComposer::ChooseLimitedAction(int32 Place)
+{
+	if (!GetLimitedActionOption(Place).bEnabled)
+	{
+		return false;
+	}
+	if (ChosenLimitedAction != Place)
+	{
+		ChosenDie = 0;
+		DieSteps = 0;
+		FreeActionValue = 0;
+		ChosenLimitedAction = Place;
+		ChosenAction = GetLimitedActionComposedAction(FindLimitedAction(Place)->Kind);
+		ClearTargets();
+	}
+	NoteChoiceChanged();
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetDeclineLimitedActionOption() const
+{
+	const FDoEComposerOption Input = JudgeInputFor(GetActionTask());
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	return ChosenLimitedAction != 0 && FindLimitedAction(ChosenLimitedAction).IsSet() ? FDoEComposerOption::On()
+		: FDoEComposerOption::Rejected(EDoEActionRejection::NotALimitedAction);
+}
+
+bool UDoEActionComposer::DeclineLimitedAction()
+{
+	if (!GetDeclineLimitedActionOption().bEnabled)
+	{
+		return false;
+	}
+	FDoEActionTargetData Decline;
+	Decline.DeclinedAction = EDoEPendingActionKind::LimitedAcquire;
+	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, Decline);
+	return true;
+}
+
 void UDoEActionComposer::ClearTargets()
 {
 	ChosenMarketSector = 0;
@@ -1678,6 +1846,7 @@ void UDoEActionComposer::ClearSelection()
 	ChosenGoldenAgeChoice = EDoEGoldenAgeChoice::None;
 	ChosenTechnology = NAME_None;
 	FreeActionValue = 0;
+	ChosenLimitedAction = 0;
 	ClearTargets();
 	bAwaitingResult = false;
 	AwaitedDie = 0;

@@ -141,7 +141,7 @@ bool FDoEFreeActionPendingListTest::RunTest(const FString& Parameters)
 		for (const FDoEPendingAction& Action : Pending)
 		{
 			TestEqual(TEXT("It is a Free Action"), Action.Kind, EDoEPendingActionKind::FreeAction);
-			TestEqual(TEXT("A Free Action has no target condition"), Action.TargetCondition, EDoEPassiveCondition::None);
+			TestTrue(TEXT("A Free Action has no target condition"), Action.HasNoTargets());
 		}
 	}
 
