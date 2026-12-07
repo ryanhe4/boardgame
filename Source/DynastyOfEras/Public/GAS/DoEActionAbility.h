@@ -96,16 +96,10 @@ protected:
 	DoE::Rules::EActionRejection FreeActionRejection = DoE::Rules::EActionRejection::None;
 
 	/**
-	 * The kind of limited action (ADR-0010) that may pay for this action in place of an Action Die; unset when none can,
-	 * so a limited action request is refused with NotALimitedAction.
+	 * The kind of pending limited action that can pay for this action in place of an Action Die (ADR-0010), or unset if
+	 * none can: a request with bLimitedAction is then refused with NotALimitedAction.
 	 */
 	TOptional<DoE::Rules::EPendingActionKind> LimitedActionKind;
-
-	/**
-	 * The pending action a limited action request (Data.LimitedAction) names, if it is a limited action of
-	 * LimitedActionKind; unset otherwise.
-	 */
-	TOptional<DoE::Rules::FPendingAction> FindLimitedAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const;
 
 	/** Whether the action reads the Action Die value. When false (Grow), a die adjustment is rejected. */
 	bool bUsesDieValue = true;

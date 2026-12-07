@@ -98,7 +98,8 @@ protected:
 
 /**
  * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
- * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields.
+ * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields. A request whose
+ * DeclinedAction names a limited action kind (ADR-0010) discards one of those instead (NoLimitedAction when none is left).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
@@ -107,24 +108,6 @@ class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility
 
 public:
 	UDoEDeclineFreeActionAbility();
-
-protected:
-	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
-		DoE::Rules::FPlayerStock& InOutCost) const override;
-	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
-};
-
-/**
- * Declines a limited action (ADR-0010): drops the pending limited action at LimitedAction without taking it
- * (NotALimitedAction when none waits there). Spends no Action Die and changes nothing else.
- */
-UCLASS()
-class DYNASTYOFERAS_API UDoEDeclineLimitedActionAbility : public UDoEActionAbility
-{
-	GENERATED_BODY()
-
-public:
-	UDoEDeclineLimitedActionAbility();
 
 protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

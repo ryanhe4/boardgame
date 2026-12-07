@@ -38,6 +38,11 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.FreeActions = FreeActions;
+	if (LimitedSells < 0)
+	{
+		return {};
+	}
+	Spec.LimitedSells = LimitedSells;
 	for (const EDoETileCategory TargetCategory : LimitedAcquireCategories)
 	{
 		const DoE::Rules::ETileCategory RulesCategory = DoE::Data::ToRules(TargetCategory);

@@ -30,8 +30,10 @@ namespace DoE::Rules
 	{
 		/** An action of any kind, with any die value the Player picks. */
 		FreeAction,
+		/** A Sell of every Ware of one kind the Player picks, whatever its number, without an Action Die (GLOSSARY: Sell). */
+		LimitedSell,
 		/** A limited Acquire: without an Action Die, from any Market Sector, of a tile its targets allow (GLOSSARY: Acquire). */
-		Acquire,
+		LimitedAcquire,
 	};
 
 	/**
@@ -227,6 +229,18 @@ namespace DoE::Rules
 
 		/** Leaves Action waiting in the active Player's turn. False, changing nothing, for any other Player or once the game is over. */
 		bool GrantPendingAction(int32 Player, const FPendingAction& Action);
+
+		/** The pending actions of kind Kind Player has left this turn. */
+		int32 CountPendingActions(int32 Player, EPendingActionKind Kind) const;
+
+		/** Spends (or discards) the first of the active Player's pending actions of kind Kind. False, changing nothing, if Player has none left. */
+		bool SpendPendingAction(int32 Player, EPendingActionKind Kind);
+
+		/**
+		 * Discards the first of the active Player's pending actions, whatever its kind, for when its time runs out. False,
+		 * changing nothing, if Player has none left.
+		 */
+		bool DropFirstPendingAction(int32 Player);
 
 		/**
 		 * Removes the pending action at Index (from 0) of GetPendingActions: it was taken, declined, ran out of time, or cannot

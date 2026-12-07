@@ -345,7 +345,7 @@ void ADoEGameMode::DropUntakeableLimitedActions(const ADoEPlayerState& Player)
 	for (int32 Index = Pending.Num() - 1; Index >= 0; --Index)
 	{
 		const FPendingAction& Action = Pending[Index];
-		if (Action.Kind == EPendingActionKind::Acquire && (Player.IsBonusLapTurn()
+		if (Action.Kind == EPendingActionKind::LimitedAcquire && (Player.IsBonusLapTurn()
 			|| !MarketTiles.ContainsByPredicate([&Action](const FTileSpec& Tile) { return AllowsLimitedAcquire(Tile, Action.Targets); })))
 		{
 			Flow->ResolvePendingAction(PlayerIndex, Index);
@@ -510,10 +510,9 @@ void ADoEGameMode::HandleTurnTimeout()
 		}
 		return;
 	}
-	if (Flow->ResolvePendingAction(Active, 0))
+	if (Flow->DropFirstPendingAction(Active))
 	{
-		// A pending action (a Free Action or a limited action) that runs out of time is lost, not turned into a Grow;
-		// each one left gets its own time.
+		// A Free Action or limited action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
 		EndTurnOrPublishProgress(*Player);
 		return;
 	}
@@ -766,6 +765,12 @@ TArray<DoE::Rules::FPendingAction> ADoEGameMode::GetPendingActions(const ADoEPla
 	return Index != INDEX_NONE ? TArray<DoE::Rules::FPendingAction>(Flow->GetPendingActions(Index)) : TArray<DoE::Rules::FPendingAction>();
 }
 
+int32 ADoEGameMode::CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->CountPendingActions(Index, Kind) : 0;
+}
+
 void ADoEGameMode::GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action)
 {
 	const int32 Index = FindFlowPlayer(Player);
@@ -775,10 +780,10 @@ void ADoEGameMode::GrantPendingAction(const ADoEPlayerState& Player, const DoE::
 	}
 }
 
-bool ADoEGameMode::ResolvePendingAction(const ADoEPlayerState& Player, int32 PendingIndex)
+bool ADoEGameMode::SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind)
 {
 	const int32 Index = FindFlowPlayer(Player);
-	return Index != INDEX_NONE && Flow->ResolvePendingAction(Index, PendingIndex);
+	return Index != INDEX_NONE && Flow->SpendPendingAction(Index, Kind);
 }
 
 void ADoEGameMode::AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop)

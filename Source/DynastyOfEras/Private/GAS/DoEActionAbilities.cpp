@@ -16,6 +16,28 @@ using namespace DoE::Rules;
 
 namespace
 {
+	bool HoldsAnyWare(const FStockpile& Stockpile)
+	{
+		for (int32 Slot = 1; Slot <= FStockpile::NumSlots; ++Slot)
+		{
+			if (!Stockpile.GetSlot(Slot).IsEmpty())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	EPendingActionKind ToRulesPendingActionKind(EDoEPendingActionKind Kind)
+	{
+		switch (Kind)
+		{
+		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
+		case EDoEPendingActionKind::LimitedAcquire: return EPendingActionKind::LimitedAcquire;
+		default: return EPendingActionKind::FreeAction;
+		}
+	}
+
 	FAcquireRequest ToAcquireRequest(const FDoEActionTargetData& Data)
 	{
 		return FAcquireRequest{ Data.MarketSector, Data.MarketTile, Data.HoldingAreaSlot };
@@ -86,7 +108,7 @@ namespace
 UDoEAcquireAbility::UDoEAcquireAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Acquire;
-	LimitedActionKind = EPendingActionKind::Acquire;
+	LimitedActionKind = EPendingActionKind::LimitedAcquire;
 }
 
 EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -103,12 +125,13 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 		return EDoEActionRejection::GameNotReady;
 	}
 	const FAcquireRequest Request = ToAcquireRequest(Data);
-	if (Data.IsLimitedAction())
+	if (Data.bLimitedAction)
 	{
-		// The base found the limited Acquire there.
-		const TOptional<FPendingAction> Limited = FindLimitedAction(Player, Data);
+		// The base found a limited Acquire left; the first one is the one spent, so its targets judge the tile.
+		const TArray<FPendingAction> Pending = Host->GetPendingActions(Player);
+		const FPendingAction* Limited = Pending.FindByPredicate([](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::LimitedAcquire; });
 		return ToActionRejection(CheckLimitedAcquire(Request, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(),
-			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited.IsSet() ? Limited->Targets : TArray<FTileCondition>()));
+			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited ? Limited->Targets : TArray<FTileCondition>()));
 	}
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
@@ -233,7 +256,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (!Tile.Spec->LimitedAcquireTargets.IsEmpty())
 	{
 		// The host drops it if the Market holds nothing it may take, or in a Bonus Lap turn.
-		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::Acquire, Tile.Spec->LimitedAcquireTargets });
+		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::LimitedAcquire, Tile.Spec->LimitedAcquireTargets });
 	}
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
@@ -249,6 +272,14 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 			Taken.Append(Host.TakeStorehouseSector(Sector));
 		}
 		Player.GetMutableStockpile().Take(Taken, Data.KeptWareTypes);
+	}
+	// A limited Sell with no Ware to sell is lost at once (ADR-0010). Granted after a Ship's Wares arrive.
+	if (Tile.Spec->LimitedSells > 0 && HoldsAnyWare(Player.GetStockpile()))
+	{
+		for (int32 Granted = 0; Granted < Tile.Spec->LimitedSells; ++Granted)
+		{
+			Host.GrantPendingAction(Player, { EPendingActionKind::LimitedSell });
+		}
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -361,44 +392,18 @@ EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerSt
 		// Paying to adjust a die for an action not taken is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
+	if (Data.DeclinedAction != EDoEPendingActionKind::FreeAction)
+	{
+		return Host->CountPendingActions(Player, ToRulesPendingActionKind(Data.DeclinedAction)) > 0 ? EDoEActionRejection::None
+			: ToActionRejection(EActionRejection::NoLimitedAction);
+	}
 	return Host->GetFreeActions(Player) > 0 ? EDoEActionRejection::None : ToActionRejection(EActionRejection::NoFreeAction);
 }
 
 void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	// CheckAction found a Free Action left, so spending it succeeds.
-	Player.GetActionHost()->SpendFreeAction(Player);
-}
-
-UDoEDeclineLimitedActionAbility::UDoEDeclineLimitedActionAbility()
-{
-	ActionEventTag = DoE::Tags::Event_Action_DeclineLimitedAction;
-	bSpendsActionDie = false;
-}
-
-EDoEActionRejection UDoEDeclineLimitedActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
-	int32 DieValue, FPlayerStock& InOutCost) const
-{
-	const IDoEActionHost* Host = Player.GetActionHost();
-	if (Host == nullptr)
-	{
-		return EDoEActionRejection::GameNotReady;
-	}
-	if (Data.HasDieAdjustment())
-	{
-		// Paying to adjust a die for an action not taken is never what the Player meant.
-		return EDoEActionRejection::InvalidDieAdjustment;
-	}
-	const TArray<FPendingAction> Pending = Host->GetPendingActions(Player);
-	const int32 Index = Data.GetLimitedActionIndex();
-	return Pending.IsValidIndex(Index) && Pending[Index].IsLimited() ? EDoEActionRejection::None
-		: ToActionRejection(EActionRejection::NotALimitedAction);
-}
-
-void UDoEDeclineLimitedActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
-{
-	// CheckAction found the limited action there, so dropping it succeeds.
-	Player.GetActionHost()->ResolvePendingAction(Player, Data.GetLimitedActionIndex());
+	// CheckAction found a pending action of the kind left, so spending it succeeds.
+	Player.GetActionHost()->SpendPendingAction(Player, ToRulesPendingActionKind(Data.DeclinedAction));
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
@@ -550,12 +555,19 @@ UDoESellAbility::UDoESellAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Sell;
 	FreeActionRejection = EActionRejection::NoSellAsFreeAction;
+	LimitedActionKind = EPendingActionKind::LimitedSell;
 }
 
 EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 	FPlayerStock& InOutCost) const
 {
-	return Player.GetActionHost() == nullptr ? EDoEActionRejection::GameNotReady : ToActionRejection(CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
+	if (Player.GetActionHost() == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	// A limited Sell sells a held kind whatever its number (ADR-0010).
+	return ToActionRejection(Data.bLimitedAction ? CheckLimitedSell(Player.GetStockpile(), Data.SoldWareKind)
+		: CheckSell(DieValue, Player.GetStockpile(), Data.SoldWareKind));
 }
 
 void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
@@ -611,6 +623,6 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEDeclineLimitedActionAbility::StaticClass(), UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(),
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(),
 		UDoESellAbility::StaticClass(), UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

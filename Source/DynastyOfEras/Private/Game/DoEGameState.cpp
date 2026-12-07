@@ -15,8 +15,11 @@ FDoEPendingAction FDoEPendingAction::FromRules(const DoE::Rules::FPendingAction&
 	case DoE::Rules::EPendingActionKind::FreeAction:
 		Mirror.Kind = EDoEPendingActionKind::FreeAction;
 		break;
-	case DoE::Rules::EPendingActionKind::Acquire:
-		Mirror.Kind = EDoEPendingActionKind::Acquire;
+	case DoE::Rules::EPendingActionKind::LimitedSell:
+		Mirror.Kind = EDoEPendingActionKind::LimitedSell;
+		break;
+	case DoE::Rules::EPendingActionKind::LimitedAcquire:
+		Mirror.Kind = EDoEPendingActionKind::LimitedAcquire;
 		break;
 	}
 	for (const DoE::Rules::FTileCondition& Target : Action.Targets)
@@ -46,8 +49,11 @@ DoE::Rules::FPendingAction FDoEPendingAction::ToRules() const
 	case EDoEPendingActionKind::FreeAction:
 		Action.Kind = EPendingActionKind::FreeAction;
 		break;
-	case EDoEPendingActionKind::Acquire:
-		Action.Kind = EPendingActionKind::Acquire;
+	case EDoEPendingActionKind::LimitedSell:
+		Action.Kind = EPendingActionKind::LimitedSell;
+		break;
+	case EDoEPendingActionKind::LimitedAcquire:
+		Action.Kind = EPendingActionKind::LimitedAcquire;
 		break;
 	}
 	for (const EDoETileCategory Category : TargetCategories)

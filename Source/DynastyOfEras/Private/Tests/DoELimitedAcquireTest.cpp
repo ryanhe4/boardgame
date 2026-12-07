@@ -39,11 +39,11 @@ namespace
 		return INDEX_NONE;
 	}
 
-	/** A limited Acquire request for the pending action at Place (from 1): TileId from Sector, discarding DiscardSlot. */
-	FDoEActionTargetData LimitedAcquire(int32 Place, int32 Sector, FName TileId, int32 DiscardSlot = 0)
+	/** A limited Acquire request: TileId from Sector, discarding DiscardSlot. */
+	FDoEActionTargetData LimitedAcquire(int32 Sector, FName TileId, int32 DiscardSlot = 0)
 	{
 		FDoEActionTargetData Data;
-		Data.LimitedAction = static_cast<uint8>(Place);
+		Data.bLimitedAction = true;
 		Data.MarketSector = static_cast<uint8>(Sector);
 		Data.MarketTile = TileId;
 		Data.HoldingAreaSlot = static_cast<uint8>(DiscardSlot);
@@ -86,11 +86,11 @@ bool FDoELimitedAcquireTakesTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("It is a limited Acquire"), PendingOf(Test)[0].Kind, EDoEPendingActionKind::Acquire);
+	TestEqual(TEXT("It is a limited Acquire"), PendingOf(Test)[0].Kind, EDoEPendingActionKind::LimitedAcquire);
 	TestEqual(TEXT("It targets Buildings"), PendingOf(Test)[0].TargetCategories, TArray<EDoETileCategory>{ EDoETileCategory::Building });
 
 	const int32 SectorTilesBefore = Test.GameState->GetMarketSector(Sector).Num();
-	TestTrue(TEXT("The Player takes a Temple, whatever the Sector"), TakeLimitedAcquire(Player, LimitedAcquire(1, Sector, TEXT("Temple"))).IsActivated());
+	TestTrue(TEXT("The Player takes a Temple, whatever the Sector"), TakeLimitedAcquire(Player, LimitedAcquire(Sector, TEXT("Temple"))).IsActivated());
 	TestEqual(TEXT("The Temple is in the Holding Area"), Player->GetHoldingArea().GetSlot(1), FName(TEXT("Temple")));
 	TestEqual(TEXT("The Temple leaves the Market"), Test.GameState->GetMarketSector(Sector).Num(), SectorTilesBefore - 1);
 	TestFalse(TEXT("Action Die 2 is not marked used"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
@@ -108,20 +108,23 @@ bool FDoELimitedAcquireRejectsTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	const int32 FarmSector = FindLimitedAcquireSector(Test, TEXT("Farm"));
-	if (!TestTrue(TEXT("The Market offers a Farm"), FarmSector != INDEX_NONE)
-		|| !TestTrue(TEXT("The Player Builds the Library"), Test.BuildNextToCapital(Library).IsActivated()))
+	if (!TestTrue(TEXT("The Market offers a Farm"), FarmSector != INDEX_NONE))
 	{
 		return false;
 	}
-	TestEqual(TEXT("A Development is not a Building"), TakeLimitedAcquire(Player, LimitedAcquire(1, FarmSector, TEXT("Farm"))).Rejection,
+	TestEqual(TEXT("No limited Acquire is left before the Library is Built"),
+		TakeLimitedAcquire(Player, LimitedAcquire(FarmSector, TEXT("Farm"))).Rejection, EDoEActionRejection::NoLimitedAction);
+	if (!TestTrue(TEXT("The Player Builds the Library"), Test.BuildNextToCapital(Library).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("A Development is not a Building"), TakeLimitedAcquire(Player, LimitedAcquire(FarmSector, TEXT("Farm"))).Rejection,
 		EDoEActionRejection::TileNotAllowed);
-	TestEqual(TEXT("No limited action waits at place 2"), TakeLimitedAcquire(Player, LimitedAcquire(2, FarmSector, TEXT("Farm"))).Rejection,
-		EDoEActionRejection::NotALimitedAction);
 	FDoEActionTargetData Grow;
-	Grow.LimitedAction = 1;
+	Grow.bLimitedAction = true;
 	TestEqual(TEXT("A limited Acquire cannot pay for a Grow"),
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).Rejection, EDoEActionRejection::NotALimitedAction);
-	FDoEActionTargetData Both = LimitedAcquire(1, FarmSector, TEXT("Farm"));
+	FDoEActionTargetData Both = LimitedAcquire(FarmSector, TEXT("Farm"));
 	Both.bFreeAction = true;
 	Both.FreeActionValue = static_cast<uint8>(FarmSector);
 	TestEqual(TEXT("A request cannot be both a Free Action and a limited action"), TakeLimitedAcquire(Player, Both).Rejection,
@@ -148,9 +151,9 @@ bool FDoELimitedAcquireFullHoldingAreaTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	FDoEGameTestWorld::FillHoldingArea(Player);
-	TestEqual(TEXT("A full Holding Area needs a slot to discard"), TakeLimitedAcquire(Player, LimitedAcquire(1, Sector, TEXT("Temple"))).Rejection,
+	TestEqual(TEXT("A full Holding Area needs a slot to discard"), TakeLimitedAcquire(Player, LimitedAcquire(Sector, TEXT("Temple"))).Rejection,
 		EDoEActionRejection::HoldingAreaFull);
-	TestTrue(TEXT("Discarding slot 2 takes the Temple"), TakeLimitedAcquire(Player, LimitedAcquire(1, Sector, TEXT("Temple"), 2)).IsActivated());
+	TestTrue(TEXT("Discarding slot 2 takes the Temple"), TakeLimitedAcquire(Player, LimitedAcquire(Sector, TEXT("Temple"), 2)).IsActivated());
 	TestEqual(TEXT("The Temple takes the discarded slot"), Player->GetHoldingArea().GetSlot(2), FName(TEXT("Temple")));
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	return true;
@@ -170,11 +173,11 @@ bool FDoELimitedAcquireDeclineTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	FDoEActionTargetData Decline;
-	TestEqual(TEXT("Declining names the limited action"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineLimitedAction, Decline.MakeHandle()).Rejection, EDoEActionRejection::NotALimitedAction);
-	Decline.LimitedAction = 1;
+	TestEqual(TEXT("Declining without naming the limited Acquire declines a Free Action, which there is none of"),
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle()).Rejection, EDoEActionRejection::NoFreeAction);
+	Decline.DeclinedAction = EDoEPendingActionKind::LimitedAcquire;
 	TestTrue(TEXT("The Player declines the limited Acquire"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineLimitedAction, Decline.MakeHandle()).IsActivated());
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle()).IsActivated());
 	TestTrue(TEXT("The Holding Area stays empty"), Player->GetHoldingArea().GetSlot(1).IsNone());
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	TestTrue(TEXT("The next turn starts with nothing pending"), PendingOf(Test).IsEmpty());
@@ -258,9 +261,7 @@ bool FDoELimitedAcquireOrderTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("The Free Action comes first"), PendingOf(Test)[0].Kind, EDoEPendingActionKind::FreeAction);
-	TestEqual(TEXT("The limited Acquire at place 1 is refused: a Free Action waits there"),
-		TakeLimitedAcquire(Player, LimitedAcquire(1, Sector, TEXT("Temple"))).Rejection, EDoEActionRejection::NotALimitedAction);
-	TestTrue(TEXT("The Player takes the limited Acquire first"), TakeLimitedAcquire(Player, LimitedAcquire(2, Sector, TEXT("Temple"))).IsActivated());
+	TestTrue(TEXT("The Player takes the limited Acquire first"), TakeLimitedAcquire(Player, LimitedAcquire(Sector, TEXT("Temple"))).IsActivated());
 	TestEqual(TEXT("It does not spend the Free Action"), Test.GameState->GetProgress().CountFreeActions(), 1);
 	TestTrue(TEXT("The turn waits for the Free Action"), Test.Active() == Player);
 

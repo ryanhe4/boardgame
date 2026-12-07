@@ -840,7 +840,7 @@ bool FDoEGameFlowResolvePendingTest::RunTest(const FString& Parameters)
 	const TArray<int32> Order = Flow.GetRoundOrder();
 	Flow.RollActionDice();
 
-	FPendingAction Acquire{ EPendingActionKind::Acquire };
+	FPendingAction Acquire{ EPendingActionKind::LimitedAcquire };
 	Acquire.Targets.Add(FTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Building));
 	TestTrue(TEXT("A Free Action is granted"), Flow.GrantFreeActions(Order[0], 1));
 	TestTrue(TEXT("A limited Acquire is granted after it"), Flow.GrantPendingAction(Order[0], Acquire));

@@ -69,6 +69,13 @@ public:
 	int32 FreeActions = 0;
 
 	/**
+	 * The limited Sells of this tile's Build Effect (ADR-0010): how many the Player gains when they Build it. Each sells
+	 * every Ware of one kind in their Stockpile, whatever its number, without an Action Die. Negative makes the definition invalid.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile", meta = (ClampMin = 0))
+	int32 LimitedSells = 0;
+
+	/**
 	 * A limited Acquire in this tile's Build Effect (ADR-0010): the Player who Builds it may take, without an Action Die
 	 * and from any Market Sector, one tile of a category listed here or with a Trait in LimitedAcquireTraits. With both
 	 * empty the Build Effect grants none. A category that cannot be Acquired (Great Person) makes the definition invalid.

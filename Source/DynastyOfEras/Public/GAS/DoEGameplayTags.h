@@ -18,8 +18,6 @@ namespace DoE::Tags
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
 	/** Discards one of the active Player's Free Actions without using it. Spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineFreeAction);
-	/** Drops one of the active Player's limited actions (ADR-0010) without taking it. Spends no Action Die. */
-	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineLimitedAction);
 	/** Decides what to do with the Great Person the active Player has to choose for. Spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ChooseGreatPerson);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ChooseTechnology);

@@ -102,10 +102,10 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		return;
 	}
 
-	if (Data->IsLimitedAction() && bSpendsActionDie)
+	if (Data->bLimitedAction)
 	{
-		// CheckRequest found the limited action there, so resolving it succeeds. The Action Dice stay as they are.
-		Player->GetActionHost()->ResolvePendingAction(*Player, Data->GetLimitedActionIndex());
+		// CheckRequest found a limited action of this kind left. The Action Dice stay as they are.
+		Player->GetActionHost()->SpendPendingAction(*Player, LimitedActionKind.GetValue());
 	}
 	else if (Data->bFreeAction)
 	{
@@ -123,23 +123,6 @@ void UDoEActionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	ApplyAction(*Player, *Data, DieValue);
 	Player->CompleteCurrentAction(bAffectsTurn);
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
-}
-
-TOptional<DoE::Rules::FPendingAction> UDoEActionAbility::FindLimitedAction(const ADoEPlayerState& Player,
-	const FDoEActionTargetData& Data) const
-{
-	const IDoEActionHost* Host = Player.GetActionHost();
-	if (Host == nullptr || !LimitedActionKind.IsSet())
-	{
-		return {};
-	}
-	const TArray<DoE::Rules::FPendingAction> Pending = Host->GetPendingActions(Player);
-	const int32 Index = Data.GetLimitedActionIndex();
-	if (!Pending.IsValidIndex(Index) || Pending[Index].Kind != LimitedActionKind.GetValue())
-	{
-		return {};
-	}
-	return Pending[Index];
 }
 
 DoE::Rules::EActionRejection UDoEActionAbility::CheckFreeActionPays() const
@@ -175,19 +158,24 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 	{
 		return ToActionRejection(EActionRejection::GoldenAgeChoicePending);
 	}
-	if (Data.IsLimitedAction() && bSpendsActionDie)
+	if (Data.bLimitedAction)
 	{
-		if (Player.GetActionHost() == nullptr)
-		{
-			return EDoEActionRejection::GameNotReady;
-		}
-		if (Data.bFreeAction || !FindLimitedAction(Player, Data).IsSet())
+		if (!LimitedActionKind.IsSet() || Data.bFreeAction)
 		{
 			return ToActionRejection(EActionRejection::NotALimitedAction);
 		}
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host == nullptr)
+		{
+			return EDoEActionRejection::GameNotReady;
+		}
+		if (Host->CountPendingActions(Player, LimitedActionKind.GetValue()) <= 0)
+		{
+			return ToActionRejection(EActionRejection::NoLimitedAction);
+		}
 		if (Data.HasDieAdjustment())
 		{
-			// A limited action has no die value to adjust.
+			// A limited action reads no die, so paying to adjust one is never what the Player meant.
 			return EDoEActionRejection::InvalidDieAdjustment;
 		}
 	}

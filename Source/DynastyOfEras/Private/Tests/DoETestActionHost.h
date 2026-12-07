@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Data/DoETileDefinition.h"
+#include "Algo/Count.h"
 #include "GAS/DoEActionHost.h"
 #include "DoETestActionHost.generated.h"
 
@@ -92,9 +93,14 @@ public:
 	/** One list for whoever acts, apart from FreeActions: the action tests have a single Player. */
 	virtual TArray<DoE::Rules::FPendingAction> GetPendingActions(const ADoEPlayerState& Player) const override { return PendingActions; }
 	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override { PendingActions.Add(Action); }
-	virtual bool ResolvePendingAction(const ADoEPlayerState& Player, int32 Index) override
+	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const override
 	{
-		if (!PendingActions.IsValidIndex(Index))
+		return Algo::CountIf(PendingActions, [Kind](const DoE::Rules::FPendingAction& Action) { return Action.Kind == Kind; });
+	}
+	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) override
+	{
+		const int32 Index = PendingActions.IndexOfByPredicate([Kind](const DoE::Rules::FPendingAction& Action) { return Action.Kind == Kind; });
+		if (Index == INDEX_NONE)
 		{
 			return false;
 		}

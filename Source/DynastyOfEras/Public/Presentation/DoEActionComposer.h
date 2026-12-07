@@ -38,6 +38,12 @@ enum class EDoEComposerTask : uint8
 	 */
 	FreeAction,
 	/**
+	 * Use or decline the limited Sell a Build Effect left (ADR-0010): choose Sell and the held Ware kind to sell, whatever
+	 * its number, without an Action Die, then confirm, or decline. Comes where a Free Action does; with both waiting, the
+	 * one granted first.
+	 */
+	LimitedSell,
+	/**
 	 * Choose a Technology to learn for a Science threshold a Build reached (ADR-0009), then confirm. Comes after a Great
 	 * Person choice and before every other task; with several, one at a time. A choice not made in time learns one at random.
 	 */
@@ -330,7 +336,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
 	bool ChooseFreeActionValue(int32 Value);
 
-	/** Free Action: sends the request to decline one Free Action (Event.Action.DeclineFreeAction) at once. Refused while GetDeclineFreeActionOption is off. */
+	/**
+	 * Free Action or limited Sell: sends the request to decline the one the task is about (Event.Action.DeclineFreeAction)
+	 * at once. Refused while GetDeclineFreeActionOption is off.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Free Action")
 	bool DeclineFreeAction();
 
@@ -343,7 +352,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
 	bool ChooseLimitedAction(int32 Place);
 
-	/** Limited action: sends the request to decline the chosen limited action (Event.Action.DeclineLimitedAction) at once. Refused while GetDeclineLimitedActionOption is off. */
+	/** Limited action: sends the request to decline the chosen limited Acquire (Event.Action.DeclineFreeAction, DeclinedAction LimitedAcquire) at once. Refused while GetDeclineLimitedActionOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
 	bool DeclineLimitedAction();
 
@@ -675,11 +684,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetFreeActionValueOption(int32 Value) const;
 
-	/** Free Action: whether one can be declined now, and why not (NoFreeAction outside a Free Action). */
+	/** Free Action or limited Sell: whether it can be declined now, and why not (NoFreeAction outside both). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetDeclineFreeActionOption() const;
 
-	/** Limited action: the places (from 1) of the limited actions among the turn's pending actions, ascending; empty off turn. */
+	/** Limited action: the places (from 1) of the limited Acquires (a limited Sell is a task of its own) among the turn's pending actions, ascending; empty off turn. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
 	TArray<int32> GetLimitedActionPlaces() const;
 
@@ -940,8 +949,12 @@ private:
 	/** The kept Ware kinds a request names: the chosen ones while a keep step is asked, none otherwise. */
 	TArray<FName> GetRequestKeptWareTypes() const;
 
-	/** The first held Ware kind whose number is the action value; None when none is. */
+	/** The first held Ware kind the Sell can sell (IsSellable); None when none is. */
 	FName FindFirstSellableKind() const;
+	/** Whether the Sell being put together can sell the held Wares of Held: any kind for a limited Sell, else those of the action value's number. */
+	bool IsSellable(const DoE::Rules::FStockpileSlot& Held) const;
+	/** The Sell rule for selling Kind: CheckLimitedSell for a limited Sell, else CheckSell with the action value. */
+	DoE::Rules::EActionRejection CheckSellOf(FName Kind) const;
 	/** Every Forest a Chop with the action value can clear (DoE::Rules::FindChoppableHexes), X = Q, Y = R; none without a value. */
 	TArray<FIntPoint> FindChoppableHexes() const;
 
@@ -1048,9 +1061,7 @@ private:
 	int32 FreeActionValue = 0;
 	/** The place (from 1) of the chosen limited action among the pending actions; 0 while none is. */
 	int32 ChosenLimitedAction = 0;
-	/** How many pending actions there were as last seen, to tell when one was taken, declined, lost or newly left by a Build. */
-	int32 SeenPendingActions = 0;
-	/** The Free Actions left as last seen, to tell when one was used or declined. */
+	/** The pending actions (Free Actions and limited ones) left as last seen, to tell when one was used or declined. */
 	int32 SeenFreeActions = 0;
 	/** The Technology choices left as last seen, to tell when one was made or a Build left one. */
 	int32 SeenTechnologyChoices = 0;
