@@ -320,12 +320,43 @@ namespace DoE::Rules
 			return Count;
 		}
 
+		/** The number of different Livestock animals (Traits below LivestockTrait) among the tiles on the Territory. */
+		int32 CountLivestockKinds(const FTerritory& Territory, FTileSpecLookup Lookup)
+		{
+			const FString AnimalPrefix = LivestockTrait.ToString() + TEXT(".");
+			TSet<FName> Animals;
+			for (const TPair<FHex, FPlacedTile>& Placed : Territory.GetTiles())
+			{
+				const TOptional<FTileSpec> Spec = Lookup(Placed.Value.TileId);
+				if (!Spec.IsSet())
+				{
+					continue;
+				}
+				for (const FName Trait : Spec->Traits)
+				{
+					if (Trait.ToString().StartsWith(AnimalPrefix))
+					{
+						Animals.Add(Trait);
+					}
+				}
+			}
+			return Animals.Num();
+		}
+
 		/** The number of things Counts counts for a Player with this Territory and these Sales. */
 		int32 CountEndGame(const FEndGameCount& Counts, const FTerritory& Territory, FTileSpecLookup Lookup, const FSoldTally& Sold)
 		{
 			if (const FTileCondition* Condition = Counts.TryGet<FTileCondition>())
 			{
 				return CountMatchingTiles(Territory, *Condition, Lookup);
+			}
+			if (Counts.IsType<FLivestockKinds>())
+			{
+				return CountLivestockKinds(Territory, Lookup);
+			}
+			if (Counts.IsType<FCityCompletions>())
+			{
+				return CountCityCompletions(Territory);
 			}
 			return Counts.IsType<FSoldWareKinds>() ? Sold.WareKinds : Sold.Wares;
 		}
