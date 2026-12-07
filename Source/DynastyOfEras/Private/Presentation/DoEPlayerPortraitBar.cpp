@@ -10,6 +10,7 @@
 #include "Game/DoEGameState.h"
 #include "Game/DoEPlayerController.h"
 #include "Game/DoEPlayerState.h"
+#include "Presentation/DoEBoardLooks.h"
 #include "Presentation/DoEBoardView.h"
 #include "Presentation/DoEHudWidget.h"
 
@@ -64,6 +65,7 @@ void UDoEPlayerPortraitBar::NativeDestruct()
 		// Cleared so a widget added again binds again.
 		GameState = nullptr;
 	}
+	UnbindPortraitPlayers();
 	if (BoardView)
 	{
 		BoardView->OnTerritoryFocused.RemoveDynamic(this, &UDoEPlayerPortraitBar::HighlightPortrait);
@@ -92,6 +94,7 @@ void UDoEPlayerPortraitBar::Rebuild()
 		return;
 	}
 	PortraitBox->ClearChildren();
+	UnbindPortraitPlayers();
 	Portraits.Reset();
 	for (ADoEPlayerState* Player : GameState->GetPlayOrder())
 	{
@@ -101,6 +104,8 @@ void UDoEPlayerPortraitBar::Rebuild()
 		}
 		UDoEPlayerPortraitButton* Portrait = WidgetTree->ConstructWidget<UDoEPlayerPortraitButton>(UDoEPlayerPortraitButton::StaticClass());
 		Portrait->SetPlayer(Player);
+		Player->OnTerritoryChanged.AddUniqueDynamic(this, &UDoEPlayerPortraitBar::HandleTerritoryChanged);
+		Player->OnTechnologiesChanged.AddUniqueDynamic(this, &UDoEPlayerPortraitBar::HandleTechnologiesChanged);
 		Portrait->OnPortraitClicked.BindUObject(this, &UDoEPlayerPortraitBar::SelectPlayer);
 		Portrait->SetBackgroundColor(PortraitColor);
 
@@ -123,6 +128,28 @@ void UDoEPlayerPortraitBar::Rebuild()
 	}
 	HighlightPortrait(BoardView ? BoardView->GetFocusedPlayer() : nullptr);
 	MarkTurnPlayer();
+}
+
+void UDoEPlayerPortraitBar::UnbindPortraitPlayers()
+{
+	for (const UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		if (ADoEPlayerState* Player = Portrait->GetPlayer())
+		{
+			Player->OnTerritoryChanged.RemoveDynamic(this, &UDoEPlayerPortraitBar::HandleTerritoryChanged);
+			Player->OnTechnologiesChanged.RemoveDynamic(this, &UDoEPlayerPortraitBar::HandleTechnologiesChanged);
+		}
+	}
+}
+
+void UDoEPlayerPortraitBar::HandleTerritoryChanged(ADoEPlayerState* Player)
+{
+	RefreshPortraitTexts();
+}
+
+void UDoEPlayerPortraitBar::HandleTechnologiesChanged(ADoEPlayerState* Player)
+{
+	RefreshPortraitTexts();
 }
 
 void UDoEPlayerPortraitBar::HandleTurnStarted(ADoEPlayerState* ActivePlayer)
@@ -162,11 +189,16 @@ void UDoEPlayerPortraitBar::RefreshPortraitTexts()
 			Arguments.Add(TEXT("Name"), Label);
 			Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Turn")), Arguments);
 		}
-		// The Stockpile shows when the portrait is hovered: every Player's is public.
-		const FText Stockpile = GetPortraitStockpileText(Portrait->GetPlayer());
-		if (!Portrait->GetToolTipText().ToString().Equals(Stockpile.ToString()))
+		FFormatNamedArguments MilitaryArguments;
+		MilitaryArguments.Add(TEXT("Label"), Label);
+		MilitaryArguments.Add(TEXT("Military"), Player->GetMilitary());
+		Label = FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Portrait.Military")), MilitaryArguments);
+		// The Stockpile and the learned Technologies show when the portrait is hovered: every Player's are public.
+		const FText ToolTip = FText::Join(FText::FromString(TEXT("\n")),
+			TArray<FText>{ GetPortraitStockpileText(Portrait->GetPlayer()), GetPortraitTechnologiesText(Portrait->GetPlayer()) });
+		if (!Portrait->GetToolTipText().ToString().Equals(ToolTip.ToString()))
 		{
-			Portrait->SetToolTipText(Stockpile);
+			Portrait->SetToolTipText(ToolTip);
 		}
 		// Set only on a change, since the bar calls this every frame.
 		if (!Name->GetText().ToString().Equals(Label.ToString()))
@@ -189,6 +221,38 @@ FText UDoEPlayerPortraitBar::GetPortraitStockpileText(ADoEPlayerState* Player) c
 		Lines.Add(UDoEHudWidget::FormatStockpileSlot(this, SlotIndex, Slots[SlotIndex - 1]));
 	}
 	return FText::Join(FText::FromString(TEXT("\n")), Lines);
+}
+
+FText UDoEPlayerPortraitBar::GetPortraitTechnologiesText(ADoEPlayerState* Player) const
+{
+	if (!Player || !GetPortraitPlayers().Contains(Player))
+	{
+		return FText::GetEmpty();
+	}
+	TArray<FText> Names;
+	for (const FName TechnologyId : Player->GetLearnedTechnologies())
+	{
+		Names.Add(DoE::Presentation::GetTechnologyDisplayName(this, Player, TechnologyId));
+	}
+	if (Names.IsEmpty())
+	{
+		return UDoEHudWidget::FromHudStringTable(TEXT("Technologies.None"));
+	}
+	FFormatNamedArguments Arguments;
+	Arguments.Add(TEXT("Names"), FText::Join(FText::FromString(TEXT(", ")), Names));
+	return FText::Format(UDoEHudWidget::FromHudStringTable(TEXT("Technologies.Learned")), Arguments);
+}
+
+FText UDoEPlayerPortraitBar::GetPortraitToolTipText(ADoEPlayerState* Player) const
+{
+	for (const UDoEPlayerPortraitButton* Portrait : Portraits)
+	{
+		if (Portrait->GetPlayer() == Player)
+		{
+			return Portrait->GetToolTipText();
+		}
+	}
+	return FText::GetEmpty();
 }
 
 FText UDoEPlayerPortraitBar::GetPortraitText(ADoEPlayerState* Player) const

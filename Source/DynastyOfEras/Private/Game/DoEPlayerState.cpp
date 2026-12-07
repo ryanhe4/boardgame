@@ -9,6 +9,8 @@
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
 #include "Net/UnrealNetwork.h"
+#include "Rules/DoEScoring.h"
+#include "Rules/DoETechnologies.h"
 #include "TimerManager.h"
 
 ADoEPlayerState::ADoEPlayerState()
@@ -37,6 +39,10 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	// Territories and Holding Areas are public information, like resources.
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
+	DOREPLIFETIME(ADoEPlayerState, Military);
+	DOREPLIFETIME(ADoEPlayerState, Science);
+	// Learned Technologies are public, like the Pantheon. The choices left are turn state, in the GameState's progress.
+	DOREPLIFETIME(ADoEPlayerState, LearnedTechnologies);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 	// So are Stockpiles: other Players read from them which numbers a Player can Sell (#142).
 	DOREPLIFETIME(ADoEPlayerState, StockpileSlots);
@@ -109,7 +115,43 @@ DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
 			Passives.Add(Rules.GetValue());
 		}
 	}
-	return DoE::Rules::PantheonRuleModifiers(Passives);
+	DoE::Rules::FRuleModifiers Modifiers = DoE::Rules::PantheonRuleModifiers(Passives);
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
+	{
+		// The GameMode checked every Technology's definition when the game started, so each converts.
+		if (const TOptional<DoE::Rules::FTechnologyEffect> Effect = Learned.Effect.ToRules())
+		{
+			DoE::Rules::AddTechnologyEffect(Modifiers, Effect.GetValue());
+		}
+	}
+	return Modifiers;
+}
+
+TArray<FName> ADoEPlayerState::GetLearnedTechnologies() const
+{
+	TArray<FName> Ids;
+	for (const FDoELearnedTechnology& Learned : LearnedTechnologies)
+	{
+		Ids.Add(Learned.TechnologyId);
+	}
+	return Ids;
+}
+
+bool ADoEPlayerState::LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect)
+{
+	if (!HasAuthority() || TechnologyId.IsNone() || GetLearnedTechnologies().Contains(TechnologyId))
+	{
+		return false;
+	}
+	LearnedTechnologies.Add(FDoELearnedTechnology{ TechnologyId, Effect });
+	ForceNetUpdate();
+	OnTechnologiesChanged.Broadcast(this);
+	return true;
+}
+
+void ADoEPlayerState::OnRep_Technologies()
+{
+	OnTechnologiesChanged.Broadcast(this);
 }
 
 UAbilitySystemComponent* ADoEPlayerState::GetAbilitySystemComponent() const
@@ -303,6 +345,15 @@ void ADoEPlayerState::PublishPlayerMirrors()
 		return;
 	}
 	TerritoryState = Territory.IsSet() ? FDoETerritoryState::FromRules(Territory.GetValue()) : FDoETerritoryState();
+	const IDoEActionHost* Host = GetActionHost();
+	// Learned Technologies may add Military and Science per tile.
+	const DoE::Rules::FRuleModifiers Modifiers = GetRuleModifiers();
+	Military = Territory.IsSet() && Host
+		? DoE::Rules::TerritoryMilitary(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); }, Modifiers)
+		: 0;
+	Science = Territory.IsSet() && Host
+		? DoE::Rules::TerritoryScience(Territory.GetValue(), [Host](FName TileId) { return Host->FindTileSpec(TileId); }, Modifiers)
+		: 0;
 	HoldingAreaSlots.SetNum(GetRuleModifiers().HoldingAreaSlots);
 	for (int32 Slot = 1; Slot <= HoldingAreaSlots.Num(); ++Slot)
 	{
@@ -356,6 +407,16 @@ void ADoEPlayerState::OnRep_SeatState()
 void ADoEPlayerState::OnRep_TerritoryState()
 {
 	Territory = TerritoryState.ToRules();
+	OnTerritoryChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_Military()
+{
+	OnTerritoryChanged.Broadcast(this);
+}
+
+void ADoEPlayerState::OnRep_Science()
+{
 	OnTerritoryChanged.Broadcast(this);
 }
 

@@ -5,6 +5,7 @@
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "GameFramework/PlayerState.h"
 #include "Data/DoEDataTypes.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Game/DoEReplicatedTypes.h"
 #include "GAS/DoEActionHost.h"
 #include "Rules/DoEActions.h"
@@ -69,6 +70,17 @@ enum class EDoEActionRejection : uint8
 	NoWaresOfNumber,
 	NoSellAsFreeAction,
 	InvalidSoldWareKind,
+	InvalidGrowFood,
+	NotForest,
+	ForestNotNextToTile,
+	ChopNumberMismatch,
+	NoChopAsFreeAction,
+	TechnologyChoicePending,
+	NoTechnologyChoice,
+	UnknownTechnology,
+	TechnologyAlreadyLearned,
+	TechnologyOfLaterEra,
+	TechnologyPrerequisiteNotLearned,
 
 	// Action Abilities
 	/** The request carries no action target data, or lacks a field the action needs (such as Build's hex). */
@@ -109,6 +121,22 @@ struct FDoEPantheonEntry
 
 	UPROPERTY(BlueprintReadOnly, Category = "Great People")
 	FDoEGreatPersonPassive Passive;
+};
+
+/**
+ * One Technology a Player learned, with its effect, so clients judge the rules (such as Chop and Ship previews) without
+ * the Technology definitions, like a Pantheon entry.
+ */
+USTRUCT(BlueprintType)
+struct FDoELearnedTechnology
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Technologies")
+	FName TechnologyId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Technologies")
+	FDoETechnologyEffect Effect;
 };
 
 /** A Player's Seat and the Player Color it gives them, replicated together so a client never sees one without the other. */
@@ -248,7 +276,8 @@ public:
 
 	/**
 	 * The rules that can differ for this Player, which every action rule and rule query for this Player takes: the
-	 * normal rules changed by the Passives of the Great People in their Pantheon. Works on clients too.
+	 * normal rules changed by the Passives of the Great People in their Pantheon and by the Technologies they learned.
+	 * Works on clients too: the Pantheon and the learned Technologies replicate with their effects.
 	 */
 	DoE::Rules::FRuleModifiers GetRuleModifiers() const;
 
@@ -311,6 +340,39 @@ public:
 	/** The replicated Territory, for Blueprints and presentation. Empty until InitTerritory. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
 	const FDoETerritoryState& GetTerritoryState() const { return TerritoryState; }
+
+	/**
+	 * The Military on this Player's Territory: every placed tile's, added up (DoE::Rules::TerritoryMilitary). Kept by
+	 * the server whenever the Territory is published and replicated to every client, since every Player's is public.
+	 * 0 until the Player has an action host to name the tiles' rules.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	int32 GetMilitary() const { return Military; }
+
+	/**
+	 * The Science on this Player's Territory: every placed tile's, added up (DoE::Rules::TerritoryScience), which earns
+	 * Technologies at the thresholds (DoE::Rules::ScienceThresholds). Kept and replicated like GetMilitary.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Territory")
+	int32 GetScience() const { return Science; }
+
+	/**
+	 * The Technologies this Player has learned (ADR-0009), as ids in the order learned. Replicated to every client, since
+	 * every Player's are public, and kept across a reconnect.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Technologies")
+	TArray<FName> GetLearnedTechnologies() const;
+
+	/**
+	 * Learns TechnologyId, whose effect is Effect (applied from now on, also in clients' rules). Returns false, changing
+	 * nothing, off the server, for None, or for one already learned. Does not judge whether it can be learned, nor use up
+	 * the choice: the choice Ability does both. The choices left are turn state (FGameFlow::GetTechnologyChoices). Server only.
+	 */
+	bool LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect);
+
+	/** The learned Technologies changed: fires on the server and on every client. */
+	UPROPERTY(BlueprintAssignable, Category = "Technologies")
+	FDoEOnPlayerHoldingsChanged OnTechnologiesChanged;
 
 	/** The replicated Holding Area: the tile id in slot 1 at index 0 and so on, one entry per slot, None for an empty slot. */
 	UFUNCTION(BlueprintPure, Category = "Territory")
@@ -395,6 +457,26 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_TerritoryState)
 	FDoETerritoryState TerritoryState;
+
+	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
+	UPROPERTY(ReplicatedUsing = OnRep_Military)
+	int32 Military = 0;
+
+	UFUNCTION()
+	void OnRep_Military();
+
+	/** Arrives with the Territory it is counted from, and is announced the same way, on OnTerritoryChanged. */
+	UPROPERTY(ReplicatedUsing = OnRep_Science)
+	int32 Science = 0;
+
+	UFUNCTION()
+	void OnRep_Science();
+
+	UFUNCTION()
+	void OnRep_Technologies();
+
+	UPROPERTY(ReplicatedUsing = OnRep_Technologies)
+	TArray<FDoELearnedTechnology> LearnedTechnologies;
 
 	UPROPERTY(ReplicatedUsing = OnRep_HoldingAreaSlots)
 	TArray<FName> HoldingAreaSlots;

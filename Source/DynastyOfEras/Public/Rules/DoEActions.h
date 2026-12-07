@@ -59,7 +59,22 @@
 	/** The Ware kinds to keep in the Stockpile are wrong: not exactly three different kinds of those held and taken when they make more than three, or any when they do not. */ X(InvalidKeptWareTypes) \
 	/* Sell */ \
 	/** The Stockpile holds no Ware of the Action Die value's number. */ X(NoWaresOfNumber) \
-	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) 	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind)
+	/** A Sell needs a real Action Die: a Free Action cannot pay for it. */ X(NoSellAsFreeAction) \
+	/** The Ware kind to sell is not named, not held in the Stockpile, or not of the Action Die value's number. */ X(InvalidSoldWareKind) \
+	/* Grow */ \
+	/** A Grow spends more than MaxGrowFood Food. */ X(InvalidGrowFood) \
+	/* Chop */ \
+	/** The hex to Chop is not Forest. */ X(NotForest) \
+	/** The Forest touches none of the Player's tiles. */ X(ForestNotNextToTile) \
+	/** The Action Die value is not the Forest's Chop number. */ X(ChopNumberMismatch) \
+	/** A Chop needs a real Action Die: a Free Action cannot pay for it. */ X(NoChopAsFreeAction) \
+	/* Technology choice */ \
+	/** A Technology waits for the Player's choice: every other action but a Great Person choice waits until it is made. */ X(TechnologyChoicePending) \
+	/** The Player has no Technology left to choose. */ X(NoTechnologyChoice) \
+	/** The request names no Technology of the game. */ X(UnknownTechnology) \
+	/** The Player has already learned the Technology. */ X(TechnologyAlreadyLearned) \
+	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
+	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned)
 
 namespace DoE::Rules
 {
@@ -67,15 +82,19 @@ namespace DoE::Rules
 
 	/** Population a Grow gains, whatever the Action Die value. */
 	inline constexpr int32 GrowPopulation = 2;
+	/** The most Food a Grow may spend; each Food spent gains GrowPopulationPerFood more Population. */
+	inline constexpr int32 MaxGrowFood = 2;
+	inline constexpr int32 GrowPopulationPerFood = 1;
 	/** What one +-1 step of an Action Die costs. Population is the only way to adjust an Action Die. */
 	inline constexpr int32 PopulationPerDieStep = 1;
 	/** At most this many steps per adjustment: three steps either way reach every face. */
 	inline constexpr int32 MaxDieSteps = 3;
 	/** What one Food, Material or Luxury trades for. */
 	inline constexpr int32 GoldPerTradedGood = 1;
-	inline constexpr int32 VictoryPointsPerTradedGood = 1;
 	/** The Gold one Sell gives, however many Wares it sells. */
 	inline constexpr int32 GoldPerSell = 1;
+	/** The Materials a Chop gains (GLOSSARY: Chop). */
+	inline constexpr int32 ChopMaterials = 2;
 	/** The Gold a Golden Age gives when the Player does not choose a Bonus Lap turn. */
 	inline constexpr int32 GoldenAgeGold = 2;
 
@@ -124,20 +143,12 @@ namespace DoE::Rules
 #undef DOE_DECLARE_ACTION_REJECTION
 	};
 
-	/** What a Trade converts goods into. */
-	enum class ETradeFor : uint8
-	{
-		Gold,
-		VictoryPoints,
-	};
-
-	/** A Trade request: how many of each good to convert, and into what. */
+	/** A Trade request: how many of each good to convert into Gold. */
 	struct FTradeRequest
 	{
 		int32 Food = 0;
 		int32 Materials = 0;
 		int32 Luxuries = 0;
-		ETradeFor For = ETradeFor::Gold;
 
 		int32 NumGoods() const { return Food + Materials + Luxuries; }
 	};
@@ -146,7 +157,7 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API EActionRejection CheckTrade(const FTradeRequest& Request, int32 DieValue);
 	/** The goods a Trade pays. */
 	DYNASTYOFERAS_API FPlayerStock TradeCost(const FTradeRequest& Request);
-	/** What a Trade gains. */
+	/** What a Trade gains: GoldPerTradedGood Gold per good. */
 	DYNASTYOFERAS_API FPlayerStock TradeGain(const FTradeRequest& Request);
 
 	/** The Victory Points one sold Ware gives, by the number of Players: content (ADR-0002), from the game's rules data. */
@@ -172,8 +183,27 @@ namespace DoE::Rules
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
-	/** What a Grow gains. */
-	DYNASTYOFERAS_API FPlayerStock GrowGain();
+	/**
+	 * Whether the Forest on Hex may be Chopped with the given Action Die value (GLOSSARY: Chop), judged in this order: the
+	 * hex is on the Territory (HexOffTerritory), is Forest (NotForest) with no tile on it (HexOccupied), touches one of the
+	 * Player's tiles (ForestNotNextToTile), and DieValue is exactly its Chop number (ChopNumberMismatch). A Free Action
+	 * is refused by the action Ability, before this.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckChop(const FTerritory& Territory, const FHex& Hex, int32 DieValue);
+	/** What a Chop gains: ChopMaterials Materials, and ExtraMaterials more from learned Technologies (FRuleModifiers::ChopExtraMaterials). */
+	DYNASTYOFERAS_API FPlayerStock ChopGain(int32 ExtraMaterials = 0);
+	/** Every hex where CheckChop allows a Chop with DieValue, for highlighting in the UI. */
+	DYNASTYOFERAS_API TArray<FHex> FindChoppableHexes(const FTerritory& Territory, int32 DieValue);
+
+	/**
+	 * Whether a Grow spending Food Food is allowed: 0 to MaxGrowFood (InvalidGrowFood). Does not check the Player holds
+	 * the Food: GrowCost is paid like any cost (CannotAfford).
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckGrow(int32 Food);
+	/** The Food a Grow spending Food Food pays. */
+	DYNASTYOFERAS_API FPlayerStock GrowCost(int32 Food);
+	/** What a Grow spending Food Food gains: GrowPopulation, and GrowPopulationPerFood more for each Food. */
+	DYNASTYOFERAS_API FPlayerStock GrowGain(int32 Food = 0);
 
 	/**
 	 * A change to an Action Die value before it pays for an action: Steps (+ up, - down, wrapping 6 and 1), each paid
@@ -334,6 +364,12 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckStorehouseTake(int32 Sector, TConstArrayView<FWare> SectorWares, const FStockpile& Stockpile,
 		TConstArrayView<FName> Kept = {});
+
+	/**
+	 * The Storehouse Sectors a Ship sent to Sector takes: Sector, then the ExtraSectors after it in rising order, 6
+	 * wrapping to 1 (FRuleModifiers::ExtraStorehouseSectors), each once. Empty when Sector is not 1 to 6.
+	 */
+	DYNASTYOFERAS_API TArray<int32> ShipStorehouseSectors(int32 Sector, int32 ExtraSectors);
 
 	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,

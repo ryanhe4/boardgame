@@ -44,6 +44,7 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ TradeButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeClicked) },
 		{ GrowButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowClicked) },
 		{ SellButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleSellClicked) },
+		{ ChopButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleChopClicked) },
 		{ PurchaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandlePurchaseClicked) },
 		{ ConfirmButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleConfirmClicked) },
 		{ BackButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleBackClicked) },
@@ -56,8 +57,9 @@ void UDoEActionDiceWidget::NativeOnInitialized()
 		{ MaterialsIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleMaterialsIncreaseClicked) },
 		{ LuxuriesDecreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesDecreaseClicked) },
 		{ LuxuriesIncreaseButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleLuxuriesIncreaseClicked) },
-		{ TradeGoldButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeGoldClicked) },
-		{ TradeVictoryPointsButton, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleTradeVictoryPointsClicked) } };
+		{ GrowFood0Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood0Clicked) },
+		{ GrowFood1Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood1Clicked) },
+		{ GrowFood2Button, GET_FUNCTION_NAME_CHECKED(UDoEActionDiceWidget, HandleGrowFood2Clicked) } };
 	DoE::Presentation::BindClicks(*this, Clicks);
 	// Shown from the start until Roll Gathering (#107) decides when it appears.
 	ShowActionDice();
@@ -98,6 +100,7 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	TradeButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Trade));
 	GrowButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Grow));
 	SellButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Sell));
+	ChopButton = AddTextButton(*WidgetTree, *ActionRow, UDoEActionComposer::GetActionLabel(EDoEComposedAction::Chop));
 	// Purchase spends no die, so it stands apart at the end of the row, with its price.
 	FFormatNamedArguments PurchaseArguments;
 	PurchaseArguments.Add(TEXT("Action"), UDoEActionComposer::GetActionLabel(EDoEComposedAction::Purchase));
@@ -124,8 +127,9 @@ void UDoEActionDiceWidget::BuildDefaultLayout()
 	DieUpButton = AddTextButton(*WidgetTree, *AdjustRow, UDoEActionComposer::GetComposerText(TEXT("DieAdjust.Up")));
 
 	BuildDefaultTradeLayout(*Root);
+	BuildDefaultGrowFoodLayout(*Root);
 
-	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
+	TObjectPtr<UTextBlock>* Lines[] = { &GrowPreviewText, &BuildCostPreviewText, &SellPreviewText, &ReasonText, &ActionsReasonText };
 	for (TObjectPtr<UTextBlock>* Line : Lines)
 	{
 		*Line = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -156,13 +160,23 @@ void UDoEActionDiceWidget::BuildDefaultTradeLayout(UVerticalBox& Root)
 		this->*Widgets.Increase = AddTextButton(*WidgetTree, *GoodsRow, FText::FromString(TEXT("+")));
 	}
 
-	UHorizontalBox* ForRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Choices->AddChildToVerticalBox(ForRow)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-	TradeGoldButton = AddTextButton(*WidgetTree, *ForRow, UDoEActionComposer::GetComposerText(TEXT("Trade.For.Gold")));
-	TradeVictoryPointsButton = AddTextButton(*WidgetTree, *ForRow, UDoEActionComposer::GetComposerText(TEXT("Trade.For.VictoryPoints")));
 	TradePreviewText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	UHorizontalBoxSlot* PreviewSlot = ForRow->AddChildToHorizontalBox(TradePreviewText);
-	PreviewSlot->SetVerticalAlignment(VAlign_Center);
+	Choices->AddChildToVerticalBox(TradePreviewText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+}
+
+void UDoEActionDiceWidget::BuildDefaultGrowFoodLayout(UVerticalBox& Root)
+{
+	static_assert(UE_ARRAY_COUNT(GrowFoodButtons) == DoE::Rules::MaxGrowFood + 1, "One Grow Food button for each amount from 0 to MaxGrowFood");
+	UHorizontalBox* Choices = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	Root.AddChildToVerticalBox(Choices)->SetPadding(FMargin(24.f, 0.f, 24.f, 12.f));
+	GrowFoodChoices = Choices;
+	for (int32 Food = 0; Food < UE_ARRAY_COUNT(GrowFoodButtons); ++Food)
+	{
+		FFormatNamedArguments Arguments;
+		Arguments.Add(TEXT("Amount"), Food);
+		this->*GrowFoodButtons[Food] = AddTextButton(*WidgetTree, *Choices,
+			FText::Format(UDoEActionComposer::GetComposerText(TEXT("Grow.Food")), Arguments));
+	}
 }
 
 void UDoEActionDiceWidget::NativeConstruct()
@@ -369,6 +383,11 @@ FText UDoEActionDiceWidget::GetShownActionsReason() const
 	return ActionsReasonText ? ActionsReasonText->GetText() : FText::GetEmpty();
 }
 
+FText UDoEActionDiceWidget::GetShownBuildCostPreview() const
+{
+	return BuildCostPreviewText ? BuildCostPreviewText->GetText() : FText::GetEmpty();
+}
+
 FText UDoEActionDiceWidget::GetShownGrowPreview() const
 {
 	return GrowPreviewText ? GrowPreviewText->GetText() : FText::GetEmpty();
@@ -386,7 +405,7 @@ void UDoEActionDiceWidget::RefreshComposer()
 	}
 	const TPair<UButton*, EDoEComposedAction> Actions[] = { { AcquireButton, EDoEComposedAction::Acquire },
 		{ BuildButton, EDoEComposedAction::Build }, { TradeButton, EDoEComposedAction::Trade }, { GrowButton, EDoEComposedAction::Grow },
-		{ SellButton, EDoEComposedAction::Sell }, { PurchaseButton, EDoEComposedAction::Purchase } };
+		{ SellButton, EDoEComposedAction::Sell }, { ChopButton, EDoEComposedAction::Chop }, { PurchaseButton, EDoEComposedAction::Purchase } };
 	for (const TPair<UButton*, EDoEComposedAction>& Action : Actions)
 	{
 		ShowOption(Action.Key, Composer ? Composer->GetActionOption(Action.Value) : Off, Composer && Composer->GetChosenAction() == Action.Value);
@@ -424,6 +443,17 @@ void UDoEActionDiceWidget::RefreshComposer()
 		}
 		GrowPreviewText->SetText(Preview);
 	}
+	if (BuildCostPreviewText)
+	{
+		FText Preview;
+		if (Composer && Composer->GetBuildCostPreview() != 0)
+		{
+			FFormatNamedArguments Arguments;
+			Arguments.Add(TEXT("Materials"), Composer->GetBuildCostPreview());
+			Preview = FText::Format(UDoEActionComposer::GetComposerText(TEXT("Build.CostPreview")), Arguments);
+		}
+		BuildCostPreviewText->SetText(Preview);
+	}
 	if (SellPreviewText)
 	{
 		FText Preview;
@@ -439,7 +469,63 @@ void UDoEActionDiceWidget::RefreshComposer()
 		SellPreviewText->SetText(Preview);
 	}
 	RefreshTrade();
+	RefreshGrowFood();
 	RefreshDieAdjustment();
+}
+
+void UDoEActionDiceWidget::RefreshGrowFood()
+{
+	const UDoEActionComposer* Composer = ActionComposer;
+	const bool bGrowing = Composer && Composer->GetChosenAction() == EDoEComposedAction::Grow;
+	if (GrowFoodChoices)
+	{
+		GrowFoodChoices->SetVisibility(bGrowing ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	for (int32 Food = 0; Food < UE_ARRAY_COUNT(GrowFoodButtons); ++Food)
+	{
+		DoE::Presentation::ShowOption(this->*GrowFoodButtons[Food], Composer ? Composer->GetGrowFoodOption(Food) : FDoEComposerOption::Off(),
+			bGrowing && Composer->GetGrowFood() == Food);
+	}
+}
+
+bool UDoEActionDiceWidget::AreGrowFoodChoicesShown() const
+{
+	if (!GrowFoodChoices)
+	{
+		return false;
+	}
+	const ESlateVisibility Shown = GrowFoodChoices->GetVisibility();
+	return Shown != ESlateVisibility::Collapsed && Shown != ESlateVisibility::Hidden;
+}
+
+bool UDoEActionDiceWidget::IsGrowFoodChoiceEnabled(int32 Food) const
+{
+	const UButton* Button = Food >= 0 && Food < UE_ARRAY_COUNT(GrowFoodButtons) ? (this->*GrowFoodButtons[Food]).Get() : nullptr;
+	return Button && Button->GetIsEnabled();
+}
+
+void UDoEActionDiceWidget::HandleGrowFood0Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(0);
+	}
+}
+
+void UDoEActionDiceWidget::HandleGrowFood1Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(1);
+	}
+}
+
+void UDoEActionDiceWidget::HandleGrowFood2Clicked()
+{
+	if (ActionComposer)
+	{
+		ActionComposer->ChooseGrowFood(2);
+	}
 }
 
 void UDoEActionDiceWidget::RefreshDieAdjustment()
@@ -508,17 +594,12 @@ void UDoEActionDiceWidget::RefreshTrade()
 			Amount->SetText(FText::Format(UDoEActionComposer::GetComposerText(TEXT("Trade.Amount")), Arguments));
 		}
 	}
-	const FDoEComposerOption ForOption = Composer ? Composer->GetTradeForOption() : Off;
-	const EDoETradeFor For = Composer ? Composer->GetTradeFor() : EDoETradeFor::Gold;
-	ShowOption(TradeGoldButton, ForOption, bTrading && For == EDoETradeFor::Gold);
-	ShowOption(TradeVictoryPointsButton, ForOption, bTrading && For == EDoETradeFor::VictoryPoints);
 	if (TradePreviewText)
 	{
 		const FDoETradePreview Preview = Composer ? Composer->GetTradePreview() : FDoETradePreview();
 		FFormatNamedArguments Arguments;
-		Arguments.Add(TEXT("Amount"), For == EDoETradeFor::Gold ? Preview.Gold : Preview.VictoryPoints);
-		TradePreviewText->SetText(FText::Format(UDoEActionComposer::GetComposerText(
-			For == EDoETradeFor::Gold ? TEXT("Trade.Preview.Gold") : TEXT("Trade.Preview.VictoryPoints")), Arguments));
+		Arguments.Add(TEXT("Amount"), Preview.Gold);
+		TradePreviewText->SetText(FText::Format(UDoEActionComposer::GetComposerText(TEXT("Trade.Preview.Gold")), Arguments));
 	}
 }
 
@@ -597,22 +678,6 @@ void UDoEActionDiceWidget::HandleLuxuriesIncreaseClicked()
 	}
 }
 
-void UDoEActionDiceWidget::HandleTradeGoldClicked()
-{
-	if (ActionComposer)
-	{
-		ActionComposer->ChooseTradeFor(EDoETradeFor::Gold);
-	}
-}
-
-void UDoEActionDiceWidget::HandleTradeVictoryPointsClicked()
-{
-	if (ActionComposer)
-	{
-		ActionComposer->ChooseTradeFor(EDoETradeFor::VictoryPoints);
-	}
-}
-
 void UDoEActionDiceWidget::HandleDie1Clicked()
 {
 	if (ActionComposer)
@@ -660,6 +725,11 @@ void UDoEActionDiceWidget::HandleGrowClicked()
 void UDoEActionDiceWidget::HandleSellClicked()
 {
 	HandleActionClicked(EDoEComposedAction::Sell);
+}
+
+void UDoEActionDiceWidget::HandleChopClicked()
+{
+	HandleActionClicked(EDoEComposedAction::Chop);
 }
 
 void UDoEActionDiceWidget::HandlePurchaseClicked()

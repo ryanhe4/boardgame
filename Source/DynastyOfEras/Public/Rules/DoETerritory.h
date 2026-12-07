@@ -13,7 +13,13 @@ namespace DoE::Rules
 		River,
 		Coast,
 		Mountain,
+		/** Carries a Chop number on every Territory (GLOSSARY: Chop). Last, so the values before it keep their numbers. */
+		Forest,
 	};
+
+	/** The lowest and highest Chop number: the faces of an Action Die. */
+	inline constexpr int32 MinChopNumber = 1;
+	inline constexpr int32 MaxChopNumber = 6;
 
 	/**
 	 * The kind of a tile type. Every tile in the game has one, including a Great Person, which is
@@ -61,7 +67,15 @@ namespace DoE::Rules
 	struct FTerritoryMap
 	{
 		TMap<FHex, ETerrain> Terrain;
+		/** The Chop number of Forest hexes, drawn once per game (DrawChopNumbers); a content map leaves it empty. */
+		TMap<FHex, int32> ChopNumbers;
 	};
+
+	/**
+	 * Draws a Chop number from MinChopNumber to MaxChopNumber for every Forest hex of Map, replacing any it had. Hexes are
+	 * drawn in a fixed order, so the same stream draws the same numbers for the same map.
+	 */
+	DYNASTYOFERAS_API void DrawChopNumbers(FTerritoryMap& Map, FRandomStream& Random);
 
 	/** A Player's Territory: a radius-3 hexagon of Terrain hexes, centered on (0, 0), and the tiles placed on it. */
 	class DYNASTYOFERAS_API FTerritory
@@ -71,7 +85,10 @@ namespace DoE::Rules
 
 		static FHex Center() { return FHex(0, 0); }
 
-		/** Creates the starting Territory with the Capital at the center. Unset if the map does not cover exactly the radius-3 hexagon. */
+		/**
+		 * Creates the starting Territory with the Capital at the center. Unset if the map does not cover exactly the
+		 * radius-3 hexagon, or gives a Chop number to a hex that is not Forest or outside MinChopNumber..MaxChopNumber.
+		 */
 		static TOptional<FTerritory> CreateInitial(const FTerritoryMap& Map);
 
 		int32 NumHexes() const { return Terrain.Num(); }
@@ -82,6 +99,11 @@ namespace DoE::Rules
 		/** Every placed tile, by hex, the Capital included. */
 		const TMap<FHex, FPlacedTile>& GetTiles() const { return Tiles; }
 
+		/** The Chop number of a Forest hex; unset for any other hex, or a Forest given none. */
+		TOptional<int32> GetChopNumber(const FHex& Hex) const;
+		/** Every Chop number, by hex. */
+		const TMap<FHex, int32>& GetChopNumbers() const { return ChopNumbers; }
+
 		/**
 		 * Puts a tile on an empty Territory hex, upgraded if the hex has an Upgrade mark. Returns false, changing nothing,
 		 * if the hex is off the Territory or occupied. Does not check Build rules.
@@ -90,6 +112,15 @@ namespace DoE::Rules
 
 		/** The City Ring of the Settlement on a hex: its neighbors that lie on the Territory. Empty if the hex holds no Settlement. */
 		TArray<FHex> CityRing(const FHex& SettlementHex) const;
+
+		/** The number of hexes of the City Ring of the Settlement on a hex that have this Terrain; 0 if the hex holds no Settlement. */
+		int32 CountCityRingTerrain(const FHex& SettlementHex, ETerrain InTerrain) const;
+
+		/**
+		 * Chops the Forest on a hex: it becomes Plains and loses its Chop number. Returns false, changing nothing,
+		 * for a hex that is not Forest or is off the Territory. Does not check the Chop rules (CheckChop).
+		 */
+		bool ChopForest(const FHex& Hex);
 
 		/** The hex the Leader stands on: the Capital at first, then the hex of the last Build. */
 		FHex GetLeaderHex() const { return LeaderHex; }
@@ -116,6 +147,7 @@ namespace DoE::Rules
 		TMap<FHex, ETerrain> Terrain;
 		TMap<FHex, FPlacedTile> Tiles;
 		TSet<FHex> UpgradeMarks;
+		TMap<FHex, int32> ChopNumbers;
 		FHex LeaderHex = Center();
 	};
 }

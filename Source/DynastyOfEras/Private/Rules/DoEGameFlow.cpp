@@ -146,7 +146,8 @@ namespace DoE::Rules
 
 	TOptional<ETurnEnd> FGameFlow::EndTurn(int32 Player, const FUsedActionDice& UsedDice)
 	{
-		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty())
+		if (bGameOver || !bRoundRolled || Player != GetActivePlayer() || FreeActions > 0 || !GreatPersonChoices.IsEmpty()
+			|| TechnologyChoices > 0)
 		{
 			return {};
 		}
@@ -230,6 +231,39 @@ namespace DoE::Rules
 		const FName GreatPerson = GreatPersonChoices[0];
 		GreatPersonChoices.RemoveAt(0);
 		return GreatPerson;
+	}
+
+	int32 FGameFlow::GetTechnologyChoices(int32 Player) const
+	{
+		return !bGameOver && Player == GetActivePlayer() ? TechnologyChoices : 0;
+	}
+
+	bool FGameFlow::GrantTechnologyChoices(int32 Player, int32 Count)
+	{
+		if (bGameOver || Player != GetActivePlayer() || Count < 0)
+		{
+			return false;
+		}
+		TechnologyChoices += Count;
+		return true;
+	}
+
+	bool FGameFlow::ResolveTechnologyChoice(int32 Player)
+	{
+		if (GetTechnologyChoices(Player) <= 0)
+		{
+			return false;
+		}
+		--TechnologyChoices;
+		return true;
+	}
+
+	void FGameFlow::DropTechnologyChoices(int32 Player)
+	{
+		if (GetTechnologyChoices(Player) > 0)
+		{
+			TechnologyChoices = 0;
+		}
 	}
 
 	ETurnEnd FGameFlow::EndRound()

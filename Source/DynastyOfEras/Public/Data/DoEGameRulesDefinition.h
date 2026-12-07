@@ -5,6 +5,7 @@
 #include "Rules/DoEGreatPeople.h"
 #include "DoEGameRulesDefinition.generated.h"
 
+class UDoETechnologyDefinition;
 class UDoEWareDefinition;
 
 /**
@@ -56,4 +57,12 @@ public:
 	/** Victory Points each Ware sold gives in a game of four Players. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Wares", meta = (ClampMin = 0))
 	int32 SellVictoryPointsFourPlayers = 5;
+
+	/**
+	 * The game's Technologies (ADR-0009), which every Player can learn as their Science reaches the thresholds
+	 * (DoE::Rules::ScienceThresholds). A game does not start if one is missing or invalid, or the list as a whole is
+	 * (DoE::Rules::FindTechnologiesProblem).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Technologies")
+	TArray<TObjectPtr<UDoETechnologyDefinition>> Technologies;
 };

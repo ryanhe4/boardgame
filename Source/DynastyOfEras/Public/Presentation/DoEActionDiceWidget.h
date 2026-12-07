@@ -26,11 +26,13 @@ class UWidget;
  * then come the action buttons (Acquire, Build, Trade, Grow), Confirm, Back and Cancel, and a line with the server's
  * reason for a refused request or why Confirm is off. Each button is on exactly when the composer says so, and an off
  * button's tooltip gives the reason. A Widget Blueprint child may lay these out itself with Buttons named "Die1Button",
- * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "SellButton", "ConfirmButton", "BackButton",
+ * "Die2Button", "AcquireButton", "BuildButton", "TradeButton", "GrowButton", "SellButton", "ChopButton", "ConfirmButton", "BackButton",
  * "CancelButton" and a Text Block named "ReasonText". Below the actions, "DieDownButton" and "DieUpButton" adjust
  * the chosen die by one step and "DieAdjustText" shows its adjusted value and Population cost (#133). A Text Block
  * named "ActionsReasonText" lists why the dice and actions are off (UDoEActionComposer::GetActionsReasonText), and
- * "GrowPreviewText" what a chosen Grow gains, "SellPreviewText" what a chosen Sell sells and gains.
+ * "GrowPreviewText" what a chosen Grow gains, "BuildCostPreviewText" the Materials the tile chosen to Build costs,
+ * "SellPreviewText" what a chosen Sell sells and gains. "GrowFoodChoices",
+ * shown only while Grow is chosen, holds "GrowFood0Button" to "GrowFood2Button", choosing the Food the Grow spends.
  *
  * Beside the actions, "PurchaseButton" chooses a Black Market Purchase (#121), which spends no die: it is on only while
  * a Purchase is open (the Player's turn, no Purchase yet this Round, the Gold to pay), and its tooltip says why not.
@@ -101,7 +103,19 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Dice")
 	FText GetShownGrowPreview() const;
 
-	/** Whether the Trade choices (amounts, Gold or Victory Points, preview) are shown: only while Trade is the chosen action. */
+	/** The Build cost line now drawn: the Materials the chosen tile costs; empty while no tile with a cost is chosen to Build. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice")
+	FText GetShownBuildCostPreview() const;
+
+	/** Whether the Grow Food choices are shown: only while Grow is the chosen action. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Grow")
+	bool AreGrowFoodChoicesShown() const;
+
+	/** Whether the button choosing Food Food (0-2) for the Grow is now drawn on. */
+	UFUNCTION(BlueprintPure, Category = "Action Dice|Grow")
+	bool IsGrowFoodChoiceEnabled(int32 Food) const;
+
+	/** Whether the Trade choices (amounts, Gold preview) are shown: only while Trade is the chosen action. */
 	UFUNCTION(BlueprintPure, Category = "Action Dice|Trade")
 	bool AreTradeChoicesShown() const;
 
@@ -160,6 +174,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> SellButton;
 
+	/** Optional in a Widget Blueprint child: chooses Chop (#163). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> ChopButton;
+
 	/** Optional in a Widget Blueprint child: chooses a Black Market Purchase (#121), which spends no die. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> PurchaseButton;
@@ -197,6 +215,26 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> GrowPreviewText;
 
+	/** Optional in a Widget Blueprint child: the Grow Food choices, shown only while Grow is chosen. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> GrowFoodChoices;
+
+	/** Optional in a Widget Blueprint child: the Grow spends no Food. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GrowFood0Button;
+
+	/** Optional in a Widget Blueprint child: the Grow spends 1 Food. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GrowFood1Button;
+
+	/** Optional in a Widget Blueprint child: the Grow spends 2 Food. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> GrowFood2Button;
+
+	/** Optional in a Widget Blueprint child: the Materials the tile chosen to Build costs. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BuildCostPreviewText;
+
 	/** Optional in a Widget Blueprint child: the Wares a chosen Sell sells and what it gains. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SellPreviewText;
@@ -204,7 +242,7 @@ protected:
 	/**
 	 * Optional in a Widget Blueprint child: the Trade choices, shown only while Trade is chosen. Inside it, per good a
 	 * "<Good>DecreaseButton", "<Good>AmountText" and "<Good>IncreaseButton" (Good: Food, Materials, Luxuries),
-	 * "TradeGoldButton", "TradeVictoryPointsButton" and "TradePreviewText".
+	 * and "TradePreviewText" (the Gold the goods become).
 	 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> TradeChoices;
@@ -237,12 +275,6 @@ protected:
 	TObjectPtr<UButton> LuxuriesIncreaseButton;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> TradeGoldButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> TradeVictoryPointsButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TradePreviewText;
 
 private:
@@ -261,6 +293,23 @@ private:
 			&UDoEActionDiceWidget::MaterialsIncreaseButton },
 		{ EDoETradeGood::Luxuries, &UDoEActionDiceWidget::LuxuriesDecreaseButton, &UDoEActionDiceWidget::LuxuriesAmountText,
 			&UDoEActionDiceWidget::LuxuriesIncreaseButton } };
+
+	/** The Grow Food buttons, by the Food each chooses. */
+	static constexpr TObjectPtr<UButton> UDoEActionDiceWidget::* GrowFoodButtons[] = {
+		&UDoEActionDiceWidget::GrowFood0Button, &UDoEActionDiceWidget::GrowFood1Button, &UDoEActionDiceWidget::GrowFood2Button };
+
+	/** Builds the C++ Grow Food choices into Root when no Widget Blueprint lays them out. */
+	void BuildDefaultGrowFoodLayout(UVerticalBox& Root);
+
+	/** Reads the composer's Grow Food into its buttons. */
+	void RefreshGrowFood();
+
+	UFUNCTION()
+	void HandleGrowFood0Clicked();
+	UFUNCTION()
+	void HandleGrowFood1Clicked();
+	UFUNCTION()
+	void HandleGrowFood2Clicked();
 
 	/** Builds the C++ Trade choices into Root when no Widget Blueprint lays them out. */
 	void BuildDefaultTradeLayout(UVerticalBox& Root);
@@ -288,10 +337,6 @@ private:
 	void HandleLuxuriesDecreaseClicked();
 	UFUNCTION()
 	void HandleLuxuriesIncreaseClicked();
-	UFUNCTION()
-	void HandleTradeGoldClicked();
-	UFUNCTION()
-	void HandleTradeVictoryPointsClicked();
 
 	struct FShownDie
 	{
@@ -328,6 +373,9 @@ private:
 	void HandleGrowClicked();
 	UFUNCTION()
 	void HandleSellClicked();
+
+	UFUNCTION()
+	void HandleChopClicked();
 	UFUNCTION()
 	void HandlePurchaseClicked();
 	UFUNCTION()

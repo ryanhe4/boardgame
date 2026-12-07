@@ -10,6 +10,7 @@
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGreatPeople.h"
 #include "Rules/DoEScoring.h"
+#include "Rules/DoETechnologies.h"
 
 using namespace DoE::Rules;
 
@@ -39,8 +40,7 @@ namespace
 
 	FTradeRequest ToTradeRequest(const FDoEActionTargetData& Data)
 	{
-		const ETradeFor For = Data.TradeFor == EDoETradeFor::VictoryPoints ? ETradeFor::VictoryPoints : ETradeFor::Gold;
-		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries, For };
+		return FTradeRequest{ Data.TradeFood, Data.TradeMaterials, Data.TradeLuxuries };
 	}
 
 	/** The definition and rules of the tile in the Build request's Holding Area slot, or the reason there are none. */
@@ -134,8 +134,13 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	}
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
-		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Player.GetActionHost()->GetStorehouseSector(Data.StorehouseSector),
-			Player.GetStockpile(), Data.KeptWareTypes);
+		// A learned Technology may send the Ship to the Sectors after the chosen one too: their Wares come together.
+		TArray<FWare> Taken;
+		for (const int32 Sector : ShipStorehouseSectors(Data.StorehouseSector, Player.GetRuleModifiers().ExtraStorehouseSectors))
+		{
+			Taken.Append(Player.GetActionHost()->GetStorehouseSector(Sector));
+		}
+		const EActionRejection Take = CheckStorehouseTake(Data.StorehouseSector, Taken, Player.GetStockpile(), Data.KeptWareTypes);
 		if (Take != EActionRejection::None)
 		{
 			return ToActionRejection(Take);
@@ -155,9 +160,19 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	FTerritory& Territory = *Player.GetMutableTerritory();
 	Player.GetMutableHoldingArea().Remove(Data.HoldingAreaSlot);
 	// A tile Built on an Upgrade mark is placed upgraded (FTerritory::PlaceTile).
-	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
-
 	IDoEActionHost& Host = *Player.GetActionHost();
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	// Learned Technologies may add Science per tile too.
+	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
+	const int32 ScienceBefore = TerritoryScience(Territory, Lookup, Modifiers);
+	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
+	// Each Science threshold reached leaves a Technology to choose in this turn, unless none can be learned (ADR-0009).
+	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup, Modifiers));
+	if (ThresholdsReached > 0 && !FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
+	{
+		Host.GrantTechnologyChoices(Player, ThresholdsReached);
+	}
+
 	if (Tile.Spec->UpgradeMarks > 0)
 	{
 		PlaceUpgradeMarks(Territory, Hex, Tile.Spec->UpgradeMarks, Host.GetTileSpecs(), Host.GetGameRandom());
@@ -176,6 +191,10 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
 		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
 			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		for (const FHex& Settlement : CompletedCities)
+		{
+			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
+		}
 		Host.EarnGreatPeople(Player, NumCityCompletions);
 	}
 	Territory.MoveLeader(Hex);
@@ -194,7 +213,12 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	if (Tile.Spec->bTakesStorehouseSector)
 	{
 		// CheckAction found the kept kinds valid, so the Stockpile takes the Sector, dropping every other kind.
-		Player.GetMutableStockpile().Take(Host.TakeStorehouseSector(Data.StorehouseSector), Data.KeptWareTypes);
+		TArray<FWare> Taken;
+		for (const int32 Sector : ShipStorehouseSectors(Data.StorehouseSector, Player.GetRuleModifiers().ExtraStorehouseSectors))
+		{
+			Taken.Append(Host.TakeStorehouseSector(Sector));
+		}
+		Player.GetMutableStockpile().Take(Taken, Data.KeptWareTypes);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -239,9 +263,20 @@ UDoEGrowAbility::UDoEGrowAbility()
 	bUsesDieValue = false;
 }
 
+EDoEActionRejection UDoEGrowAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	const EActionRejection Rejection = CheckGrow(Data.GrowFood);
+	if (Rejection == EActionRejection::None)
+	{
+		InOutCost = InOutCost + GrowCost(Data.GrowFood);
+	}
+	return ToActionRejection(Rejection);
+}
+
 void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain());
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain(Data.GrowFood));
 }
 
 UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
@@ -310,6 +345,8 @@ UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
 	ActionEventTag = DoE::Tags::Event_Action_ChooseGreatPerson;
 	bSpendsActionDie = false;
 	bAllowedDuringGreatPersonChoice = true;
+	// A Great Person earned by the same Build is chosen for first.
+	bAllowedDuringTechnologyChoice = true;
 }
 
 EDoEActionRejection UDoEChooseGreatPersonAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
@@ -360,6 +397,55 @@ void UDoEChooseGreatPersonAbility::ApplyAction(ADoEPlayerState& Player, const FD
 		Host.AdvanceOnPlayOrderTrack(Player, /*bKeepOnTop=*/true);
 	}
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GreatPersonGain(Choice, Host.GetGreatPersonRules()));
+}
+
+UDoEChooseTechnologyAbility::UDoEChooseTechnologyAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_ChooseTechnology;
+	bSpendsActionDie = false;
+	bAllowedDuringTechnologyChoice = true;
+}
+
+EDoEActionRejection UDoEChooseTechnologyAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+	int32 DieValue, FPlayerStock& InOutCost) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	if (Host == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	if (Data.HasDieAdjustment())
+	{
+		// Paying to adjust a die for a choice that uses none is never what the Player meant.
+		return EDoEActionRejection::InvalidDieAdjustment;
+	}
+	if (Host->GetTechnologyChoicesLeft(Player) <= 0)
+	{
+		return ToActionRejection(EActionRejection::NoTechnologyChoice);
+	}
+	return ToActionRejection(CheckTechnologyChoice(Data.TechnologyId, Host->GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host->GetEra()));
+}
+
+void UDoEChooseTechnologyAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	IDoEActionHost& Host = *Player.GetActionHost();
+	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
+	const int32 ScienceBefore = TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers());
+	// CheckAction found a choice left and a Technology that can be learned, so learning it succeeds. Its effect applies
+	// from here on (GetRuleModifiers).
+	const UDoETechnologyDefinition* Definition = Host.FindTechnologyDefinition(Data.TechnologyId);
+	Player.LearnTechnology(Data.TechnologyId, Definition ? Definition->Effect : FDoETechnologyEffect());
+	Host.ResolveTechnologyChoice(Player);
+	// A Technology that adds Science may itself reach the next threshold, which leaves one more choice.
+	Host.GrantTechnologyChoices(Player, CountScienceThresholdsReached(ScienceBefore,
+		TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers())));
+	// Its Science and Military show in the published totals.
+	Player.PublishPlayerMirrors();
+	if (FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
+	{
+		// Nothing is left to learn now, so the choices left are skipped rather than waited for.
+		Host.DropTechnologyChoices(Player);
+	}
 }
 
 UDoEPurchaseAbility::UDoEPurchaseAbility()
@@ -417,6 +503,34 @@ void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
 }
 
+UDoEChopAbility::UDoEChopAbility()
+{
+	ActionEventTag = DoE::Tags::Event_Action_Chop;
+	FreeActionRejection = EActionRejection::NoChopAsFreeAction;
+}
+
+EDoEActionRejection UDoEChopAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
+	FPlayerStock& InOutCost) const
+{
+	if (Player.GetTerritory() == nullptr)
+	{
+		return EDoEActionRejection::GameNotReady;
+	}
+	const TOptional<FHex> Hex = Data.GetTargetHex();
+	if (!Hex.IsSet())
+	{
+		return EDoEActionRejection::MissingActionData;
+	}
+	return ToActionRejection(CheckChop(*Player.GetTerritory(), Hex.GetValue(), DieValue));
+}
+
+void UDoEChopAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+{
+	// CheckAction found a Forest there, so clearing it succeeds. The Leader stays: it stands on the latest Build.
+	Player.GetMutableTerritory()->ChopForest(Data.GetTargetHex().GetValue());
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), ChopGain(Player.GetRuleModifiers().ChopExtraMaterials));
+}
+
 EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEventTag)
 {
 	for (const TSubclassOf<UDoEActionAbility>& AbilityClass : GetActionAbilityClasses())
@@ -434,5 +548,6 @@ TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
 		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
-		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass() };
+		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(), UDoESellAbility::StaticClass(),
+		UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

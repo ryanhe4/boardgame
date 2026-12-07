@@ -8,6 +8,7 @@
 #include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEScoringDefinition.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
@@ -309,6 +310,68 @@ namespace DoE::Test
 			return GreatPerson;
 		}
 
+		/**
+		 * Registers a Technology with the game, of Era, after Prerequisite (if any), whose effect gives FoodEach more Food
+		 * at the end of every Era for each placed Development. Call before StartDynastyGame.
+		 */
+		UDoETechnologyDefinition* AddTechnology(const TCHAR* Name, EDoEEra Era = EDoEEra::Ancient, UDoETechnologyDefinition* Prerequisite = nullptr,
+			int32 FoodEach = 1) const
+		{
+			UDoETechnologyDefinition* Technology = NewObject<UDoETechnologyDefinition>(GameMode, Name);
+			Technology->Era = Era;
+			Technology->Prerequisite = Prerequisite;
+			Technology->Effect.Condition = EDoETechnologyCondition::TileCategory;
+			Technology->Effect.ConditionCategory = EDoETileCategory::Development;
+			Technology->Effect.Production.Food = FoodEach;
+			GameMode->GameRules->Technologies.Add(Technology);
+			return Technology;
+		}
+
+		/**
+		 * The active Player Builds a tile of this type from their Holding Area next to the Capital (at Hex, by default the
+		 * hex east of it), with Action Die 1, or with a Free Action of value 1 when bFreeAction. Returns the Build's result.
+		 */
+		FDoEActionResult BuildNextToCapital(const UDoETileDefinition* Tile, bool bFreeAction = false,
+			const DoE::Rules::FHex& Hex = DoE::Rules::FHex(1, 0)) const
+		{
+			ADoEPlayerState* Player = Active();
+			ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+			Player->GetMutableHoldingArea().Add(Tile->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
+			Player->PublishPlayerMirrors();
+			FDoEActionTargetData Build = Die(1);
+			if (bFreeAction)
+			{
+				Build.bFreeAction = true;
+				Build.FreeActionValue = 1;
+			}
+			Build.HoldingAreaSlot = 1;
+			Build.SetTargetHex(Hex);
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle());
+		}
+
+		/** Registers an Ancient Technology with the game, without prerequisite, that does Effect. Call before StartDynastyGame. */
+		UDoETechnologyDefinition* AddTechnologyWith(const TCHAR* Name, const FDoETechnologyEffect& Effect) const
+		{
+			UDoETechnologyDefinition* Technology = AddTechnology(Name);
+			Technology->Effect = Effect;
+			return Technology;
+		}
+
+		/** The active Player learns TechnologyId, as if a Science threshold had left them the choice. Returns the choice's result. */
+		static FDoEActionResult Learn(ADoEPlayerState* Player, FName TechnologyId)
+		{
+			Player->GetActionHost()->GrantTechnologyChoices(*Player, 1);
+			return ChooseTechnology(Player, TechnologyId);
+		}
+
+		/** The Player chooses to learn TechnologyId. */
+		static FDoEActionResult ChooseTechnology(ADoEPlayerState* Player, FName TechnologyId)
+		{
+			FDoEActionTargetData Choice;
+			Choice.TechnologyId = TechnologyId;
+			return Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseTechnology, Choice.MakeHandle());
+		}
+
 		/** Places a tile of this type on the Player's Territory at Hex, as if Built there with Tile Value 1. */
 		static void Place(ADoEPlayerState* Player, const UDoETileDefinition* Tile, const DoE::Rules::FHex& Hex)
 		{
@@ -322,9 +385,8 @@ namespace DoE::Test
 			Rules->CityCompletionVictoryPoints.Reset();
 			Rules->EraPioneerVictoryPoints.Reset();
 			Rules->CultureRankVictoryPoints.Reset();
-			Rules->ScienceRankVictoryPoints.Reset();
 			Rules->LeaderAdjacencyVictoryPoints = 0;
-			Rules->ResourcesPerVictoryPoint = 0;
+			Rules->GoldPerVictoryPoint = 0;
 		}
 
 		/** Times out every remaining turn until the game is over. */

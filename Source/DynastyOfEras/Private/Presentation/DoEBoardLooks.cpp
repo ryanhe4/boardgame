@@ -2,6 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -9,6 +10,7 @@
 #include "Engine/AssetManager.h"
 #include "Engine/World.h"
 #include "Game/DoEGameMode.h"
+#include "Game/DoEPlayerState.h"
 
 FDoEMeshLook FDoETileLooks::Resolve(const UDoETileDefinition* Definition, EDoETileCategory Category) const
 {
@@ -76,6 +78,30 @@ namespace DoE::Presentation
 	{
 		return FindDefinition<UDoEWareDefinition>(WorldContext, WareType, TEXT("WareDefinition"),
 			[WareType](const ADoEGameMode& GameMode) { return GameMode.FindWareDefinition(WareType); });
+	}
+
+	const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, FName TechnologyId)
+	{
+		return FindDefinition<UDoETechnologyDefinition>(WorldContext, TechnologyId, TEXT("TechnologyDefinition"),
+			[TechnologyId](const ADoEGameMode& GameMode) { return GameMode.FindTechnologyDefinition(TechnologyId); });
+	}
+
+	const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, const ADoEPlayerState* Player, FName TechnologyId)
+	{
+		if (const IDoEActionHost* Host = Player ? Player->GetActionHost() : nullptr)
+		{
+			if (const UDoETechnologyDefinition* Definition = Host->FindTechnologyDefinition(TechnologyId))
+			{
+				return Definition;
+			}
+		}
+		return FindTechnologyDefinition(WorldContext, TechnologyId);
+	}
+
+	FText GetTechnologyDisplayName(const UObject* WorldContext, const ADoEPlayerState* Player, FName TechnologyId)
+	{
+		const UDoETechnologyDefinition* Definition = FindTechnologyDefinition(WorldContext, Player, TechnologyId);
+		return Definition && !Definition->DisplayName.IsEmpty() ? Definition->DisplayName : FText::FromName(TechnologyId);
 	}
 
 	FText GetWareDisplayName(const UObject* WorldContext, FName WareType)

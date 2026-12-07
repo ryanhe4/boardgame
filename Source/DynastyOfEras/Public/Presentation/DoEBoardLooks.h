@@ -6,6 +6,8 @@
 #include "DoEBoardLooks.generated.h"
 
 class AActor;
+class ADoEPlayerState;
+class UDoETechnologyDefinition;
 class UMaterialInterface;
 class UMeshComponent;
 class USceneComponent;
@@ -70,6 +72,22 @@ namespace DoE::Presentation
 	 * one the Asset Manager has registered (loaded on demand). Null if neither knows it.
 	 */
 	DYNASTYOFERAS_API const UDoEWareDefinition* FindWareDefinition(const UObject* WorldContext, FName WareType);
+
+	/**
+	 * The definition of the Technology with this id, for drawing: from the GameMode's game rules on the server, otherwise
+	 * the one the Asset Manager has registered (loaded on demand). Null if neither knows it.
+	 */
+	DYNASTYOFERAS_API const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, FName TechnologyId);
+
+	/**
+	 * The same, but first from Player's action host when it has one (the server's own rules host knows every Technology of
+	 * the game, also where no GameMode is the world's).
+	 */
+	DYNASTYOFERAS_API const UDoETechnologyDefinition* FindTechnologyDefinition(const UObject* WorldContext, const ADoEPlayerState* Player,
+		FName TechnologyId);
+
+	/** How a Technology is named: its definition's display name (FindTechnologyDefinition), or its id if it has none or none is found. */
+	DYNASTYOFERAS_API FText GetTechnologyDisplayName(const UObject* WorldContext, const ADoEPlayerState* Player, FName TechnologyId);
 
 	/** How a Ware kind is named on the board: its definition's display name, or its id if it has none or none is found. */
 	DYNASTYOFERAS_API FText GetWareDisplayName(const UObject* WorldContext, FName WareType);

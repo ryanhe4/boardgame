@@ -26,7 +26,6 @@ namespace
 		Data.TradeFood = 1;
 		Data.TradeMaterials = 2;
 		Data.TradeLuxuries = 3;
-		Data.TradeFor = EDoETradeFor::VictoryPoints;
 		Data.GoldenAgeChoice = EDoEGoldenAgeChoice::BonusLap;
 		Data.bFreeAction = true;
 		Data.FreeActionValue = 5;
@@ -34,6 +33,8 @@ namespace
 		Data.StorehouseSector = 4;
 		Data.KeptWareTypes = { TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") };
 		Data.SoldWareKind = TEXT("Ware4B");
+		Data.GrowFood = 2;
+		Data.TechnologyId = TEXT("Pottery");
 		return Data;
 	}
 
@@ -66,7 +67,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": Trade Food"), Data->TradeFood, uint8(1));
 		Test.TestEqual(Where + TEXT(": Trade Materials"), Data->TradeMaterials, uint8(2));
 		Test.TestEqual(Where + TEXT(": Trade Luxuries"), Data->TradeLuxuries, uint8(3));
-		Test.TestTrue(Where + TEXT(": Trade for Victory Points"), Data->TradeFor == EDoETradeFor::VictoryPoints);
 		Test.TestTrue(Where + TEXT(": Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::BonusLap);
 		Test.TestTrue(Where + TEXT(": is a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": Free Action value"), Data->FreeActionValue, uint8(5));
@@ -75,6 +75,8 @@ namespace
 		Test.TestTrue(Where + TEXT(": kept Ware kinds, in order"),
 			Data->KeptWareTypes == TArray<FName>{ TEXT("Ware1A"), TEXT("Ware6B"), TEXT("Ware3A") });
 		Test.TestEqual(Where + TEXT(": Ware kind to sell"), Data->SoldWareKind, FName(TEXT("Ware4B")));
+		Test.TestEqual(Where + TEXT(": Food a Grow spends"), Data->GrowFood, uint8(2));
+		Test.TestEqual(Where + TEXT(": Technology"), Data->TechnologyId, FName(TEXT("Pottery")));
 	}
 
 	void TestMinimalTargetData(FAutomationTestBase& Test, const FString& Where, const FDoEActionTargetData* Data)
@@ -90,7 +92,6 @@ namespace
 		Test.TestEqual(Where + TEXT(": no die steps"), Data->DieSteps, 0);
 		Test.TestTrue(Where + TEXT(": no Market tile"), Data->MarketTile.IsNone());
 		Test.TestEqual(Where + TEXT(": no Trade goods"), Data->TradeFood + Data->TradeMaterials + Data->TradeLuxuries, 0);
-		Test.TestTrue(Where + TEXT(": Trade for Gold by default"), Data->TradeFor == EDoETradeFor::Gold);
 		Test.TestTrue(Where + TEXT(": no Golden Age choice"), Data->GoldenAgeChoice == EDoEGoldenAgeChoice::None);
 		Test.TestFalse(Where + TEXT(": not a Free Action"), Data->bFreeAction);
 		Test.TestEqual(Where + TEXT(": no Free Action value"), Data->FreeActionValue, uint8(0));
@@ -98,6 +99,8 @@ namespace
 		Test.TestFalse(Where + TEXT(": no Storehouse Sector"), Data->HasStorehouseSector());
 		Test.TestTrue(Where + TEXT(": no kept Ware kinds"), Data->KeptWareTypes.IsEmpty());
 		Test.TestTrue(Where + TEXT(": no Ware kind to sell"), Data->SoldWareKind.IsNone());
+		Test.TestEqual(Where + TEXT(": no Food for a Grow"), Data->GrowFood, uint8(0));
+		Test.TestTrue(Where + TEXT(": no Technology"), Data->TechnologyId.IsNone());
 	}
 
 	/** Sends the handle across a bit stream the way an RPC parameter travels, and reads it back. */

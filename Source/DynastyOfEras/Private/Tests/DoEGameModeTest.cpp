@@ -297,7 +297,39 @@ bool FDoEGameModeEraProductionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraPassesTest, "DynastyOfEras.Game.GameMode.EraPassesAfterThreeRounds",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraEndScoresCultureOnlyTest, "DynastyOfEras.Game.GameMode.EraEndScoresCultureNotScience",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEGameModeEraEndScoresCultureOnlyTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.GameMode->Scoring->CultureRankVictoryPoints = { 3, 2, 1 };
+	UDoETileDefinition* Library = Test.AddTile(TEXT("Library"), EDoETileCategory::Building);
+	Library->Science = 5;
+	UDoETileDefinition* Temple = Test.AddTile(TEXT("Temple"), EDoETileCategory::Building);
+	Temple->Culture = 2;
+	Test.StartGame();
+
+	ADoEPlayerState* Scholar = Test.GameState->GetPlayOrder()[0];
+	ADoEPlayerState* Priest = Test.GameState->GetPlayOrder()[1];
+	FDoEGameTestWorld::Place(Scholar, Library, DoE::Rules::FHex(1, 0));
+	FDoEGameTestWorld::Place(Priest, Temple, DoE::Rules::FHex(1, 0));
+	const float ScholarPoints = Test.Attribute(Scholar, UDoEAttributeSet::GetVictoryPointsAttribute());
+	const float PriestPoints = Test.Attribute(Priest, UDoEAttributeSet::GetVictoryPointsAttribute());
+
+	// Three Rounds of four turns end the Ancient Era.
+	for (int32 Turn = 0; Turn < 12; ++Turn)
+	{
+		Test.GrowActive();
+	}
+	TestEqual(TEXT("The Classical Era has started"), Test.GameState->GetProgress().Era, EDoEEra::Classical);
+	TestEqual(TEXT("The highest Culture scores its first place"), Test.Attribute(Priest, UDoEAttributeSet::GetVictoryPointsAttribute()),
+		PriestPoints + 3.f);
+	TestEqual(TEXT("The highest Science scores nothing"), Test.Attribute(Scholar, UDoEAttributeSet::GetVictoryPointsAttribute()), ScholarPoints);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGameModeEraPassesTest,"DynastyOfEras.Game.GameMode.EraPassesAfterThreeRounds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FDoEGameModeEraPassesTest::RunTest(const FString& Parameters)

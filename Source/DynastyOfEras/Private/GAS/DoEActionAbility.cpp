@@ -141,6 +141,14 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 			return ToActionRejection(EActionRejection::GreatPersonChoicePending);
 		}
 	}
+	if (!bAllowedDuringTechnologyChoice)
+	{
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (Host != nullptr && Host->GetTechnologyChoicesLeft(Player) > 0)
+		{
+			return ToActionRejection(EActionRejection::TechnologyChoicePending);
+		}
+	}
 	if (!bAllowedDuringGoldenAgeChoice && Asc.HasMatchingGameplayTag(DoE::Tags::State_GoldenAge_Pending))
 	{
 		return ToActionRejection(EActionRejection::GoldenAgeChoicePending);

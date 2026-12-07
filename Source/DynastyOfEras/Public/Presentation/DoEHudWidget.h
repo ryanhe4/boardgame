@@ -7,7 +7,9 @@
 #include "Game/DoEReplicatedTypes.h"
 #include "DoEHudWidget.generated.h"
 
+class ADoEGameState;
 class ADoEPlayerState;
+class UDoEBarbarianDefinition;
 class UHorizontalBox;
 class UTextBlock;
 
@@ -47,7 +49,7 @@ enum class EDoEHudStat : uint8
 
 /**
  * The always-on HUD (#128): the seconds left in the current turn, whoever's it is, and the viewer's own Holding Area,
- * resources, Gold, Population and Victory Points. The viewer is the owning player's ADoEPlayerState, never another
+ * resources, Gold, Population, Victory Points, Military, Science left to the next Technology and learned Technologies. The viewer is the owning player's ADoEPlayerState, never another
  * Player's. A Holding Area slot shows its tile's DisplayName; a click on one goes out on OnHoldingAreaSlotPicked for the
  * action composer, and the slot the composer has chosen is drawn in ChosenHoldingSlotColor. It follows those values as
  * they change and shows the current ones as soon as it finds the viewer, so a late or returning player sees them at once. It works as a plain C++
@@ -77,6 +79,49 @@ public:
 	/** The text drawn for Stat. */
 	UFUNCTION(BlueprintPure, Category = "HUD")
 	FText GetStatText(EDoEHudStat Stat) const;
+
+	/** The viewer's Military as shown (ADoEPlayerState::GetMilitary); 0 while there is no viewer. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownMilitary() const { return ShownMilitary; }
+
+	/** The text drawn for the viewer's Military. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetMilitaryText() const;
+
+	/**
+	 * The text drawn for this Era's Barbarian card (FDoEGameProgress::BarbarianCard): its name and what the Players with
+	 * the lowest Military lose when the Era ends. Empty while the Era has none.
+	 */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetBarbarianCardText() const;
+
+	/**
+	 * The notice drawn for the last Barbarian strike (ADoEGameState::GetBarbarianStrike): the card and who lost what.
+	 * Empty before any strike.
+	 */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetBarbarianStrikeText() const;
+
+	/** The Korean text for a Barbarian loss, such as "자재 2, 승점 3": each nonzero part. */
+	static FText FormatBarbarianLoss(const FDoEStockAmounts& Loss);
+
+	/** The name shown for a Barbarian card: its DisplayName, or its id when it has none. */
+	static FText GetBarbarianDisplayName(const UDoEBarbarianDefinition& Card);
+	/** The Technologies the viewer has learned, as shown (ADR-0009), in the order learned. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	const TArray<FName>& GetShownTechnologies() const { return ShownTechnologies; }
+
+	/** The text drawn for the viewer's learned Technologies, by name. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetTechnologiesText() const;
+
+	/** The Science the viewer still needs for their next Technology (DoE::Rules::ScienceToNextThreshold); 0 past the last threshold. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	int32 GetShownScienceToNext() const { return ShownScienceToNext; }
+
+	/** The text drawn for the viewer's Science and what is left to their next Technology. */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	FText GetScienceText() const;
 
 	/** The attribute Stat shows. */
 	static FGameplayAttribute GetStatAttribute(EDoEHudStat Stat);
@@ -169,6 +214,19 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> VictoryPointsText;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MilitaryText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BarbarianCardText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> BarbarianStrikeText;
+	TObjectPtr<UTextBlock> ScienceText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TechnologiesText;
+
 	/** Optional in a Widget Blueprint child; the HUD fills it with one button per Holding Area slot. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UHorizontalBox> HoldingAreaBox;
@@ -183,6 +241,38 @@ private:
 
 	UFUNCTION()
 	void HandleStockpileChanged(ADoEPlayerState* Player);
+
+	UFUNCTION()
+	void HandleTerritoryChanged(ADoEPlayerState* Player);
+
+	UFUNCTION()
+	void HandleProgressChanged();
+
+	UFUNCTION()
+	void HandleBarbariansStruck();
+
+	/** Follows the GameState's Barbarian card and strikes; true once it does. */
+	bool TryBindGameState();
+
+	/** Draws this Era's Barbarian card and the last strike from the GameState. */
+	void RefreshBarbarians();
+
+	UPROPERTY()
+	TObjectPtr<ADoEGameState> BoundGameState;
+
+	/** Reads the viewer's Military into the HUD. */
+	void RefreshMilitary();
+
+	int32 ShownMilitary = 0;
+
+	UFUNCTION()
+	void HandleTechnologiesChanged(ADoEPlayerState* Player);
+
+	/** Reads the viewer's Science and learned Technologies into the HUD. */
+	void RefreshTechnologies();
+
+	TArray<FName> ShownTechnologies;
+	int32 ShownScienceToNext = 0;
 
 	/** Reads the viewer's Stockpile into the HUD, one text per slot. */
 	void RefreshStockpile();

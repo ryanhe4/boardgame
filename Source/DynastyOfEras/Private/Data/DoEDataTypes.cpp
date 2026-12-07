@@ -47,6 +47,7 @@ namespace
 		{ EDoETerrain::River, DoE::Rules::ETerrain::River },
 		{ EDoETerrain::Coast, DoE::Rules::ETerrain::Coast },
 		{ EDoETerrain::Mountain, DoE::Rules::ETerrain::Mountain },
+		{ EDoETerrain::Forest, DoE::Rules::ETerrain::Forest },
 	};
 
 	/**
@@ -102,6 +103,25 @@ DoE::Rules::FResources FDoEResourceAmounts::ToRules() const
 	return { Gold, Food, Materials, Luxuries };
 }
 
+DoE::Rules::FPlayerStock FDoEStockAmounts::ToRules() const
+{
+	DoE::Rules::FPlayerStock Stock;
+	Stock.Resources = Resources.ToRules();
+	Stock.VictoryPoints = VictoryPoints;
+	return Stock;
+}
+
+FDoEStockAmounts FDoEStockAmounts::FromRules(const DoE::Rules::FPlayerStock& Stock)
+{
+	FDoEStockAmounts Amounts;
+	Amounts.Resources.Gold = Stock.Resources.Gold;
+	Amounts.Resources.Food = Stock.Resources.Food;
+	Amounts.Resources.Materials = Stock.Resources.Materials;
+	Amounts.Resources.Luxuries = Stock.Resources.Luxuries;
+	Amounts.VictoryPoints = Stock.VictoryPoints;
+	return Amounts;
+}
+
 TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 {
 	if (VictoryPointsEach < 1)
@@ -127,6 +147,30 @@ TOptional<DoE::Rules::FAdjacencyBonus> FDoEAdjacencyBonus::ToRules() const
 	}
 	Bonus.VictoryPointsEach = VictoryPointsEach;
 	return Bonus;
+}
+
+TOptional<DoE::Rules::FNeighborTerrainValue> FDoENeighborTerrainValue::ToRules() const
+{
+	if (AmountEach < 1)
+	{
+		return {};
+	}
+	DoE::Rules::FNeighborTerrainValue Value;
+	Value.Terrain = DoE::Data::ToRules(Terrain);
+	switch (Stat)
+	{
+	case EDoETerritoryStat::Culture:
+		Value.Stat = DoE::Rules::ETerritoryStat::Culture;
+		break;
+	case EDoETerritoryStat::Science:
+		Value.Stat = DoE::Rules::ETerritoryStat::Science;
+		break;
+	case EDoETerritoryStat::Military:
+		Value.Stat = DoE::Rules::ETerritoryStat::Military;
+		break;
+	}
+	Value.AmountEach = AmountEach;
+	return Value;
 }
 
 bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const

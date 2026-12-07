@@ -5,14 +5,6 @@
 #include "Rules/DoEHex.h"
 #include "DoEActionTargetData.generated.h"
 
-/** What a Trade converts goods into. Mirrors DoE::Rules::ETradeFor. */
-UENUM(BlueprintType)
-enum class EDoETradeFor : uint8
-{
-	Gold,
-	VictoryPoints,
-};
-
 /** How a Player takes a pending Golden Age. */
 UENUM(BlueprintType)
 enum class EDoEGoldenAgeChoice : uint8
@@ -42,7 +34,7 @@ enum class EDoEGreatPersonChoice : uint8
 /**
  * The arguments of one action request (ADR-0004): which Action Die pays for it and how it is
  * adjusted first (or that a Free Action with a chosen value pays instead), and optionally a Market Sector and tile, a Holding Area slot, a target hex, a Storehouse Sector and the Ware kinds to keep, the Ware kind to sell,
- * the goods to Trade, a Golden Age choice and a Great Person choice. Each action reads only the fields it needs. It travels from the
+ * the goods to Trade, the Food a Grow spends, a Golden Age choice and a Great Person choice. Each action reads only the fields it needs. It travels from the
  * client in the PlayerController Server RPC and reaches the action Ability in the
  * gameplay event's TargetData, so it serializes itself for the network.
  *
@@ -107,7 +99,7 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	FName SoldWareKind;
 
-	/** Goods a Trade converts. */
+	/** Goods a Trade converts into Gold. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
 	uint8 TradeFood = 0;
 
@@ -117,8 +109,12 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
 	uint8 TradeLuxuries = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Trade")
-	EDoETradeFor TradeFor = EDoETradeFor::Gold;
+	/**
+	 * Food a Grow spends on top of its fixed Population, each for one more Population: 0 to DoE::Rules::MaxGrowFood.
+	 * Other actions ignore it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Grow")
+	uint8 GrowFood = 0;
 
 	/** How a Golden Age claim takes the Golden Age. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
@@ -128,11 +124,15 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
 	EDoEGreatPersonChoice GreatPersonChoice = EDoEGreatPersonChoice::None;
 
+	/** The Technology a Technology choice learns, by id; None when the action names none. Other actions ignore it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Technology")
+	FName TechnologyId;
+
 	bool HasMarketSector() const { return MarketSector != 0; }
 	bool HasHoldingAreaSlot() const { return HoldingAreaSlot != 0; }
 	bool HasStorehouseSector() const { return StorehouseSector != 0; }
 	bool HasDieAdjustment() const { return DieSteps != 0; }
-	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0 || TradeFor != EDoETradeFor::Gold; }
+	bool HasTrade() const { return TradeFood != 0 || TradeMaterials != 0 || TradeLuxuries != 0; }
 
 	TOptional<DoE::Rules::FHex> GetTargetHex() const;
 	void SetTargetHex(const DoE::Rules::FHex& Hex);

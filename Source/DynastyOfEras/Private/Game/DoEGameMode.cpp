@@ -1,10 +1,12 @@
 #include "Game/DoEGameMode.h"
 
 #include "AbilitySystemComponent.h"
+#include "Data/DoEBarbarianDefinition.h"
 #include "Data/DoEEraDefinition.h"
 #include "Data/DoEGameRulesDefinition.h"
 #include "Data/DoEPlayerColorsDefinition.h"
 #include "Data/DoEScoringDefinition.h"
+#include "Data/DoETechnologyDefinition.h"
 #include "Data/DoETerritoryMapDefinition.h"
 #include "Data/DoETileDefinition.h"
 #include "Data/DoEWareDefinition.h"
@@ -19,6 +21,7 @@
 #include "GAS/DoEGameplayTags.h"
 #include "Rules/DoEActions.h"
 #include "Rules/DoEEconomy.h"
+#include "Rules/DoETechnologies.h"
 
 using namespace DoE::Rules;
 
@@ -99,7 +102,7 @@ bool ADoEGameMode::StartDynastyGame()
 		GreatPersonIds.Add(GreatPerson->GetTileId());
 		Tiles.Add(GreatPerson->GetTileId(), GreatPerson);
 	}
-	const TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
+	TOptional<FTerritoryMap> Map = TerritoryMap->ToTerritoryMap();
 	if (!Map.IsSet() || !FTerritory::CreateInitial(Map.GetValue()).IsSet())
 	{
 		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: the Territory map is invalid"), *GetName());
@@ -124,6 +127,24 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
+	TArray<FTechnologySpec> Technologies;
+	for (const UDoETechnologyDefinition* Technology : RulesData->Technologies)
+	{
+		const TOptional<FTechnologySpec> Spec = Technology ? Technology->ToTechnologySpec() : TOptional<FTechnologySpec>();
+		if (!Spec.IsSet())
+		{
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: a Technology in the game rules is missing or invalid"), *GetName());
+			return false;
+		}
+		Technologies.Add(Spec.GetValue());
+	}
+	const FString TechnologyProblem = FindTechnologiesProblem(Technologies);
+	if (!TechnologyProblem.IsEmpty())
+	{
+		UE_LOG(LogDynastyOfEras, Warning, TEXT("%s cannot start: %s"), *GetName(), *TechnologyProblem);
+		return false;
+	}
+
 	const int32 GameSeed = Seed != 0 ? Seed : FMath::Rand();
 	TOptional<FGameFlow> Started = FGameFlow::Start(Joined.Num(), EraSpecs, GameSeed, RulesData->PlayOrderTrackPlaces, GreatPersonIds, WareSpecs);
 	if (!Started.IsSet())
@@ -133,11 +154,17 @@ bool ADoEGameMode::StartDynastyGame()
 		return false;
 	}
 
+	// One Chop number per Forest hex for the whole game, so every Player's Territory gets the same ones. Drawn from a
+	// stream of their own, seeded from the game's seed, so they shift none of GameRandom's draws.
+	FRandomStream ChopRandom(static_cast<int32>(HashCombine(GetTypeHash(GameSeed), GetTypeHash(FString(TEXT("Chop"))))));
+	DrawChopNumbers(Map.GetValue(), ChopRandom);
+
 	Flow = MoveTemp(Started);
 	TileDefinitions = MoveTemp(Tiles);
 	ScoringRules = Scoring->ToScoringRules();
 	GreatPersonRules = RulesData->ToGreatPersonRules();
 	SellRules = RulesData->ToSellRules();
+	TechnologySpecs = MoveTemp(Technologies);
 	EraPioneers = FEraPioneers();
 	Players.Reset();
 	for (ADoEPlayerState* Player : Joined)
@@ -154,6 +181,8 @@ bool ADoEGameMode::StartDynastyGame()
 	// Great Person draws and Wonder Upgrade marks share this one stream, in the order they happen: a seed replays the
 	// same game, but adding or removing a draw shifts every later draw for the same seed.
 	GameRandom.Initialize(GameSeed);
+	BarbarianRandom.Initialize(HashCombine(GetTypeHash(GameSeed), FCrc::StrCrc32(TEXT("Barbarians"))));
+	BarbarianCard = nullptr;
 	for (const int32 Index : Flow->GetRoundOrder())
 	{
 		DoE::GAS::ApplyStockChange(*Players[Index]->GetAbilitySystemComponent(), StartingStock(PlayOrder.Num(), GameRandom));
@@ -167,6 +196,12 @@ bool ADoEGameMode::StartDynastyGame()
 		PlayOrder[Seat]->AssignSeat(Seat, Palette->GetColorForSeat(Seat));
 	}
 	DoEGameState->SetLeaderDefinition(LeaderDefinition);
+	TArray<FName> TechnologyIds;
+	for (const FTechnologySpec& Technology : TechnologySpecs)
+	{
+		TechnologyIds.Add(Technology.TechnologyId);
+	}
+	DoEGameState->SetTechnologies(TechnologyIds);
 	DoEGameState->SetPlayOrder(PlayOrder);
 	StartRound(true);
 	return true;
@@ -218,6 +253,12 @@ void ADoEGameMode::StartRound(bool bNewMarket)
 		Players[Index]->SetTurnActive(false);
 		// Every Player may Purchase once in the new Round.
 		Players[Index]->SetPurchasedThisRound(Flow->HasPurchasedThisRound(Index));
+	}
+
+	if (bNewMarket)
+	{
+		// The new Era's Barbarian card is revealed with its Market.
+		RevealBarbarianCard();
 	}
 
 	// The Roll Gathering (ADR-0008): the rolled Round goes out at once with nobody active, so clients can show the scene,
@@ -304,7 +345,9 @@ bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 		StartRound();
 		break;
 	case ETurnEnd::NextEra:
-		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories.
+		// The flow has already moved on to the next Era; Era end scoring depends only on the Territories. The ending
+		// Era's Barbarians strike first.
+		StrikeWithBarbarians();
 		DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
 		DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 		// The new Era and its Market are published together, so no listener sees one without the other.
@@ -334,13 +377,49 @@ void ADoEGameMode::EndGame()
 		// Nothing is left to reconnect into.
 		Player->SetKeptOnDisconnect(false);
 	}
-	// The last Era ends with the game, so it scores like every other Era before the end-game scoring.
+	// The last Era ends with the game, so its Barbarians strike and it scores like every other Era before the end-game scoring.
+	StrikeWithBarbarians();
 	DoE::GAS::ApplyEraEndScoring(ToRawPtrTArrayUnsafe(Players), *this);
-	// What the last Era produces counts as leftover resources in the end-game scoring.
+	// Gold the last Era produces counts as leftover Gold in the end-game scoring; its goods score nothing.
 	DoE::GAS::ApplyEraEndProduction(ToRawPtrTArrayUnsafe(Players), *this);
 	DoE::GAS::ApplyEndGameScoring(ToRawPtrTArrayUnsafe(Players), *this);
 	GetDoEGameState()->SetWinners(DoE::GAS::FindWinners(ToRawPtrTArrayUnsafe(Players)));
 	PublishProgress(true);
+}
+
+void ADoEGameMode::RevealBarbarianCard()
+{
+	BarbarianCard = nullptr;
+	BarbarianCardEra = Flow->GetEra();
+	const EDoEEra Era = DoE::Data::FromRules(BarbarianCardEra);
+	const TObjectPtr<UDoEEraDefinition>* Definition = Eras.FindByPredicate([Era](const UDoEEraDefinition* Candidate)
+	{
+		return Candidate && Candidate->Era == Era;
+	});
+	if (Definition && !(*Definition)->BarbarianCards.IsEmpty())
+	{
+		const TArray<TObjectPtr<UDoEBarbarianDefinition>>& Cards = (*Definition)->BarbarianCards;
+		BarbarianCard = Cards[BarbarianRandom.RandRange(0, Cards.Num() - 1)];
+	}
+}
+
+void ADoEGameMode::StrikeWithBarbarians()
+{
+	const TOptional<FPlayerStock> Penalty = BarbarianCard ? BarbarianCard->ToPenalty() : TOptional<FPlayerStock>();
+	if (!Penalty.IsSet())
+	{
+		return;
+	}
+	FDoEBarbarianStrike Strike;
+	Strike.Era = DoE::Data::FromRules(BarbarianCardEra);
+	Strike.Card = BarbarianCard;
+	for (const DoE::GAS::FBarbarianLoss& Struck : DoE::GAS::ApplyBarbarianPenalty(ToRawPtrTArrayUnsafe(Players), *this, Penalty.GetValue()))
+	{
+		FDoEBarbarianLoss& Loss = Strike.Losses.AddDefaulted_GetRef();
+		Loss.Player = Struck.Player;
+		Loss.Lost = FDoEStockAmounts::FromRules(Struck.Loss);
+	}
+	GetDoEGameState()->SetBarbarianStrike(Strike);
 }
 
 void ADoEGameMode::HandleTurnTimeout()
@@ -378,6 +457,23 @@ void ADoEGameMode::HandleTurnTimeout()
 			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not spend their Great Person for Gold; it is lost"),
 				*Player->GetPlayerName());
 			Flow->ResolveGreatPersonChoice(Active);
+			EndTurnOrPublishProgress(*Player);
+		}
+		return;
+	}
+	if (Flow->GetTechnologyChoices(Active) > 0)
+	{
+		// A Technology choice that runs out of time learns one of those that can be chosen, at random; each choice left
+		// gets its own time.
+		const TArray<FName> Choosable = FindChoosableTechnologies(TechnologySpecs, Player->GetLearnedTechnologies(), Flow->GetEra());
+		FDoEActionTargetData Choice;
+		Choice.TechnologyId = Choosable.IsEmpty() ? NAME_None : Choosable[GameRandom.RandRange(0, Choosable.Num() - 1)];
+		if (!Player->HandleActionOnServer(DoE::Tags::Event_Action_ChooseTechnology, Choice.MakeHandle()).IsActivated())
+		{
+			// The default choice must never stall the game: without its Ability the choices left are dropped.
+			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not learn a Technology; dropping the choices left"),
+				*Player->GetPlayerName());
+			Flow->DropTechnologyChoices(Active);
 			EndTurnOrPublishProgress(*Player);
 		}
 		return;
@@ -429,6 +525,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	{
 		Progress.FreeActions = Flow->GetFreeActions(Active);
 		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
+		Progress.TechnologyChoices = Flow->GetTechnologyChoices(Active);
 	}
 	const float TimeLimit = GetTurnTimeLimit();
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + TimeLimit : 0.0;
@@ -459,6 +556,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	const int32 PlacedBy = Flow->GetStorehousePlacedBy();
 	Progress.StorehousePlacedBy = Players.IsValidIndex(PlacedBy) ? Players[PlacedBy].Get() : nullptr;
 	Progress.SellVictoryPointsPerWare = GetSellVictoryPointsPerWare();
+	Progress.BarbarianCard = BarbarianCard;
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	if (Progress.ActivePlayer)
@@ -656,8 +754,51 @@ FName ADoEGameMode::GetGreatPersonToChoose(const ADoEPlayerState& Player) const
 	return Choices.IsEmpty() ? NAME_None : Choices[0];
 }
 
+const UDoETechnologyDefinition* ADoEGameMode::FindTechnologyDefinition(FName TechnologyId) const
+{
+	const UDoEGameRulesDefinition* RulesData = GameRules ? GameRules.Get() : GetDefault<UDoEGameRulesDefinition>();
+	for (const UDoETechnologyDefinition* Technology : RulesData->Technologies)
+	{
+		if (Technology && Technology->GetTechnologyId() == TechnologyId)
+		{
+			return Technology;
+		}
+	}
+	return nullptr;
+}
+
 bool ADoEGameMode::ResolveGreatPersonChoice(const ADoEPlayerState& Player)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	return Index != INDEX_NONE && Flow->ResolveGreatPersonChoice(Index).IsSet();
+}
+
+int32 ADoEGameMode::GetTechnologyChoicesLeft(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->GetTechnologyChoices(Index) : 0;
+}
+
+void ADoEGameMode::GrantTechnologyChoices(const ADoEPlayerState& Player, int32 Count)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->GrantTechnologyChoices(Index, Count);
+	}
+}
+
+bool ADoEGameMode::ResolveTechnologyChoice(const ADoEPlayerState& Player)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->ResolveTechnologyChoice(Index);
+}
+
+void ADoEGameMode::DropTechnologyChoices(const ADoEPlayerState& Player)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->DropTechnologyChoices(Index);
+	}
 }
