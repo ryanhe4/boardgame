@@ -61,7 +61,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("%s fills a four-Player Market"), Path), NumTiles >= 6 * 5);
 
-		// Burgundy's 44 black-backed tiles, 9 per Era and 8 in the last (docs/content/m1-draft-balance.md), and no Wonder.
+		// 10 Black Market tiles per Era, 8 of them dealt (docs/content/m1-draft-balance.md), and no Wonder.
 		int32 NumBlackMarketTiles = 0;
 		for (const FDoEEraMarketEntry& Entry : Era->BlackMarketTiles)
 		{
@@ -72,8 +72,7 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 					EDoETileCategory::Wonder);
 			}
 		}
-		TestEqual(FString::Printf(TEXT("%s brings its own Black Market tiles"), Path), NumBlackMarketTiles,
-			Era->Era == EDoEEra::Industrial ? 8 : 9);
+		TestEqual(FString::Printf(TEXT("%s brings its own Black Market tiles"), Path), NumBlackMarketTiles, 10);
 		Test.GameMode->Eras.Add(Era);
 	}
 	for (const TCHAR* Path : StandardGreatPeople)
@@ -635,6 +634,156 @@ bool FDoEStandardAmphitheaterTest::RunTest(const FString& Parameters)
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated());
 	TestEqual(TEXT("Building it gives 4 Population"), Asc.GetNumericAttribute(UDoEAttributeSet::GetPopulationAttribute()), PopulationBefore + 4.f);
 	TestEqual(TEXT("It leaves no Free Action"), Test.GameState->GetProgress().PendingActions.Num(), 0);
+	return true;
+}
+
+/**
+ * The nine Livestock (#182): one asset per animal and herd size, worth its herd size in base Victory Points, producing
+ * 1 Food, Built on Plains or Hills, and scoring the same animal in its Pasture (docs/content/m1-draft-balance.md).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardLivestockTest, "DynastyOfEras.Content.Standard.LivestockMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardLivestockTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Animal : { TEXT("Sheep"), TEXT("Cattle"), TEXT("Horse") })
+	{
+		for (int32 HerdSize = 2; HerdSize <= 4; ++HerdSize)
+		{
+			const FString Name = FString::Printf(TEXT("%s%d"), Animal, HerdSize);
+			const UDoETileDefinition* Tile = LoadStandardTile(*Name);
+			if (!TestNotNull(FString::Printf(TEXT("%s loads"), *Name), Tile))
+			{
+				continue;
+			}
+			const auto Say = [&Name](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), *Name, What); };
+			TestEqual(Say(TEXT("is a Development")), Tile->Category, EDoETileCategory::Development);
+			TestTrue(Say(TEXT("has a name to show")), !Tile->DisplayName.IsEmpty());
+			TestTrue(Say(TEXT("is Built on Plains and Hills")), Tile->AllowedTerrain.Num() == 2
+				&& Tile->AllowedTerrain.Contains(EDoETerrain::Plains) && Tile->AllowedTerrain.Contains(EDoETerrain::Hills));
+			TestEqual(Say(TEXT("base Victory Points are the herd size")), Tile->BaseVictoryPoints, HerdSize);
+			TestTrue(Say(TEXT("produces 1 Food")), Tile->Production.ToRules() == DoE::Rules::FResources{ 0, 1, 0, 0 });
+			TestTrue(Say(TEXT("costs nothing")), Tile->Cost.ToRules() == DoE::Rules::FResources{});
+			TestTrue(Say(TEXT("gives no resources as Build Effect")), Tile->BuildEffect.ToRules() == DoE::Rules::FResources{});
+			TestEqual(Say(TEXT("no Free Action")), Tile->FreeActions, 0);
+			TestEqual(Say(TEXT("no Passive")), Tile->Passive.Kind, EDoEPassiveKind::None);
+			FGameplayTagContainer AnimalTrait;
+			AnimalTrait.AddTag(FGameplayTag::RequestGameplayTag(*FString::Printf(TEXT("Tile.Trait.Livestock.%s"), Animal)));
+			TestTrue(Say(TEXT("has its animal's Trait alone")), Tile->TraitTags == AnimalTrait);
+			if (TestEqual(Say(TEXT("has one Adjacency Bonus")), Tile->AdjacencyBonuses.Num(), 1))
+			{
+				TestEqual(Say(TEXT("it scores the same animal in its Pasture")), Tile->AdjacencyBonuses[0].NeighborKind,
+					EDoEAdjacencyNeighbor::SameAnimalInPasture);
+				TestEqual(Say(TEXT("1 Victory Point for each base Victory Point")), Tile->AdjacencyBonuses[0].VictoryPointsEach, 1);
+			}
+			TestTrue(Say(TEXT("converts for the rule core")), Tile->ToTileSpec().IsSet());
+#if WITH_EDITOR
+			FDataValidationContext Context;
+			TestNotEqual(Say(TEXT("passes data validation")), Tile->IsDataValid(Context), EDataValidationResult::Invalid);
+#endif
+		}
+	}
+	return true;
+}
+
+namespace
+{
+	/** One Era's piles in the draft table (docs/content/m1-draft-balance.md, #182): tile name to count. */
+	struct FDraftEraPiles
+	{
+		const TCHAR* Era = nullptr;
+		/** The Market tiles apart from the Military tiles (Barracks, Walls), which come on top of the 40. */
+		TMap<FString, int32> Market;
+		TMap<FString, int32> BlackMarket;
+	};
+
+	TArray<FDraftEraPiles> DraftEraPiles()
+	{
+		return {
+			{ TEXT("Ancient"),
+				{ { TEXT("Village"), 5 }, { TEXT("Farm"), 3 }, { TEXT("Quarry"), 3 }, { TEXT("TradingPost"), 4 }, { TEXT("ChieftainsHall"), 3 },
+					{ TEXT("Watchtower"), 3 }, { TEXT("Shrine"), 3 }, { TEXT("Oracle"), 3 }, { TEXT("MegalithTemple"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep2"), 2 }, { TEXT("Cattle2"), 2 }, { TEXT("Horse2"), 2 } },
+				{ { TEXT("TradingPost"), 1 }, { TEXT("ChieftainsHall"), 1 }, { TEXT("Watchtower"), 1 }, { TEXT("Shrine"), 1 }, { TEXT("Oracle"), 1 },
+					{ TEXT("Sheep2"), 1 }, { TEXT("Cattle2"), 1 }, { TEXT("Ship"), 2 }, { TEXT("Village"), 1 } } },
+			{ TEXT("Classical"),
+				{ { TEXT("Town"), 5 }, { TEXT("IrrigatedFarm"), 2 }, { TEXT("Mine"), 2 }, { TEXT("Vineyard"), 2 }, { TEXT("Amphitheater"), 3 },
+					{ TEXT("Forum"), 3 }, { TEXT("Granary"), 3 }, { TEXT("Library"), 4 }, { TEXT("Stables"), 3 }, { TEXT("GreatLighthouse"), 1 },
+					{ TEXT("Ship"), 6 }, { TEXT("Sheep2"), 2 }, { TEXT("Cattle2"), 2 }, { TEXT("Horse2"), 2 } },
+				{ { TEXT("Library"), 2 }, { TEXT("Amphitheater"), 1 }, { TEXT("Forum"), 1 }, { TEXT("Granary"), 1 }, { TEXT("Stables"), 1 },
+					{ TEXT("Horse2"), 1 }, { TEXT("Sheep2"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Mine"), 1 } } },
+			{ TEXT("Medieval"),
+				{ { TEXT("CastleTown"), 5 }, { TEXT("Manor"), 3 }, { TEXT("Workshop"), 3 }, { TEXT("Marketplace"), 4 }, { TEXT("GuildHall"), 3 },
+					{ TEXT("Diocese"), 3 }, { TEXT("Monastery"), 3 }, { TEXT("University"), 3 }, { TEXT("GrandCathedral"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep3"), 2 }, { TEXT("Cattle3"), 2 }, { TEXT("Horse3"), 2 } },
+				{ { TEXT("Marketplace"), 1 }, { TEXT("GuildHall"), 1 }, { TEXT("Diocese"), 1 }, { TEXT("Monastery"), 1 }, { TEXT("University"), 1 },
+					{ TEXT("Cattle3"), 1 }, { TEXT("Horse3"), 1 }, { TEXT("Ship"), 2 }, { TEXT("CastleTown"), 1 } } },
+			{ TEXT("Renaissance"),
+				{ { TEXT("PortCity"), 5 }, { TEXT("Plantation"), 3 }, { TEXT("Harbor"), 3 }, { TEXT("Bank"), 4 }, { TEXT("CustomsHouse"), 3 },
+					{ TEXT("Theater"), 3 }, { TEXT("Observatory"), 3 }, { TEXT("PrintingHouse"), 3 }, { TEXT("RoyalAcademy"), 1 }, { TEXT("Ship"), 6 },
+					{ TEXT("Sheep3"), 2 }, { TEXT("Cattle3"), 2 }, { TEXT("Horse3"), 2 } },
+				{ { TEXT("Bank"), 2 }, { TEXT("CustomsHouse"), 1 }, { TEXT("Theater"), 1 }, { TEXT("Observatory"), 1 }, { TEXT("PrintingHouse"), 1 },
+					{ TEXT("Sheep3"), 1 }, { TEXT("Cattle3"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Plantation"), 1 } } },
+			{ TEXT("Industrial"),
+				{ { TEXT("Factory"), 4 }, { TEXT("CoalMine"), 4 }, { TEXT("RailwayStation"), 4 }, { TEXT("ClockTower"), 4 }, { TEXT("Museum"), 3 },
+					{ TEXT("ResearchLab"), 4 }, { TEXT("Fairground"), 3 }, { TEXT("ExpositionHall"), 1 }, { TEXT("Ship"), 7 },
+					{ TEXT("Sheep4"), 2 }, { TEXT("Cattle4"), 2 }, { TEXT("Horse4"), 2 } },
+				{ { TEXT("RailwayStation"), 2 }, { TEXT("ClockTower"), 1 }, { TEXT("Museum"), 1 }, { TEXT("ResearchLab"), 1 }, { TEXT("Fairground"), 1 },
+					{ TEXT("Horse4"), 1 }, { TEXT("Sheep4"), 1 }, { TEXT("Ship"), 1 }, { TEXT("Factory"), 1 } } },
+		};
+	}
+
+	/** An Era pile as tile name (without the DA_Tile_ prefix) to count. */
+	TMap<FString, int32> PileCounts(const TArray<FDoEEraMarketEntry>& Entries, bool bSkipMilitary)
+	{
+		TMap<FString, int32> Counts;
+		for (const FDoEEraMarketEntry& Entry : Entries)
+		{
+			if (Entry.Tile && !(bSkipMilitary && Entry.Tile->Military > 0 && Entry.Tile->Category != EDoETileCategory::Wonder))
+			{
+				Counts.FindOrAdd(Entry.Tile->GetName().RightChop(8)) += Entry.Count;
+			}
+		}
+		return Counts;
+	}
+
+	FString DescribePile(const TMap<FString, int32>& Counts)
+	{
+		TArray<FString> Parts;
+		int32 Total = 0;
+		for (const TPair<FString, int32>& Pair : Counts)
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *Pair.Key, Pair.Value));
+			Total += Pair.Value;
+		}
+		Parts.Sort();
+		return FString::Printf(TEXT("%d: %s"), Total, *FString::Join(Parts, TEXT(", ")));
+	}
+}
+
+/**
+ * Every Era's Market brings the draft table's 40 tiles (Building 16, Livestock 6, Ship 6, Settlement 5, production
+ * Development 6, Wonder 1; the Industrial Era Building 18, Ship 7, Development 8 and no Settlement) on top of its
+ * Military tiles, and its own 10 Black Market tiles (#182, docs/content/m1-draft-balance.md).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardEraPilesTest, "DynastyOfEras.Content.Standard.EraPilesMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardEraPilesTest::RunTest(const FString& Parameters)
+{
+	for (const FDraftEraPiles& Draft : DraftEraPiles())
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Data/Eras/DA_Era_%s.DA_Era_%s"), Draft.Era, Draft.Era);
+		const UDoEEraDefinition* Era = LoadObject<UDoEEraDefinition>(nullptr, *Path);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Draft.Era), Era))
+		{
+			continue;
+		}
+		TestEqual(FString::Printf(TEXT("%s Market, Military tiles aside"), Draft.Era), DescribePile(PileCounts(Era->MarketTiles, true)),
+			DescribePile(Draft.Market));
+		TestEqual(FString::Printf(TEXT("%s Black Market"), Draft.Era), DescribePile(PileCounts(Era->BlackMarketTiles, false)),
+			DescribePile(Draft.BlackMarket));
+	}
 	return true;
 }
 
