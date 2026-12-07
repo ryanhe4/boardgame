@@ -417,11 +417,7 @@ void ADoEGameMode::StrikeWithBarbarians()
 	{
 		FDoEBarbarianLoss& Loss = Strike.Losses.AddDefaulted_GetRef();
 		Loss.Player = Struck.Player;
-		Loss.Gold = Struck.Loss.Resources.Gold;
-		Loss.Food = Struck.Loss.Resources.Food;
-		Loss.Materials = Struck.Loss.Resources.Materials;
-		Loss.Luxuries = Struck.Loss.Resources.Luxuries;
-		Loss.VictoryPoints = Struck.Loss.VictoryPoints;
+		Loss.Lost = FDoEStockAmounts::FromRules(Struck.Loss);
 	}
 	GetDoEGameState()->SetBarbarianStrike(Strike);
 }

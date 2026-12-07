@@ -163,19 +163,7 @@ struct DYNASTYOFERAS_API FDoEBarbarianLoss
 	TObjectPtr<ADoEPlayerState> Player;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Gold = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Food = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Materials = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 Luxuries = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
-	int32 VictoryPoints = 0;
+	FDoEStockAmounts Lost;
 };
 
 /** A Barbarian card striking at the end of an Era: which card, and who lost what. */

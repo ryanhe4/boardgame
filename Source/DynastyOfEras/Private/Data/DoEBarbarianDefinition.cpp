@@ -7,21 +7,17 @@ UDoEBarbarianDefinition::UDoEBarbarianDefinition()
 
 TOptional<DoE::Rules::FPlayerStock> UDoEBarbarianDefinition::ToPenalty() const
 {
-	DoE::Rules::FPlayerStock Penalty;
-	Penalty.Resources.Gold = GoldLoss;
-	Penalty.Resources.Food = FoodLoss;
-	Penalty.Resources.Materials = MaterialsLoss;
-	Penalty.Resources.Luxuries = LuxuriesLoss;
-	Penalty.VictoryPoints = VictoryPointsLoss;
-	const int32 Losses[] = { GoldLoss, FoodLoss, MaterialsLoss, LuxuriesLoss, VictoryPointsLoss };
+	const DoE::Rules::FPlayerStock Penalty = Loss.ToRules();
+	const int32 Parts[] = { Penalty.Resources.Gold, Penalty.Resources.Food, Penalty.Resources.Materials, Penalty.Resources.Luxuries,
+		Penalty.VictoryPoints };
 	bool bTakesSomething = false;
-	for (const int32 Loss : Losses)
+	for (const int32 Part : Parts)
 	{
-		if (Loss < 0)
+		if (Part < 0)
 		{
 			return {};
 		}
-		bTakesSomething |= Loss > 0;
+		bTakesSomething |= Part > 0;
 	}
 	return bTakesSomething ? Penalty : TOptional<DoE::Rules::FPlayerStock>();
 }

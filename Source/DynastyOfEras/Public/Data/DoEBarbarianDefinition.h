@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Data/DoEDataTypes.h"
 #include "Data/DoEDefinitionAsset.h"
 #include "Rules/DoEActions.h"
 #include "DoEBarbarianDefinition.generated.h"
@@ -26,18 +27,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian|Display")
 	FText DisplayName;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian", meta = (ClampMin = 0))
-	int32 GoldLoss = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian", meta = (ClampMin = 0))
-	int32 FoodLoss = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian", meta = (ClampMin = 0))
-	int32 MaterialsLoss = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian", meta = (ClampMin = 0))
-	int32 LuxuriesLoss = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian", meta = (ClampMin = 0))
-	int32 VictoryPointsLoss = 0;
+	/** What each struck Player loses: Gold, resources and Victory Points, each stopped at what they hold. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Barbarian")
+	FDoEStockAmounts Loss;
 };

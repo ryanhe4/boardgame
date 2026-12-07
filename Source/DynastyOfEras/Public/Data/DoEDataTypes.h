@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Rules/DoEActions.h"
 #include "Rules/DoEEraSpec.h"
 #include "Rules/DoETileSpec.h"
 #include "DoEDataTypes.generated.h"
@@ -121,6 +122,28 @@ struct DYNASTYOFERAS_API FDoEResourceAmounts
 	int32 Luxuries = 0;
 
 	DoE::Rules::FResources ToRules() const;
+};
+
+/**
+ * Resources and Victory Points together, the content and replicated form of DoE::Rules::FPlayerStock without Population:
+ * what a Barbarian card takes, and what a struck Player lost.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEStockAmounts
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FDoEResourceAmounts Resources;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 0))
+	int32 VictoryPoints = 0;
+
+	/** The stock for the rule core, with no Population. */
+	DoE::Rules::FPlayerStock ToRules() const;
+
+	/** Stock's resources and Victory Points; its Population is left out. */
+	static FDoEStockAmounts FromRules(const DoE::Rules::FPlayerStock& Stock);
 };
 
 /** Extra Victory Points for each neighbor of a given Terrain, tile category or tile type when the tile is Built. */
