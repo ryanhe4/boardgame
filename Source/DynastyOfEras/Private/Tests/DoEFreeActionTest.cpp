@@ -65,7 +65,7 @@ namespace
 
 	int32 FreeActionsLeft(const FDoEGameTestWorld& Test)
 	{
-		return Test.GameState->GetProgress().FreeActions;
+		return Test.GameState->GetProgress().CountFreeActions();
 	}
 
 	float PopulationOf(const ADoEPlayerState* Player)
@@ -118,6 +118,37 @@ bool FDoEFreeActionKeepsTurnTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("The Free Action does not use Action Die 2"), Test.HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
 	TestFalse(TEXT("Using the last Free Action passes the turn"), Test.Active() == Player);
 	TestEqual(TEXT("The next turn starts without Free Actions"), FreeActionsLeft(Test), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEFreeActionPendingListTest, "DynastyOfEras.Game.GameMode.FreeAction.ProgressListsItAsAPendingAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEFreeActionPendingListTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	const UDoETileDefinition* Village = AddVillage(Test, 2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+
+	if (!TestTrue(TEXT("The active Player Builds a Settlement with two Free Actions"), BuildWithDie(Test, Village).IsActivated()))
+	{
+		return false;
+	}
+	const TArray<FDoEPendingAction>& Pending = Test.GameState->GetProgress().PendingActions;
+	if (TestEqual(TEXT("The progress lists each Free Action as a pending action"), Pending.Num(), 2))
+	{
+		for (const FDoEPendingAction& Action : Pending)
+		{
+			TestEqual(TEXT("It is a Free Action"), Action.Kind, EDoEPendingActionKind::FreeAction);
+			TestEqual(TEXT("A Free Action has no target condition"), Action.TargetCondition, EDoEPassiveCondition::None);
+		}
+	}
+
+	TestTrue(TEXT("The Player declines one"), Decline(Player).IsActivated());
+	TestEqual(TEXT("One pending action is left"), Test.GameState->GetProgress().PendingActions.Num(), 1);
+	TestTrue(TEXT("The Player declines the other"), Decline(Player).IsActivated());
+	TestTrue(TEXT("The next turn starts with no pending action"), Test.GameState->GetProgress().PendingActions.IsEmpty());
 	return true;
 }
 

@@ -147,6 +147,39 @@ bool FDoEPassiveTypeAndTraitTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPassiveSoldWaresTest, "DynastyOfEras.Game.GameMode.Passive.EndGameScoreCountsSoldWareKindsOrWares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEPassiveSoldWaresTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.ScoreOnlyPassives();
+	UDoETileDefinition* ResearchLab = Test.AddTile(TEXT("ResearchLab"), EDoETileCategory::Building);
+	ResearchLab->Passive = FixedEndGameScore(3);
+	ResearchLab->Passive.Condition = EDoEPassiveCondition::SoldWareKind;
+	UDoETileDefinition* Exchange = Test.AddTile(TEXT("Exchange"), EDoETileCategory::Building);
+	Exchange->Passive = FixedEndGameScore(1);
+	Exchange->Passive.Condition = EDoEPassiveCondition::SoldWare;
+	if (!TestTrue(TEXT("The game starts with Passives that count what was Sold"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Owner = Test.GameState->GetPlayOrder()[0];
+	ADoEPlayerState* Other = Test.GameState->GetPlayOrder()[1];
+	FDoEGameTestWorld::Place(Owner, ResearchLab, FHex(1, 0));
+	FDoEGameTestWorld::Place(Owner, ResearchLab, FHex(-1, 0));
+	FDoEGameTestWorld::Place(Owner, Exchange, FHex(0, 1));
+	Owner->RecordSell(TEXT("Spice"), 2);
+	Owner->RecordSell(TEXT("Silk"), 1);
+	Owner->RecordSell(TEXT("Spice"), 1);
+	Other->RecordSell(TEXT("Spice"), 3);
+
+	Test.PlayToGameEnd();
+	TestEqual(TEXT("The Research Labs score 3 once per Sold kind (2), the Exchange 1 per Sold Ware (4)"), VictoryPointsOf(Owner), 3.f * 2 + 4.f);
+	TestEqual(TEXT("Selling without those tiles scores nothing at the end"), VictoryPointsOf(Other), 0.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEPassiveLivestockKindsTest, "DynastyOfEras.Game.GameMode.Passive.EndGameScoreCountsLivestockKinds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

@@ -47,7 +47,7 @@ namespace
 		Build.HoldingAreaSlot = 1;
 		Build.SetTargetHex(FreeActionComposerSettlementHex);
 		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated()
-			&& Test.GameState->GetProgress().FreeActions == 1;
+			&& Test.GameState->GetProgress().CountFreeActions() == 1;
 	}
 
 	/** Gives the Player exactly Food Food. */
@@ -195,7 +195,7 @@ bool FDoEFreeActionComposerDeclineTest::RunTest(const FString& Parameters)
 	Composer->ChooseFreeActionValue(3);
 	const float PopulationBefore = FreeActionComposerPopulationOf(Player);
 	TestTrue(TEXT("The Free Action is declined"), Composer->DeclineFreeAction());
-	TestEqual(TEXT("No Free Action is left"), Test.GameState->GetProgress().FreeActions, 0);
+	TestEqual(TEXT("No Free Action is left"), Test.GameState->GetProgress().CountFreeActions(), 0);
 	TestEqual(TEXT("Nothing is gained"), FreeActionComposerPopulationOf(Player), PopulationBefore);
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	TestEqual(TEXT("The value is cleared"), Composer->GetFreeActionValue(), 0);
@@ -306,7 +306,7 @@ bool FDoEFreeActionComposerTimeoutTest::RunTest(const FString& Parameters)
 	Composer->ChooseAction(EDoEComposedAction::Grow);
 
 	Test.TimeOutActive();
-	TestEqual(TEXT("The Free Action is lost"), Test.GameState->GetProgress().FreeActions, 0);
+	TestEqual(TEXT("The Free Action is lost"), Test.GameState->GetProgress().CountFreeActions(), 0);
 	TestEqual(TEXT("The value is cleared"), Composer->GetFreeActionValue(), 0);
 	TestEqual(TEXT("And the action"), Composer->GetChosenAction(), EDoEComposedAction::None);
 	return true;

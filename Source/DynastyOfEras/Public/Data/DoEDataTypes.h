@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
@@ -87,9 +87,22 @@ enum class EDoEPassiveKind : uint8
 	None,
 	/** Victory Points at the end of the game, per matching tile or fixed. */
 	EndGameScore,
+	/** Resources, Population or Victory Points more each time its Player takes one action. */
+	ActionBonus,
 };
 
-/** Which placed tiles of its Player a Passive counts. */
+/** The action an action bonus Passive rewards: the mirror of DoE::Rules::EBonusAction. */
+UENUM(BlueprintType)
+enum class EDoEBonusAction : uint8
+{
+	Acquire,
+	Build,
+	Trade,
+	Grow,
+	Sell,
+};
+
+/** What of its Player a Passive counts: placed tiles, or what they Sold. */
 UENUM(BlueprintType)
 enum class EDoEPassiveCondition : uint8
 {
@@ -101,6 +114,10 @@ enum class EDoEPassiveCondition : uint8
 	TileType,
 	/** Tiles with one Trait, a Tile.Trait.* tag. */
 	Trait,
+	/** Not tiles: each Ware kind the Player has Sold this game, counted once. */
+	SoldWareKind,
+	/** Not tiles: each Ware the Player has Sold this game. */
+	SoldWare,
 	/** Not tiles: the different Livestock animals (Traits below Tile.Trait.Livestock) among the Player's placed tiles. */
 	LivestockKinds,
 	/** Not tiles: the Player's City Completions. */
@@ -227,8 +244,28 @@ struct DYNASTYOFERAS_API FDoEPassive
 	int32 VictoryPoints = 1;
 
 	/**
+	 * For an action bonus Passive: the action it rewards. A condition, for Acquire or Build only, limits it to taking
+	 * or Building a matching tile.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	EDoEBonusAction BonusAction = EDoEBonusAction::Build;
+
+	/** For an action bonus Passive: the resources its Player gains with each such action. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	FDoEResourceAmounts BonusResources;
+
+	/** For an action bonus Passive: the Population its Player gains with each such action. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 0, EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	int32 BonusPopulation = 0;
+
+	/** For an action bonus Passive: the Victory Points its Player gains with each such action. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 0, EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	int32 BonusVictoryPoints = 0;
+
+	/**
 	 * Whether the Passive is valid; if it is, Out is set to its rules, or unset for Kind None. Invalid: an amount below
-	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag.
+	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag. An action bonus is also
+	 * invalid with a negative reward, no reward at all, or a condition on an action other than Acquire or Build.
 	 */
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };

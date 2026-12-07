@@ -180,21 +180,22 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	{
 		return true;
 	}
-	using DoE::Rules::FTileCondition;
-	TOptional<DoE::Rules::FEndGameScoreCount> Counts;
+	TOptional<DoE::Rules::FTileCondition> Counts;
+	// What an end-game scoring Passive counts: what was Sold, or (set below) the tiles Counts matches.
+	TOptional<DoE::Rules::FEndGameCount> EndGameCounts;
 	switch (Condition)
 	{
 	case EDoEPassiveCondition::None:
 		break;
 	case EDoEPassiveCondition::TileCategory:
-		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::ETileCategory>(), DoE::Data::ToRules(ConditionCategory)));
+		Counts.Emplace(TInPlaceType<DoE::Rules::ETileCategory>(), DoE::Data::ToRules(ConditionCategory));
 		break;
 	case EDoEPassiveCondition::TileType:
 		if (ConditionTile == nullptr)
 		{
 			return false;
 		}
-		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() }));
+		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() });
 		break;
 	case EDoEPassiveCondition::Trait:
 		// A Trait is a child of Tile.Trait, not Tile.Trait itself.
@@ -202,13 +203,19 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		{
 			return false;
 		}
-		Counts.Emplace(TInPlaceType<FTileCondition>(), FTileCondition(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() }));
+		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ ConditionTrait.GetTagName() });
+		break;
+	case EDoEPassiveCondition::SoldWareKind:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FSoldWareKinds>());
+		break;
+	case EDoEPassiveCondition::SoldWare:
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FSoldWares>());
 		break;
 	case EDoEPassiveCondition::LivestockKinds:
-		Counts.Emplace(TInPlaceType<DoE::Rules::FLivestockKinds>());
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FLivestockKinds>());
 		break;
 	case EDoEPassiveCondition::CityCompletions:
-		Counts.Emplace(TInPlaceType<DoE::Rules::FCityCompletions>());
+		EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FCityCompletions>());
 		break;
 	}
 	switch (Kind)
@@ -218,8 +225,52 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		{
 			return false;
 		}
-		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ Counts, VictoryPoints });
+		if (Counts.IsSet())
+		{
+			EndGameCounts.Emplace(TInPlaceType<DoE::Rules::FTileCondition>(), Counts.GetValue());
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FEndGameScorePassive>({ EndGameCounts, VictoryPoints });
 		return true;
+	case EDoEPassiveKind::ActionBonus:
+	{
+		DoE::Rules::FActionBonusPassive Bonus;
+		switch (BonusAction)
+		{
+		case EDoEBonusAction::Acquire: Bonus.Action = DoE::Rules::EBonusAction::Acquire; break;
+		case EDoEBonusAction::Build: Bonus.Action = DoE::Rules::EBonusAction::Build; break;
+		case EDoEBonusAction::Trade: Bonus.Action = DoE::Rules::EBonusAction::Trade; break;
+		case EDoEBonusAction::Grow: Bonus.Action = DoE::Rules::EBonusAction::Grow; break;
+		case EDoEBonusAction::Sell: Bonus.Action = DoE::Rules::EBonusAction::Sell; break;
+		default: return false;
+		}
+		// Only Acquire and Build take a tile the condition could match.
+		const bool bTakesTile = Bonus.Action == DoE::Rules::EBonusAction::Acquire || Bonus.Action == DoE::Rules::EBonusAction::Build;
+		if (Counts.IsSet() && !bTakesTile)
+		{
+			return false;
+		}
+		Bonus.Taken = Counts;
+		Bonus.Resources = BonusResources.ToRules();
+		Bonus.Population = BonusPopulation;
+		Bonus.VictoryPoints = BonusVictoryPoints;
+		const DoE::Rules::FResources& Gain = Bonus.Resources;
+		const int32 Amounts[] = { Gain.Gold, Gain.Food, Gain.Materials, Gain.Luxuries, Bonus.Population, Bonus.VictoryPoints };
+		int32 Total = 0;
+		for (const int32 Amount : Amounts)
+		{
+			if (Amount < 0)
+			{
+				return false;
+			}
+			Total += Amount;
+		}
+		if (Total == 0)
+		{
+			return false;
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FActionBonusPassive>(MoveTemp(Bonus));
+		return true;
+	}
 	default:
 		return false;
 	}

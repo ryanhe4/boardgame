@@ -197,7 +197,7 @@ bool FDoESellFreeActionTest::RunTest(const FString& Parameters)
 	BuildVillage.HoldingAreaSlot = 1;
 	BuildVillage.SetTargetHex(DoE::Rules::FHex(3, 0));
 	if (!TestTrue(TEXT("The Village earns a Free Action"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, BuildVillage.MakeHandle()).IsActivated()
-		&& Test.GameState->GetProgress().FreeActions == 1))
+		&& Test.GameState->GetProgress().CountFreeActions() == 1))
 	{
 		return false;
 	}
@@ -205,7 +205,7 @@ bool FDoESellFreeActionTest::RunTest(const FString& Parameters)
 	FreeAction.bFreeAction = true;
 	FreeAction.FreeActionValue = 3;
 	TestEqual(TEXT("Selling with it is refused"), Sell(Player, FreeAction).Rejection, EDoEActionRejection::NoSellAsFreeAction);
-	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().FreeActions, 1);
+	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().CountFreeActions(), 1);
 	TestEqual(TEXT("and the Ware"), Player->GetStockpile().GetSlot(1).Count, 1);
 	return true;
 }
@@ -290,6 +290,65 @@ bool FDoESellTimeoutGrowsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and no Victory Points came from Wares"), After.VictoryPoints, Before.VictoryPoints);
 	TestEqual(TEXT("nor the Sell's Gold"), After.Resources.Gold, Before.Resources.Gold);
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoESellTallyTest, "DynastyOfEras.Game.Sell.TalliesSoldWareKindsAndWares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoESellTallyTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	TestEqual(TEXT("Nothing is Sold yet"), Player->GetSoldWares(), 0);
+	TestEqual(TEXT("so no kind is"), Player->GetSoldWareKinds().Num(), 0);
+
+	SellSetUp(Player, { Ware3A, Ware3A, Ware5A }, 3);
+	TestTrue(TEXT("Two Ware3A Sell"), Sell(Player, SellKind(Ware3A.Type)).IsActivated());
+	TestEqual(TEXT("Two Wares are tallied"), Player->GetSoldWares(), 2);
+	TestTrue(TEXT("of one kind"), Player->GetSoldWareKinds() == TArray<FName>{ Ware3A.Type });
+
+	const auto PlayUntilActive = [&Test, Player]()
+	{
+		for (int32 Turn = 0; Turn < 10; ++Turn)
+		{
+			Test.FinishRollGathering();
+			if (Test.Active() == Player)
+			{
+				break;
+			}
+			Test.TimeOutActive();
+		}
+		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+	};
+	PlayUntilActive();
+	Player->GetMutableStockpile().Take({ Ware5A });
+	Player->PublishPlayerMirrors();
+	DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 2, 5);
+	FDoEActionTargetData SellWithDie2 = FDoEGameTestWorld::Die(2);
+	SellWithDie2.SoldWareKind = Ware5A.Type;
+	TestTrue(TEXT("Two Ware5A Sell on the next Lap"), Sell(Player, SellWithDie2).IsActivated());
+	TestEqual(TEXT("Four Wares are tallied"), Player->GetSoldWares(), 4);
+	TestTrue(TEXT("of two kinds"), Player->GetSoldWareKinds() == TArray<FName>({ Ware3A.Type, Ware5A.Type }));
+
+	PlayUntilActive();
+	SellSetUp(Player, { Ware3A }, 3);
+	TestTrue(TEXT("A Ware3A Sells in the next Round"), Sell(Player, SellKind(Ware3A.Type)).IsActivated());
+	TestEqual(TEXT("Five Wares are tallied"), Player->GetSoldWares(), 5);
+	TestEqual(TEXT("A kind Sold again is still one kind"), Player->GetSoldWareKinds().Num(), 2);
+
+	TestEqual(TEXT("A refused Sell tallies nothing"), Sell(Player, SellKind(Ware3A.Type)).IsActivated(), false);
+	TestEqual(TEXT("still five Wares"), Player->GetSoldWares(), 5);
+
+	for (const TCHAR* Name : { TEXT("SoldWareKinds"), TEXT("SoldWares") })
+	{
+		const FProperty* Property = FindFProperty<FProperty>(ADoEPlayerState::StaticClass(), Name);
+		if (TestNotNull(FString::Printf(TEXT("The PlayerState holds %s"), Name), Property))
+		{
+			TestTrue(FString::Printf(TEXT("%s replicates, so every client and a reconnecting one sees it"), Name), Property->HasAnyPropertyFlags(CPF_Net));
+		}
+	}
 	return true;
 }
 

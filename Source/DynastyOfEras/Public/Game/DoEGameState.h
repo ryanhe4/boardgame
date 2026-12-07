@@ -7,6 +7,7 @@
 #include "DoEGameState.generated.h"
 
 class ADoEPlayerState;
+namespace DoE::Rules { struct FPendingAction; }
 class UDoEBarbarianDefinition;
 class UDoELeaderDefinition;
 
@@ -66,6 +67,41 @@ struct DYNASTYOFERAS_API FDoEStorehouseSector
 	TArray<FDoEWare> Wares;
 };
 
+/** The kind of an action a Build Effect left waiting in the active Player's turn. Mirrors DoE::Rules::EPendingActionKind. */
+UENUM(BlueprintType)
+enum class EDoEPendingActionKind : uint8
+{
+	/** An action of any kind, with any die value the Player picks. */
+	FreeAction,
+};
+
+/** An action a Build Effect left waiting in the active Player's turn (ADR-0010). Mirrors DoE::Rules::FPendingAction. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEPendingAction
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoEPendingActionKind Kind = EDoEPendingActionKind::FreeAction;
+
+	/** Which tiles the action may target; None for any tile its kind allows. The Target* field it names holds the condition. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoEPassiveCondition TargetCondition = EDoEPassiveCondition::None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	EDoETileCategory TargetCategory = EDoETileCategory::Development;
+
+	/** The tile id of the one tile type the action may target. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	FName TargetTileId;
+
+	/** The Tile.Trait.* tag name the action's targets carry. */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	FName TargetTrait;
+
+	static FDoEPendingAction FromRules(const DoE::Rules::FPendingAction& Action);
+};
+
 /**
  * Who acts now, in which Era, Round and Lap, and until when, and the play order. Replicated as one unit so clients
  * never see half a turn change.
@@ -93,9 +129,9 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
 	TObjectPtr<ADoEPlayerState> ActivePlayer;
 
-	/** The Free Actions the active Player has left this turn; the turn does not pass while any are left. */
+	/** The actions Build Effects left waiting in the active Player's turn, in the order granted; the turn does not pass while any is left. */
 	UPROPERTY(BlueprintReadOnly, Category = "Game")
-	int32 FreeActions = 0;
+	TArray<FDoEPendingAction> PendingActions;
 
 	/**
 	 * The Great People the active Player earned this turn and has not chosen for yet, as tile ids in the order earned:
@@ -151,6 +187,9 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Barbarians")
 	TObjectPtr<UDoEBarbarianDefinition> BarbarianCard;
+
+	/** The Free Actions among PendingActions. */
+	int32 CountFreeActions() const;
 };
 
 /** What one Player lost to a Barbarian card: each part stopped at what they held. */

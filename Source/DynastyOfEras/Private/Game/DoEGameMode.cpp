@@ -523,7 +523,10 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	Progress.ActivePlayer = Players.IsValidIndex(Active) ? Players[Active].Get() : nullptr;
 	if (Progress.ActivePlayer)
 	{
-		Progress.FreeActions = Flow->GetFreeActions(Active);
+		for (const DoE::Rules::FPendingAction& Action : Flow->GetPendingActions(Active))
+		{
+			Progress.PendingActions.Add(FDoEPendingAction::FromRules(Action));
+		}
 		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
 		Progress.TechnologyChoices = Flow->GetTechnologyChoices(Active);
 	}
