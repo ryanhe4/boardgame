@@ -74,6 +74,13 @@ namespace
 		}
 		return Tile;
 	}
+
+	/** What the action bonus Passives on the Player's Territory add to Action, taking the tile Taken (if any). */
+	FPlayerStock FindActionBonus(const ADoEPlayerState& Player, EBonusAction Action, const FTileSpec* Taken = nullptr)
+	{
+		const IDoEActionHost& Host = *Player.GetActionHost();
+		return ActionBonus(*Player.GetTerritory(), Action, Taken, [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
+	}
 }
 
 UDoEAcquireAbility::UDoEAcquireAbility()
@@ -104,8 +111,15 @@ void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTa
 {
 	const FAcquireRequest Request = ToAcquireRequest(Data);
 	// CheckAction found the tile in the Sector, so taking it succeeds.
-	Player.GetActionHost()->TakeMarketTile(Request.Sector, Request.TileId);
+	IDoEActionHost& Host = *Player.GetActionHost();
+	Host.TakeMarketTile(Request.Sector, Request.TileId);
 	ApplyAcquire(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
+	const TOptional<FTileSpec> Taken = Host.FindTileSpec(Request.TileId);
+	const FPlayerStock Bonus = FindActionBonus(Player, EBonusAction::Acquire, Taken.GetPtrOrNull());
+	if (!(Bonus == FPlayerStock()))
+	{
+		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), Bonus);
+	}
 }
 
 UDoEBuildAbility::UDoEBuildAbility()
@@ -165,6 +179,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	// Learned Technologies may add Science per tile too.
 	const FRuleModifiers Modifiers = Player.GetRuleModifiers();
 	const int32 ScienceBefore = TerritoryScience(Territory, Lookup, Modifiers);
+	// Found before the tile is placed: its own action bonus applies from the next action on.
+	const FPlayerStock Bonus = FindActionBonus(Player, EBonusAction::Build, Tile.Spec.GetPtrOrNull());
 	Territory.PlaceTile(Hex, FPlacedTile(Tile.Spec->TileId, Tile.Spec->Category, DieValue));
 	// Each Science threshold reached leaves a Technology to choose in this turn, unless none can be learned (ADR-0009).
 	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup, Modifiers));
@@ -180,9 +196,9 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 
 	// Score before the Leader moves onto the new tile: the Leader bonus is for Building next to where it stood.
 	const FScoringRules& Rules = Host.GetScoringRules();
-	FPlayerStock Gained;
-	Gained.Resources = Tile.Spec->BuildEffect;
-	Gained.VictoryPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+	FPlayerStock Gained = Bonus;
+	Gained.Resources += Tile.Spec->BuildEffect;
+	Gained.VictoryPoints += BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
 		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
 	const TArray<FHex> CompletedCities = FindCitiesCompletedBy(Territory, Hex);
 	const int32 NumCityCompletions = CompletedCities.Num();
@@ -254,7 +270,7 @@ EDoEActionRejection UDoETradeAbility::CheckAction(const ADoEPlayerState& Player,
 
 void UDoETradeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), TradeGain(ToTradeRequest(Data)));
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), TradeGain(ToTradeRequest(Data)) + FindActionBonus(Player, EBonusAction::Trade));
 }
 
 UDoEGrowAbility::UDoEGrowAbility()
@@ -276,7 +292,7 @@ EDoEActionRejection UDoEGrowAbility::CheckAction(const ADoEPlayerState& Player, 
 
 void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain(Data.GrowFood));
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain(Data.GrowFood) + FindActionBonus(Player, EBonusAction::Grow));
 }
 
 UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
@@ -500,7 +516,8 @@ EDoEActionRejection UDoESellAbility::CheckAction(const ADoEPlayerState& Player, 
 void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	const int32 NumWares = Player.GetMutableStockpile().TakeKind(Data.SoldWareKind);
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()));
+	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(),
+		SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()) + FindActionBonus(Player, EBonusAction::Sell));
 }
 
 UDoEChopAbility::UDoEChopAbility()

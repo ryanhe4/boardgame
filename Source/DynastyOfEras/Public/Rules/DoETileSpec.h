@@ -45,10 +45,33 @@ namespace DoE::Rules
 		int32 VictoryPointsEach = 0;
 	};
 
+	/** The actions an action bonus Passive can reward. */
+	enum class EBonusAction : uint8
+	{
+		Acquire,
+		Build,
+		Trade,
+		Grow,
+		Sell,
+	};
+
+	/**
+	 * A Passive that rewards its Player each time they take Action, from the moment the tile is placed: Resources,
+	 * Population and VictoryPoints more. For Acquire or Build, Taken limits it to taking or Building a tile it matches.
+	 */
+	struct FActionBonusPassive
+	{
+		EBonusAction Action = EBonusAction::Build;
+		TOptional<FTileCondition> Taken;
+		FResources Resources;
+		int32 Population = 0;
+		int32 VictoryPoints = 0;
+	};
+
 	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
 	struct FPassive
 	{
-		TVariant<FEndGameScorePassive> Effect;
+		TVariant<FEndGameScorePassive, FActionBonusPassive> Effect;
 	};
 
 	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */

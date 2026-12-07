@@ -110,6 +110,14 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API int32 EndGameVictoryPoints(const FTerritory& Territory, int32 LeftoverGold, FTileSpecLookup Lookup, const FScoringRules& Rules);
 
+	/**
+	 * What the action bonus Passives of the tiles on a Player's Territory add when they take Action: the sum of each
+	 * placed tile type's bonus for Action, once per type however many of its tiles are placed. Taken is the tile an
+	 * Acquire takes or a Build places, which a bonus with a condition must match; null for other actions. For a Build,
+	 * pass the Territory as it was before the tile was placed: a tile's bonus applies from the next action on.
+	 */
+	DYNASTYOFERAS_API FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup);
+
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding
 	{
