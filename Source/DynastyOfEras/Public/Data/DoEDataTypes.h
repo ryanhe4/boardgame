@@ -77,6 +77,11 @@ enum class EDoEAdjacencyNeighbor : uint8
 	TileCategory,
 	/** One specific tile type. */
 	TileType,
+	/**
+	 * The Built tile's Pasture rather than a neighbor: VictoryPointsEach for each base Victory Point of the other tiles of
+	 * its animal (its Tile.Trait.Livestock.* Trait) in its Pasture. A Livestock's bonus.
+	 */
+	SameAnimalInPasture,
 };
 
 /** The kind of a tile's Passive (ADR-0005). */
@@ -146,7 +151,10 @@ struct DYNASTYOFERAS_API FDoEStockAmounts
 	static FDoEStockAmounts FromRules(const DoE::Rules::FPlayerStock& Stock);
 };
 
-/** Extra Victory Points for each neighbor of a given Terrain, tile category or tile type when the tile is Built. */
+/**
+ * Extra Victory Points when the tile is Built: for each neighbor of a given Terrain, tile category or tile type, or for
+ * each base Victory Point of the other tiles of its animal in its Pasture.
+ */
 USTRUCT(BlueprintType)
 struct DYNASTYOFERAS_API FDoEAdjacencyBonus
 {

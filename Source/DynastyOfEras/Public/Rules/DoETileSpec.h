@@ -13,10 +13,22 @@ namespace DoE::Rules
 		FName TileId;
 	};
 
-	/** Extra Victory Points a tile earns, when Built, for each neighbor of the given Terrain, tile category or tile type. */
+	/**
+	 * A Livestock's bonus: the other tiles of the Built tile's animal in its Pasture, each counted by its base Victory
+	 * Points. The Pasture is the group of Livestock joined to the Built tile through neighboring hexes, worked out from the
+	 * board at the Build; the animal is the tile's Trait below Tile.Trait.Livestock.
+	 */
+	struct FSameAnimalInPasture
+	{
+	};
+
+	/**
+	 * Extra Victory Points a tile earns, when Built: VictoryPointsEach for each neighbor of the given Terrain, tile
+	 * category or tile type, or for each base Victory Point of the other tiles of its animal in its Pasture.
+	 */
 	struct FAdjacencyBonus
 	{
-		TVariant<ETerrain, ETileCategory, FTileTypeRef> Neighbor;
+		TVariant<ETerrain, ETileCategory, FTileTypeRef, FSameAnimalInPasture> Neighbor;
 		int32 VictoryPointsEach = 0;
 	};
 

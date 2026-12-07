@@ -38,13 +38,66 @@ namespace DoE::Rules
 			{
 				return Tile->Category == *Category;
 			}
-			return Tile->TileId == Bonus.Neighbor.Get<FTileTypeRef>().TileId;
+			const FTileTypeRef* Type = Bonus.Neighbor.TryGet<FTileTypeRef>();
+			return Type != nullptr && Tile->TileId == Type->TileId;
+		}
+	}
+
+	namespace
+	{
+		/** The tile's animals: its Traits below the Livestock Trait. */
+		TArray<FName> LivestockAnimalsOf(const FTileSpec& Tile)
+		{
+			const FString AnimalPrefix = LivestockTrait.ToString() + TEXT(".");
+			return Tile.Traits.FilterByPredicate([&AnimalPrefix](FName Trait) { return Trait.ToString().StartsWith(AnimalPrefix); });
+		}
+
+		/**
+		 * The base Victory Points of the other tiles of the Built tile's animal in its Pasture: the Livestock joined to Hex
+		 * through neighboring hexes, found from the board as it stands, any animal carrying the group on.
+		 */
+		int32 PastureSameAnimalPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup)
+		{
+			const TArray<FName> Animals = LivestockAnimalsOf(Tile);
+			int32 Points = 0;
+			TSet<FHex> Reached{ Hex };
+			TArray<FHex> Frontier{ Hex };
+			while (!Frontier.IsEmpty())
+			{
+				for (const FHex& Neighbor : Frontier.Pop().Neighbors())
+				{
+					const FPlacedTile* Placed = Territory.Contains(Neighbor) ? Territory.GetTile(Neighbor) : nullptr;
+					if (Placed == nullptr || Reached.Contains(Neighbor))
+					{
+						continue;
+					}
+					const TOptional<FTileSpec> Spec = Lookup(Placed->TileId);
+					if (!Spec.IsSet() || !Spec->IsLivestock())
+					{
+						continue;
+					}
+					Reached.Add(Neighbor);
+					Frontier.Add(Neighbor);
+					if (Animals.ContainsByPredicate([&Spec](FName Animal) { return Spec->Traits.Contains(Animal); }))
+					{
+						Points += Spec->BaseVictoryPoints;
+					}
+				}
+			}
+			return Points;
 		}
 	}
 
 	int32 BuildVictoryPoints(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, FTileSpecLookup Lookup, const FScoringRules& Rules)
 	{
 		int32 Points = Tile.BaseVictoryPoints;
+		for (const FAdjacencyBonus& Bonus : Tile.AdjacencyBonuses)
+		{
+			if (Bonus.Neighbor.IsType<FSameAnimalInPasture>())
+			{
+				Points += Bonus.VictoryPointsEach * PastureSameAnimalPoints(Territory, Hex, Tile, Lookup);
+			}
+		}
 		for (const FHex& Neighbor : Hex.Neighbors())
 		{
 			if (!Territory.Contains(Neighbor))

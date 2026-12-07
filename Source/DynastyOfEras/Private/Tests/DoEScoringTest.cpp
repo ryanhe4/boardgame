@@ -50,17 +50,17 @@ namespace
 
 	FAdjacencyBonus TerrainBonus(ETerrain Terrain, int32 Each)
 	{
-		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETerrain>(), Terrain), Each };
+		return FAdjacencyBonus{ decltype(FAdjacencyBonus::Neighbor)(TInPlaceType<ETerrain>(), Terrain), Each };
 	}
 
 	FAdjacencyBonus CategoryBonus(ETileCategory Category, int32 Each)
 	{
-		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<ETileCategory>(), Category), Each };
+		return FAdjacencyBonus{ decltype(FAdjacencyBonus::Neighbor)(TInPlaceType<ETileCategory>(), Category), Each };
 	}
 
 	FAdjacencyBonus TileTypeBonus(FName TileId, int32 Each)
 	{
-		return FAdjacencyBonus{ TVariant<ETerrain, ETileCategory, FTileTypeRef>(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TileId }), Each };
+		return FAdjacencyBonus{ decltype(FAdjacencyBonus::Neighbor)(TInPlaceType<FTileTypeRef>(), FTileTypeRef{ TileId }), Each };
 	}
 
 	/** Example numbers, not the shipped balance: the tests inject them the way a ScoringDefinition would. */
