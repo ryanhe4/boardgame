@@ -41,9 +41,8 @@ void ADoEPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADoEPlayerState, TerritoryState);
 	DOREPLIFETIME(ADoEPlayerState, Military);
 	DOREPLIFETIME(ADoEPlayerState, Science);
-	// Learned Technologies are public, like the Pantheon; the choices left keep a reconnecting Player's waiting choice (#167).
+	// Learned Technologies are public, like the Pantheon. The choices left are turn state, in the GameState's progress.
 	DOREPLIFETIME(ADoEPlayerState, LearnedTechnologies);
-	DOREPLIFETIME(ADoEPlayerState, TechnologyChoicesLeft);
 	DOREPLIFETIME(ADoEPlayerState, HoldingAreaSlots);
 	// So are Stockpiles: other Players read from them which numbers a Player can Sell (#142).
 	DOREPLIFETIME(ADoEPlayerState, StockpileSlots);
@@ -128,16 +127,6 @@ DoE::Rules::FRuleModifiers ADoEPlayerState::GetRuleModifiers() const
 	return Modifiers;
 }
 
-void ADoEPlayerState::AddTechnologyChoices(int32 Count)
-{
-	if (HasAuthority() && Count > 0)
-	{
-		TechnologyChoicesLeft += Count;
-		ForceNetUpdate();
-		OnTechnologiesChanged.Broadcast(this);
-	}
-}
-
 TArray<FName> ADoEPlayerState::GetLearnedTechnologies() const
 {
 	TArray<FName> Ids;
@@ -150,25 +139,14 @@ TArray<FName> ADoEPlayerState::GetLearnedTechnologies() const
 
 bool ADoEPlayerState::LearnTechnology(FName TechnologyId, const FDoETechnologyEffect& Effect)
 {
-	if (!HasAuthority() || TechnologyId.IsNone() || TechnologyChoicesLeft <= 0 || GetLearnedTechnologies().Contains(TechnologyId))
+	if (!HasAuthority() || TechnologyId.IsNone() || GetLearnedTechnologies().Contains(TechnologyId))
 	{
 		return false;
 	}
 	LearnedTechnologies.Add(FDoELearnedTechnology{ TechnologyId, Effect });
-	--TechnologyChoicesLeft;
 	ForceNetUpdate();
 	OnTechnologiesChanged.Broadcast(this);
 	return true;
-}
-
-void ADoEPlayerState::ClearTechnologyChoices()
-{
-	if (HasAuthority() && TechnologyChoicesLeft != 0)
-	{
-		TechnologyChoicesLeft = 0;
-		ForceNetUpdate();
-		OnTechnologiesChanged.Broadcast(this);
-	}
 }
 
 void ADoEPlayerState::OnRep_Technologies()

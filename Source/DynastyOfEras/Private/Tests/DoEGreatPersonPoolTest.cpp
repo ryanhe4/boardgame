@@ -123,6 +123,34 @@ bool FDoEGreatPersonChoiceKeepsTurnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoETechnologyChoiceKeepsTurnTest, "DynastyOfEras.Rules.GameFlow.Technologies.ChoiceKeepsTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoETechnologyChoiceKeepsTurnTest::RunTest(const FString& Parameters)
+{
+	FGameFlow Flow = StartWithGreatPeople(GreatPeopleForPool);
+	Flow.RollActionDice();
+	const int32 Active = Flow.GetActivePlayer();
+	const int32 Waiting = 1 - Active;
+	TestEqual(TEXT("Nobody has a Technology to choose at the start"), Flow.GetTechnologyChoices(Active), 0);
+	TestFalse(TEXT("Only the active Player is left Technologies to choose"), Flow.GrantTechnologyChoices(Waiting, 1));
+	TestFalse(TEXT("Not a negative number of them"), Flow.GrantTechnologyChoices(Active, -1));
+	TestFalse(TEXT("Nobody resolves a choice they do not have"), Flow.ResolveTechnologyChoice(Active));
+
+	TestTrue(TEXT("The active Player is left two"), Flow.GrantTechnologyChoices(Active, 2));
+	TestEqual(TEXT("Both wait"), Flow.GetTechnologyChoices(Active), 2);
+	TestEqual(TEXT("Never for another Player"), Flow.GetTechnologyChoices(Waiting), 0);
+	const FUsedActionDice OneDieUsed(true, false);
+	TestFalse(TEXT("The turn does not end while a choice is left"), Flow.EndTurn(Active, OneDieUsed).IsSet());
+	TestTrue(TEXT("One is made"), Flow.ResolveTechnologyChoice(Active));
+	TestFalse(TEXT("The turn still waits for the second"), Flow.EndTurn(Active, OneDieUsed).IsSet());
+	Flow.DropTechnologyChoices(Active);
+	TestEqual(TEXT("Dropped when nothing is left to learn"), Flow.GetTechnologyChoices(Active), 0);
+	TestTrue(TEXT("With none left, the turn ends"), Flow.EndTurn(Active, OneDieUsed).IsSet());
+	TestEqual(TEXT("The next Player has no choice waiting"), Flow.GetTechnologyChoices(Flow.GetActivePlayer()), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEGreatPersonCheckChoiceTest, "DynastyOfEras.Rules.GreatPeople.CheckChoice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

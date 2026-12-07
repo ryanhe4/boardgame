@@ -113,6 +113,19 @@ public:
 		GreatPersonChoices.RemoveAt(0);
 		return true;
 	}
+	/** One count for whoever acts: the action tests have a single Player. */
+	virtual int32 GetTechnologyChoicesLeft(const ADoEPlayerState& Player) const override { return TechnologyChoices; }
+	virtual void GrantTechnologyChoices(const ADoEPlayerState& Player, int32 Count) override { TechnologyChoices += FMath::Max(Count, 0); }
+	virtual bool ResolveTechnologyChoice(const ADoEPlayerState& Player) override
+	{
+		if (TechnologyChoices <= 0)
+		{
+			return false;
+		}
+		--TechnologyChoices;
+		return true;
+	}
+	virtual void DropTechnologyChoices(const ADoEPlayerState& Player) override { TechnologyChoices = 0; }
 	virtual const DoE::Rules::FGreatPersonRules& GetGreatPersonRules() const override { return GreatPersonRules; }
 	virtual TConstArrayView<DoE::Rules::FTechnologySpec> GetTechnologySpecs() const override { return Technologies; }
 	virtual const UDoETechnologyDefinition* FindTechnologyDefinition(FName TechnologyId) const override { return nullptr; }
@@ -139,6 +152,7 @@ public:
 	int32 FreeActions = 0;
 	TArray<FName> GreatPersonChoices;
 	int32 GreatPeopleEarned = 0;
+	int32 TechnologyChoices = 0;
 	DoE::Rules::FGreatPersonRules GreatPersonRules;
 	TArray<DoE::Rules::FTechnologySpec> Technologies;
 	FRandomStream Random{ 1 };

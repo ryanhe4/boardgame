@@ -360,7 +360,7 @@ namespace DoE::Test
 		/** The active Player learns TechnologyId, as if a Science threshold had left them the choice. Returns the choice's result. */
 		static FDoEActionResult Learn(ADoEPlayerState* Player, FName TechnologyId)
 		{
-			Player->AddTechnologyChoices(1);
+			Player->GetActionHost()->GrantTechnologyChoices(*Player, 1);
 			return ChooseTechnology(Player, TechnologyId);
 		}
 

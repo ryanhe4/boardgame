@@ -105,6 +105,13 @@ struct DYNASTYOFERAS_API FDoEGameProgress
 	TArray<FName> GreatPersonChoices;
 
 	/**
+	 * How many Technologies the active Player still has to choose this turn, one for each Science threshold the turn
+	 * reached (ADR-0009). Turn state, like GreatPersonChoices: the turn does not pass while any is left.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Game")
+	int32 TechnologyChoices = 0;
+
+	/**
 	 * The server world time (AGameStateBase::GetServerWorldTimeSeconds) at which the turn times out; 0 when no turn is
 	 * running. While the active Player's Golden Age is pending (State.GoldenAge.Pending), it is that choice's deadline.
 	 */

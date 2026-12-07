@@ -170,7 +170,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const int32 ThresholdsReached = CountScienceThresholdsReached(ScienceBefore, TerritoryScience(Territory, Lookup, Modifiers));
 	if (ThresholdsReached > 0 && !FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
 	{
-		Player.AddTechnologyChoices(ThresholdsReached);
+		Host.GrantTechnologyChoices(Player, ThresholdsReached);
 	}
 
 	if (Tile.Spec->UpgradeMarks > 0)
@@ -419,7 +419,7 @@ EDoEActionRejection UDoEChooseTechnologyAbility::CheckAction(const ADoEPlayerSta
 		// Paying to adjust a die for a choice that uses none is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
-	if (Player.GetTechnologyChoicesLeft() <= 0)
+	if (Host->GetTechnologyChoicesLeft(Player) <= 0)
 	{
 		return ToActionRejection(EActionRejection::NoTechnologyChoice);
 	}
@@ -428,22 +428,23 @@ EDoEActionRejection UDoEChooseTechnologyAbility::CheckAction(const ADoEPlayerSta
 
 void UDoEChooseTechnologyAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	const IDoEActionHost& Host = *Player.GetActionHost();
+	IDoEActionHost& Host = *Player.GetActionHost();
 	auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
 	const int32 ScienceBefore = TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers());
 	// CheckAction found a choice left and a Technology that can be learned, so learning it succeeds. Its effect applies
 	// from here on (GetRuleModifiers).
 	const UDoETechnologyDefinition* Definition = Host.FindTechnologyDefinition(Data.TechnologyId);
 	Player.LearnTechnology(Data.TechnologyId, Definition ? Definition->Effect : FDoETechnologyEffect());
+	Host.ResolveTechnologyChoice(Player);
 	// A Technology that adds Science may itself reach the next threshold, which leaves one more choice.
-	Player.AddTechnologyChoices(CountScienceThresholdsReached(ScienceBefore,
+	Host.GrantTechnologyChoices(Player, CountScienceThresholdsReached(ScienceBefore,
 		TerritoryScience(*Player.GetTerritory(), Lookup, Player.GetRuleModifiers())));
 	// Its Science and Military show in the published totals.
 	Player.PublishPlayerMirrors();
 	if (FindChoosableTechnologies(Host.GetTechnologySpecs(), Player.GetLearnedTechnologies(), Host.GetEra()).IsEmpty())
 	{
 		// Nothing is left to learn now, so the choices left are skipped rather than waited for.
-		Player.ClearTechnologyChoices();
+		Host.DropTechnologyChoices(Player);
 	}
 }
 

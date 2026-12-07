@@ -1003,6 +1003,8 @@ private:
 	int32 FreeActionValue = 0;
 	/** The Free Actions left as last seen, to tell when one was used or declined. */
 	int32 SeenFreeActions = 0;
+	/** The Technology choices left as last seen, to tell when one was made or a Build left one. */
+	int32 SeenTechnologyChoices = 0;
 	/**
 	 * Whether the request awaited spends a Free Action. Its effect shows as a progress change even when the count stays
 	 * (a Free Action Build of a Settlement earns the next one), so any progress change is its result.

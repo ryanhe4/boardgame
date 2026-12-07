@@ -227,6 +227,21 @@ namespace DoE::Rules
 		/** Records Player's choice for their first Great Person waiting and returns it; unset, changing nothing, if none is waiting. */
 		TOptional<FName> ResolveGreatPersonChoice(int32 Player);
 
+		/**
+		 * The Technologies Player still has to choose this turn (ADR-0009), one for each Science threshold the turn reached.
+		 * The turn does not end while any is left. Always 0 for a Player who is not active, and once the game is over.
+		 */
+		int32 GetTechnologyChoices(int32 Player) const;
+
+		/** Leaves the active Player Count more Technologies to choose. False, changing nothing, for any other Player, a negative Count, or once the game is over. */
+		bool GrantTechnologyChoices(int32 Player, int32 Count);
+
+		/** Records one of Player's Technology choices as made. False, changing nothing, if Player has none left. */
+		bool ResolveTechnologyChoice(int32 Player);
+
+		/** Drops every Technology choice Player has left, for when nothing is left to learn. */
+		void DropTechnologyChoices(int32 Player);
+
 	private:
 		/** This Round's Bonus Lap: who joined it, then whose turn it is and whether that turn's die is rolled. */
 		struct FBonusLap
@@ -294,6 +309,8 @@ namespace DoE::Rules
 		TArray<FName> GreatPersonPool;
 		/** The active Player's Great People still to choose for; empty whenever a turn ends. */
 		TArray<FName> GreatPersonChoices;
+		/** The active Player's Technologies still to choose; 0 whenever a turn ends. */
+		int32 TechnologyChoices = 0;
 		bool bGameOver = false;
 	};
 }

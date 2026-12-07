@@ -204,12 +204,12 @@ bool FDoETechnologyScienceEffectTest::RunTest(const FString& Parameters)
 	NoGoldenAge(Player);
 	TestTrue(TEXT("Writing is learned"), FDoEGameTestWorld::Learn(Player, TEXT("Writing")).IsActivated());
 	TestEqual(TEXT("The Technology adds 1 Science for the Library"), Player->GetScience(), 2);
-	TestEqual(TEXT("Science 2 reaches no threshold"), Player->GetTechnologyChoicesLeft(), 0);
+	TestEqual(TEXT("Science 2 reaches no threshold"), Test.GameMode->GetTechnologyChoicesLeft(*Player), 0);
 
 	if (TestTrue(TEXT("A second Library is Built"), Test.BuildNextToCapital(Library).IsActivated()))
 	{
 		TestEqual(TEXT("It adds its own Science and the Technology's"), Player->GetScience(), 4);
-		TestEqual(TEXT("Science 4 reaches the first threshold, 3"), Player->GetTechnologyChoicesLeft(), 1);
+		TestEqual(TEXT("Science 4 reaches the first threshold, 3"), Test.GameMode->GetTechnologyChoicesLeft(*Player), 1);
 	}
 	return true;
 }
@@ -233,7 +233,7 @@ bool FDoETechnologyLearnReachesThresholdTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Writing is learned"), FDoEGameTestWorld::Learn(Player, TEXT("Writing")).IsActivated());
 	TestEqual(TEXT("Two Libraries with Writing: Science 4"), Player->GetScience(), 4);
 	TestEqual(TEXT("The Science Writing adds reaches the first threshold, 3, and leaves one more choice"),
-		Player->GetTechnologyChoicesLeft(), 1);
+		Test.GameMode->GetTechnologyChoicesLeft(*Player), 1);
 	TestTrue(TEXT("Pottery is learned with it"), FDoEGameTestWorld::ChooseTechnology(Player, TEXT("Pottery")).IsActivated());
 	return true;
 }

@@ -324,9 +324,8 @@ void ADoEGameMode::HandleActionActivated(ADoEPlayerState& Player, const FGamepla
 bool ADoEGameMode::TryEndTurn(ADoEPlayerState& Player)
 {
 	const int32 PlayerIndex = FindFlowPlayer(Player);
-	if (PlayerIndex == INDEX_NONE || Player.GetTechnologyChoicesLeft() > 0)
+	if (PlayerIndex == INDEX_NONE)
 	{
-		// A Technology still to choose holds the turn, like a Great Person (ADR-0009).
 		return false;
 	}
 	const TOptional<ETurnEnd> TurnEnd = Flow->EndTurn(PlayerIndex, Player.GetUsedActionDice());
@@ -466,7 +465,7 @@ void ADoEGameMode::HandleTurnTimeout()
 		}
 		return;
 	}
-	if (Player->GetTechnologyChoicesLeft() > 0)
+	if (Flow->GetTechnologyChoices(Active) > 0)
 	{
 		// A Technology choice that runs out of time learns one of those that can be chosen, at random; each choice left
 		// gets its own time.
@@ -478,7 +477,7 @@ void ADoEGameMode::HandleTurnTimeout()
 			// The default choice must never stall the game: without its Ability the choices left are dropped.
 			UE_LOG(LogDynastyOfEras, Warning, TEXT("%s timed out and could not learn a Technology; dropping the choices left"),
 				*Player->GetPlayerName());
-			Player->ClearTechnologyChoices();
+			Flow->DropTechnologyChoices(Active);
 			EndTurnOrPublishProgress(*Player);
 		}
 		return;
@@ -530,6 +529,7 @@ void ADoEGameMode::PublishProgress(bool bWithMarket)
 	{
 		Progress.FreeActions = Flow->GetFreeActions(Active);
 		Progress.GreatPersonChoices = TArray<FName>(Flow->GetGreatPersonChoices(Active));
+		Progress.TechnologyChoices = Flow->GetTechnologyChoices(Active);
 	}
 	const float TimeLimit = GetTurnTimeLimit();
 	Progress.TurnDeadline = Progress.ActivePlayer ? DoEGameState->GetServerWorldTimeSeconds() + TimeLimit : 0.0;
@@ -775,4 +775,34 @@ bool ADoEGameMode::ResolveGreatPersonChoice(const ADoEPlayerState& Player)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	return Index != INDEX_NONE && Flow->ResolveGreatPersonChoice(Index).IsSet();
+}
+
+int32 ADoEGameMode::GetTechnologyChoicesLeft(const ADoEPlayerState& Player) const
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE ? Flow->GetTechnologyChoices(Index) : 0;
+}
+
+void ADoEGameMode::GrantTechnologyChoices(const ADoEPlayerState& Player, int32 Count)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->GrantTechnologyChoices(Index, Count);
+	}
+}
+
+bool ADoEGameMode::ResolveTechnologyChoice(const ADoEPlayerState& Player)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	return Index != INDEX_NONE && Flow->ResolveTechnologyChoice(Index);
+}
+
+void ADoEGameMode::DropTechnologyChoices(const ADoEPlayerState& Player)
+{
+	const int32 Index = FindFlowPlayer(Player);
+	if (Index != INDEX_NONE)
+	{
+		Flow->DropTechnologyChoices(Index);
+	}
 }
