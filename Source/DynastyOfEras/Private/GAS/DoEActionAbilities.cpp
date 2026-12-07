@@ -126,8 +126,9 @@ EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player,
 	{
 		return EDoEActionRejection::MissingActionData;
 	}
+	const IDoEActionHost& Host = *Player.GetActionHost();
 	const EActionRejection Placement = CheckBuildPlacement(*Player.GetTerritory(), Hex.GetValue(), Tile.Spec.GetValue(), DieValue,
-		Player.GetRuleModifiers());
+		Player.GetRuleModifiers(), [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
 	if (Placement != EActionRejection::None)
 	{
 		return ToActionRejection(Placement);
