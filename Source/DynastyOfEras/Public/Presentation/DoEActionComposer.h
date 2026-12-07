@@ -345,16 +345,21 @@ public:
 
 	/**
 	 * Limited action (ADR-0010): chooses the pending limited action at Place (from 1) of the turn's pending actions, in
-	 * place of an Action Die or a Free Action, as its action (a limited Acquire's is Acquire). Its targets are then chosen
-	 * as for that action, from any Market Sector, and only those it allows are highlighted. Drops any die, Free Action
-	 * value or action chosen before. Refused while GetLimitedActionOption is off.
+	 * place of an Action Die or a Free Action, as its action (a limited Acquire's is Acquire, a limited Build's Build). Its
+	 * targets are then chosen as for that action, and only those it allows are highlighted: a limited Acquire's from any
+	 * Market Sector, a limited Build's hexes without the Tile Value condition, with a Tile Value chosen (ChooseTileValue).
+	 * Drops any die, Free Action value or action chosen before. Refused while GetLimitedActionOption is off.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
 	bool ChooseLimitedAction(int32 Place);
 
-	/** Limited action: sends the request to decline the chosen limited Acquire (Event.Action.DeclineFreeAction, DeclinedAction LimitedAcquire) at once. Refused while GetDeclineLimitedActionOption is off. */
+	/** Limited action: sends the request to decline the chosen limited action (Event.Action.DeclineFreeAction, DeclinedAction its kind) at once. Refused while GetDeclineLimitedActionOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
 	bool DeclineLimitedAction();
+
+	/** Limited Build: chooses the Tile Value, 1 to 6, the Built tile takes. Refused while GetTileValueOption is off. */
+	UFUNCTION(BlueprintCallable, Category = "Action Composer|Limited Action")
+	bool ChooseTileValue(int32 Value);
 
 	/** Trade: one more of Good. Refused while GetTradeIncreaseOption is off. */
 	UFUNCTION(BlueprintCallable, Category = "Action Composer|Trade")
@@ -688,7 +693,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Free Action")
 	FDoEComposerOption GetDeclineFreeActionOption() const;
 
-	/** Limited action: the places (from 1) of the limited Acquires (a limited Sell is a task of its own) among the turn's pending actions, ascending; empty off turn. */
+	/** Limited action: the places (from 1) of the limited Acquires and limited Builds (a limited Sell is a task of its own) among the turn's pending actions, ascending; empty off turn. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
 	TArray<int32> GetLimitedActionPlaces() const;
 
@@ -703,6 +708,14 @@ public:
 	/** Limited action: whether the chosen limited action can be declined now, and why not (NotALimitedAction while none is chosen). */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
 	FDoEComposerOption GetDeclineLimitedActionOption() const;
+
+	/** Limited Build: whether Tile Value Value can be chosen now, and why not (NotALimitedAction outside a chosen limited Build, InvalidTileValue outside 1-6). */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	FDoEComposerOption GetTileValueOption(int32 Value) const;
+
+	/** Limited Build: the chosen Tile Value, 1 to 6; 0 while none is. */
+	UFUNCTION(BlueprintPure, Category = "Action Composer|Limited Action")
+	int32 GetChosenTileValue() const { return ChosenTileValue; }
 
 	/** Whether a request was sent and neither its refusal nor its effect has come back yet. */
 	UFUNCTION(BlueprintPure, Category = "Action Composer")
@@ -895,7 +908,10 @@ private:
 	/** The limited action at Place (from 1) of the turn's pending actions, in the rules' form; unset if none waits there. */
 	TOptional<DoE::Rules::FPendingAction> FindLimitedAction(int32 Place) const;
 
-	/** The action a limited action of Kind is taken as: a limited Acquire's is Acquire. */
+	/** Whether the chosen limited action is a limited Build. */
+	bool IsLimitedBuildChosen() const;
+
+	/** The action a limited action of Kind is taken as: a limited Acquire's is Acquire, a limited Build's Build. */
 	static EDoEComposedAction GetLimitedActionComposedAction(DoE::Rules::EPendingActionKind Kind);
 
 	/** The opening checks of a Trade choice: Trade chosen, no request on its way. */
@@ -1061,6 +1077,8 @@ private:
 	int32 FreeActionValue = 0;
 	/** The place (from 1) of the chosen limited action among the pending actions; 0 while none is. */
 	int32 ChosenLimitedAction = 0;
+	/** The Tile Value chosen for a limited Build, 1 to 6; 0 while none is. */
+	int32 ChosenTileValue = 0;
 	/** The pending actions (Free Actions and limited ones) left as last seen, to tell when one was used or declined. */
 	int32 SeenFreeActions = 0;
 	/** The Technology choices left as last seen, to tell when one was made or a Build left one. */

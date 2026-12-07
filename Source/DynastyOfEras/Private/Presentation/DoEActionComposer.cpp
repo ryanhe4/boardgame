@@ -192,10 +192,10 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::GoldenAge;
 	}
-	// The Free Action or limited Sell granted first is the one to use or decline now. A limited Acquire waits beside the
-	// task, which goes on, for the Player to take when they like (ChooseLimitedAction).
-	const FDoEPendingAction* First = Progress.PendingActions.FindByPredicate(
-		[](const FDoEPendingAction& Action) { return Action.Kind != EDoEPendingActionKind::LimitedAcquire; });
+	// The Free Action or limited Sell granted first is the one to use or decline now. A limited Acquire or limited Build
+	// waits beside the task, which goes on, for the Player to take when they like (ChooseLimitedAction).
+	const FDoEPendingAction* First = Progress.PendingActions.FindByPredicate([](const FDoEPendingAction& Action)
+		{ return Action.Kind != EDoEPendingActionKind::LimitedAcquire && Action.Kind != EDoEPendingActionKind::LimitedBuild; });
 	if (First)
 	{
 		return First->Kind == EDoEPendingActionKind::LimitedSell ? EDoEComposerTask::LimitedSell : EDoEComposerTask::FreeAction;
@@ -549,6 +549,10 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		if (!ChosenHex.IsSet() || !Highlighted.Contains(ChosenHex.GetValue()))
 		{
 			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoHexChosen);
+		}
+		if (IsLimitedBuildChosen() && ChosenTileValue == 0)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoValueChosen);
 		}
 		if (NeedsStorehouseSector())
 		{
@@ -1221,8 +1225,14 @@ FDoEComposerOption UDoEActionComposer::GetHexOption(int32 Q, int32 R) const
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::UnknownTile);
 	}
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	if (IsLimitedBuildChosen())
+	{
+		return FromRejection(DoE::Rules::CheckLimitedBuildPlacement(*Player->GetTerritory(), DoE::Rules::FHex(Q, R), Spec.GetValue(),
+			Player->GetRuleModifiers(), Lookup));
+	}
 	return FromRejection(DoE::Rules::CheckBuildPlacement(*Player->GetTerritory(), DoE::Rules::FHex(Q, R), Spec.GetValue(),
-		GetActionValue(), Player->GetRuleModifiers(), [this](FName TileId) { return FindTileSpec(TileId); }));
+		GetActionValue(), Player->GetRuleModifiers(), Lookup));
 }
 
 bool UDoEActionComposer::ChooseHex(int32 Q, int32 R)
@@ -1450,12 +1460,17 @@ TArray<FIntPoint> UDoEActionComposer::GetHighlightedHexes() const
 	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
 	const TOptional<DoE::Rules::FTileSpec> Spec = Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
 	const int32 Value = GetActionValue();
-	if (!Spec.IsSet() || Value == 0)
+	const bool bLimited = IsLimitedBuildChosen();
+	if (!Spec.IsSet() || (Value == 0 && !bLimited))
 	{
 		return Hexes;
 	}
-	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Value, Player->GetRuleModifiers(),
-		[this](FName TileId) { return FindTileSpec(TileId); }))
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	// A limited Build skips the Tile Value condition (ADR-0010).
+	const TArray<DoE::Rules::FHex> Buildable = bLimited
+		? DoE::Rules::FindLimitedBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Player->GetRuleModifiers(), Lookup)
+		: DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Spec.GetValue(), Value, Player->GetRuleModifiers(), Lookup);
+	for (const DoE::Rules::FHex& Hex : Buildable)
 	{
 		Hexes.Add(FIntPoint(Hex.Q, Hex.R));
 	}
@@ -1502,6 +1517,10 @@ void UDoEActionComposer::Back()
 	else if (!KeptWareTypes.IsEmpty())
 	{
 		KeptWareTypes.Reset();
+	}
+	else if (ChosenTileValue != 0)
+	{
+		ChosenTileValue = 0;
 	}
 	else if (!ChosenSoldWareKind.IsNone() && NeedsSoldWareKind())
 	{
@@ -1616,6 +1635,10 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 		break;
 	case EDoEComposedAction::Build:
 		Request.HoldingAreaSlot = static_cast<uint8>(ChosenHoldingAreaSlot);
+		if (IsLimitedBuildChosen())
+		{
+			Request.TileValue = static_cast<uint8>(ChosenTileValue);
+		}
 		if (ChosenHex.IsSet())
 		{
 			Request.SetTargetHex(DoE::Rules::FHex(ChosenHex->X, ChosenHex->Y));
@@ -1734,22 +1757,44 @@ bool UDoEActionComposer::DeclineFreeAction()
 	return true;
 }
 
+namespace
+{
+	/** Whether a pending action of Kind waits beside the task, for the Player to take by place (ChooseLimitedAction). */
+	bool IsChosenByPlace(EDoEPendingActionKind Kind)
+	{
+		return Kind == EDoEPendingActionKind::LimitedAcquire || Kind == EDoEPendingActionKind::LimitedBuild;
+	}
+}
+
 TOptional<DoE::Rules::FPendingAction> UDoEActionComposer::FindLimitedAction(int32 Place) const
 {
 	const ADoEGameState* GameState = GetGameState();
 	const TArray<FDoEPendingAction>* Pending = GameState ? &GameState->GetProgress().PendingActions : nullptr;
-	// A limited Sell is its own task (EDoEComposerTask::LimitedSell): only a limited Acquire is chosen by place.
-	if (!Pending || !Pending->IsValidIndex(Place - 1) || (*Pending)[Place - 1].Kind != EDoEPendingActionKind::LimitedAcquire)
+	// A limited Sell is its own task (EDoEComposerTask::LimitedSell): only a limited Acquire or Build is chosen by place.
+	if (!Pending || !Pending->IsValidIndex(Place - 1) || !IsChosenByPlace((*Pending)[Place - 1].Kind))
 	{
 		return {};
 	}
 	// The server takes the first one of the kind (SpendPendingAction), so its targets are the ones to judge by.
-	return Pending->FindByPredicate([](const FDoEPendingAction& Action) { return Action.Kind == EDoEPendingActionKind::LimitedAcquire; })->ToRules();
+	const EDoEPendingActionKind Kind = (*Pending)[Place - 1].Kind;
+	return Pending->FindByPredicate([Kind](const FDoEPendingAction& Action) { return Action.Kind == Kind; })->ToRules();
+}
+
+bool UDoEActionComposer::IsLimitedBuildChosen() const
+{
+	const TOptional<DoE::Rules::FPendingAction> Limited = ChosenLimitedAction != 0 ? FindLimitedAction(ChosenLimitedAction)
+		: TOptional<DoE::Rules::FPendingAction>();
+	return Limited.IsSet() && Limited->Kind == DoE::Rules::EPendingActionKind::LimitedBuild;
 }
 
 EDoEComposedAction UDoEActionComposer::GetLimitedActionComposedAction(DoE::Rules::EPendingActionKind Kind)
 {
-	return Kind == DoE::Rules::EPendingActionKind::LimitedAcquire ? EDoEComposedAction::Acquire : EDoEComposedAction::None;
+	switch (Kind)
+	{
+	case DoE::Rules::EPendingActionKind::LimitedAcquire: return EDoEComposedAction::Acquire;
+	case DoE::Rules::EPendingActionKind::LimitedBuild: return EDoEComposedAction::Build;
+	default: return EDoEComposedAction::None;
+	}
 }
 
 TArray<int32> UDoEActionComposer::GetLimitedActionPlaces() const
@@ -1762,7 +1807,7 @@ TArray<int32> UDoEActionComposer::GetLimitedActionPlaces() const
 	const TArray<FDoEPendingAction>& Pending = GetGameState()->GetProgress().PendingActions;
 	for (int32 Index = 0; Index < Pending.Num(); ++Index)
 	{
-		if (Pending[Index].Kind == EDoEPendingActionKind::LimitedAcquire)
+		if (IsChosenByPlace(Pending[Index].Kind))
 		{
 			Places.Add(Index + 1);
 		}
@@ -1818,8 +1863,33 @@ bool UDoEActionComposer::DeclineLimitedAction()
 		return false;
 	}
 	FDoEActionTargetData Decline;
-	Decline.DeclinedAction = EDoEPendingActionKind::LimitedAcquire;
+	Decline.DeclinedAction = GetGameState()->GetProgress().PendingActions[ChosenLimitedAction - 1].Kind;
 	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, Decline);
+	return true;
+}
+
+FDoEComposerOption UDoEActionComposer::GetTileValueOption(int32 Value) const
+{
+	const FDoEComposerOption Input = JudgeInputFor(GetActionTask());
+	if (!Input.bEnabled)
+	{
+		return Input;
+	}
+	if (!IsLimitedBuildChosen())
+	{
+		return FDoEComposerOption::Rejected(EDoEActionRejection::NotALimitedAction);
+	}
+	return FromRejection(DoE::Rules::CheckLimitedBuildTileValue(Value));
+}
+
+bool UDoEActionComposer::ChooseTileValue(int32 Value)
+{
+	if (!GetTileValueOption(Value).bEnabled)
+	{
+		return false;
+	}
+	ChosenTileValue = Value;
+	NoteChoiceChanged();
 	return true;
 }
 
@@ -1832,6 +1902,7 @@ void UDoEActionComposer::ClearTargets()
 	ChosenHex.Reset();
 	ChosenStorehouseSector = 0;
 	KeptWareTypes.Reset();
+	ChosenTileValue = 0;
 	ChosenSoldWareKind = NAME_None;
 	TradeAmounts = FTradeAmounts();
 	GrowFood = 0;

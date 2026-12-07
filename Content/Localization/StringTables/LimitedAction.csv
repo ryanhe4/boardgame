@@ -1,4 +1,4 @@
 Key,SourceString,Comment
-Pending,"특수 획득 {Count}개 대기 중: 행동 주사위 없이 아무 구역에서 강조된 타일 하나를 가져오세요","How many limited Acquires wait this turn"
-Button.Take,"특수 획득","Choose the next pending limited Acquire, then its tile on the Market"
-Button.Decline,"거절","Decline the chosen limited Acquire"
+Pending,"특수 행동 {Count}개 대기 중: 행동 주사위 없이 강조된 대상에 쓰거나 거절하세요","How many limited actions (limited Acquires, limited Builds) wait this turn"
+Button.Take,"특수 행동","Choose the next pending limited action, then its targets"
+Button.Decline,"거절","Decline the chosen limited action"
