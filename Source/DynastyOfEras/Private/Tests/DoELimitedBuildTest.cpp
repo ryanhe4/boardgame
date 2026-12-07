@@ -92,7 +92,7 @@ namespace
 	{
 		FDoEActionTargetData Decline;
 		Decline.DeclinedAction = EDoEPendingActionKind::LimitedBuild;
-		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle());
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Decline.MakeHandle());
 	}
 
 	/** The limited Builds among the pending actions the progress shows. */

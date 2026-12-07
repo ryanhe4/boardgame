@@ -174,6 +174,8 @@ namespace DoE::Rules
 		 * Sector, without an Action Die. Empty when the Build Effect grants none.
 		 */
 		TArray<FTileCondition> LimitedAcquireTargets;
+		/** The Traits the limited Acquire never takes, even of a tile LimitedAcquireTargets match. */
+		TArray<FName> LimitedAcquireExcludedTraits;
 		/** Whether the tile's Build Effect advances its Player one place on the Play Order Track (ADR-0007). */
 		bool bAdvancesOnPlayOrderTrack = false;
 		/** Whether the tile's Build Effect takes every Ware of a Storehouse Sector the Player chooses into their Stockpile: a Ship's. */

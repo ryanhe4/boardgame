@@ -804,7 +804,8 @@ bool FDoEGameFlowPendingFreeActionsTest::RunTest(const FString& Parameters)
 	Flow.RollActionDice();
 
 	TestTrue(TEXT("A turn starts with no pending action"), Flow.GetPendingActions(Order[0]).IsEmpty());
-	TestTrue(TEXT("Two Free Actions are granted"), Flow.GrantFreeActions(Order[0], 2));
+	TestTrue(TEXT("Two Free Actions are granted"), Flow.GrantPendingAction(Order[0], { EPendingActionKind::FreeAction })
+		&& Flow.GrantPendingAction(Order[0], { EPendingActionKind::FreeAction }));
 	const TConstArrayView<FPendingAction> Pending = Flow.GetPendingActions(Order[0]);
 	if (TestEqual(TEXT("Each Free Action is one pending action"), Pending.Num(), 2))
 	{
@@ -818,14 +819,14 @@ bool FDoEGameFlowPendingFreeActionsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("Another Player is granted no pending action"), Flow.GrantPendingAction(Order[1], { EPendingActionKind::FreeAction }));
 	TestTrue(TEXT("A Free Action is granted as a pending action"), Flow.GrantPendingAction(Order[0], { EPendingActionKind::FreeAction }));
-	TestEqual(TEXT("It counts as a Free Action"), Flow.GetFreeActions(Order[0]), 3);
+	TestEqual(TEXT("It counts as a Free Action"), Flow.CountPendingActions(Order[0], EPendingActionKind::FreeAction), 3);
 
 	TestFalse(TEXT("The turn waits for the pending actions"), Flow.EndTurn(Order[0], Die1Used).IsSet());
 	for (int32 Spent = 0; Spent < 3; ++Spent)
 	{
-		TestTrue(TEXT("A Free Action is spent"), Flow.SpendFreeAction(Order[0]));
+		TestTrue(TEXT("A Free Action is spent"), Flow.SpendPendingAction(Order[0], EPendingActionKind::FreeAction));
 	}
-	TestFalse(TEXT("No Free Action is left to spend"), Flow.SpendFreeAction(Order[0]));
+	TestFalse(TEXT("No Free Action is left to spend"), Flow.SpendPendingAction(Order[0], EPendingActionKind::FreeAction));
 	TestTrue(TEXT("Spending them empties the list"), Flow.GetPendingActions(Order[0]).IsEmpty());
 	TestEqual(TEXT("The turn then ends"), Flow.EndTurn(Order[0], Die1Used), TOptional<ETurnEnd>(ETurnEnd::NextTurn));
 	return true;
@@ -842,7 +843,7 @@ bool FDoEGameFlowResolvePendingTest::RunTest(const FString& Parameters)
 
 	FPendingAction Acquire{ EPendingActionKind::LimitedAcquire };
 	Acquire.Targets.Add(FTileCondition(TInPlaceType<ETileCategory>(), ETileCategory::Building));
-	TestTrue(TEXT("A Free Action is granted"), Flow.GrantFreeActions(Order[0], 1));
+	TestTrue(TEXT("A Free Action is granted"), Flow.GrantPendingAction(Order[0], { EPendingActionKind::FreeAction }));
 	TestTrue(TEXT("A limited Acquire is granted after it"), Flow.GrantPendingAction(Order[0], Acquire));
 
 	TestFalse(TEXT("Another Player resolves nothing"), Flow.ResolvePendingAction(Order[1], 0));

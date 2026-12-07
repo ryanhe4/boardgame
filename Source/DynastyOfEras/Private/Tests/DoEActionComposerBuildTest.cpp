@@ -8,6 +8,7 @@
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Rules/DoEActions.h"
+#include "DoERulesTestUtils.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -92,7 +93,7 @@ bool FDoEActionComposerBuildHighlightTest::RunTest(const FString& Parameters)
 		Highlighted.Num() == CapitalNeighbors.Num() && Highlighted.Includes(CapitalNeighbors));
 
 	TSet<FIntPoint> Buildable;
-	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Farm->ToTileSpec().GetValue(), 4, Player->GetRuleModifiers()))
+	for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Farm->ToTileSpec().GetValue(), 4, Player->GetRuleModifiers(), DoE::Test::NoTileSpec))
 	{
 		Buildable.Add(FIntPoint(Hex.Q, Hex.R));
 	}

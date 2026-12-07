@@ -339,19 +339,20 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API bool MatchesTileCondition(const FTileSpec& Tile, const FTileCondition& Condition);
 
 	/**
-	 * Whether a limited Acquire with Targets may take Tile: a tile that can be Acquired, matching one of Targets, or any
-	 * such tile when Targets is empty.
+	 * Whether a limited Acquire with Targets may take Tile: a tile that can be Acquired, matching one of Targets (or any
+	 * such tile when Targets is empty), with none of ExcludedTraits.
 	 */
-	DYNASTYOFERAS_API bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets);
+	DYNASTYOFERAS_API bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets,
+		TConstArrayView<FName> ExcludedTraits);
 
 	/**
 	 * Whether a limited Acquire (ADR-0010) is allowed: as CheckAcquire, but without an Action Die, so from any Sector 1-6,
-	 * and only of a tile matching one of Targets (TileNotAllowed); empty Targets allow any tile. Tile is the tile's rules,
-	 * unset when it has no known definition, which no Targets allow.
+	 * and only of a tile matching one of Targets and with none of ExcludedTraits (TileNotAllowed); empty Targets allow any
+	 * tile. Tile is the tile's rules, unset when it has no known definition, which no Targets allow.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles,
 		const FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile,
-		TConstArrayView<FTileCondition> Targets);
+		TConstArrayView<FTileCondition> Targets, TConstArrayView<FName> ExcludedTraits);
 
 	/** Applies an Acquire that CheckAcquire allowed to the Holding Area: discards, then adds. Returns the slot the tile went into. */
 	DYNASTYOFERAS_API int32 ApplyAcquire(const FAcquireRequest& Request, FHoldingArea& HoldingArea, const FRuleModifiers& Modifiers);
@@ -406,10 +407,6 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildTileValue(int32 TileValue);
 
-	/** CheckBuildPlacement on a Territory none of whose placed tiles is a Livestock. */
-	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers);
-
 	/**
 	 * Whether a Ship's Build Effect may take Storehouse Sector (SectorWares, its Wares) into Stockpile, keeping the Ware
 	 * kinds Kept: the Sector is 1 to 6 (InvalidStorehouseSector), and Kept names exactly three different kinds of
@@ -425,17 +422,19 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API TArray<int32> ShipStorehouseSectors(int32 Sector, int32 ExtraSectors);
 
-	/** Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. */
+	/**
+	 * Every hex where CheckBuildPlacement allows the tile with DieValue, for highlighting in the UI. Lookup finds the rules
+	 * of the placed tiles (for the Livestock rules, ADR-0010), as for CheckBuildPlacement.
+	 */
 	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
-	DYNASTYOFERAS_API TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers);
 
-	/** The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI. */
+	/**
+	 * The Action Die values, ascending, with which CheckBuildPlacement allows the tile on Hex, for highlighting in the UI.
+	 * Lookup finds the rules of the placed tiles, as for CheckBuildPlacement.
+	 */
 	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
-	DYNASTYOFERAS_API TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile,
-		const FRuleModifiers& Modifiers);
 
 	/**
 	 * The hexes a Wonder Built on WonderHex may give an Upgrade mark (ADR-0006): its neighbors that lie on the Territory,

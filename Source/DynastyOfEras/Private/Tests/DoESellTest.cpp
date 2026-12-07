@@ -197,7 +197,7 @@ bool FDoESellFreeActionTest::RunTest(const FString& Parameters)
 	BuildVillage.HoldingAreaSlot = 1;
 	BuildVillage.SetTargetHex(DoE::Rules::FHex(3, 0));
 	if (!TestTrue(TEXT("The Village earns a Free Action"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, BuildVillage.MakeHandle()).IsActivated()
-		&& Test.GameState->GetProgress().CountFreeActions() == 1))
+		&& Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction) == 1))
 	{
 		return false;
 	}
@@ -205,7 +205,7 @@ bool FDoESellFreeActionTest::RunTest(const FString& Parameters)
 	FreeAction.bFreeAction = true;
 	FreeAction.FreeActionValue = 3;
 	TestEqual(TEXT("Selling with it is refused"), Sell(Player, FreeAction).Rejection, EDoEActionRejection::NoSellAsFreeAction);
-	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().CountFreeActions(), 1);
+	TestEqual(TEXT("The Free Action is still there"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 1);
 	TestEqual(TEXT("and the Ware"), Player->GetStockpile().GetSlot(1).Count, 1);
 	return true;
 }

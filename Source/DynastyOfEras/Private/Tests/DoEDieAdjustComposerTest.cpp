@@ -8,6 +8,7 @@
 #include "Presentation/DoEActionComposer.h"
 #include "Presentation/DoEActionDiceWidget.h"
 #include "Rules/DoEActions.h"
+#include "DoERulesTestUtils.h"
 
 using DoE::Test::FDoEGameTestWorld;
 
@@ -155,7 +156,7 @@ bool FDoEDieAdjustComposerBuildTest::RunTest(const FString& Parameters)
 	{
 		TSet<FIntPoint> Hexes;
 		for (const DoE::Rules::FHex& Hex : DoE::Rules::FindBuildableHexes(*Player->GetTerritory(), Farm->ToTileSpec().GetValue(), DieValue,
-			Player->GetRuleModifiers()))
+			Player->GetRuleModifiers(), DoE::Test::NoTileSpec))
 		{
 			Hexes.Add(FIntPoint(Hex.Q, Hex.R));
 		}

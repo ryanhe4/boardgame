@@ -17,7 +17,7 @@ namespace DoE::Tags
 	/** Takes a pending Golden Age as Gold or as a turn in the Round's Bonus Lap. Not one of the five actions: it spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ClaimGoldenAge);
 	/** Discards one of the active Player's Free Actions without using it. Spends no Action Die. */
-	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclineFreeAction);
+	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_DeclinePendingAction);
 	/** Decides what to do with the Great Person the active Player has to choose for. Spends no Action Die. */
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ChooseGreatPerson);
 	DYNASTYOFERAS_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Action_ChooseTechnology);

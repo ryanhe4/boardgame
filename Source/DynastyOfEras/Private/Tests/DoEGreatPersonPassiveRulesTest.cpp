@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "Rules/DoEGreatPeople.h"
+#include "DoERulesTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -119,13 +120,13 @@ bool FDoEGreatPersonPassiveTerrainTest::RunTest(const FString& Parameters)
 	const FRuleModifiers Kept = PantheonRuleModifiers({ MakeGreatPersonPassive(FTerrainException{ ETileCategory::Development, ETerrain::Mountain }) });
 
 	TestEqual(TEXT("Without it, a Development on a Mountain is refused"),
-		CheckBuildPlacement(Territory, Mountain, Mine, 3, NoPassives), EActionRejection::TerrainNotAllowed);
+		CheckBuildPlacement(Territory, Mountain, Mine, 3, NoPassives, DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
 	TestEqual(TEXT("With it, a Development on a Mountain is allowed"),
-		CheckBuildPlacement(Territory, Mountain, Mine, 3, Kept), EActionRejection::None);
+		CheckBuildPlacement(Territory, Mountain, Mine, 3, Kept, DoE::Test::NoTileSpec), EActionRejection::None);
 	TestEqual(TEXT("With it, another category on a Mountain is still refused"),
-		CheckBuildPlacement(Territory, Mountain, Library, 3, Kept), EActionRejection::TerrainNotAllowed);
-	TestTrue(TEXT("The buildable hexes agree: with it, the Mountain is one"), FindBuildableHexes(Territory, Mine, 3, Kept).Contains(Mountain));
-	TestFalse(TEXT("Without it, it is not"), FindBuildableHexes(Territory, Mine, 3, NoPassives).Contains(Mountain));
+		CheckBuildPlacement(Territory, Mountain, Library, 3, Kept, DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
+	TestTrue(TEXT("The buildable hexes agree: with it, the Mountain is one"), FindBuildableHexes(Territory, Mine, 3, Kept, DoE::Test::NoTileSpec).Contains(Mountain));
+	TestFalse(TEXT("Without it, it is not"), FindBuildableHexes(Territory, Mine, 3, NoPassives, DoE::Test::NoTileSpec).Contains(Mountain));
 	return true;
 }
 
@@ -156,12 +157,12 @@ bool FDoEGreatPersonPassiveSettlementTest::RunTest(const FString& Parameters)
 	const FHex TwoAway(2, -1);
 
 	TestEqual(TEXT("Without it, a Settlement two hexes from the Capital is refused"),
-		CheckBuildPlacement(Territory, TwoAway, Town, 3, NoPassives), EActionRejection::SettlementTooClose);
-	TestEqual(TEXT("With it, it is allowed"), CheckBuildPlacement(Territory, TwoAway, Town, 3, Kept), EActionRejection::None);
+		CheckBuildPlacement(Territory, TwoAway, Town, 3, NoPassives, DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
+	TestEqual(TEXT("With it, it is allowed"), CheckBuildPlacement(Territory, TwoAway, Town, 3, Kept, DoE::Test::NoTileSpec), EActionRejection::None);
 	TestEqual(TEXT("With it, a Settlement next to the Capital is still refused"),
-		CheckBuildPlacement(Territory, FHex(1, -1), Town, 3, Kept), EActionRejection::SettlementTooClose);
-	TestTrue(TEXT("The buildable hexes agree: with it, the hex is one"), FindBuildableHexes(Territory, Town, 3, Kept).Contains(TwoAway));
-	TestFalse(TEXT("Without it, it is not"), FindBuildableHexes(Territory, Town, 3, NoPassives).Contains(TwoAway));
+		CheckBuildPlacement(Territory, FHex(1, -1), Town, 3, Kept, DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
+	TestTrue(TEXT("The buildable hexes agree: with it, the hex is one"), FindBuildableHexes(Territory, Town, 3, Kept, DoE::Test::NoTileSpec).Contains(TwoAway));
+	TestFalse(TEXT("Without it, it is not"), FindBuildableHexes(Territory, Town, 3, NoPassives, DoE::Test::NoTileSpec).Contains(TwoAway));
 	return true;
 }
 

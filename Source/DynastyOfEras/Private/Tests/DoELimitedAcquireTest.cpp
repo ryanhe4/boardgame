@@ -174,10 +174,10 @@ bool FDoELimitedAcquireDeclineTest::RunTest(const FString& Parameters)
 	}
 	FDoEActionTargetData Decline;
 	TestEqual(TEXT("Declining without naming the limited Acquire declines a Free Action, which there is none of"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle()).Rejection, EDoEActionRejection::NoFreeAction);
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Decline.MakeHandle()).Rejection, EDoEActionRejection::NoFreeAction);
 	Decline.DeclinedAction = EDoEPendingActionKind::LimitedAcquire;
 	TestTrue(TEXT("The Player declines the limited Acquire"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle()).IsActivated());
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Decline.MakeHandle()).IsActivated());
 	TestTrue(TEXT("The Holding Area stays empty"), Player->GetHoldingArea().GetSlot(1).IsNone());
 	TestFalse(TEXT("The turn passes"), Test.Active() == Player);
 	TestTrue(TEXT("The next turn starts with nothing pending"), PendingOf(Test).IsEmpty());
@@ -262,7 +262,7 @@ bool FDoELimitedAcquireOrderTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("The Free Action comes first"), PendingOf(Test)[0].Kind, EDoEPendingActionKind::FreeAction);
 	TestTrue(TEXT("The Player takes the limited Acquire first"), TakeLimitedAcquire(Player, LimitedAcquire(Sector, TEXT("Temple"))).IsActivated());
-	TestEqual(TEXT("It does not spend the Free Action"), Test.GameState->GetProgress().CountFreeActions(), 1);
+	TestEqual(TEXT("It does not spend the Free Action"), Test.GameState->GetProgress().CountPendingActions(EDoEPendingActionKind::FreeAction), 1);
 	TestTrue(TEXT("The turn waits for the Free Action"), Test.Active() == Player);
 
 	FDoEActionTargetData Grow;
@@ -270,6 +270,33 @@ bool FDoELimitedAcquireOrderTest::RunTest(const FString& Parameters)
 	Grow.FreeActionValue = 3;
 	TestTrue(TEXT("The Free Action Grows"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).IsActivated());
 	TestFalse(TEXT("The turn then passes"), Test.Active() == Player);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoELimitedAcquireExcludedTraitTest, "DynastyOfEras.Game.GameMode.LimitedAcquire.RefusesATileWithAnExcludedTrait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoELimitedAcquireExcludedTraitTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	// A Diocese: a limited Acquire of a Development, but not of Livestock (the draft's "production Development").
+	UDoETileDefinition* Library = AddLimitedAcquireContent(Test, EDoETileCategory::Development);
+	Library->LimitedAcquireExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock")));
+	UDoETileDefinition* Sheep = Test.AddTile(TEXT("Sheep"), EDoETileCategory::Development);
+	Sheep->TraitTags.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock.Sheep")));
+	Test.GameMode->Eras[0]->MarketTiles.Last().Count = LimitedAcquireTempleCopies;
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	const int32 SheepSector = FindLimitedAcquireSector(Test, TEXT("Sheep"));
+	const int32 FarmSector = FindLimitedAcquireSector(Test, TEXT("Farm"));
+	if (!TestTrue(TEXT("The Market offers Sheep and a Farm"), SheepSector != INDEX_NONE && FarmSector != INDEX_NONE)
+		|| !TestTrue(TEXT("The Player Builds the Diocese"), Test.BuildNextToCapital(Library).IsActivated()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Sheep are a Development with an excluded Trait: refused"),
+		TakeLimitedAcquire(Player, LimitedAcquire(SheepSector, TEXT("Sheep"))).Rejection, EDoEActionRejection::TileNotAllowed);
+	TestTrue(TEXT("A Farm is taken"), TakeLimitedAcquire(Player, LimitedAcquire(FarmSector, TEXT("Farm"))).IsActivated());
 	return true;
 }
 

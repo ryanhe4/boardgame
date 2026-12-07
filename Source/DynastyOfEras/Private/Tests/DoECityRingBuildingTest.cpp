@@ -24,7 +24,7 @@ bool FDoECityRingBuildingGameTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("An Action Die Build of a second Library in the Capital's City Ring is refused"),
 		Test.BuildNextToCapital(Library, false, WestOfCapital).Rejection, EDoEActionRejection::BuildingAlreadyInCityRing);
-	Test.GameMode->GrantFreeActions(*Player, 1);
+	Test.GameMode->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 	TestEqual(TEXT("So is a Free Action Build"), Test.BuildNextToCapital(Library, true, WestOfCapital).Rejection,
 		EDoEActionRejection::BuildingAlreadyInCityRing);
 	TestTrue(TEXT("A hex in no City Ring takes the Library, next to the first"),

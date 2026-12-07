@@ -97,6 +97,13 @@ public:
 	FGameplayTagContainer LimitedAcquireTraits;
 
 	/**
+	 * The Traits (Tile.Trait.*) a limited Acquire in this tile's Build Effect never takes, even of a category or Trait
+	 * listed above: Tile.Trait.Livestock with the Development category takes "a production Development" (the Diocese).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tile|Limited Acquire", meta = (Categories = "Tile.Trait"))
+	FGameplayTagContainer LimitedAcquireExcludedTraits;
+
+	/**
 	 * Whether this tile's Build Effect advances the Player who Builds it one place on the Play Order Track, onto the top
 	 * of that place (ADR-0007). The new place counts from the next Round's play order on.
 	 */

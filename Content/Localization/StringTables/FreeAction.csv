@@ -1,5 +1,4 @@
 Key,SourceString,Comment
 Left,"남은 무료 행동 {Count}개: 주사위 값을 고르고 행동하거나 거절하세요","How many Free Actions are left this turn"
-Button.Decline,"거절","Decline one Free Action"
 TimeoutNotice,"시간 안에 쓰지 않은 무료 행동은 사라집니다","A Free Action that runs out of time is lost"
 Timer,"남은 시간 {Seconds}초","Seconds left for the current Free Action, with {Seconds}"

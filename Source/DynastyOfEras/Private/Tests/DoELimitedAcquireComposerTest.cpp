@@ -51,9 +51,9 @@ bool FDoELimitedAcquireComposerTakeTest::RunTest(const FString& Parameters)
 	Test.StartGame();
 	ADoEPlayerState* Player = Test.Active();
 	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
-	const FDoEComposerOption Before = Composer->GetLimitedActionOption(1);
-	TestFalse(TEXT("No limited action can be chosen before one is pending"), Before.bEnabled);
-	TestEqual(TEXT("Because none waits"), Before.Rejection, EDoEActionRejection::NotALimitedAction);
+	const FDoEComposerOption Before = Composer->GetPendingActionOption(1);
+	TestFalse(TEXT("No pending action can be chosen before one waits"), Before.bEnabled);
+	TestEqual(TEXT("Because the Action Dice are the task"), Before.Block, EDoEComposerBlock::NoInput);
 
 	const TArray<int32> TempleSectors = LimitedComposerSectorsOf(Test, TEXT("Temple"));
 	const TArray<int32> FarmSectors = LimitedComposerSectorsOf(Test, TEXT("Farm"));
@@ -62,15 +62,15 @@ bool FDoELimitedAcquireComposerTakeTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(TEXT("The limited Acquire can be chosen"), Composer->GetLimitedActionOption(1).bEnabled);
-	TestFalse(TEXT("There is none at place 2"), Composer->GetLimitedActionOption(2).bEnabled);
+	TestTrue(TEXT("The limited Acquire can be chosen"), Composer->GetPendingActionOption(1).bEnabled);
+	TestFalse(TEXT("There is none at place 2"), Composer->GetPendingActionOption(2).bEnabled);
 	TestFalse(TEXT("Market tiles are not highlighted before it is chosen"),
 		Composer->GetHighlightedMarketTiles(TempleSectors[0]).Contains(FName(TEXT("Temple"))));
-	if (!TestTrue(TEXT("The Player chooses the limited Acquire"), Composer->ChooseLimitedAction(1)))
+	if (!TestTrue(TEXT("The Player chooses the limited Acquire"), Composer->ChoosePendingAction(1)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("It is the chosen place"), Composer->GetChosenLimitedAction(), 1);
+	TestEqual(TEXT("It is the chosen place"), Composer->GetCurrentPendingAction(), 1);
 	TestEqual(TEXT("It is an Acquire"), Composer->GetChosenAction(), EDoEComposedAction::Acquire);
 	TestEqual(TEXT("The Sectors holding a target are highlighted, whatever the dice"), Composer->GetHighlightedMarketSectors(), TempleSectors);
 	TestEqual(TEXT("A Temple is highlighted"), Composer->GetHighlightedMarketTiles(TempleSectors[0]), TArray<FName>{ TEXT("Temple") });
@@ -113,15 +113,12 @@ bool FDoELimitedAcquireComposerDeclineTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("The Free Action is a task of its own"), Composer->GetTask(), EDoEComposerTask::FreeAction);
-	const FDoEComposerOption FreeAction = Composer->GetLimitedActionOption(1);
-	TestFalse(TEXT("A Free Action is not a limited action"), FreeAction.bEnabled);
-	TestEqual(TEXT("So place 1 is refused"), FreeAction.Rejection, EDoEActionRejection::NotALimitedAction);
-	TestFalse(TEXT("Nothing to decline before one is chosen"), Composer->GetDeclineLimitedActionOption().bEnabled);
-	TestTrue(TEXT("The limited Acquire at place 2 is chosen before the Free Action"), Composer->ChooseLimitedAction(2));
-	TestTrue(TEXT("It can be declined"), Composer->DeclineLimitedAction());
+	TestEqual(TEXT("Both wait at the same point"), Composer->GetTask(), EDoEComposerTask::PendingAction);
+	TestEqual(TEXT("The Free Action, granted first, is current"), Composer->GetCurrentPendingActionKind(), EDoEPendingActionKind::FreeAction);
+	TestTrue(TEXT("The limited Acquire at place 2 is chosen before the Free Action"), Composer->ChoosePendingAction(2));
+	TestTrue(TEXT("It can be declined"), Composer->DeclinePendingAction());
 	TestEqual(TEXT("Only the Free Action is left"), Test.GameState->GetProgress().PendingActions.Num(), 1);
-	TestEqual(TEXT("The choice is done with"), Composer->GetChosenLimitedAction(), 0);
+	TestEqual(TEXT("which is current now"), Composer->GetCurrentPendingActionKind(), EDoEPendingActionKind::FreeAction);
 	TestTrue(TEXT("The Holding Area stays empty"), Player->GetHoldingArea().GetSlot(1).IsNone());
 	TestTrue(TEXT("The turn stays for the Free Action"), Test.Active() == Player);
 	return true;

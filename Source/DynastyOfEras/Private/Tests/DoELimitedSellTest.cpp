@@ -163,13 +163,13 @@ bool FDoELimitedSellDeclineTest::RunTest(const FString& Parameters)
 	}
 	FDoEActionTargetData DeclineFreeAction;
 	TestEqual(TEXT("A decline of a Free Action finds none"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, DeclineFreeAction.MakeHandle()).Rejection,
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, DeclineFreeAction.MakeHandle()).Rejection,
 		EDoEActionRejection::NoFreeAction);
 
 	FDoEActionTargetData Decline;
 	Decline.DeclinedAction = EDoEPendingActionKind::LimitedSell;
 	TestTrue(TEXT("The Player declines the limited Sell"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle()).IsActivated());
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, Decline.MakeHandle()).IsActivated());
 	TestEqual(TEXT("It is gone"), LimitedSellsLeft(Test), 0);
 	TestEqual(TEXT("the Ware stays"), Player->GetStockpile().CountOfKind(LimitedSellWare3A.Type), 1);
 	TestFalse(TEXT("and the turn passes"), Test.Active() == Player);

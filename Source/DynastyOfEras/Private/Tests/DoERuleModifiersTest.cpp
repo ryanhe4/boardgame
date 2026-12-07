@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "Rules/DoEActions.h"
+#include "DoERulesTestUtils.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -55,13 +56,13 @@ bool FDoERuleModifiersSettlementTest::RunTest(const FString& Parameters)
 	TwoApart.MinSettlementDistance = 2;
 
 	TestEqual(TEXT("By default a Settlement two hexes from the Capital is too close"),
-		CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, FRuleModifiers()), EActionRejection::SettlementTooClose);
+		CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
 	TestEqual(TEXT("With distance 2, a Settlement two hexes from the Capital is allowed"),
-		CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, TwoApart), EActionRejection::None);
+		CheckBuildPlacement(Territory, FHex(2, -1), Town, 3, TwoApart, DoE::Test::NoTileSpec), EActionRejection::None);
 	TestEqual(TEXT("With distance 2, a Settlement next to the Capital is still too close"),
-		CheckBuildPlacement(Territory, FHex(1, -1), Town, 3, TwoApart), EActionRejection::SettlementTooClose);
-	TestTrue(TEXT("The buildable hexes follow the distance"), FindBuildableHexes(Territory, Town, 3, TwoApart).Contains(FHex(2, -1)));
-	TestFalse(TEXT("The default buildable hexes do not"), FindBuildableHexes(Territory, Town, 3, FRuleModifiers()).Contains(FHex(2, -1)));
+		CheckBuildPlacement(Territory, FHex(1, -1), Town, 3, TwoApart, DoE::Test::NoTileSpec), EActionRejection::SettlementTooClose);
+	TestTrue(TEXT("The buildable hexes follow the distance"), FindBuildableHexes(Territory, Town, 3, TwoApart, DoE::Test::NoTileSpec).Contains(FHex(2, -1)));
+	TestFalse(TEXT("The default buildable hexes do not"), FindBuildableHexes(Territory, Town, 3, FRuleModifiers(), DoE::Test::NoTileSpec).Contains(FHex(2, -1)));
 	return true;
 }
 
@@ -148,18 +149,18 @@ bool FDoERuleModifiersTerrainTest::RunTest(const FString& Parameters)
 	DevelopmentsOnHills.TerrainExceptions.Add({ ETileCategory::Development, ETerrain::Hills });
 
 	TestEqual(TEXT("By default a Development may not go on a Mountain"),
-		CheckBuildPlacement(Territory, Mountain, Mine, 3, FRuleModifiers()), EActionRejection::TerrainNotAllowed);
+		CheckBuildPlacement(Territory, Mountain, Mine, 3, FRuleModifiers(), DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
 	TestEqual(TEXT("The exception lets a Development go on a Mountain"),
-		CheckBuildPlacement(Territory, Mountain, Mine, 3, DevelopmentsOnMountains), EActionRejection::None);
+		CheckBuildPlacement(Territory, Mountain, Mine, 3, DevelopmentsOnMountains, DoE::Test::NoTileSpec), EActionRejection::None);
 	TestEqual(TEXT("The exception does not cover another category"),
-		CheckBuildPlacement(Territory, Mountain, Library, 3, DevelopmentsOnMountains), EActionRejection::TerrainNotAllowed);
+		CheckBuildPlacement(Territory, Mountain, Library, 3, DevelopmentsOnMountains, DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
 	TestEqual(TEXT("An exception for another Terrain does not help"),
-		CheckBuildPlacement(Territory, Mountain, Mine, 3, DevelopmentsOnHills), EActionRejection::TerrainNotAllowed);
+		CheckBuildPlacement(Territory, Mountain, Mine, 3, DevelopmentsOnHills, DoE::Test::NoTileSpec), EActionRejection::TerrainNotAllowed);
 
-	TestTrue(TEXT("The buildable hexes include the Mountain"), FindBuildableHexes(Territory, Mine, 3, DevelopmentsOnMountains).Contains(Mountain));
+	TestTrue(TEXT("The buildable hexes include the Mountain"), FindBuildableHexes(Territory, Mine, 3, DevelopmentsOnMountains, DoE::Test::NoTileSpec).Contains(Mountain));
 	TestEqual(TEXT("The die values for the Mountain follow the exception"),
-		FindBuildDieValues(Territory, Mountain, Mine, DevelopmentsOnMountains), TArray<int32>{ 2, 3, 4 });
-	TestTrue(TEXT("Without it, no die value reaches the Mountain"), FindBuildDieValues(Territory, Mountain, Mine, FRuleModifiers()).IsEmpty());
+		FindBuildDieValues(Territory, Mountain, Mine, DevelopmentsOnMountains, DoE::Test::NoTileSpec), TArray<int32>{ 2, 3, 4 });
+	TestTrue(TEXT("Without it, no die value reaches the Mountain"), FindBuildDieValues(Territory, Mountain, Mine, FRuleModifiers(), DoE::Test::NoTileSpec).IsEmpty());
 	return true;
 }
 

@@ -459,6 +459,24 @@ bool FDoETileDefinitionLimitedAcquireTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It allows a Livestock animal by the Livestock Trait"), Allows(Cattle));
 	TestFalse(TEXT("It allows no Development"), Allows(Farm));
 
+	// "A production Development": the Development category without Livestock (the Diocese, #169).
+	Tile->LimitedAcquireCategories = { EDoETileCategory::Development };
+	Tile->LimitedAcquireTraits.Reset();
+	Tile->LimitedAcquireExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Livestock")));
+	const TOptional<FTileSpec> Production = Tile->ToTileSpec();
+	if (!TestTrue(TEXT("A limited Acquire leaving out a Trait converts"), Production.IsSet()))
+	{
+		return false;
+	}
+	FTileSpec Sheep;
+	Sheep.Traits = { LivestockTrait, TEXT("Tile.Trait.Livestock.Sheep") };
+	TestTrue(TEXT("It allows a Farm"), AllowsLimitedAcquire(Farm, Production->LimitedAcquireTargets, Production->LimitedAcquireExcludedTraits));
+	TestFalse(TEXT("but not Livestock, a Development with the excluded Trait"),
+		AllowsLimitedAcquire(Sheep, Production->LimitedAcquireTargets, Production->LimitedAcquireExcludedTraits));
+	Tile->LimitedAcquireExcludedTraits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait")));
+	TestFalse(TEXT("Leaving out the Tile.Trait root, no Trait at all, is invalid"), Tile->ToTileSpec().IsSet());
+	Tile->LimitedAcquireExcludedTraits.Reset();
+
 	Tile->LimitedAcquireCategories.Add(EDoETileCategory::GreatPerson);
 	TestFalse(TEXT("A limited Acquire of Great People, which cannot be Acquired, is invalid"), Tile->ToTileSpec().IsSet());
 	return true;

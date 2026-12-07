@@ -1,4 +1,4 @@
-#include "Presentation/DoELimitedActionWidget.h"
+#include "Presentation/DoEPendingActionWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -6,39 +6,39 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 
-FText UDoELimitedActionWidget::GetLimitedActionText(const TCHAR* Key)
+FText UDoEPendingActionWidget::GetPendingActionText(const TCHAR* Key)
 {
-	return DoE::Presentation::FromStringTableFile(TEXT("DoELimitedAction"), TEXT("Localization/StringTables/LimitedAction.csv"), Key);
+	return DoE::Presentation::FromStringTableFile(TEXT("DoEPendingAction"), TEXT("Localization/StringTables/PendingAction.csv"), Key);
 }
 
-void UDoELimitedActionWidget::NativeOnInitialized()
+void UDoEPendingActionWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	if (!PendingText && !TakeButton && WidgetTree && !WidgetTree->RootWidget)
+	if (!PendingText && !NextButton && WidgetTree && !WidgetTree->RootWidget)
 	{
 		BuildDefaultLayout();
 	}
 	const TPair<UButton*, FName> Clicks[] = {
-		{ TakeButton, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, ClickTake) },
-		{ DeclineButton, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, ClickDecline) },
-		{ TileValue1Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue1Clicked) },
-		{ TileValue2Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue2Clicked) },
-		{ TileValue3Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue3Clicked) },
-		{ TileValue4Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue4Clicked) },
-		{ TileValue5Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue5Clicked) },
-		{ TileValue6Button, GET_FUNCTION_NAME_CHECKED(UDoELimitedActionWidget, HandleTileValue6Clicked) } };
+		{ NextButton, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, ClickNext) },
+		{ DeclineButton, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, ClickDecline) },
+		{ TileValue1Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue1Clicked) },
+		{ TileValue2Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue2Clicked) },
+		{ TileValue3Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue3Clicked) },
+		{ TileValue4Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue4Clicked) },
+		{ TileValue5Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue5Clicked) },
+		{ TileValue6Button, GET_FUNCTION_NAME_CHECKED(UDoEPendingActionWidget, HandleTileValue6Clicked) } };
 	DoE::Presentation::BindClicks(*this, Clicks);
 	RefreshComposer();
 }
 
-void UDoELimitedActionWidget::BuildDefaultLayout()
+void UDoEPendingActionWidget::BuildDefaultLayout()
 {
 	// No Widget Blueprint layout: a box near the top middle of the screen, below where the Free Action panel sits.
 	UVerticalBox* Column = BuildDefaultFrame(false, 220.f);
 	PendingText = AddTextLine(*Column);
 	UHorizontalBox* Row = AddButtonRow(*Column);
-	TakeButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetLimitedActionText(TEXT("Button.Take")));
-	DeclineButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetLimitedActionText(TEXT("Button.Decline")));
+	NextButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetPendingActionText(TEXT("Button.Next")));
+	DeclineButton = DoE::Presentation::AddTextButton(*WidgetTree, *Row, GetPendingActionText(TEXT("Button.Decline")));
 	UHorizontalBox* TileValueRow = AddButtonRow(*Column);
 	TObjectPtr<UButton>* TileValueButtons[] = { &TileValue1Button, &TileValue2Button, &TileValue3Button, &TileValue4Button,
 		&TileValue5Button, &TileValue6Button };
@@ -48,7 +48,7 @@ void UDoELimitedActionWidget::BuildDefaultLayout()
 	}
 }
 
-UButton* UDoELimitedActionWidget::GetTileValueButton(int32 Value) const
+UButton* UDoEPendingActionWidget::GetTileValueButton(int32 Value) const
 {
 	switch (Value)
 	{
@@ -62,39 +62,36 @@ UButton* UDoELimitedActionWidget::GetTileValueButton(int32 Value) const
 	}
 }
 
-bool UDoELimitedActionWidget::ShouldShowPanel() const
-{
-	return ActionComposer && !ActionComposer->GetLimitedActionPlaces().IsEmpty();
-}
-
-void UDoELimitedActionWidget::RefreshPanel(bool bShown)
+void UDoEPendingActionWidget::RefreshPanel(bool bShown)
 {
 	if (PendingText)
 	{
 		FFormatNamedArguments Arguments;
-		Arguments.Add(TEXT("Count"), bShown ? ActionComposer->GetLimitedActionPlaces().Num() : 0);
-		PendingText->SetText(bShown ? FText::Format(GetLimitedActionText(TEXT("Pending")), Arguments) : FText::GetEmpty());
+		Arguments.Add(TEXT("Count"), bShown ? ActionComposer->GetPendingActionPlaces().Num() : 0);
+		const FString Kind = bShown ? StaticEnum<EDoEPendingActionKind>()->GetNameStringByValue(
+			static_cast<int64>(ActionComposer->GetCurrentPendingActionKind())) : FString();
+		Arguments.Add(TEXT("Current"), bShown ? GetPendingActionText(*(TEXT("Kind.") + Kind)) : FText::GetEmpty());
+		PendingText->SetText(bShown ? FText::Format(GetPendingActionText(TEXT("Pending")), Arguments) : FText::GetEmpty());
 	}
 	const FDoEComposerOption Off = FDoEComposerOption::Off();
 	const int32 Next = bShown ? GetNextPlace() : 0;
-	DoE::Presentation::ShowOption(TakeButton, Next != 0 ? ActionComposer->GetLimitedActionOption(Next) : Off,
-		bShown && ActionComposer->GetChosenLimitedAction() != 0);
-	DoE::Presentation::ShowOption(DeclineButton, bShown ? ActionComposer->GetDeclineLimitedActionOption() : Off);
+	DoE::Presentation::ShowOption(NextButton, Next != 0 ? ActionComposer->GetPendingActionOption(Next) : Off);
+	DoE::Presentation::ShowOption(DeclineButton, bShown ? ActionComposer->GetDeclinePendingActionOption() : Off);
 	for (int32 Value = 1; Value <= 6; ++Value)
 	{
-		// Off but for a limited Build taken up; the chosen one stands out.
+		// Off but for a current limited Build; the chosen one stands out.
 		DoE::Presentation::ShowOption(GetTileValueButton(Value), bShown ? ActionComposer->GetTileValueOption(Value) : Off,
 			bShown && ActionComposer->GetChosenTileValue() == Value);
 	}
 }
 
-bool UDoELimitedActionWidget::IsTileValueEnabled(int32 Value) const
+bool UDoEPendingActionWidget::IsTileValueEnabled(int32 Value) const
 {
 	const UButton* Button = GetTileValueButton(Value);
 	return Button && Button->GetIsEnabled();
 }
 
-void UDoELimitedActionWidget::ClickTileValue(int32 Value)
+void UDoEPendingActionWidget::ClickTileValue(int32 Value)
 {
 	if (ActionComposer)
 	{
@@ -102,44 +99,44 @@ void UDoELimitedActionWidget::ClickTileValue(int32 Value)
 	}
 }
 
-int32 UDoELimitedActionWidget::GetNextPlace() const
+int32 UDoEPendingActionWidget::GetNextPlace() const
 {
-	const TArray<int32> Places = ActionComposer ? ActionComposer->GetLimitedActionPlaces() : TArray<int32>();
-	if (Places.IsEmpty())
+	const TArray<int32> Places = ActionComposer ? ActionComposer->GetPendingActionPlaces() : TArray<int32>();
+	if (Places.Num() < 2)
 	{
 		return 0;
 	}
-	const int32 Chosen = Places.IndexOfByKey(ActionComposer->GetChosenLimitedAction());
-	return Places[Chosen == INDEX_NONE ? 0 : (Chosen + 1) % Places.Num()];
+	const int32 Current = Places.IndexOfByKey(ActionComposer->GetCurrentPendingAction());
+	return Places[Current == INDEX_NONE ? 0 : (Current + 1) % Places.Num()];
 }
 
-FText UDoELimitedActionWidget::GetShownPendingText() const
+FText UDoEPendingActionWidget::GetShownPendingText() const
 {
 	return PendingText ? PendingText->GetText() : FText::GetEmpty();
 }
 
-bool UDoELimitedActionWidget::IsTakeEnabled() const
+bool UDoEPendingActionWidget::IsNextEnabled() const
 {
-	return TakeButton && TakeButton->GetIsEnabled();
+	return NextButton && NextButton->GetIsEnabled();
 }
 
-bool UDoELimitedActionWidget::IsDeclineEnabled() const
+bool UDoEPendingActionWidget::IsDeclineEnabled() const
 {
 	return DeclineButton && DeclineButton->GetIsEnabled();
 }
 
-void UDoELimitedActionWidget::ClickTake()
+void UDoEPendingActionWidget::ClickNext()
 {
 	if (const int32 Next = GetNextPlace())
 	{
-		ActionComposer->ChooseLimitedAction(Next);
+		ActionComposer->ChoosePendingAction(Next);
 	}
 }
 
-void UDoELimitedActionWidget::ClickDecline()
+void UDoEPendingActionWidget::ClickDecline()
 {
 	if (ActionComposer)
 	{
-		ActionComposer->DeclineLimitedAction();
+		ActionComposer->DeclinePendingAction();
 	}
 }

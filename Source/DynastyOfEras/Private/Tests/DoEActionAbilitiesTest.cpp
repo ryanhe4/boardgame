@@ -545,7 +545,7 @@ bool FDoEBonusLapNoAcquireTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A Bonus Lap turn cannot Acquire"), Test.Act(DoE::Tags::Event_Action_Acquire, Acquire).Rejection,
 		EDoEActionRejection::NoAcquireInBonusLap);
 
-	Test.Host->FreeActions = 1;
+	Test.Host->PendingActions = { DoE::Rules::FPendingAction{ DoE::Rules::EPendingActionKind::FreeAction } };
 	FDoEActionTargetData FreeAcquire = Acquire;
 	FreeAcquire.bFreeAction = true;
 	FreeAcquire.FreeActionValue = 4;
@@ -555,7 +555,7 @@ bool FDoEBonusLapNoAcquireTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The Market keeps its tile"), Test.Host->Market[3].Num(), 1);
 	TestEqual(TEXT("The Holding Area stays empty"), Test.Player().GetHoldingArea().GetSlot(1), FName());
 	TestFalse(TEXT("The new die is not spent"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
-	TestEqual(TEXT("The Free Action is not spent"), Test.Host->FreeActions, 1);
+	TestEqual(TEXT("The Free Action is not spent"), Test.Host->PendingActions.Num(), 1);
 	return true;
 }
 

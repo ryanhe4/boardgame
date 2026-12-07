@@ -65,6 +65,14 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		}
 		Spec.LimitedAcquireTargets.Add(DoE::Rules::FTileCondition(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ Trait.GetTagName() }));
 	}
+	for (const FGameplayTag& Trait : LimitedAcquireExcludedTraits)
+	{
+		if (Trait == DoE::Tags::Tile_Trait || !Trait.MatchesTag(DoE::Tags::Tile_Trait))
+		{
+			return {};
+		}
+		Spec.LimitedAcquireExcludedTraits.Add(Trait.GetTagName());
+	}
 	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
 	{

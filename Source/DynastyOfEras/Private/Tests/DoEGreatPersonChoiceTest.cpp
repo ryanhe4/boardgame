@@ -204,7 +204,7 @@ bool FDoEGreatPersonChoiceHoldsTurnTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	// One Free Action left after the choice keeps the turn, so the test can show actions are allowed again.
-	Test.GameMode->GrantFreeActions(*Player, 1);
+	Test.GameMode->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 	const UDoETileDefinition* Farm = GreatPersonTestTileOf(Test, TEXT("Farm"));
 	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Player->GetRuleModifiers().HoldingAreaSlots);
 	const DoE::Rules::FPlayerStock Before = ChoiceStockOf(Player);
@@ -225,14 +225,14 @@ bool FDoEGreatPersonChoiceHoldsTurnTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("So is a Free Action"),
 		Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, FreeGrow.MakeHandle()).Rejection, EDoEActionRejection::GreatPersonChoicePending);
 	TestEqual(TEXT("And declining one"),
-		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData().MakeHandle()).Rejection,
+		Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclinePendingAction, FDoEActionTargetData().MakeHandle()).Rejection,
 		EDoEActionRejection::GreatPersonChoicePending);
 
 	TestEqual(TEXT("Nothing is gained or paid"), ChoiceStockOf(Player), Before);
 	TestFalse(TEXT("Action Die 2 stays unused"), FDoEGameTestWorld::HasTag(Player, DoE::Tags::State_ActionDie_2_Used));
 	TestEqual(TEXT("The Holding Area keeps the Farm"), Player->GetHoldingArea().GetSlot(1), Farm->GetTileId());
 	TestTrue(TEXT("Nothing is Built"), Player->GetTerritory()->GetTile(FHex(1, 0)) == nullptr);
-	TestEqual(TEXT("The Free Action is still left"), Test.GameMode->GetFreeActions(*Player), 1);
+	TestEqual(TEXT("The Free Action is still left"), Test.GameMode->CountPendingActions(*Player, DoE::Rules::EPendingActionKind::FreeAction), 1);
 	TestEqual(TEXT("The choice still waits"), GreatPersonChoicesShown(Test).Num(), 1);
 
 	if (!TestTrue(TEXT("Choosing goes through"), ChooseGreatPerson(Player, EDoEGreatPersonChoice::Gold).IsActivated()))

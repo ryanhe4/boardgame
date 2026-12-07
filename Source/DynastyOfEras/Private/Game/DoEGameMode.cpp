@@ -345,13 +345,13 @@ void ADoEGameMode::DropUntakeableLimitedActions(const ADoEPlayerState& Player)
 	{
 		const FPendingAction& Action = Pending[Index];
 		if (Action.Kind == EPendingActionKind::LimitedAcquire && (Player.IsBonusLapTurn()
-			|| !MarketTiles.ContainsByPredicate([&Action](const FTileSpec& Tile) { return AllowsLimitedAcquire(Tile, Action.Targets); })))
+			|| !MarketTiles.ContainsByPredicate([&Action](const FTileSpec& Tile) { return AllowsLimitedAcquire(Tile, Action.Targets, Action.ExcludedTraits); })))
 		{
 			Flow->ResolvePendingAction(PlayerIndex, Index);
 		}
 	}
 	// A Free Action or a limited Acquire left may still bring a tile to Build, so the Player may use it first.
-	if (Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedBuild) == 0 || Flow->GetFreeActions(PlayerIndex) > 0
+	if (Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedBuild) == 0 || Flow->CountPendingActions(PlayerIndex, EPendingActionKind::FreeAction) > 0
 		|| Flow->CountPendingActions(PlayerIndex, EPendingActionKind::LimitedAcquire) > 0 || CanTakeLimitedBuild(Player))
 	{
 		return;
@@ -773,27 +773,6 @@ int32 ADoEGameMode::RecordCityCompletion(int32 PlayerId)
 int32 ADoEGameMode::FindFlowPlayer(const ADoEPlayerState& Player) const
 {
 	return Flow.IsSet() ? Players.IndexOfByKey(&Player) : INDEX_NONE;
-}
-
-int32 ADoEGameMode::GetFreeActions(const ADoEPlayerState& Player) const
-{
-	const int32 Index = FindFlowPlayer(Player);
-	return Index != INDEX_NONE ? Flow->GetFreeActions(Index) : 0;
-}
-
-void ADoEGameMode::GrantFreeActions(const ADoEPlayerState& Player, int32 Count)
-{
-	const int32 Index = FindFlowPlayer(Player);
-	if (Index != INDEX_NONE)
-	{
-		Flow->GrantFreeActions(Index, Count);
-	}
-}
-
-bool ADoEGameMode::SpendFreeAction(const ADoEPlayerState& Player)
-{
-	const int32 Index = FindFlowPlayer(Player);
-	return Index != INDEX_NONE && Flow->SpendFreeAction(Index);
 }
 
 TArray<DoE::Rules::FPendingAction> ADoEGameMode::GetPendingActions(const ADoEPlayerState& Player) const

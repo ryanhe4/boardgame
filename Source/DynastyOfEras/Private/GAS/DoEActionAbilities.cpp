@@ -28,14 +28,12 @@ namespace
 		return false;
 	}
 
-	EPendingActionKind ToRulesPendingActionKind(EDoEPendingActionKind Kind)
+	/** Leaves Count pending actions like Action waiting in Player's turn (a Build Effect). */
+	void GrantPendingActions(IDoEActionHost& Host, const ADoEPlayerState& Player, const FPendingAction& Action, int32 Count)
 	{
-		switch (Kind)
+		for (int32 Granted = 0; Granted < Count; ++Granted)
 		{
-		case EDoEPendingActionKind::LimitedSell: return EPendingActionKind::LimitedSell;
-		case EDoEPendingActionKind::LimitedBuild: return EPendingActionKind::LimitedBuild;
-		case EDoEPendingActionKind::LimitedAcquire: return EPendingActionKind::LimitedAcquire;
-		default: return EPendingActionKind::FreeAction;
+			Host.GrantPendingAction(Player, Action);
 		}
 	}
 
@@ -129,10 +127,9 @@ EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Playe
 	if (Data.bLimitedAction)
 	{
 		// The base found a limited Acquire left; the first one is the one spent, so its targets judge the tile.
-		const TArray<FPendingAction> Pending = Host->GetPendingActions(Player);
-		const FPendingAction* Limited = Pending.FindByPredicate([](const FPendingAction& Action) { return Action.Kind == EPendingActionKind::LimitedAcquire; });
+		const FPendingAction Limited = Host->FindFirstPendingAction(Player, EPendingActionKind::LimitedAcquire).Get(FPendingAction());
 		return ToActionRejection(CheckLimitedAcquire(Request, Host->GetMarketSector(Request.Sector), Player.GetHoldingArea(),
-			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited ? Limited->Targets : TArray<FTileCondition>()));
+			Player.GetRuleModifiers(), Host->FindTileSpec(Request.TileId), Limited.Targets, Limited.ExcludedTraits));
 	}
 	const UDoETileDefinition* Tile = Host->FindTileDefinition(Request.TileId);
 	const TOptional<ETileCategory> Category = Tile ? DoE::Data::ToRules(Tile->Category) : TOptional<ETileCategory>();
@@ -267,22 +264,14 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 
 	UAbilitySystemComponent& Asc = *Player.GetAbilitySystemComponent();
 	DoE::GAS::ApplyStockChange(Asc, Gained);
-	if (Tile.Spec->FreeActions > 0)
-	{
-		Host.GrantFreeActions(Player, Tile.Spec->FreeActions);
-	}
-	if (Tile.Spec->LimitedBuilds > 0)
-	{
-		// One with nothing to Build is lost when the turn would end (ADoEGameMode::DropUntakeableLimitedActions).
-		for (int32 Granted = 0; Granted < Tile.Spec->LimitedBuilds; ++Granted)
-		{
-			Host.GrantPendingAction(Player, { EPendingActionKind::LimitedBuild });
-		}
-	}
+	GrantPendingActions(Host, Player, { EPendingActionKind::FreeAction }, Tile.Spec->FreeActions);
+	// A limited Build with nothing to Build is lost when the turn would end (ADoEGameMode::DropUntakeableLimitedActions).
+	GrantPendingActions(Host, Player, { EPendingActionKind::LimitedBuild }, Tile.Spec->LimitedBuilds);
 	if (!Tile.Spec->LimitedAcquireTargets.IsEmpty())
 	{
 		// The host drops it if the Market holds nothing it may take, or in a Bonus Lap turn.
-		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::LimitedAcquire, Tile.Spec->LimitedAcquireTargets });
+		Host.GrantPendingAction(Player, FPendingAction{ EPendingActionKind::LimitedAcquire, Tile.Spec->LimitedAcquireTargets,
+			Tile.Spec->LimitedAcquireExcludedTraits });
 	}
 	if (Tile.Spec->bAdvancesOnPlayOrderTrack)
 	{
@@ -300,12 +289,9 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		Player.GetMutableStockpile().Take(Taken, Data.KeptWareTypes);
 	}
 	// A limited Sell with no Ware to sell is lost at once (ADR-0010). Granted after a Ship's Wares arrive.
-	if (Tile.Spec->LimitedSells > 0 && HoldsAnyWare(Player.GetStockpile()))
+	if (HoldsAnyWare(Player.GetStockpile()))
 	{
-		for (int32 Granted = 0; Granted < Tile.Spec->LimitedSells; ++Granted)
-		{
-			Host.GrantPendingAction(Player, { EPendingActionKind::LimitedSell });
-		}
+		GrantPendingActions(Host, Player, { EPendingActionKind::LimitedSell }, Tile.Spec->LimitedSells);
 	}
 	Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_Tile_Built, DoE::GAS::MakeHexCueParameters(Hex, Tile.Definition));
 	for (const FHex& Settlement : CompletedCities)
@@ -399,13 +385,13 @@ void UDoEClaimGoldenAgeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEA
 	}
 }
 
-UDoEDeclineFreeActionAbility::UDoEDeclineFreeActionAbility()
+UDoEDeclinePendingActionAbility::UDoEDeclinePendingActionAbility()
 {
-	ActionEventTag = DoE::Tags::Event_Action_DeclineFreeAction;
+	ActionEventTag = DoE::Tags::Event_Action_DeclinePendingAction;
 	bSpendsActionDie = false;
 }
 
-EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
+EDoEActionRejection UDoEDeclinePendingActionAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data,
 	int32 DieValue, FPlayerStock& InOutCost) const
 {
 	const IDoEActionHost* Host = Player.GetActionHost();
@@ -418,18 +404,18 @@ EDoEActionRejection UDoEDeclineFreeActionAbility::CheckAction(const ADoEPlayerSt
 		// Paying to adjust a die for an action not taken is never what the Player meant.
 		return EDoEActionRejection::InvalidDieAdjustment;
 	}
-	if (Data.DeclinedAction != EDoEPendingActionKind::FreeAction)
+	if (Host->CountPendingActions(Player, DoE::Data::ToRules(Data.DeclinedAction)) > 0)
 	{
-		return Host->CountPendingActions(Player, ToRulesPendingActionKind(Data.DeclinedAction)) > 0 ? EDoEActionRejection::None
-			: ToActionRejection(EActionRejection::NoLimitedAction);
+		return EDoEActionRejection::None;
 	}
-	return Host->GetFreeActions(Player) > 0 ? EDoEActionRejection::None : ToActionRejection(EActionRejection::NoFreeAction);
+	return ToActionRejection(Data.DeclinedAction == EDoEPendingActionKind::FreeAction ? EActionRejection::NoFreeAction
+		: EActionRejection::NoLimitedAction);
 }
 
-void UDoEDeclineFreeActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
+void UDoEDeclinePendingActionAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
 	// CheckAction found a pending action of the kind left, so spending it succeeds.
-	Player.GetActionHost()->SpendPendingAction(Player, ToRulesPendingActionKind(Data.DeclinedAction));
+	Player.GetActionHost()->SpendPendingAction(Player, DoE::Data::ToRules(Data.DeclinedAction));
 }
 
 UDoEChooseGreatPersonAbility::UDoEChooseGreatPersonAbility()
@@ -648,7 +634,7 @@ EDoEActionRejection DoE::GAS::CheckFreeActionPays(const FGameplayTag& ActionEven
 TArray<TSubclassOf<UDoEActionAbility>> DoE::GAS::GetActionAbilityClasses()
 {
 	return { UDoEAcquireAbility::StaticClass(), UDoEBuildAbility::StaticClass(), UDoETradeAbility::StaticClass(),
-		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclineFreeActionAbility::StaticClass(),
+		UDoEGrowAbility::StaticClass(), UDoEClaimGoldenAgeAbility::StaticClass(), UDoEDeclinePendingActionAbility::StaticClass(),
 		UDoEChooseGreatPersonAbility::StaticClass(), UDoEPurchaseAbility::StaticClass(),
 		UDoESellAbility::StaticClass(), UDoEChopAbility::StaticClass(), UDoEChooseTechnologyAbility::StaticClass() };
 }

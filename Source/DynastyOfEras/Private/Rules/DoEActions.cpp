@@ -95,14 +95,16 @@ namespace DoE::Rules
 		return Tile.Traits.Contains(Condition.Get<FTileTrait>().Tag);
 	}
 
-	bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets)
+	bool AllowsLimitedAcquire(const FTileSpec& Tile, TConstArrayView<FTileCondition> Targets, TConstArrayView<FName> ExcludedTraits)
 	{
-		return IsAcquirable(Tile.Category) && (Targets.IsEmpty()
-			|| Algo::AnyOf(Targets, [&Tile](const FTileCondition& Target) { return MatchesTileCondition(Tile, Target); }));
+		return IsAcquirable(Tile.Category)
+			&& (Targets.IsEmpty() || Algo::AnyOf(Targets, [&Tile](const FTileCondition& Target) { return MatchesTileCondition(Tile, Target); }))
+			&& !Algo::AnyOf(ExcludedTraits, [&Tile](FName Trait) { return Tile.Traits.Contains(Trait); });
 	}
 
 	EActionRejection CheckLimitedAcquire(const FAcquireRequest& Request, TConstArrayView<FName> SectorTiles, const FHoldingArea& HoldingArea,
-		const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile, TConstArrayView<FTileCondition> Targets)
+		const FRuleModifiers& Modifiers, const TOptional<FTileSpec>& Tile, TConstArrayView<FTileCondition> Targets,
+		TConstArrayView<FName> ExcludedTraits)
 	{
 		if (Request.Sector < ActionDieMin || Request.Sector > ActionDieMax)
 		{
@@ -116,7 +118,7 @@ namespace DoE::Rules
 		{
 			return EActionRejection::TileNotAcquirable;
 		}
-		if (Tile.IsSet() ? !AllowsLimitedAcquire(Tile.GetValue(), Targets) : !Targets.IsEmpty())
+		if (Tile.IsSet() ? !AllowsLimitedAcquire(Tile.GetValue(), Targets, ExcludedTraits) : !Targets.IsEmpty())
 		{
 			return EActionRejection::TileNotAllowed;
 		}
@@ -150,12 +152,6 @@ namespace DoE::Rules
 	/** CheckBuildPlacement, or with DieValue unset CheckLimitedBuildPlacement. */
 	static EActionRejection CheckPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, TOptional<int32> DieValue,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup);
-
-	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
-		const FRuleModifiers& Modifiers)
-	{
-		return CheckBuildPlacement(Territory, Hex, Tile, DieValue, Modifiers, [](FName) { return TOptional<FTileSpec>(); });
-	}
 
 	EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,
 		const FRuleModifiers& Modifiers, FTileSpecLookup Lookup)
@@ -444,11 +440,6 @@ namespace DoE::Rules
 		return Gain;
 	}
 
-	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue, const FRuleModifiers& Modifiers)
-	{
-		return FindBuildableHexes(Territory, Tile, DieValue, Modifiers, [](FName) { return TOptional<FTileSpec>(); });
-	}
-
 	TArray<FHex> FindBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, int32 DieValue, const FRuleModifiers& Modifiers,
 		FTileSpecLookup Lookup)
 	{
@@ -468,11 +459,6 @@ namespace DoE::Rules
 			}
 		}
 		return Buildable;
-	}
-
-	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FRuleModifiers& Modifiers)
-	{
-		return FindBuildDieValues(Territory, Hex, Tile, Modifiers, [](FName) { return TOptional<FTileSpec>(); });
 	}
 
 	TArray<int32> FindBuildDieValues(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, const FRuleModifiers& Modifiers,

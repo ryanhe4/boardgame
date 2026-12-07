@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
-#include "Game/DoEGameState.h"
+#include "Game/DoEPendingActionKind.h"
 #include "Rules/DoEHex.h"
 #include "DoEActionTargetData.generated.h"
 
@@ -77,13 +77,13 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 	uint8 TileValue = 0;
 
 	/**
-	 * Spend one of the Player's pending limited actions of this action's kind (a Build Effect's limited Sell, ADR-0010)
-	 * instead of an Action Die. ActionDie is then ignored, and a die adjustment is refused.
+	 * Spend one of the Player's pending limited actions of this action's kind (a Build Effect's limited Acquire, Build or
+	 * Sell, ADR-0010) instead of an Action Die. ActionDie is then ignored, and a die adjustment is refused.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Action")
 	bool bLimitedAction = false;
 
-	/** The kind of pending action a decline (Event.Action.DeclineFreeAction) discards. Other actions ignore it. */
+	/** The kind of pending action a decline (Event.Action.DeclinePendingAction) discards. Other actions ignore it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Limited Action")
 	EDoEPendingActionKind DeclinedAction = EDoEPendingActionKind::FreeAction;
 
