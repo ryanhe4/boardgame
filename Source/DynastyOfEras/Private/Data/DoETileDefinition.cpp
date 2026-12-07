@@ -43,6 +43,11 @@ TOptional<DoE::Rules::FTileSpec> UDoETileDefinition::ToTileSpec() const
 		return {};
 	}
 	Spec.LimitedBuilds = LimitedBuilds;
+	if (LimitedSells < 0)
+	{
+		return {};
+	}
+	Spec.LimitedSells = LimitedSells;
 	Spec.bAdvancesOnPlayOrderTrack = bAdvancesOnPlayOrderTrack;
 	if (Spec.Category == DoE::Rules::ETileCategory::Wonder)
 	{

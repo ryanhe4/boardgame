@@ -49,6 +49,9 @@
 	/** The value chosen for a Free Action is not 1-6. */ X(InvalidFreeActionValue) \
 	/** A Free Action request adjusts the die: its value is chosen, so paying to change it is never meant. */ X(FreeActionAdjusted) \
 	/** Only Acquire, Build, Trade and Grow can be Free Actions: not an action that spends no Action Die. */ X(NotAFreeAction) \
+	/* Limited action (ADR-0010) */ \
+	/** A limited action was requested without one of the action's kind left. */ X(NoLimitedAction) \
+	/** The action has no limited form a Build Effect grants (only Acquire, Build and Sell do), or the request also names a Free Action. */ X(NotALimitedAction) \
 	/* Great Person choice */ \
 	/** The Player has no Great Person left to choose for. */ X(NoGreatPersonChoice) \
 	/** The choice is not one this Great Person offers, or no choice was made. */ X(GreatPersonChoiceNotAllowed) \
@@ -79,7 +82,6 @@
 	/** The Technology belongs to an Era after the current one. */ X(TechnologyOfLaterEra) \
 	/** The Player has not learned the Technology's prerequisite. */ X(TechnologyPrerequisiteNotLearned) \
 	/* Limited Build */ \
-	/** A limited Build was requested, or declined, without one left. */ X(NoLimitedBuild) \
 	/** The Tile Value chosen for a limited Build is not 1-6. */ X(InvalidTileValue)
 
 namespace DoE::Rules
@@ -186,6 +188,11 @@ namespace DoE::Rules
 	 * (InvalidSoldWareKind). Every Ware of that kind is sold; other kinds of the same number stay.
 	 */
 	DYNASTYOFERAS_API EActionRejection CheckSell(int32 DieValue, const FStockpile& Stockpile, FName SoldKind);
+	/**
+	 * Whether a limited Sell of kind SoldKind is allowed (GLOSSARY: Sell): SoldKind is named and held, whatever its number
+	 * (InvalidSoldWareKind). Every Ware of that kind is sold.
+	 */
+	DYNASTYOFERAS_API EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind);
 	/** What selling NumWares Wares at once gains: VictoryPointsPerWare for each, and GoldPerSell for the Sell. */
 	DYNASTYOFERAS_API FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare);
 
@@ -375,11 +382,10 @@ namespace DoE::Rules
 	DYNASTYOFERAS_API TArray<FHex> FindLimitedBuildableHexes(const FTerritory& Territory, const FTileSpec& Tile, const FRuleModifiers& Modifiers,
 		FTileSpecLookup Lookup);
 	/**
-	 * Whether a Player with LimitedBuildsLeft may take a limited Build giving the tile TileValue: one is left
-	 * (NoLimitedBuild), no Action Die is adjusted (InvalidDieAdjustment: none pays), and TileValue is 1-6 (InvalidTileValue).
-	 * The Build itself is then judged with CheckLimitedBuildPlacement and the tile's cost.
+	 * Whether a limited Build may give its tile TileValue: 1-6 (InvalidTileValue). The Build itself is then judged with
+	 * CheckLimitedBuildPlacement and the tile's cost.
 	 */
-	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildRequest(int32 LimitedBuildsLeft, int32 TileValue, const FDieAdjustment& Adjustment);
+	DYNASTYOFERAS_API EActionRejection CheckLimitedBuildTileValue(int32 TileValue);
 
 	/** CheckBuildPlacement on a Territory none of whose placed tiles is a Livestock. */
 	DYNASTYOFERAS_API EActionRejection CheckBuildPlacement(const FTerritory& Territory, const FHex& Hex, const FTileSpec& Tile, int32 DieValue,

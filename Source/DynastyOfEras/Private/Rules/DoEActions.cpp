@@ -147,16 +147,8 @@ namespace DoE::Rules
 		return Buildable;
 	}
 
-	EActionRejection CheckLimitedBuildRequest(int32 LimitedBuildsLeft, int32 TileValue, const FDieAdjustment& Adjustment)
+	EActionRejection CheckLimitedBuildTileValue(int32 TileValue)
 	{
-		if (LimitedBuildsLeft <= 0)
-		{
-			return EActionRejection::NoLimitedBuild;
-		}
-		if (Adjustment.Steps != 0)
-		{
-			return EActionRejection::InvalidDieAdjustment;
-		}
 		return TileValue >= ActionDieMin && TileValue <= ActionDieMax ? EActionRejection::None : EActionRejection::InvalidTileValue;
 	}
 
@@ -265,6 +257,11 @@ namespace DoE::Rules
 		}
 		const TOptional<int32> Number = SoldKind.IsNone() ? TOptional<int32>() : Stockpile.FindNumberOfKind(SoldKind);
 		return Number.IsSet() && Number.GetValue() == DieValue ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
+	}
+
+	EActionRejection CheckLimitedSell(const FStockpile& Stockpile, FName SoldKind)
+	{
+		return !SoldKind.IsNone() && Stockpile.CountOfKind(SoldKind) > 0 ? EActionRejection::None : EActionRejection::InvalidSoldWareKind;
 	}
 
 	FPlayerStock SellGain(int32 NumWares, int32 VictoryPointsPerWare)

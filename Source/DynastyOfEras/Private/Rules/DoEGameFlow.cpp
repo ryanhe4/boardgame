@@ -205,6 +205,16 @@ namespace DoE::Rules
 		return true;
 	}
 
+	bool FGameFlow::DropFirstPendingAction(int32 Player)
+	{
+		if (GetPendingActions(Player).IsEmpty())
+		{
+			return false;
+		}
+		PendingActions.RemoveAt(0);
+		return true;
+	}
+
 	int32 FGameFlow::GetFreeActions(int32 Player) const
 	{
 		return CountPendingActions(Player, EPendingActionKind::FreeAction);

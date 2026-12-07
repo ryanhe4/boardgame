@@ -78,18 +78,21 @@ namespace
 		FDoEActionTargetData Data;
 		Data.HoldingAreaSlot = Slot;
 		Data.SetTargetHex(Hex);
+		Data.bLimitedAction = true;
 		Data.TileValue = TileValue;
 		return Data;
 	}
 
 	FDoEActionResult SendLimitedBuild(ADoEPlayerState* Player, const FDoEActionTargetData& Data)
 	{
-		return Player->HandleActionOnServer(DoE::Tags::Event_Action_LimitedBuild, Data.MakeHandle());
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_Build, Data.MakeHandle());
 	}
 
 	FDoEActionResult DeclineLimitedBuild(ADoEPlayerState* Player)
 	{
-		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineLimitedBuild, FDoEActionTargetData().MakeHandle());
+		FDoEActionTargetData Decline;
+		Decline.DeclinedAction = EDoEPendingActionKind::LimitedBuild;
+		return Player->HandleActionOnServer(DoE::Tags::Event_Action_DeclineFreeAction, Decline.MakeHandle());
 	}
 
 	/** The limited Builds among the pending actions the progress shows. */
@@ -190,8 +193,8 @@ bool FDoELimitedBuildWithoutOneTest::RunTest(const FString& Parameters)
 	Hold(Player, FarmOf(Test));
 
 	TestEqual(TEXT("A limited Build needs one pending"), SendLimitedBuild(Player, LimitedBuild(BuilderHex, 3, 1)).Rejection,
-		EDoEActionRejection::NoLimitedBuild);
-	TestEqual(TEXT("Declining one needs one pending"), DeclineLimitedBuild(Player).Rejection, EDoEActionRejection::NoLimitedBuild);
+		EDoEActionRejection::NoLimitedAction);
+	TestEqual(TEXT("Declining one needs one pending"), DeclineLimitedBuild(Player).Rejection, EDoEActionRejection::NoLimitedAction);
 	TestTrue(TEXT("The Farm stays held"), Player->GetHoldingArea().GetSlot(1) == FarmOf(Test)->GetTileId());
 	return true;
 }

@@ -123,7 +123,7 @@ bool UDoEActionComposer::TryBind()
 	GameState->OnMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	GameState->OnBlackMarketChanged.AddUniqueDynamic(this, &UDoEActionComposer::HandleBoardChanged);
 	SeenGreatPersonChoices = GameState->GetProgress().GreatPersonChoices;
-	SeenFreeActions = GameState->GetProgress().CountFreeActions();
+	SeenFreeActions = GameState->GetProgress().PendingActions.Num();
 	SeenTechnologyChoices = GameState->GetProgress().TechnologyChoices;
 	OnChanged.Broadcast();
 	return true;
@@ -192,16 +192,18 @@ EDoEComposerTask UDoEActionComposer::GetTask() const
 	{
 		return EDoEComposerTask::GoldenAge;
 	}
-	if (Progress.CountFreeActions() > 0)
+	if (!Progress.PendingActions.IsEmpty())
 	{
-		return EDoEComposerTask::FreeAction;
+		// The pending action granted first is the one to use or decline now.
+		return Progress.PendingActions[0].Kind == EDoEPendingActionKind::LimitedSell ? EDoEComposerTask::LimitedSell : EDoEComposerTask::FreeAction;
 	}
 	return EDoEComposerTask::ActionDie;
 }
 
 EDoEComposerTask UDoEActionComposer::GetActionTask() const
 {
-	return GetTask() == EDoEComposerTask::FreeAction ? EDoEComposerTask::FreeAction : EDoEComposerTask::ActionDie;
+	const EDoEComposerTask Task = GetTask();
+	return Task == EDoEComposerTask::FreeAction || Task == EDoEComposerTask::LimitedSell ? Task : EDoEComposerTask::ActionDie;
 }
 
 FDoEComposerOption UDoEActionComposer::JudgeInputFor(EDoEComposerTask Task) const
@@ -212,7 +214,7 @@ FDoEComposerOption UDoEActionComposer::JudgeInputFor(EDoEComposerTask Task) cons
 		return FDoEComposerOption::Blocked(EDoEComposerBlock::NoInput);
 	}
 	// A choice the turn waits for comes before the tasks after it, and says so.
-	if (Task == EDoEComposerTask::ActionDie || Task == EDoEComposerTask::FreeAction)
+	if (Task == EDoEComposerTask::ActionDie || Task == EDoEComposerTask::FreeAction || Task == EDoEComposerTask::LimitedSell)
 	{
 		const FDoEComposerOption Pending = JudgePendingChoices();
 		if (!Pending.bEnabled)
@@ -329,7 +331,15 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	{
 		return Input;
 	}
-	if (Task == EDoEComposerTask::FreeAction && SpendsFreeAction(Action))
+	if (Task == EDoEComposerTask::LimitedSell)
+	{
+		// A limited Sell pays for a Sell only, without a die (ADR-0010).
+		if (Action != EDoEComposedAction::Sell)
+		{
+			return FDoEComposerOption::Rejected(EDoEActionRejection::NotALimitedAction);
+		}
+	}
+	else if (Task == EDoEComposerTask::FreeAction && SpendsFreeAction(Action))
 	{
 		// A Free Action pays with the value chosen in place of a die, for the actions the server lets it pay for.
 		const EDoEActionRejection FreeActionPays = DoE::GAS::CheckFreeActionPays(GetActionEventTag(Action));
@@ -379,7 +389,7 @@ FDoEComposerOption UDoEActionComposer::GetActionOption(EDoEComposedAction Action
 	case EDoEComposedAction::Sell:
 		// The action value and the Stockpile settle whether any kind can be sold, by the server's rule; which one is
 		// chosen after (GetConfirmOption).
-		return FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), FindFirstSellableKind()));
+		return FromRejection(CheckSellOf(FindFirstSellableKind()));
 	case EDoEComposedAction::Chop:
 		// Off when no Forest can be Chopped with the action value, so it is not chosen only to find none highlighted.
 		return FindChoppableHexes().IsEmpty() ? FDoEComposerOption::Blocked(EDoEComposerBlock::NoChoppableHex) : FDoEComposerOption::On();
@@ -450,6 +460,12 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		if (ChosenAction == EDoEComposedAction::None && !bAwaitingResult)
 		{
 			return FDoEComposerOption::Blocked(FreeActionValue == 0 ? EDoEComposerBlock::NoValueChosen : EDoEComposerBlock::NoActionChosen);
+		}
+		break;
+	case EDoEComposerTask::LimitedSell:
+		if (ChosenAction == EDoEComposedAction::None && !bAwaitingResult)
+		{
+			return FDoEComposerOption::Blocked(EDoEComposerBlock::NoActionChosen);
 		}
 		break;
 	default:
@@ -546,8 +562,7 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 	case EDoEComposedAction::Sell:
 	{
 		const FName Kind = GetChosenSoldWareKind();
-		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen)
-			: FromRejection(DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind));
+		return Kind.IsNone() ? FDoEComposerOption::Blocked(EDoEComposerBlock::SoldWareKindNotChosen) : FromRejection(CheckSellOf(Kind));
 	}
 	case EDoEComposedAction::Chop:
 		// A hex chosen with another die value may no longer be choppable.
@@ -707,7 +722,7 @@ FDoESellPreview UDoEActionComposer::GetSellPreview() const
 		return Preview;
 	}
 	const FName Kind = GetChosenSoldWareKind();
-	if (Kind.IsNone() || DoE::Rules::CheckSell(GetActionValue(), GetPlayer()->GetStockpile(), Kind) != DoE::Rules::EActionRejection::None)
+	if (Kind.IsNone() || CheckSellOf(Kind) != DoE::Rules::EActionRejection::None)
 	{
 		return Preview;
 	}
@@ -718,14 +733,25 @@ FDoESellPreview UDoEActionComposer::GetSellPreview() const
 	return Preview;
 }
 
+bool UDoEActionComposer::IsSellable(const DoE::Rules::FStockpileSlot& Held) const
+{
+	return !Held.IsEmpty() && (GetTask() == EDoEComposerTask::LimitedSell || Held.Number == GetActionValue());
+}
+
+DoE::Rules::EActionRejection UDoEActionComposer::CheckSellOf(FName Kind) const
+{
+	const DoE::Rules::FStockpile& Stockpile = GetPlayer()->GetStockpile();
+	return GetTask() == EDoEComposerTask::LimitedSell ? DoE::Rules::CheckLimitedSell(Stockpile, Kind)
+		: DoE::Rules::CheckSell(GetActionValue(), Stockpile, Kind);
+}
+
 FName UDoEActionComposer::FindFirstSellableKind() const
 {
-	const int32 Value = GetActionValue();
 	const ADoEPlayerState* Player = GetPlayer();
 	for (int32 Slot = 1; Player && Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
 	{
 		const DoE::Rules::FStockpileSlot Held = Player->GetStockpile().GetSlot(Slot);
-		if (!Held.IsEmpty() && Held.Number == Value)
+		if (IsSellable(Held))
 		{
 			return Held.Type;
 		}
@@ -740,12 +766,11 @@ TArray<FDoESellKindChoice> UDoEActionComposer::GetSoldWareKindChoices() const
 	{
 		return Choices;
 	}
-	const int32 Value = GetActionValue();
 	const int32 VictoryPointsPerWare = GetGameState()->GetProgress().SellVictoryPointsPerWare;
 	for (int32 Slot = 1; Slot <= DoE::Rules::FStockpile::NumSlots; ++Slot)
 	{
 		const DoE::Rules::FStockpileSlot Held = GetPlayer()->GetStockpile().GetSlot(Slot);
-		if (Held.IsEmpty() || Held.Number != Value)
+		if (!IsSellable(Held))
 		{
 			continue;
 		}
@@ -1483,6 +1508,10 @@ FDoEActionTargetData UDoEActionComposer::MakeRequest() const
 			Request.FreeActionValue = static_cast<uint8>(FreeActionValue);
 		}
 		break;
+	case EDoEComposerTask::LimitedSell:
+		// The limited Sell pays in place of a die (ADR-0010).
+		Request.bLimitedAction = true;
+		break;
 	default:
 		if (SpendsActionDie(ChosenAction))
 		{
@@ -1554,8 +1583,8 @@ void UDoEActionComposer::SendRequest(FGameplayTag EventTag, const FDoEActionTarg
 	RefusedClick = FDoEComposerOption::On();
 	bAwaitingResult = true;
 	AwaitedDie = Request.ActionDie;
-	// Only a request that uses or declines a Free Action waits for the count to move (SpendsFreeAction).
-	bAwaitingFreeActionResult = Request.bFreeAction || EventTag == DoE::Tags::Event_Action_DeclineFreeAction;
+	// Only a request that uses or declines a Free Action or a limited action waits for the pending actions to move.
+	bAwaitingFreeActionResult = Request.bFreeAction || Request.bLimitedAction || EventTag == DoE::Tags::Event_Action_DeclineFreeAction;
 	OnChanged.Broadcast();
 	if (RequestSender)
 	{
@@ -1607,7 +1636,8 @@ FDoEComposerOption UDoEActionComposer::GetDeclineFreeActionOption() const
 	{
 		return Input;
 	}
-	return Task == EDoEComposerTask::FreeAction ? FDoEComposerOption::On() : FDoEComposerOption::Rejected(EDoEActionRejection::NoFreeAction);
+	return Task == EDoEComposerTask::FreeAction || Task == EDoEComposerTask::LimitedSell ? FDoEComposerOption::On()
+		: FDoEComposerOption::Rejected(EDoEActionRejection::NoFreeAction);
 }
 
 bool UDoEActionComposer::DeclineFreeAction()
@@ -1616,7 +1646,12 @@ bool UDoEActionComposer::DeclineFreeAction()
 	{
 		return false;
 	}
-	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, FDoEActionTargetData());
+	FDoEActionTargetData Decline;
+	if (GetTask() == EDoEComposerTask::LimitedSell)
+	{
+		Decline.DeclinedAction = EDoEPendingActionKind::LimitedSell;
+	}
+	SendRequest(DoE::Tags::Event_Action_DeclineFreeAction, Decline);
 	return true;
 }
 
@@ -1730,11 +1765,11 @@ void UDoEActionComposer::HandleProgressChanged()
 		SeenTechnologyChoices = Progress.TechnologyChoices;
 		ClearSelection();
 	}
-	if (Progress.CountFreeActions() != SeenFreeActions || bAwaitingFreeActionResult)
+	if (Progress.PendingActions.Num() != SeenFreeActions || bAwaitingFreeActionResult)
 	{
-		// A Free Action was used (one that earns the next leaves the count as it was), declined, lost to the timeout or
-		// newly earned: what was chosen is done with.
-		SeenFreeActions = Progress.CountFreeActions();
+		// A Free Action or limited action was used (one that earns the next leaves the count as it was), declined, lost to
+		// the timeout or newly earned: what was chosen is done with.
+		SeenFreeActions = Progress.PendingActions.Num();
 		ClearSelection();
 	}
 	OnChanged.Broadcast();

@@ -508,9 +508,9 @@ void ADoEGameMode::HandleTurnTimeout()
 		}
 		return;
 	}
-	if (Flow->SpendFreeAction(Active) || Flow->SpendPendingAction(Active, DoE::Rules::EPendingActionKind::LimitedBuild))
+	if (Flow->DropFirstPendingAction(Active))
 	{
-		// A pending action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
+		// A Free Action or limited action that runs out of time is lost, not turned into a Grow; each one left gets its own time.
 		EndTurnOrPublishProgress(*Player);
 		return;
 	}
@@ -763,15 +763,12 @@ int32 ADoEGameMode::CountPendingActions(const ADoEPlayerState& Player, DoE::Rule
 	return Index != INDEX_NONE ? Flow->CountPendingActions(Index, Kind) : 0;
 }
 
-void ADoEGameMode::GrantPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind, int32 Count)
+void ADoEGameMode::GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action)
 {
 	const int32 Index = FindFlowPlayer(Player);
 	if (Index != INDEX_NONE)
 	{
-		for (int32 Granted = 0; Granted < Count; ++Granted)
-		{
-			Flow->GrantPendingAction(Index, { Kind });
-		}
+		Flow->GrantPendingAction(Index, Action);
 	}
 }
 

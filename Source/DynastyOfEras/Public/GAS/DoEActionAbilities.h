@@ -25,8 +25,10 @@ protected:
 /**
  * Build: places the tile in HoldingAreaSlot on the target hex, pays its cost, records the Action Die value as
  * its Tile Value, adds the Victory Points the Build scores (tile, Adjacency Bonus, Leader, City Completion and
- * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions of its Build
+ * Era Pioneer; see Rules/DoEScoring.h), moves the Leader onto the tile, gives the Free Actions and limited actions of its Build
  * Effect, applies its OnBuildEffects and executes GameplayCue.Tile.Built and one GameplayCue.City.Completed per City Completion (GAS/DoEGameplayCues.h).
+ * A request with bLimitedAction spends a pending limited Build instead of an Action Die (ADR-0010): the Tile Value
+ * condition is skipped and the tile takes the TileValue 1-6 the request names; every other rule of a Build stands.
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEBuildAbility : public UDoEActionAbility
@@ -44,41 +46,6 @@ protected:
 	/** The Build checks with DieValue as the Action Die value, or with it unset those of a limited Build (no Tile Value condition). */
 	static EDoEActionRejection CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,
 		DoE::Rules::FPlayerStock& InOutCost);
-};
-
-/**
- * Limited Build (ADR-0010): spends one of the Player's pending limited Builds, not an Action Die, to Build the tile in
- * HoldingAreaSlot on the target hex like a Build, except that the Tile Value condition is skipped and the tile's Tile
- * Value is the TileValue 1-6 the Player chose. Its cost, placement rules, Build Effect (chained), scoring, Leader move and
- * City Completion are a Build's.
- */
-UCLASS()
-class DYNASTYOFERAS_API UDoELimitedBuildAbility : public UDoEBuildAbility
-{
-	GENERATED_BODY()
-
-public:
-	UDoELimitedBuildAbility();
-
-protected:
-	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
-		DoE::Rules::FPlayerStock& InOutCost) const override;
-	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
-};
-
-/** Discards one of the Player's pending limited Builds without using it. Spends no Action Die. */
-UCLASS()
-class DYNASTYOFERAS_API UDoEDeclineLimitedBuildAbility : public UDoEActionAbility
-{
-	GENERATED_BODY()
-
-public:
-	UDoEDeclineLimitedBuildAbility();
-
-protected:
-	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
-		DoE::Rules::FPlayerStock& InOutCost) const override;
-	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
 };
 
 /** Trade: converts up to the Action Die value in Food, Materials and Luxuries into Gold or Victory Points. */
@@ -136,7 +103,8 @@ protected:
 
 /**
  * Declines a Free Action: discards one of the active Player's Free Actions without using it (NoFreeAction when none is
- * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields.
+ * left). Spends no Action Die and changes nothing else; the request carries no Free Action fields. A request whose
+ * DeclinedAction names a limited action kind (ADR-0010) discards one of those instead (NoLimitedAction when none is left).
  */
 UCLASS()
 class DYNASTYOFERAS_API UDoEDeclineFreeActionAbility : public UDoEActionAbility

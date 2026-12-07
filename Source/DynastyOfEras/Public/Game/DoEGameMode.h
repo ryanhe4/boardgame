@@ -140,7 +140,7 @@ public:
 	virtual void GrantFreeActions(const ADoEPlayerState& Player, int32 Count) override;
 	virtual bool SpendFreeAction(const ADoEPlayerState& Player) override;
 	virtual int32 CountPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) const override;
-	virtual void GrantPendingActions(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind, int32 Count) override;
+	virtual void GrantPendingAction(const ADoEPlayerState& Player, const DoE::Rules::FPendingAction& Action) override;
 	virtual bool SpendPendingAction(const ADoEPlayerState& Player, DoE::Rules::EPendingActionKind Kind) override;
 	virtual void AdvanceOnPlayOrderTrack(const ADoEPlayerState& Player, bool bKeepOnTop) override;
 	virtual void EarnGreatPeople(const ADoEPlayerState& Player, int32 Count) override;

@@ -62,6 +62,8 @@ enum class EDoEActionRejection : uint8
 	InvalidFreeActionValue,
 	FreeActionAdjusted,
 	NotAFreeAction,
+	NoLimitedAction,
+	NotALimitedAction,
 	NoGreatPersonChoice,
 	GreatPersonChoiceNotAllowed,
 	PantheonFull,
@@ -84,7 +86,6 @@ enum class EDoEActionRejection : uint8
 	TechnologyAlreadyLearned,
 	TechnologyOfLaterEra,
 	TechnologyPrerequisiteNotLearned,
-	NoLimitedBuild,
 	InvalidTileValue,
 
 	// Action Abilities
