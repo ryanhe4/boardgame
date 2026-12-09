@@ -108,6 +108,13 @@ UDoEAcquireAbility::UDoEAcquireAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Acquire;
 	LimitedActionKind = EPendingActionKind::LimitedAcquire;
+	DieAdjustAction = EBonusAction::Acquire;
+}
+
+TOptional<FTileSpec> UDoEAcquireAbility::FindDieAdjustTarget(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const
+{
+	const IDoEActionHost* Host = Player.GetActionHost();
+	return Host ? Host->FindTileSpec(ToAcquireRequest(Data).TileId) : TOptional<FTileSpec>();
 }
 
 EDoEActionRejection UDoEAcquireAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -155,6 +162,12 @@ UDoEBuildAbility::UDoEBuildAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Build;
 	LimitedActionKind = EPendingActionKind::LimitedBuild;
+	DieAdjustAction = EBonusAction::Build;
+}
+
+TOptional<FTileSpec> UDoEBuildAbility::FindDieAdjustTarget(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const
+{
+	return FindBuildTile(Player, Data).Spec;
 }
 
 EDoEActionRejection UDoEBuildAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
@@ -311,6 +324,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 UDoETradeAbility::UDoETradeAbility()
 {
 	ActionEventTag = DoE::Tags::Event_Action_Trade;
+	DieAdjustAction = EBonusAction::Trade;
 }
 
 EDoEActionRejection UDoETradeAbility::CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,

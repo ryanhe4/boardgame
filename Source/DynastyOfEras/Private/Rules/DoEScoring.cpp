@@ -407,26 +407,66 @@ namespace DoE::Rules
 		return Points;
 	}
 
+	namespace
+	{
+		/** Calls Visit with the Passive of kind TPassive of each tile type placed on the Territory, once per type. */
+		template <typename TPassive, typename FVisit>
+		void ForEachPlacedPassive(const FTerritory& Territory, FTileSpecLookup Lookup, FVisit&& Visit)
+		{
+			for (const FName TileId : FindPlacedTypes(Territory))
+			{
+				const TOptional<FTileSpec> Spec = Lookup(TileId);
+				if (const TPassive* Passive = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.template TryGet<TPassive>() : nullptr)
+				{
+					Visit(*Passive);
+				}
+			}
+		}
+
+		/** The free steps of the die-adjust Passives for Action placed on the Territory, once per type, that Applies accepts. */
+		int32 SumFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup,
+			TFunctionRef<bool(const FDieAdjustPassive&)> Applies)
+		{
+			int32 Steps = 0;
+			ForEachPlacedPassive<FDieAdjustPassive>(Territory, Lookup, [&](const FDieAdjustPassive& Passive)
+			{
+				if (Passive.Action == Action && Applies(Passive))
+				{
+					Steps += Passive.Steps;
+				}
+			});
+			return Steps;
+		}
+	}
+
 	FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup)
 	{
 		FPlayerStock Bonus;
-		for (const FName TileId : FindPlacedTypes(Territory))
+		ForEachPlacedPassive<FActionBonusPassive>(Territory, Lookup, [&](const FActionBonusPassive& Passive)
 		{
-			const TOptional<FTileSpec> Spec = Lookup(TileId);
-			const FActionBonusPassive* Passive = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FActionBonusPassive>() : nullptr;
-			if (Passive == nullptr || Passive->Action != Action)
+			if (Passive.Action != Action || (Passive.Taken.IsSet() && (Taken == nullptr || !SpecMatchesCondition(*Taken, *Passive.Taken))))
 			{
-				continue;
+				return;
 			}
-			if (Passive->Taken.IsSet() && (Taken == nullptr || !SpecMatchesCondition(*Taken, *Passive->Taken)))
-			{
-				continue;
-			}
-			Bonus.Resources += Passive->Resources;
-			Bonus.Population += Passive->Population;
-			Bonus.VictoryPoints += Passive->VictoryPoints;
-		}
+			Bonus.Resources += Passive.Resources;
+			Bonus.Population += Passive.Population;
+			Bonus.VictoryPoints += Passive.VictoryPoints;
+		});
 		return Bonus;
+	}
+
+	int32 FreeDieSteps(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Target, FTileSpecLookup Lookup)
+	{
+		return SumFreeDieSteps(Territory, Action, Lookup, [Target](const FDieAdjustPassive& Passive)
+		{
+			return Passive.Targets.IsEmpty() || (Target != nullptr && Passive.Targets.ContainsByPredicate(
+				[Target](const FTileCondition& Condition) { return SpecMatchesCondition(*Target, Condition); }));
+		});
+	}
+
+	int32 MostFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup)
+	{
+		return SumFreeDieSteps(Territory, Action, Lookup, [](const FDieAdjustPassive&) { return true; });
 	}
 
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)

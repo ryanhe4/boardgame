@@ -103,10 +103,22 @@ namespace DoE::Rules
 		int32 VictoryPoints = 0;
 	};
 
+	/**
+	 * A Passive that lets its Player move the Action Die of Action (Acquire, Build or Trade) Steps either way for free,
+	 * wrapping 6 and 1, from the moment the tile is placed. With Targets set it applies only to taking or Building a tile
+	 * that one of them matches. Free steps lower what a Population adjustment costs (DieAdjustmentCost).
+	 */
+	struct FDieAdjustPassive
+	{
+		EBonusAction Action = EBonusAction::Build;
+		TArray<FTileCondition> Targets;
+		int32 Steps = 0;
+	};
+
 	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
 	struct FPassive
 	{
-		TVariant<FEndGameScorePassive, FActionBonusPassive> Effect;
+		TVariant<FEndGameScorePassive, FActionBonusPassive, FDieAdjustPassive> Effect;
 	};
 
 	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */

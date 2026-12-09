@@ -176,6 +176,28 @@ TOptional<DoE::Rules::FNeighborTerrainValue> FDoENeighborTerrainValue::ToRules()
 	return Value;
 }
 
+namespace
+{
+	/** Whether Tag names a Trait: a child of Tile.Trait, not Tile.Trait itself. */
+	bool IsTraitTag(const FGameplayTag& Tag)
+	{
+		return Tag.MatchesTag(DoE::Tags::Tile_Trait) && Tag != DoE::Tags::Tile_Trait;
+	}
+
+	DoE::Rules::EBonusAction ToRulesBonusAction(EDoEBonusAction Action)
+	{
+		switch (Action)
+		{
+		case EDoEBonusAction::Acquire: return DoE::Rules::EBonusAction::Acquire;
+		case EDoEBonusAction::Trade: return DoE::Rules::EBonusAction::Trade;
+		case EDoEBonusAction::Grow: return DoE::Rules::EBonusAction::Grow;
+		case EDoEBonusAction::Sell: return DoE::Rules::EBonusAction::Sell;
+		case EDoEBonusAction::Build:
+		default: return DoE::Rules::EBonusAction::Build;
+		}
+	}
+}
+
 bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 {
 	Out.Reset();
@@ -201,8 +223,7 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		Counts.Emplace(TInPlaceType<DoE::Rules::FTileTypeRef>(), DoE::Rules::FTileTypeRef{ ConditionTile->GetTileId() });
 		break;
 	case EDoEPassiveCondition::Trait:
-		// A Trait is a child of Tile.Trait, not Tile.Trait itself.
-		if (!ConditionTrait.MatchesTag(DoE::Tags::Tile_Trait) || ConditionTrait == DoE::Tags::Tile_Trait)
+		if (!IsTraitTag(ConditionTrait))
 		{
 			return false;
 		}
@@ -237,15 +258,7 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 	case EDoEPassiveKind::ActionBonus:
 	{
 		DoE::Rules::FActionBonusPassive Bonus;
-		switch (BonusAction)
-		{
-		case EDoEBonusAction::Acquire: Bonus.Action = DoE::Rules::EBonusAction::Acquire; break;
-		case EDoEBonusAction::Build: Bonus.Action = DoE::Rules::EBonusAction::Build; break;
-		case EDoEBonusAction::Trade: Bonus.Action = DoE::Rules::EBonusAction::Trade; break;
-		case EDoEBonusAction::Grow: Bonus.Action = DoE::Rules::EBonusAction::Grow; break;
-		case EDoEBonusAction::Sell: Bonus.Action = DoE::Rules::EBonusAction::Sell; break;
-		default: return false;
-		}
+		Bonus.Action = ToRulesBonusAction(BonusAction);
 		// Only Acquire and Build take a tile the condition could match.
 		const bool bTakesTile = Bonus.Action == DoE::Rules::EBonusAction::Acquire || Bonus.Action == DoE::Rules::EBonusAction::Build;
 		if (Counts.IsSet() && !bTakesTile)
@@ -272,6 +285,37 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 			return false;
 		}
 		Out.Emplace().Effect.Set<DoE::Rules::FActionBonusPassive>(MoveTemp(Bonus));
+		return true;
+	}
+	case EDoEPassiveKind::DieAdjust:
+	{
+		DoE::Rules::FDieAdjustPassive Adjust;
+		Adjust.Action = ToRulesBonusAction(BonusAction);
+		// Grow and Sell read no die value, so a free step would do nothing. Its targets are tiles, never what was Sold
+		// or another tally.
+		if (BonusAction == EDoEBonusAction::Grow || BonusAction == EDoEBonusAction::Sell || DieSteps < 1 || EndGameCounts.IsSet())
+		{
+			return false;
+		}
+		if (Counts.IsSet())
+		{
+			Adjust.Targets.Add(Counts.GetValue());
+		}
+		for (const FGameplayTag& Trait : AlsoTargetTraits)
+		{
+			if (!IsTraitTag(Trait))
+			{
+				return false;
+			}
+			Adjust.Targets.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ Trait.GetTagName() });
+		}
+		// Only Acquire and Build take a tile a target could match.
+		if (!Adjust.Targets.IsEmpty() && Adjust.Action == DoE::Rules::EBonusAction::Trade)
+		{
+			return false;
+		}
+		Adjust.Steps = DieSteps;
+		Out.Emplace().Effect.Set<DoE::Rules::FDieAdjustPassive>(MoveTemp(Adjust));
 		return true;
 	}
 	default:

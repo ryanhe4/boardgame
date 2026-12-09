@@ -94,9 +94,11 @@ enum class EDoEPassiveKind : uint8
 	EndGameScore,
 	/** Resources, Population or Victory Points more each time its Player takes one action. */
 	ActionBonus,
+	/** Free steps of the Action Die for one action (Acquire, Build or Trade), on top of any paid with Population. */
+	DieAdjust,
 };
 
-/** The action an action bonus Passive rewards: the mirror of DoE::Rules::EBonusAction. */
+/** The action an action bonus or die-adjust Passive applies to: the mirror of DoE::Rules::EBonusAction. */
 UENUM(BlueprintType)
 enum class EDoEBonusAction : uint8
 {
@@ -252,11 +254,23 @@ struct DYNASTYOFERAS_API FDoEPassive
 	int32 VictoryPoints = 1;
 
 	/**
-	 * For an action bonus Passive: the action it rewards. A condition, for Acquire or Build only, limits it to taking
-	 * or Building a matching tile.
+	 * For an action bonus Passive: the action it rewards; for a die-adjust Passive: the action whose Action Die it moves
+	 * (Acquire, Build or Trade only). A condition, for Acquire or Build only, limits it to taking or Building a matching
+	 * tile.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus || Kind == EDoEPassiveKind::DieAdjust", EditConditionHides))
 	EDoEBonusAction BonusAction = EDoEBonusAction::Build;
+
+	/** For a die-adjust Passive: how many steps either way, wrapping 6 and 1, the Action Die may move for free. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 1, EditCondition = "Kind == EDoEPassiveKind::DieAdjust", EditConditionHides))
+	int32 DieSteps = 1;
+
+	/**
+	 * For a die-adjust Passive with a condition: Traits (Tile.Trait.*) whose tiles it also applies to, besides those the
+	 * condition matches. An Observatory's "Ship or Livestock Build" is the Ship category and Tile.Trait.Livestock here.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (Categories = "Tile.Trait", EditCondition = "Kind == EDoEPassiveKind::DieAdjust", EditConditionHides))
+	FGameplayTagContainer AlsoTargetTraits;
 
 	/** For an action bonus Passive: the resources its Player gains with each such action. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
@@ -273,7 +287,9 @@ struct DYNASTYOFERAS_API FDoEPassive
 	/**
 	 * Whether the Passive is valid; if it is, Out is set to its rules, or unset for Kind None. Invalid: an amount below
 	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag. An action bonus is also
-	 * invalid with a negative reward, no reward at all, or a condition on an action other than Acquire or Build.
+	 * invalid with a negative reward, no reward at all, or a condition on an action other than Acquire or Build. A
+	 * die-adjust Passive is also invalid for an action that reads no die value (Grow, Sell), with a condition on Trade,
+	 * or with an also-target tag that is not a Trait.
 	 */
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };

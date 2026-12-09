@@ -18,6 +18,7 @@
 #include "Rules/DoEActions.h"
 #include "Rules/DoEEconomy.h"
 #include "Rules/DoEGreatPeople.h"
+#include "Rules/DoEScoring.h"
 
 namespace
 {
@@ -466,7 +467,7 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		return Action;
 	}
 	// A Purchase sends no die, so a die adjusted before it costs nothing yet.
-	if (SpendsActionDie(ChosenAction) && DieSteps != 0 && !GetStock().Covers(DoE::Rules::DieAdjustmentCost({ DieSteps })))
+	if (SpendsActionDie(ChosenAction) && DieSteps != 0 && !GetStock().Covers(DoE::Rules::DieAdjustmentCost({ DieSteps }, GetFreeDieSteps())))
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
 	}
@@ -508,7 +509,7 @@ FDoEComposerOption UDoEActionComposer::GetConfirmOption() const
 		{
 			DoE::Rules::FPlayerStock Cost;
 			Cost.Resources = Spec->Cost;
-			if (!GetStock().Covers(Cost + DoE::Rules::DieAdjustmentCost({ DieSteps })))
+			if (!GetStock().Covers(Cost + DoE::Rules::DieAdjustmentCost({ DieSteps }, GetFreeDieSteps())))
 			{
 				return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
 			}
@@ -575,7 +576,7 @@ int32 UDoEActionComposer::GetActionValue() const
 
 int32 UDoEActionComposer::GetDieAdjustmentCost() const
 {
-	return DoE::Rules::DieAdjustmentCost({ DieSteps }).Population;
+	return DoE::Rules::DieAdjustmentCost({ DieSteps }, GetFreeDieSteps()).Population;
 }
 
 FDoEComposerOption UDoEActionComposer::GetDieAdjustOption(int32 Delta) const
@@ -610,7 +611,7 @@ FDoEComposerOption UDoEActionComposer::GetDieAdjustOption(int32 Delta) const
 		return Steps;
 	}
 	// A step back toward the rolled value only lowers the cost.
-	if (FMath::Abs(Next.Steps) > FMath::Abs(DieSteps) && !GetStock().Covers(DoE::Rules::DieAdjustmentCost(Next)))
+	if (FMath::Abs(Next.Steps) > FMath::Abs(DieSteps) && !GetStock().Covers(DoE::Rules::DieAdjustmentCost(Next, GetFreeDieSteps())))
 	{
 		return FDoEComposerOption::Rejected(EDoEActionRejection::CannotAfford);
 	}
@@ -1229,6 +1230,48 @@ TOptional<DoE::Rules::FTileSpec> UDoEActionComposer::GetChosenBuildTileSpec() co
 	}
 	const UDoETileDefinition* Tile = FindTileDefinition(Player->GetHoldingArea().GetSlot(ChosenHoldingAreaSlot));
 	return Tile ? Tile->ToTileSpec() : TOptional<DoE::Rules::FTileSpec>();
+}
+
+int32 UDoEActionComposer::GetFreeDieSteps() const
+{
+	using DoE::Rules::EBonusAction;
+	const ADoEPlayerState* Player = GetPlayer();
+	if (!Player || !Player->GetTerritory())
+	{
+		return 0;
+	}
+	const DoE::Rules::FTerritory& Territory = *Player->GetTerritory();
+	auto Lookup = [this](FName TileId) { return FindTileSpec(TileId); };
+	switch (ChosenAction)
+	{
+	case EDoEComposedAction::Acquire:
+		if (ChosenMarketTile.IsNone())
+		{
+			return DoE::Rules::MostFreeDieSteps(Territory, EBonusAction::Acquire, Lookup);
+		}
+		{
+			const TOptional<DoE::Rules::FTileSpec> Target = FindTileSpec(ChosenMarketTile);
+			return DoE::Rules::FreeDieSteps(Territory, EBonusAction::Acquire, Target.GetPtrOrNull(), Lookup);
+		}
+	case EDoEComposedAction::Build:
+		if (ChosenHoldingAreaSlot == 0)
+		{
+			return DoE::Rules::MostFreeDieSteps(Territory, EBonusAction::Build, Lookup);
+		}
+		{
+			const TOptional<DoE::Rules::FTileSpec> Target = GetChosenBuildTileSpec();
+			return DoE::Rules::FreeDieSteps(Territory, EBonusAction::Build, Target.GetPtrOrNull(), Lookup);
+		}
+	case EDoEComposedAction::Trade:
+		return DoE::Rules::FreeDieSteps(Territory, EBonusAction::Trade, nullptr, Lookup);
+	case EDoEComposedAction::None:
+		// The die may be adjusted before the action is chosen: count on the best action.
+		return FMath::Max3(DoE::Rules::MostFreeDieSteps(Territory, EBonusAction::Acquire, Lookup),
+			DoE::Rules::MostFreeDieSteps(Territory, EBonusAction::Build, Lookup),
+			DoE::Rules::MostFreeDieSteps(Territory, EBonusAction::Trade, Lookup));
+	default:
+		return 0;
+	}
 }
 
 bool UDoEActionComposer::NeedsStorehouseSector() const

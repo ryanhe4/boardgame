@@ -229,8 +229,8 @@ namespace DoE::Rules
 	};
 
 	DYNASTYOFERAS_API EActionRejection CheckDieAdjustment(const FDieAdjustment& Adjustment);
-	/** What a valid adjustment costs. */
-	DYNASTYOFERAS_API FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment);
+	/** What a valid adjustment costs when FreeSteps of its steps are free (die-adjust Passives, FreeDieSteps). */
+	DYNASTYOFERAS_API FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment, int32 FreeSteps = 0);
 	/** The Action Die value after the adjustment. */
 	DYNASTYOFERAS_API int32 ApplyDieAdjustment(int32 DieValue, const FDieAdjustment& Adjustment);
 
