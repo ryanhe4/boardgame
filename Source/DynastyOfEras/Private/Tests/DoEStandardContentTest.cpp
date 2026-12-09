@@ -469,7 +469,12 @@ namespace
 		// Ancient
 		Add(TEXT("ChieftainsHall"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 1, 1, 0).LimitedBuilds = 1;
 		Add(TEXT("Watchtower"), { EDoETerrain::Hills }, 4, 1, 0);
-		Add(TEXT("Oracle"), { EDoETerrain::Plains, EDoETerrain::Hills }, 1, 0, 2);
+		{
+			// "Settlement Build ±1" (#65; checked in full by DieAdjustTilesMatchTheDraftTable).
+			FDraftTileRow& Oracle = Add(TEXT("Oracle"), { EDoETerrain::Plains, EDoETerrain::Hills }, 1, 0, 2);
+			Oracle.PassiveKind = EDoEPassiveKind::DieAdjust;
+			Oracle.Condition = EDoEPassiveCondition::TileCategory;
+		}
 		// Classical
 		{
 			FDraftTileRow& Forum = Add(TEXT("Forum"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0);
@@ -514,7 +519,12 @@ namespace
 			Harbor.BonusAction = EDoEBonusAction::Sell;
 			Harbor.BonusGold = 1;
 		}
-		Add(TEXT("Observatory"), { EDoETerrain::Hills }, 3, 0, 4);
+		{
+			// "Ship or Livestock Build ±1" (#65; checked in full by DieAdjustTilesMatchTheDraftTable).
+			FDraftTileRow& Observatory = Add(TEXT("Observatory"), { EDoETerrain::Hills }, 3, 0, 4);
+			Observatory.PassiveKind = EDoEPassiveKind::DieAdjust;
+			Observatory.Condition = EDoEPassiveCondition::TileCategory;
+		}
 		// Industrial
 		Add(TEXT("RailwayStation"), { EDoETerrain::Plains, EDoETerrain::River }, 4, 0, 0).LimitedBuilds = 1;
 		Add(TEXT("ClockTower"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 7, 3, 0);
@@ -608,6 +618,62 @@ bool FDoEStandardBuildingRolesTest::RunTest(const FString& Parameters)
 		FDataValidationContext Context;
 		TestNotEqual(Say(TEXT("passes data validation")), Tile->IsDataValid(Context), EDataValidationResult::Invalid);
 #endif
+	}
+	return true;
+}
+
+/**
+ * The five tiles with a "X ±1" Passive in the draft table (docs/content/m1-draft-balance.md, #65) carry it as a
+ * die-adjust Passive of one free step: Quarry (Development Build), Library (Acquire), Workshop (Building Build), Oracle
+ * (Settlement Build) and Observatory (Ship or Livestock Build).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardDieAdjustTest, "DynastyOfEras.Content.Standard.DieAdjustTilesMatchTheDraftTable",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardDieAdjustTest::RunTest(const FString& Parameters)
+{
+	struct FRow
+	{
+		const TCHAR* Name;
+		EDoEBonusAction Action;
+		TOptional<EDoETileCategory> Category;
+		const TCHAR* AlsoTrait;
+	};
+	const FRow Rows[] = {
+		{ TEXT("Quarry"), EDoEBonusAction::Build, EDoETileCategory::Development, nullptr },
+		{ TEXT("Library"), EDoEBonusAction::Acquire, {}, nullptr },
+		{ TEXT("Workshop"), EDoEBonusAction::Build, EDoETileCategory::Building, nullptr },
+		{ TEXT("Oracle"), EDoEBonusAction::Build, EDoETileCategory::Settlement, nullptr },
+		{ TEXT("Observatory"), EDoEBonusAction::Build, EDoETileCategory::Ship, TEXT("Tile.Trait.Livestock") },
+	};
+	for (const FRow& Row : Rows)
+	{
+		const UDoETileDefinition* Tile = LoadStandardTile(Row.Name);
+		if (!TestNotNull(FString::Printf(TEXT("%s loads"), Row.Name), Tile))
+		{
+			continue;
+		}
+		const auto Say = [&Row](const TCHAR* What) { return FString::Printf(TEXT("%s: %s"), Row.Name, What); };
+		const FDoEPassive& Passive = Tile->Passive;
+		TestEqual(Say(TEXT("die-adjust Passive")), Passive.Kind, EDoEPassiveKind::DieAdjust);
+		TestEqual(Say(TEXT("action")), Passive.BonusAction, Row.Action);
+		TestEqual(Say(TEXT("one free step")), Passive.DieSteps, 1);
+		if (Row.Category.IsSet())
+		{
+			TestEqual(Say(TEXT("condition")), Passive.Condition, EDoEPassiveCondition::TileCategory);
+			TestEqual(Say(TEXT("category")), Passive.ConditionCategory, Row.Category.GetValue());
+		}
+		else
+		{
+			TestEqual(Say(TEXT("no condition")), Passive.Condition, EDoEPassiveCondition::None);
+		}
+		FGameplayTagContainer AlsoTraits;
+		if (Row.AlsoTrait)
+		{
+			AlsoTraits.AddTag(FGameplayTag::RequestGameplayTag(Row.AlsoTrait));
+		}
+		TestTrue(Say(TEXT("also-target Traits")), Passive.AlsoTargetTraits == AlsoTraits);
+		TestTrue(Say(TEXT("converts for the rule core")), Tile->ToTileSpec().IsSet());
 	}
 	return true;
 }
