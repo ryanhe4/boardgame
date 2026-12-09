@@ -403,10 +403,10 @@ namespace DoE::Rules
 		return FMath::Abs(Adjustment.Steps) <= MaxDieSteps ? EActionRejection::None : EActionRejection::InvalidDieAdjustment;
 	}
 
-	FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment)
+	FPlayerStock DieAdjustmentCost(const FDieAdjustment& Adjustment, int32 FreeSteps)
 	{
 		FPlayerStock Cost;
-		Cost.Population = FMath::Abs(Adjustment.Steps) * PopulationPerDieStep;
+		Cost.Population = FMath::Max(FMath::Abs(Adjustment.Steps) - FMath::Max(FreeSteps, 0), 0) * PopulationPerDieStep;
 		return Cost;
 	}
 

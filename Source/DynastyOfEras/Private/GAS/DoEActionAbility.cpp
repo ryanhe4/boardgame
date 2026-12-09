@@ -6,6 +6,7 @@
 #include "GAS/DoEActionTargetData.h"
 #include "GAS/DoEAttributeSet.h"
 #include "GAS/DoEGameplayTags.h"
+#include "Rules/DoEScoring.h"
 
 UDoEActionAbility::UDoEActionAbility()
 {
@@ -223,7 +224,15 @@ EDoEActionRejection UDoEActionAbility::CheckRequest(const ADoEPlayerState& Playe
 			return EDoEActionRejection::InvalidDieAdjustment;
 		}
 		OutDieValue = ApplyDieAdjustment(FMath::RoundToInt32(Asc.GetNumericAttribute(Die->Value)), Adjustment);
-		OutCost = DieAdjustmentCost(Adjustment);
+		int32 FreeSteps = 0;
+		const IDoEActionHost* Host = Player.GetActionHost();
+		if (DieAdjustAction.IsSet() && Data.HasDieAdjustment() && Host != nullptr && Player.GetTerritory() != nullptr)
+		{
+			const TOptional<FTileSpec> Target = FindDieAdjustTarget(Player, Data);
+			FreeSteps = FreeDieSteps(*Player.GetTerritory(), DieAdjustAction.GetValue(), Target.GetPtrOrNull(),
+				[Host](FName TileId) { return Host->FindTileSpec(TileId); });
+		}
+		OutCost = DieAdjustmentCost(Adjustment, FreeSteps);
 	}
 
 	const EDoEActionRejection ActionRejection = CheckAction(Player, Data, OutDieValue, OutCost);

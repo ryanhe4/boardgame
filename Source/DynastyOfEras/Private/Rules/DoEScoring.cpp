@@ -429,6 +429,40 @@ namespace DoE::Rules
 		return Bonus;
 	}
 
+	namespace
+	{
+		/** The free steps of the die-adjust Passives for Action placed on the Territory, once per type, that Applies accepts. */
+		int32 SumFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup,
+			TFunctionRef<bool(const FDieAdjustPassive&)> Applies)
+		{
+			int32 Steps = 0;
+			for (const FName TileId : FindPlacedTypes(Territory))
+			{
+				const TOptional<FTileSpec> Spec = Lookup(TileId);
+				const FDieAdjustPassive* Passive = Spec.IsSet() && Spec->Passive.IsSet() ? Spec->Passive->Effect.TryGet<FDieAdjustPassive>() : nullptr;
+				if (Passive != nullptr && Passive->Action == Action && Applies(*Passive))
+				{
+					Steps += Passive->Steps;
+				}
+			}
+			return Steps;
+		}
+	}
+
+	int32 FreeDieSteps(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Target, FTileSpecLookup Lookup)
+	{
+		return SumFreeDieSteps(Territory, Action, Lookup, [Target](const FDieAdjustPassive& Passive)
+		{
+			return Passive.Targets.IsEmpty() || (Target != nullptr && Passive.Targets.ContainsByPredicate(
+				[Target](const FTileCondition& Condition) { return SpecMatchesCondition(*Target, Condition); }));
+		});
+	}
+
+	int32 MostFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup)
+	{
+		return SumFreeDieSteps(Territory, Action, Lookup, [](const FDieAdjustPassive&) { return true; });
+	}
+
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
 	{
 		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CityCompletions, Standing.Gold); };

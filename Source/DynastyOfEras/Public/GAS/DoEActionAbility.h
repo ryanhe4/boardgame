@@ -105,6 +105,18 @@ protected:
 	bool bUsesDieValue = true;
 
 	/**
+	 * The action die-adjust Passives name for this one (Acquire, Build, Trade), or unset if none can: their free steps
+	 * lower what an Action Die adjustment costs (DoE::Rules::FreeDieSteps).
+	 */
+	TOptional<DoE::Rules::EBonusAction> DieAdjustAction;
+
+	/**
+	 * The tile the request takes or Builds, which a die-adjust Passive with targets must match; unset for an action
+	 * without one, or a request naming none it can find (CheckAction then refuses it).
+	 */
+	virtual TOptional<DoE::Rules::FTileSpec> FindDieAdjustTarget(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const { return {}; }
+
+	/**
 	 * Whether the action may go ahead while a Great Person waits for the Player's choice. Only the choice itself may:
 	 * the turn does not go on until it is made (#84), so every other request is refused with GreatPersonChoicePending.
 	 */

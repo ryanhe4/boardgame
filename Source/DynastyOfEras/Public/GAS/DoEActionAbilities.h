@@ -21,6 +21,7 @@ protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+	virtual TOptional<DoE::Rules::FTileSpec> FindDieAdjustTarget(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const override;
 };
 
 /**
@@ -43,6 +44,7 @@ protected:
 	virtual EDoEActionRejection CheckAction(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue,
 		DoE::Rules::FPlayerStock& InOutCost) const override;
 	virtual void ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue) override;
+	virtual TOptional<DoE::Rules::FTileSpec> FindDieAdjustTarget(const ADoEPlayerState& Player, const FDoEActionTargetData& Data) const override;
 
 	/** The Build checks with DieValue as the Action Die value, or with it unset those of a limited Build (no Tile Value condition). */
 	static EDoEActionRejection CheckBuild(const ADoEPlayerState& Player, const FDoEActionTargetData& Data, TOptional<int32> DieValue,

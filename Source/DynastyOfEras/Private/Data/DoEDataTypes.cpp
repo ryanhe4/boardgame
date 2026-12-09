@@ -274,6 +274,43 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		Out.Emplace().Effect.Set<DoE::Rules::FActionBonusPassive>(MoveTemp(Bonus));
 		return true;
 	}
+	case EDoEPassiveKind::DieAdjust:
+	{
+		DoE::Rules::FDieAdjustPassive Adjust;
+		switch (BonusAction)
+		{
+		case EDoEBonusAction::Acquire: Adjust.Action = DoE::Rules::EBonusAction::Acquire; break;
+		case EDoEBonusAction::Build: Adjust.Action = DoE::Rules::EBonusAction::Build; break;
+		case EDoEBonusAction::Trade: Adjust.Action = DoE::Rules::EBonusAction::Trade; break;
+		// Grow and Sell read no die value: a free step would do nothing.
+		default: return false;
+		}
+		// Its targets are tiles, never what was Sold or another tally.
+		if (DieSteps < 1 || EndGameCounts.IsSet())
+		{
+			return false;
+		}
+		if (Counts.IsSet())
+		{
+			Adjust.Targets.Add(Counts.GetValue());
+		}
+		for (const FGameplayTag& Trait : AlsoTargetTraits)
+		{
+			if (!Trait.MatchesTag(DoE::Tags::Tile_Trait) || Trait == DoE::Tags::Tile_Trait)
+			{
+				return false;
+			}
+			Adjust.Targets.Emplace(TInPlaceType<DoE::Rules::FTileTrait>(), DoE::Rules::FTileTrait{ Trait.GetTagName() });
+		}
+		// Only Acquire and Build take a tile a target could match.
+		if (!Adjust.Targets.IsEmpty() && Adjust.Action == DoE::Rules::EBonusAction::Trade)
+		{
+			return false;
+		}
+		Adjust.Steps = DieSteps;
+		Out.Emplace().Effect.Set<DoE::Rules::FDieAdjustPassive>(MoveTemp(Adjust));
+		return true;
+	}
 	default:
 		return false;
 	}

@@ -126,6 +126,17 @@ namespace DoE::Rules
 	 */
 	DYNASTYOFERAS_API FPlayerStock ActionBonus(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Taken, FTileSpecLookup Lookup);
 
+	/**
+	 * How many steps of the Action Die the die-adjust Passives on a Player's Territory make free for Action: the sum of
+	 * each placed tile type's steps for Action, once per type. Target is the tile an Acquire takes or a Build places,
+	 * which a Passive with targets must match; null for Trade. For a Build, the Territory is as it was before the tile is
+	 * placed, so a tile's own Passive applies from the next action on.
+	 */
+	DYNASTYOFERAS_API int32 FreeDieSteps(const FTerritory& Territory, EBonusAction Action, const FTileSpec* Target, FTileSpecLookup Lookup);
+
+	/** The most steps FreeDieSteps can make free for Action with any target: what a choice still without its tile may count on. */
+	DYNASTYOFERAS_API int32 MostFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup);
+
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding
 	{

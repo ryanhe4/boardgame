@@ -539,7 +539,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
 	int32 GetDieSteps() const { return DieSteps; }
 
-	/** The Population the adjustment costs (DoE::Rules::DieAdjustmentCost), paid when the request goes through. */
+	/**
+	 * The Population the adjustment costs (DoE::Rules::DieAdjustmentCost), paid when the request goes through: steps
+	 * the Player's die-adjust Passives make free for the chosen action and tile cost nothing.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Action Composer|Die Adjustment")
 	int32 GetDieAdjustmentCost() const;
 
@@ -965,6 +968,12 @@ private:
 
 	/** The rules of the tile in the chosen Holding Area slot; unset while none is chosen or it has no valid definition. */
 	TOptional<DoE::Rules::FTileSpec> GetChosenBuildTileSpec() const;
+
+	/**
+	 * The die steps the Player's die-adjust Passives make free for the chosen action and its chosen tile
+	 * (DoE::Rules::FreeDieSteps). While the tile, or the action itself, is not chosen yet, the most any choice could get.
+	 */
+	int32 GetFreeDieSteps() const;
 
 	/** The Wares of the chosen Storehouse Sector, from the replicated Storehouse; empty while none is chosen. */
 	TArray<DoE::Rules::FWare> GetChosenSectorWares() const;

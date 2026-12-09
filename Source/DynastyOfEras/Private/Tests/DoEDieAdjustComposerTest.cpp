@@ -266,4 +266,44 @@ bool FDoEDieAdjustWidgetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEDieAdjustComposerPassiveTest, "DynastyOfEras.Presentation.ActionComposer.DieAdjust.PassiveStepsAreFree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEDieAdjustComposerPassiveTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	// Like a Quarry: Building a Development moves the die one step for free.
+	UDoETileDefinition* Quarry = Test.AddTile(TEXT("ComposerQuarry"), EDoETileCategory::Building);
+	Quarry->Passive.Kind = EDoEPassiveKind::DieAdjust;
+	Quarry->Passive.BonusAction = EDoEBonusAction::Build;
+	Quarry->Passive.Condition = EDoEPassiveCondition::TileCategory;
+	Quarry->Passive.ConditionCategory = EDoETileCategory::Development;
+	UDoETileDefinition* Farm = Test.AddTile(TEXT("ComposerFarm"), EDoETileCategory::Development);
+	UDoETileDefinition* Temple = Test.AddTile(TEXT("ComposerTemple"), EDoETileCategory::Building);
+	if (!TestTrue(TEXT("The game starts with a die-adjust Passive"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	UDoEActionComposer* Composer = FDoEGameTestWorld::LocalComposerOf(Test.ControllerOf(Player));
+	FDoEGameTestWorld::Place(Player, Quarry, DoE::Rules::FHex(-1, 0));
+	const int32 Slots = Player->GetRuleModifiers().HoldingAreaSlots;
+	Player->GetMutableHoldingArea().Add(Farm->GetTileId(), Slots);
+	Player->GetMutableHoldingArea().Add(Temple->GetTileId(), Slots);
+	Player->PublishPlayerMirrors();
+	DieAdjustSetUp(Player, 1, 3, 0);
+	DieAdjustSetUp(Player, 2, 5, 0);
+
+	Composer->ChooseDie(1);
+	TestTrue(TEXT("Build is chosen"), Composer->ChooseAction(EDoEComposedAction::Build));
+	TestTrue(TEXT("Before the tile is chosen, a step the Quarry could make free is on without Population"), Composer->AdjustDie(1));
+	TestEqual(TEXT("Counted as free for now"), Composer->GetDieAdjustmentCost(), 0);
+	TestTrue(TEXT("The Farm is chosen"), Composer->ChooseHoldingAreaSlot(1));
+	TestEqual(TEXT("Building a Development, the step is free"), Composer->GetDieAdjustmentCost(), 0);
+	TestFalse(TEXT("A second step needs Population the Player lacks"), Composer->GetDieAdjustOption(1).bEnabled);
+	TestTrue(TEXT("The Temple is chosen instead"), Composer->ChooseHoldingAreaSlot(2));
+	TestEqual(TEXT("Building a Building, the step costs 1 Population"), Composer->GetDieAdjustmentCost(), 1);
+	return true;
+}
+
 #endif
