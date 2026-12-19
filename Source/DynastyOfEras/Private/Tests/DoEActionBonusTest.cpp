@@ -216,4 +216,84 @@ bool FDoEActionBonusSellTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusTradeTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.TradeGivesGoldOnlyWhenItGoesThrough",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusTradeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	Test.ScoreOnlyPassives();
+	UDoETileDefinition* Shipyard = Test.AddTile(TEXT("Shipyard"), EDoETileCategory::Building);
+	Shipyard->Passive = ActionBonusOf(EDoEBonusAction::Trade, 0);
+	Shipyard->Passive.BonusResources.Gold = 1;
+	if (!TestTrue(TEXT("The game starts with a Trade bonus Passive"), Test.StartGame()))
+	{
+		return false;
+	}
+	ADoEPlayerState* Player = Test.Active();
+	FDoEGameTestWorld::Place(Player, Shipyard, FHex(-1, 0));
+	FDoEGameTestWorld::Place(Player, Shipyard, FHex(0, -1));
+	FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+	DoE::Rules::FPlayerStock Goods;
+	Goods.Resources.Food = 5;
+	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Goods);
+	DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 2);
+	// A Free Action left from earlier, for a second Trade after the Action Die's.
+	Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
+	const DoE::Rules::FPlayerStock Before = ActionBonusStockOf(Player);
+
+	FDoEActionTargetData Trade = FDoEGameTestWorld::Die(1);
+	Trade.TradeFood = 3;
+	TestEqual(TEXT("A Trade of 3 goods with a 2 is refused"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).Rejection,
+		EDoEActionRejection::TradeExceedsActionDie);
+	TestTrue(TEXT("The refused Trade gives no bonus"), ActionBonusStockOf(Player) == Before);
+
+	Trade.TradeFood = 2;
+	TestTrue(TEXT("A Trade of 2 goods goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).IsActivated());
+	TestEqual(TEXT("2 Gold for the goods and 1 more from the two Shipyards, one tile type"),
+		ActionBonusStockOf(Player).Resources.Gold - Before.Resources.Gold, 3);
+
+	FDoEActionTargetData FreeTrade = FDoEGameTestWorld::Die(1);
+	FreeTrade.bFreeAction = true;
+	FreeTrade.FreeActionValue = 1;
+	FreeTrade.TradeFood = 1;
+	TestTrue(TEXT("A Free Action Trade goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, FreeTrade.MakeHandle()).IsActivated());
+	TestEqual(TEXT("The Free Action Trade gets the bonus too: 1 Gold for the good and 1 more"),
+		ActionBonusStockOf(Player).Resources.Gold - Before.Resources.Gold, 5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusFreeGrowTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.FreeActionGrowInTheSameTurnGivesPopulation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusFreeGrowTest::RunTest(const FString& Parameters)
+{
+	// The Population a Free Action Grow gives right after Building a tile with or without the Grow bonus.
+	const auto FreeGrowGain = [this](bool bBonus) -> int32
+	{
+		FDoEGameTestWorld Test(2);
+		UDoETileDefinition* Shrine = Test.AddTile(TEXT("BonusShrine"), EDoETileCategory::Building);
+		if (bBonus)
+		{
+			Shrine->Passive = ActionBonusOf(EDoEBonusAction::Grow, 0);
+			Shrine->Passive.BonusPopulation = 1;
+		}
+		if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+		{
+			return -1;
+		}
+		ADoEPlayerState* Player = Test.Active();
+		Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
+		TestTrue(TEXT("The Shrine is Built"), Test.BuildNextToCapital(Shrine).IsActivated());
+		const int32 Before = ActionBonusStockOf(Player).Population;
+		FDoEActionTargetData Grow = FDoEGameTestWorld::Die(1);
+		Grow.bFreeAction = true;
+		Grow.FreeActionValue = 1;
+		TestTrue(TEXT("The Free Action Grow goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).IsActivated());
+		return ActionBonusStockOf(Player).Population - Before;
+	};
+	TestEqual(TEXT("A Shrine placed this turn adds 1 Population to the Free Action Grow"), FreeGrowGain(true) - FreeGrowGain(false), 1);
+	return true;
+}
+
 #endif

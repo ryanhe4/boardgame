@@ -475,6 +475,12 @@ namespace
 			Oracle.PassiveKind = EDoEPassiveKind::DieAdjust;
 			Oracle.Condition = EDoEPassiveCondition::TileCategory;
 		}
+		{
+			FDraftTileRow& Shrine = Add(TEXT("Shrine"), { EDoETerrain::Plains, EDoETerrain::Hills, EDoETerrain::River }, 1, 1, 0);
+			Shrine.PassiveKind = EDoEPassiveKind::ActionBonus;
+			Shrine.BonusAction = EDoEBonusAction::Grow;
+			Shrine.BonusPopulation = 1;
+		}
 		// Classical
 		{
 			FDraftTileRow& Forum = Add(TEXT("Forum"), { EDoETerrain::Plains, EDoETerrain::River }, 2, 2, 0);
