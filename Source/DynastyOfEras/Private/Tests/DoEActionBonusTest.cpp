@@ -37,6 +37,30 @@ namespace
 		Passive.ConditionTrait = ActionBonusTestAnimal;
 		return Passive;
 	}
+
+	/**
+	 * Starts the game with two Toll Houses ("Trade: +1 Gold") on the active Player's Territory, 5 more Food to Trade and a
+	 * 2 on Action Die 1. Returns that Player, or nullptr if the game did not start.
+	 */
+	ADoEPlayerState* StartWithTradeBonus(const FDoEGameTestWorld& Test)
+	{
+		UDoETileDefinition* TollHouse = Test.AddTile(TEXT("TollHouse"), EDoETileCategory::Building);
+		TollHouse->Passive = ActionBonusOf(EDoEBonusAction::Trade, 0);
+		TollHouse->Passive.BonusResources.Gold = 1;
+		if (!Test.StartGame())
+		{
+			return nullptr;
+		}
+		ADoEPlayerState* Player = Test.Active();
+		FDoEGameTestWorld::Place(Player, TollHouse, FHex(-1, 0));
+		FDoEGameTestWorld::Place(Player, TollHouse, FHex(0, -1));
+		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+		DoE::Rules::FPlayerStock Goods;
+		Goods.Resources.Food = 5;
+		DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Goods);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 2);
+		return Player;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusBuildTraitTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.BuildOfATraitGivesVictoryPoints",
@@ -213,6 +237,87 @@ bool FDoEActionBonusSellTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("1 Population from the University"), After.Population - Before.Population, 1);
 	TestEqual(TEXT("3 Victory Points for the Ware; the Stable's Build bonus does not apply to a Sell"),
 		After.VictoryPoints - Before.VictoryPoints, 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusTradeTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.TradeGivesGoldOnlyWhenItGoesThrough",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusTradeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Player = StartWithTradeBonus(Test);
+	if (!TestNotNull(TEXT("The game starts with a Trade bonus Passive"), Player))
+	{
+		return false;
+	}
+	const DoE::Rules::FPlayerStock Before = ActionBonusStockOf(Player);
+
+	FDoEActionTargetData Trade = FDoEGameTestWorld::Die(1);
+	Trade.TradeFood = 3;
+	TestEqual(TEXT("A Trade of 3 goods with a 2 is refused"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).Rejection,
+		EDoEActionRejection::TradeExceedsActionDie);
+	TestTrue(TEXT("The refused Trade gives no bonus"), ActionBonusStockOf(Player) == Before);
+
+	Trade.TradeFood = 2;
+	TestTrue(TEXT("A Trade of 2 goods goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).IsActivated());
+	TestEqual(TEXT("2 Gold for the goods and 1 more from the two Toll Houses, one tile type"),
+		ActionBonusStockOf(Player).Resources.Gold - Before.Resources.Gold, 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusFreeTradeTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.FreeActionTradeGivesGold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusFreeTradeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Player = StartWithTradeBonus(Test);
+	if (!TestNotNull(TEXT("The game starts with a Trade bonus Passive"), Player))
+	{
+		return false;
+	}
+	Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
+	const int32 Before = ActionBonusStockOf(Player).Resources.Gold;
+	FDoEActionTargetData FreeTrade = FDoEGameTestWorld::Die(1);
+	FreeTrade.bFreeAction = true;
+	FreeTrade.FreeActionValue = 1;
+	FreeTrade.TradeFood = 1;
+	TestTrue(TEXT("A Free Action Trade goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, FreeTrade.MakeHandle()).IsActivated());
+	TestEqual(TEXT("1 Gold for the good and 1 more from the Toll Houses"), ActionBonusStockOf(Player).Resources.Gold - Before, 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusFreeGrowTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.FreeActionGrowInTheSameTurnGivesPopulation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusFreeGrowTest::RunTest(const FString& Parameters)
+{
+	// The Population a Free Action Grow gives right after Building a tile with or without the Grow bonus.
+	const auto FreeGrowGain = [this](bool bBonus) -> int32
+	{
+		FDoEGameTestWorld Test(2);
+		UDoETileDefinition* Shrine = Test.AddTile(TEXT("BonusShrine"), EDoETileCategory::Building);
+		if (bBonus)
+		{
+			Shrine->Passive = ActionBonusOf(EDoEBonusAction::Grow, 0);
+			Shrine->Passive.BonusPopulation = 1;
+		}
+		if (!TestTrue(TEXT("The game starts"), Test.StartGame()))
+		{
+			return -1;
+		}
+		ADoEPlayerState* Player = Test.Active();
+		Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
+		TestTrue(TEXT("The Shrine is Built"), Test.BuildNextToCapital(Shrine).IsActivated());
+		const int32 Before = ActionBonusStockOf(Player).Population;
+		FDoEActionTargetData Grow = FDoEGameTestWorld::Die(1);
+		Grow.bFreeAction = true;
+		Grow.FreeActionValue = 1;
+		TestTrue(TEXT("The Free Action Grow goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Grow, Grow.MakeHandle()).IsActivated());
+		return ActionBonusStockOf(Player).Population - Before;
+	};
+	TestEqual(TEXT("A Shrine placed this turn adds 1 Population to the Free Action Grow"), FreeGrowGain(true) - FreeGrowGain(false), 1);
 	return true;
 }
 
