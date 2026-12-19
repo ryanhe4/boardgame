@@ -37,6 +37,30 @@ namespace
 		Passive.ConditionTrait = ActionBonusTestAnimal;
 		return Passive;
 	}
+
+	/**
+	 * Starts the game with two Toll Houses ("Trade: +1 Gold") on the active Player's Territory, 5 more Food to Trade and a
+	 * 2 on Action Die 1. Returns that Player, or nullptr if the game did not start.
+	 */
+	ADoEPlayerState* StartWithTradeBonus(const FDoEGameTestWorld& Test)
+	{
+		UDoETileDefinition* TollHouse = Test.AddTile(TEXT("TollHouse"), EDoETileCategory::Building);
+		TollHouse->Passive = ActionBonusOf(EDoEBonusAction::Trade, 0);
+		TollHouse->Passive.BonusResources.Gold = 1;
+		if (!Test.StartGame())
+		{
+			return nullptr;
+		}
+		ADoEPlayerState* Player = Test.Active();
+		FDoEGameTestWorld::Place(Player, TollHouse, FHex(-1, 0));
+		FDoEGameTestWorld::Place(Player, TollHouse, FHex(0, -1));
+		FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
+		DoE::Rules::FPlayerStock Goods;
+		Goods.Resources.Food = 5;
+		DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Goods);
+		DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 2);
+		return Player;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusBuildTraitTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.BuildOfATraitGivesVictoryPoints",
@@ -222,24 +246,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusTradeTest, "DynastyOfEras.Game.G
 bool FDoEActionBonusTradeTest::RunTest(const FString& Parameters)
 {
 	FDoEGameTestWorld Test(2);
-	Test.ScoreOnlyPassives();
-	UDoETileDefinition* Shipyard = Test.AddTile(TEXT("Shipyard"), EDoETileCategory::Building);
-	Shipyard->Passive = ActionBonusOf(EDoEBonusAction::Trade, 0);
-	Shipyard->Passive.BonusResources.Gold = 1;
-	if (!TestTrue(TEXT("The game starts with a Trade bonus Passive"), Test.StartGame()))
+	ADoEPlayerState* Player = StartWithTradeBonus(Test);
+	if (!TestNotNull(TEXT("The game starts with a Trade bonus Passive"), Player))
 	{
 		return false;
 	}
-	ADoEPlayerState* Player = Test.Active();
-	FDoEGameTestWorld::Place(Player, Shipyard, FHex(-1, 0));
-	FDoEGameTestWorld::Place(Player, Shipyard, FHex(0, -1));
-	FDoEGameTestWorld::ClaimGoldenAge(Player, EDoEGoldenAgeChoice::Gold);
-	DoE::Rules::FPlayerStock Goods;
-	Goods.Resources.Food = 5;
-	DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Goods);
-	DoE::GAS::SetActionDie(*Player->GetAbilitySystemComponent(), 1, 2);
-	// A Free Action left from earlier, for a second Trade after the Action Die's.
-	Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
 	const DoE::Rules::FPlayerStock Before = ActionBonusStockOf(Player);
 
 	FDoEActionTargetData Trade = FDoEGameTestWorld::Die(1);
@@ -250,16 +261,30 @@ bool FDoEActionBonusTradeTest::RunTest(const FString& Parameters)
 
 	Trade.TradeFood = 2;
 	TestTrue(TEXT("A Trade of 2 goods goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, Trade.MakeHandle()).IsActivated());
-	TestEqual(TEXT("2 Gold for the goods and 1 more from the two Shipyards, one tile type"),
+	TestEqual(TEXT("2 Gold for the goods and 1 more from the two Toll Houses, one tile type"),
 		ActionBonusStockOf(Player).Resources.Gold - Before.Resources.Gold, 3);
+	return true;
+}
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionBonusFreeTradeTest, "DynastyOfEras.Game.GameMode.Passive.ActionBonus.FreeActionTradeGivesGold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionBonusFreeTradeTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	ADoEPlayerState* Player = StartWithTradeBonus(Test);
+	if (!TestNotNull(TEXT("The game starts with a Trade bonus Passive"), Player))
+	{
+		return false;
+	}
+	Player->GetActionHost()->GrantPendingAction(*Player, { DoE::Rules::EPendingActionKind::FreeAction });
+	const int32 Before = ActionBonusStockOf(Player).Resources.Gold;
 	FDoEActionTargetData FreeTrade = FDoEGameTestWorld::Die(1);
 	FreeTrade.bFreeAction = true;
 	FreeTrade.FreeActionValue = 1;
 	FreeTrade.TradeFood = 1;
 	TestTrue(TEXT("A Free Action Trade goes through"), Player->HandleActionOnServer(DoE::Tags::Event_Action_Trade, FreeTrade.MakeHandle()).IsActivated());
-	TestEqual(TEXT("The Free Action Trade gets the bonus too: 1 Gold for the good and 1 more"),
-		ActionBonusStockOf(Player).Resources.Gold - Before.Resources.Gold, 5);
+	TestEqual(TEXT("1 Gold for the good and 1 more from the Toll Houses"), ActionBonusStockOf(Player).Resources.Gold - Before, 2);
 	return true;
 }
 
