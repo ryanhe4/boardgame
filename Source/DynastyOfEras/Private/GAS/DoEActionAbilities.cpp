@@ -102,6 +102,13 @@ namespace
 		const IDoEActionHost& Host = *Player.GetActionHost();
 		return ActionBonus(*Player.GetTerritory(), Action, Taken, [&Host](FName TileId) { return Host.FindTileSpec(TileId); });
 	}
+
+	/** Gives the Player what an action other than a Build gains, its Victory Points counted as the action's. */
+	void ApplyActionGain(ADoEPlayerState& Player, const FPlayerStock& Gain)
+	{
+		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), Gain);
+		Player.RecordVictoryPoints(EDoEVictoryPointSource::Action, Gain.VictoryPoints);
+	}
 }
 
 UDoEAcquireAbility::UDoEAcquireAbility()
@@ -151,11 +158,7 @@ void UDoEAcquireAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTa
 	Host.TakeMarketTile(Request.Sector, Request.TileId);
 	ApplyAcquire(Request, Player.GetMutableHoldingArea(), Player.GetRuleModifiers());
 	const TOptional<FTileSpec> Taken = Host.FindTileSpec(Request.TileId);
-	const FPlayerStock Bonus = FindActionBonus(Player, EBonusAction::Acquire, Taken.GetPtrOrNull());
-	if (!(Bonus == FPlayerStock()))
-	{
-		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), Bonus);
-	}
+	ApplyActionGain(Player, FindActionBonus(Player, EBonusAction::Acquire, Taken.GetPtrOrNull()));
 }
 
 UDoEBuildAbility::UDoEBuildAbility()
@@ -258,15 +261,23 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const FScoringRules& Rules = Host.GetScoringRules();
 	FPlayerStock Gained = Bonus;
 	Gained.Resources += Tile.Spec->BuildEffect;
-	Gained.VictoryPoints += BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
-		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
+	// Adds to what the Build gains and to the breakdown by source at once, so the two cannot differ.
+	const auto GainVictoryPoints = [&Player, &Gained](EDoEVictoryPointSource Source, int32 Amount)
+	{
+		Gained.VictoryPoints += Amount;
+		Player.RecordVictoryPoints(Source, Amount);
+	};
+	Gained.VictoryPoints = 0;
+	GainVictoryPoints(EDoEVictoryPointSource::Action, Bonus.VictoryPoints);
+	GainVictoryPoints(EDoEVictoryPointSource::Build, BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules));
 	const TArray<FHex> CompletedCities = FindCitiesCompletedBy(Territory, Hex);
 	const int32 NumCityCompletions = CompletedCities.Num();
 	if (NumCityCompletions > 0)
 	{
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
-		Gained.VictoryPoints += NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules)
-			+ Host.RecordCityCompletion(Player.GetPlayerId());
+		GainVictoryPoints(EDoEVictoryPointSource::CityCompletion, NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules));
+		GainVictoryPoints(EDoEVictoryPointSource::EraPioneer, Host.RecordCityCompletion(Player.GetPlayerId()));
 		for (const FHex& Settlement : CompletedCities)
 		{
 			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
@@ -312,6 +323,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_City_Completed,
 			DoE::GAS::MakeHexCueParameters(Settlement, Host.FindTileDefinition(Territory.GetTile(Settlement)->TileId)));
 	}
+	const int32 VictoryPointsBeforeEffects = DoE::GAS::GetStock(Asc).VictoryPoints;
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)
@@ -319,6 +331,8 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 			Asc.ApplyGameplayEffectToSelf(Effect->GetDefaultObject<UGameplayEffect>(), 1.f, Asc.MakeEffectContext());
 		}
 	}
+	// A Build Effect GameplayEffect may change any attribute, Victory Points included.
+	Player.RecordVictoryPoints(EDoEVictoryPointSource::Build, DoE::GAS::GetStock(Asc).VictoryPoints - VictoryPointsBeforeEffects);
 }
 
 UDoETradeAbility::UDoETradeAbility()
@@ -341,7 +355,7 @@ EDoEActionRejection UDoETradeAbility::CheckAction(const ADoEPlayerState& Player,
 
 void UDoETradeAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), TradeGain(ToTradeRequest(Data)) + FindActionBonus(Player, EBonusAction::Trade));
+	ApplyActionGain(Player, TradeGain(ToTradeRequest(Data)) + FindActionBonus(Player, EBonusAction::Trade));
 }
 
 UDoEGrowAbility::UDoEGrowAbility()
@@ -363,7 +377,7 @@ EDoEActionRejection UDoEGrowAbility::CheckAction(const ADoEPlayerState& Player, 
 
 void UDoEGrowAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTargetData& Data, int32 DieValue)
 {
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), GrowGain(Data.GrowFood) + FindActionBonus(Player, EBonusAction::Grow));
+	ApplyActionGain(Player, GrowGain(Data.GrowFood) + FindActionBonus(Player, EBonusAction::Grow));
 }
 
 UDoEClaimGoldenAgeAbility::UDoEClaimGoldenAgeAbility()
@@ -600,7 +614,7 @@ void UDoESellAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarge
 {
 	const int32 NumWares = Player.GetMutableStockpile().TakeKind(Data.SoldWareKind);
 	Player.RecordSell(Data.SoldWareKind, NumWares);
-	DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(),
+	ApplyActionGain(Player,
 		SellGain(NumWares, Player.GetActionHost()->GetSellVictoryPointsPerWare()) + FindActionBonus(Player, EBonusAction::Sell));
 }
 

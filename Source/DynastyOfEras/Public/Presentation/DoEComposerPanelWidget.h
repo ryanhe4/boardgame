@@ -22,6 +22,12 @@ namespace DoE::Presentation
 	/** Draws Option on Button: on or off, the reason as its tooltip, and a chosen one standing out. Does nothing without a button. */
 	DYNASTYOFERAS_API void ShowOption(UButton* Button, const FDoEComposerOption& Option, bool bChosen = false);
 
+	/**
+	 * Builds the frame of a widget without a Widget Blueprint layout as Tree's root (a dark box, centered across the
+	 * screen, at the screen's middle or TopPadding from its top) and returns the column to add the widget's rows to.
+	 */
+	DYNASTYOFERAS_API UVerticalBox* BuildFrame(UWidgetTree& Tree, bool bCentered, float TopPadding = 0.f);
+
 	/** Text Key of String Table TableId, which is read on first use from CsvPath (relative to the project's Content folder). */
 	DYNASTYOFERAS_API FText FromStringTableFile(FName TableId, const TCHAR* CsvPath, const TCHAR* Key);
 }
@@ -61,10 +67,7 @@ protected:
 	/** Reads the composer into the panel; the base has already shown or hidden it. Shown says which. */
 	virtual void RefreshPanel(bool bShown) PURE_VIRTUAL(UDoEComposerPanelWidget::RefreshPanel, );
 
-	/**
-	 * Builds the frame a panel without a Widget Blueprint layout sits in (a dark box, centered across the screen, at the
-	 * screen's middle or TopPadding from its top) and returns the column to add the panel's rows to.
-	 */
+	/** Builds the frame a panel without a Widget Blueprint layout sits in (DoE::Presentation::BuildFrame). */
 	UVerticalBox* BuildDefaultFrame(bool bCentered, float TopPadding = 0.f);
 
 	/** Adds a new row to Column for buttons, with the panels' spacing. */

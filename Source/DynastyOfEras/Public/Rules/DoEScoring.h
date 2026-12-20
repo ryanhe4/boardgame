@@ -152,10 +152,11 @@ namespace DoE::Rules
 	};
 
 	/**
-	 * The indices of the winning Players, ascending: the most Victory Points, ties broken by more City Completions,
-	 * then by more Gold. Players still tied all win.
+	 * Each Player's final place, indexed like Standings and counted from 1: by Victory Points, ties broken by more City
+	 * Completions, then by more Gold. Players still tied share the higher place and the places they fill are skipped, so
+	 * every Player in place 1 wins.
 	 */
-	DYNASTYOFERAS_API TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings);
+	DYNASTYOFERAS_API TArray<int32> FinalPlaces(TConstArrayView<FFinalStanding> Standings);
 
 	/** Which Players have become Era Pioneers in each Era so far, in the order of their first City Completion there. */
 	class DYNASTYOFERAS_API FEraPioneers

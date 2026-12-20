@@ -94,7 +94,7 @@ void ADoEGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADoEGameState, Progress);
 	DOREPLIFETIME(ADoEGameState, PlayOrder);
-	DOREPLIFETIME(ADoEGameState, Winners);
+	DOREPLIFETIME(ADoEGameState, FinalResults);
 	DOREPLIFETIME(ADoEGameState, Market);
 	DOREPLIFETIME(ADoEGameState, BlackMarket);
 	DOREPLIFETIME(ADoEGameState, LeaderDefinition);
@@ -188,9 +188,22 @@ void ADoEGameState::SetBlackMarket(const TArray<FName>& InBlackMarket)
 	OnBlackMarketChanged.Broadcast();
 }
 
-void ADoEGameState::SetWinners(const TArray<ADoEPlayerState*>& InWinners)
+TArray<ADoEPlayerState*> ADoEGameState::GetWinners() const
 {
-	Winners = InWinners;
+	TArray<ADoEPlayerState*> Winners;
+	for (const FDoEFinalResult& Result : FinalResults)
+	{
+		if (Result.IsWinner() && Result.Player)
+		{
+			Winners.Add(Result.Player);
+		}
+	}
+	return Winners;
+}
+
+void ADoEGameState::SetFinalResults(const TArray<FDoEFinalResult>& InFinalResults)
+{
+	FinalResults = InFinalResults;
 	ForceNetUpdate();
 }
 

@@ -154,6 +154,11 @@ bool FDoEStandardContentTest::RunTest(const FString& Parameters)
 		Test.TimeOutActive();
 	}
 	TestEqual(TEXT("The game reaches its end"), Test.GameState->GetProgress().Phase, EDoEGamePhase::GameOver);
+	TestEqual(TEXT("Every Player has a final line"), Test.GameState->GetFinalResults().Num(), 4);
+	for (const FDoEFinalResult& Result : Test.GameState->GetFinalResults())
+	{
+		TestEqual(TEXT("The Victory Points by source add up to the total"), Result.Breakdown.Total(), Result.VictoryPoints);
+	}
 	return true;
 }
 
