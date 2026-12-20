@@ -469,6 +469,21 @@ namespace DoE::Rules
 		return SumFreeDieSteps(Territory, Action, Lookup, [](const FDieAdjustPassive&) { return true; });
 	}
 
+	FPlayerStock EraEndIncome(const FTerritory& Territory, FTileSpecLookup Lookup)
+	{
+		FPlayerStock Income;
+		ForEachPlacedPassive<FEraEndIncomePassive>(Territory, Lookup, [&](const FEraEndIncomePassive& Passive)
+		{
+			const int32 Count = CountMatchingTiles(Territory, Passive.Counts, Lookup);
+			for (int32 Tile = 0; Tile < Count; ++Tile)
+			{
+				Income.Resources += Passive.Resources;
+				Income.Population += Passive.Population;
+			}
+		});
+		return Income;
+	}
+
 	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
 	{
 		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CityCompletions, Standing.Gold); };

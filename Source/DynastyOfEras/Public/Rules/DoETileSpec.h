@@ -115,10 +115,21 @@ namespace DoE::Rules
 		int32 Steps = 0;
 	};
 
+	/**
+	 * A Passive that pays its Player at the end of every Era, with Production: Resources and Population for each tile on
+	 * their Territory that Counts matches, the tile with the Passive included if it matches.
+	 */
+	struct FEraEndIncomePassive
+	{
+		FTileCondition Counts;
+		FResources Resources;
+		int32 Population = 0;
+	};
+
 	/** A rule change or scoring condition a placed tile applies to its Player (ADR-0005). The kinds are a closed list. */
 	struct FPassive
 	{
-		TVariant<FEndGameScorePassive, FActionBonusPassive, FDieAdjustPassive> Effect;
+		TVariant<FEndGameScorePassive, FActionBonusPassive, FDieAdjustPassive, FEraEndIncomePassive> Effect;
 	};
 
 	/** A Great Person Passive: Acquire also from a Market Sector one away from the Action Die value, 6 and 1 next to each other. */

@@ -96,6 +96,8 @@ enum class EDoEPassiveKind : uint8
 	ActionBonus,
 	/** Free steps of the Action Die for one action (Acquire, Build or Trade), on top of any paid with Population. */
 	DieAdjust,
+	/** Resources or Population at the end of every Era for each matching tile, paid with Production. */
+	EraEndIncome,
 };
 
 /** The action an action bonus or die-adjust Passive applies to: the mirror of DoE::Rules::EBonusAction. */
@@ -272,12 +274,12 @@ struct DYNASTYOFERAS_API FDoEPassive
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (Categories = "Tile.Trait", EditCondition = "Kind == EDoEPassiveKind::DieAdjust", EditConditionHides))
 	FGameplayTagContainer AlsoTargetTraits;
 
-	/** For an action bonus Passive: the resources its Player gains with each such action. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	/** The resources its Player gains: with each such action (action bonus), or for each tile the condition counts (Era-end income). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (EditCondition = "Kind == EDoEPassiveKind::ActionBonus || Kind == EDoEPassiveKind::EraEndIncome", EditConditionHides))
 	FDoEResourceAmounts BonusResources;
 
-	/** For an action bonus Passive: the Population its Player gains with each such action. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 0, EditCondition = "Kind == EDoEPassiveKind::ActionBonus", EditConditionHides))
+	/** The Population its Player gains: with each such action (action bonus), or for each tile the condition counts (Era-end income). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (ClampMin = 0, EditCondition = "Kind == EDoEPassiveKind::ActionBonus || Kind == EDoEPassiveKind::EraEndIncome", EditConditionHides))
 	int32 BonusPopulation = 0;
 
 	/** For an action bonus Passive: the Victory Points its Player gains with each such action. */
@@ -289,7 +291,8 @@ struct DYNASTYOFERAS_API FDoEPassive
 	 * 1, a tile type condition naming no tile, or a Trait condition naming no Tile.Trait.* tag. An action bonus is also
 	 * invalid with a negative reward, no reward at all, or a condition on an action other than Acquire or Build. A
 	 * die-adjust Passive is also invalid for an action that reads no die value (Grow, Sell), with a condition on Trade,
-	 * or with an also-target tag that is not a Trait.
+	 * or with an also-target tag that is not a Trait. An Era-end income is also invalid with a negative amount, no income
+	 * at all, or without a condition that counts tiles.
 	 */
 	bool ToRules(TOptional<DoE::Rules::FPassive>& Out) const;
 };
