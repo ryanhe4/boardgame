@@ -684,6 +684,39 @@ bool FDoEStandardDieAdjustTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * The Quarry, Mine and Coal Mine have the Mining Trait, and the Mine's Passive pays 1 Population for each Mining tile at
+ * the end of every Era (docs/content/m1-draft-balance.md, #63).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardMiningTest, "DynastyOfEras.Content.Standard.MinePaysPopulationPerMiningTile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEStandardMiningTest::RunTest(const FString& Parameters)
+{
+	const FGameplayTag Mining = FGameplayTag::RequestGameplayTag(TEXT("Tile.Trait.Mining"));
+	for (const TCHAR* Name : { TEXT("Quarry"), TEXT("Mine"), TEXT("CoalMine") })
+	{
+		const UDoETileDefinition* Tile = LoadStandardTile(Name);
+		if (TestNotNull(FString::Printf(TEXT("%s loads"), Name), Tile))
+		{
+			TestTrue(FString::Printf(TEXT("%s has the Mining Trait"), Name), Tile->TraitTags.HasTagExact(Mining));
+		}
+	}
+	const UDoETileDefinition* Mine = LoadStandardTile(TEXT("Mine"));
+	if (!Mine)
+	{
+		return false;
+	}
+	const FDoEPassive& Passive = Mine->Passive;
+	TestEqual(TEXT("The Mine has an Era-end income Passive"), Passive.Kind, EDoEPassiveKind::EraEndIncome);
+	TestEqual(TEXT("It counts tiles with a Trait"), Passive.Condition, EDoEPassiveCondition::Trait);
+	TestEqual(TEXT("The Trait is Mining"), Passive.ConditionTrait, Mining);
+	TestEqual(TEXT("1 Population for each"), Passive.BonusPopulation, 1);
+	TestTrue(TEXT("and no resources"), Passive.BonusResources.ToRules() == DoE::Rules::FResources{});
+	TestTrue(TEXT("The Mine converts for the rule core"), Mine->ToTileSpec().IsSet());
+	return true;
+}
+
 /** The Amphitheater (#181) gives no Free Action any more: Building it gives 4 Population instead. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEStandardAmphitheaterTest, "DynastyOfEras.Content.Standard.AmphitheaterGivesFourPopulation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

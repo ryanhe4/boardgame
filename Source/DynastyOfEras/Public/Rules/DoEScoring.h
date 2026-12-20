@@ -137,6 +137,12 @@ namespace DoE::Rules
 	/** The most steps FreeDieSteps can make free for Action with any target: what a choice still without its tile may count on. */
 	DYNASTYOFERAS_API int32 MostFreeDieSteps(const FTerritory& Territory, EBonusAction Action, FTileSpecLookup Lookup);
 
+	/**
+	 * What the Era-end income Passives of the tiles on a Player's Territory pay when an Era ends, on top of
+	 * TerritoryProduction: each placed tile type's income for every tile its condition counts, once per type.
+	 */
+	DYNASTYOFERAS_API FPlayerStock EraEndIncome(const FTerritory& Territory, FTileSpecLookup Lookup);
+
 	/** What decides the winner once all scoring is done. */
 	struct FFinalStanding
 	{

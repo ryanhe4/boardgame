@@ -196,6 +196,21 @@ namespace
 		default: return DoE::Rules::EBonusAction::Build;
 		}
 	}
+
+	/** Whether a Passive may give Gain: no negative amount, and something at all. */
+	bool IsValidGain(const DoE::Rules::FResources& Gain, int32 Population, int32 VictoryPoints = 0)
+	{
+		int32 Total = 0;
+		for (const int32 Amount : { Gain.Gold, Gain.Food, Gain.Materials, Gain.Luxuries, Population, VictoryPoints })
+		{
+			if (Amount < 0)
+			{
+				return false;
+			}
+			Total += Amount;
+		}
+		return Total > 0;
+	}
 }
 
 bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
@@ -269,18 +284,7 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		Bonus.Resources = BonusResources.ToRules();
 		Bonus.Population = BonusPopulation;
 		Bonus.VictoryPoints = BonusVictoryPoints;
-		const DoE::Rules::FResources& Gain = Bonus.Resources;
-		const int32 Amounts[] = { Gain.Gold, Gain.Food, Gain.Materials, Gain.Luxuries, Bonus.Population, Bonus.VictoryPoints };
-		int32 Total = 0;
-		for (const int32 Amount : Amounts)
-		{
-			if (Amount < 0)
-			{
-				return false;
-			}
-			Total += Amount;
-		}
-		if (Total == 0)
+		if (!IsValidGain(Bonus.Resources, Bonus.Population, Bonus.VictoryPoints))
 		{
 			return false;
 		}
@@ -316,6 +320,21 @@ bool FDoEPassive::ToRules(TOptional<DoE::Rules::FPassive>& Out) const
 		}
 		Adjust.Steps = DieSteps;
 		Out.Emplace().Effect.Set<DoE::Rules::FDieAdjustPassive>(MoveTemp(Adjust));
+		return true;
+	}
+	case EDoEPassiveKind::EraEndIncome:
+	{
+		// It pays for each tile counted, so without a tile condition there is nothing to pay for.
+		if (!Counts.IsSet())
+		{
+			return false;
+		}
+		DoE::Rules::FEraEndIncomePassive Income{ Counts.GetValue(), BonusResources.ToRules(), BonusPopulation };
+		if (!IsValidGain(Income.Resources, Income.Population))
+		{
+			return false;
+		}
+		Out.Emplace().Effect.Set<DoE::Rules::FEraEndIncomePassive>(MoveTemp(Income));
 		return true;
 	}
 	default:
