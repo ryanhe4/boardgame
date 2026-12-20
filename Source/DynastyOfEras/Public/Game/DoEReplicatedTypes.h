@@ -10,13 +10,13 @@
 class ADoEPlayerState;
 
 /**
- * Replicated mirrors of the pure rule-core board state (ADR-0004). The server rebuilds them from the rule-core state
+ * Replicated mirrors of the pure rule-core board state (ADR-0004), after the final results' own types. The server rebuilds them from the rule-core state
  * after every change; clients convert them back to use the same rules (such as finding the hexes a tile can be Built on).
  */
 
 /** Where a Player's Victory Points came from. Every change of Victory Points in a game counts for exactly one source. */
 UENUM(BlueprintType)
-enum class EDoEScoreSource : uint8
+enum class EDoEVictoryPointSource : uint8
 {
 	/** Builds: base Victory Points, Adjacency Bonuses and the Leader bonus. */
 	Build,
@@ -34,30 +34,30 @@ enum class EDoEScoreSource : uint8
 
 /** A Player's Victory Points by source. */
 USTRUCT(BlueprintType)
-struct DYNASTYOFERAS_API FDoEScoreBreakdown
+struct DYNASTYOFERAS_API FDoEVictoryPointBreakdown
 {
 	GENERATED_BODY()
 
-	static constexpr int32 NumSources = static_cast<int32>(EDoEScoreSource::Barbarians) + 1;
+	static constexpr int32 NumSources = static_cast<int32>(EDoEVictoryPointSource::Barbarians) + 1;
 
-	FDoEScoreBreakdown() { VictoryPoints.SetNumZeroed(NumSources); }
+	FDoEVictoryPointBreakdown() { VictoryPoints.SetNumZeroed(NumSources); }
 
-	int32 Get(EDoEScoreSource Source) const { return VictoryPoints[static_cast<int32>(Source)]; }
-	void Add(EDoEScoreSource Source, int32 Points) { VictoryPoints[static_cast<int32>(Source)] += Points; }
+	int32 Get(EDoEVictoryPointSource Source) const { return VictoryPoints[static_cast<int32>(Source)]; }
+	void Add(EDoEVictoryPointSource Source, int32 Amount) { VictoryPoints[static_cast<int32>(Source)] += Amount; }
 
 	/** Every source added up. */
 	int32 Total() const
 	{
 		int32 Sum = 0;
-		for (const int32 Points : VictoryPoints)
+		for (const int32 Amount : VictoryPoints)
 		{
-			Sum += Points;
+			Sum += Amount;
 		}
 		return Sum;
 	}
 
-	/** The Victory Points of each source, indexed by EDoEScoreSource. */
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	/** The Victory Points of each source, indexed by EDoEVictoryPointSource. */
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	TArray<int32> VictoryPoints;
 };
 
@@ -71,28 +71,30 @@ struct DYNASTYOFERAS_API FDoEFinalResult
 	GENERATED_BODY()
 
 	/** Null on a machine once the Player has left the game. */
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	TObjectPtr<ADoEPlayerState> Player;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	FString PlayerName;
 
 	/** 1 for a winner. Players still tied after the tie-breaks share the higher place, and the places they fill are skipped. */
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	int32 Place = 0;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	bool IsWinner() const { return Place == 1; }
+
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	int32 VictoryPoints = 0;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
-	FDoEScoreBreakdown Breakdown;
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
+	FDoEVictoryPointBreakdown Breakdown;
 
 	/** The first tie-break. */
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	int32 CityCompletions = 0;
 
 	/** Leftover Gold, the second tie-break. */
-	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	UPROPERTY(BlueprintReadOnly, Category = "Victory Points")
 	int32 Gold = 0;
 };
 

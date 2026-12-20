@@ -5,6 +5,7 @@
 #include "Components/GridPanel.h"
 #include "Components/GridSlot.h"
 #include "Components/HorizontalBox.h"
+#include "Components/ScaleBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -62,7 +63,12 @@ void UDoEResultWidget::BuildDefaultLayout()
 	WinnerText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 	Column->AddChildToVerticalBox(WinnerText)->SetHorizontalAlignment(HAlign_Center);
 	ResultGrid = WidgetTree->ConstructWidget<UGridPanel>(UGridPanel::StaticClass());
-	Column->AddChildToVerticalBox(ResultGrid)->SetPadding(FMargin(0.f, 16.f));
+	// The table shrinks rather than run off a narrow screen, such as with long Player names.
+	UScaleBox* Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+	Fit->SetStretch(EStretch::ScaleToFitX);
+	Fit->SetStretchDirection(EStretchDirection::DownOnly);
+	Fit->AddChild(ResultGrid);
+	Column->AddChildToVerticalBox(Fit)->SetPadding(FMargin(0.f, 16.f));
 	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	Column->AddChildToVerticalBox(Buttons)->SetHorizontalAlignment(HAlign_Center);
 	QuitButton = DoE::Presentation::AddTextButton(*WidgetTree, *Buttons, GetResultText(TEXT("Button.Quit")));
@@ -98,7 +104,7 @@ void UDoEResultWidget::Refresh()
 	TArray<FText> Winners;
 	for (const FDoEFinalResult& Result : GameState->GetFinalResults())
 	{
-		if (Result.Place == 1)
+		if (Result.IsWinner())
 		{
 			Winners.Add(FText::FromString(Result.PlayerName));
 		}
@@ -116,9 +122,9 @@ void UDoEResultWidget::Refresh()
 
 	ResultGrid->ClearChildren();
 	TArray<FText> Header = { GetResultText(TEXT("Column.Place")), GetResultText(TEXT("Column.Player")), GetResultText(TEXT("Column.VictoryPoints")) };
-	for (int32 Source = 0; Source < FDoEScoreBreakdown::NumSources; ++Source)
+	for (int32 Source = 0; Source < FDoEVictoryPointBreakdown::NumSources; ++Source)
 	{
-		Header.Add(GetResultText(*(TEXT("Column.") + StaticEnum<EDoEScoreSource>()->GetNameStringByValue(Source))));
+		Header.Add(GetResultText(*(TEXT("Column.") + StaticEnum<EDoEVictoryPointSource>()->GetNameStringByValue(Source))));
 	}
 	Header.Append({ GetResultText(TEXT("Column.CityCompletions")), GetResultText(TEXT("Column.Gold")) });
 	AddRow(0, Header);
@@ -130,9 +136,9 @@ void UDoEResultWidget::Refresh()
 		Arguments.Add(TEXT("Place"), Result.Place);
 		TArray<FText> Cells = { FText::Format(GetResultText(TEXT("Place")), Arguments), FText::FromString(Result.PlayerName),
 			FText::AsNumber(Result.VictoryPoints) };
-		for (int32 Source = 0; Source < FDoEScoreBreakdown::NumSources; ++Source)
+		for (int32 Source = 0; Source < FDoEVictoryPointBreakdown::NumSources; ++Source)
 		{
-			Cells.Add(FText::AsNumber(Result.Breakdown.Get(static_cast<EDoEScoreSource>(Source))));
+			Cells.Add(FText::AsNumber(Result.Breakdown.Get(static_cast<EDoEVictoryPointSource>(Source))));
 		}
 		Cells.Append({ FText::AsNumber(Result.CityCompletions), FText::AsNumber(Result.Gold) });
 		AddRow(++Row, Cells);
@@ -145,6 +151,9 @@ void UDoEResultWidget::AddRow(int32 Row, TConstArrayView<FText> Cells)
 	{
 		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Text->SetText(Cells[Column]);
+		FSlateFontInfo Font = Text->GetFont();
+		Font.Size = 16.f;
+		Text->SetFont(Font);
 		UGridSlot* CellSlot = ResultGrid->AddChildToGrid(Text, Row, Column);
 		CellSlot->SetPadding(FMargin(8.f, 4.f));
 		CellSlot->SetHorizontalAlignment(HAlign_Center);

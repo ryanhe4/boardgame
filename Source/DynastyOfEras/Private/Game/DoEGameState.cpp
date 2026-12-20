@@ -193,7 +193,7 @@ TArray<ADoEPlayerState*> ADoEGameState::GetWinners() const
 	TArray<ADoEPlayerState*> Winners;
 	for (const FDoEFinalResult& Result : FinalResults)
 	{
-		if (Result.Place == 1 && Result.Player)
+		if (Result.IsWinner() && Result.Player)
 		{
 			Winners.Add(Result.Player);
 		}

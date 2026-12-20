@@ -107,7 +107,7 @@ namespace
 	void ApplyActionGain(ADoEPlayerState& Player, const FPlayerStock& Gain)
 	{
 		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), Gain);
-		Player.RecordScore(EDoEScoreSource::Action, Gain.VictoryPoints);
+		Player.RecordVictoryPoints(EDoEVictoryPointSource::Action, Gain.VictoryPoints);
 	}
 }
 
@@ -261,21 +261,23 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 	const FScoringRules& Rules = Host.GetScoringRules();
 	FPlayerStock Gained = Bonus;
 	Gained.Resources += Tile.Spec->BuildEffect;
-	const int32 BuildPoints = BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
-		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules);
-	Player.RecordScore(EDoEScoreSource::Action, Bonus.VictoryPoints);
-	Player.RecordScore(EDoEScoreSource::Build, BuildPoints);
-	Gained.VictoryPoints += BuildPoints;
+	// Adds to what the Build gains and to the breakdown by source at once, so the two cannot differ.
+	const auto GainVictoryPoints = [&Player, &Gained](EDoEVictoryPointSource Source, int32 Amount)
+	{
+		Gained.VictoryPoints += Amount;
+		Player.RecordVictoryPoints(Source, Amount);
+	};
+	Gained.VictoryPoints = 0;
+	GainVictoryPoints(EDoEVictoryPointSource::Action, Bonus.VictoryPoints);
+	GainVictoryPoints(EDoEVictoryPointSource::Build, BuildVictoryPoints(Territory, Hex, Tile.Spec.GetValue(),
+		[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Rules));
 	const TArray<FHex> CompletedCities = FindCitiesCompletedBy(Territory, Hex);
 	const int32 NumCityCompletions = CompletedCities.Num();
 	if (NumCityCompletions > 0)
 	{
 		// The Era Pioneer bonus is per Player and Era, so one record covers every City Completion of this Build.
-		const int32 CompletionPoints = NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules);
-		const int32 PioneerPoints = Host.RecordCityCompletion(Player.GetPlayerId());
-		Player.RecordScore(EDoEScoreSource::CityCompletion, CompletionPoints);
-		Player.RecordScore(EDoEScoreSource::EraPioneer, PioneerPoints);
-		Gained.VictoryPoints += CompletionPoints + PioneerPoints;
+		GainVictoryPoints(EDoEVictoryPointSource::CityCompletion, NumCityCompletions * CityCompletionVictoryPoints(Host.GetEra(), Rules));
+		GainVictoryPoints(EDoEVictoryPointSource::EraPioneer, Host.RecordCityCompletion(Player.GetPlayerId()));
 		for (const FHex& Settlement : CompletedCities)
 		{
 			Gained = Gained + CityCompletionTerrainBonus(Territory, Settlement);
@@ -321,7 +323,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		Player.ExecuteTerritoryCue(DoE::Tags::GameplayCue_City_Completed,
 			DoE::GAS::MakeHexCueParameters(Settlement, Host.FindTileDefinition(Territory.GetTile(Settlement)->TileId)));
 	}
-	const int32 PointsBeforeEffects = DoE::GAS::GetStock(Asc).VictoryPoints;
+	const int32 VictoryPointsBeforeEffects = DoE::GAS::GetStock(Asc).VictoryPoints;
 	for (const TSubclassOf<UGameplayEffect>& Effect : Tile.Definition->OnBuildEffects)
 	{
 		if (Effect)
@@ -330,7 +332,7 @@ void UDoEBuildAbility::ApplyAction(ADoEPlayerState& Player, const FDoEActionTarg
 		}
 	}
 	// A Build Effect GameplayEffect may change any attribute, Victory Points included.
-	Player.RecordScore(EDoEScoreSource::Build, DoE::GAS::GetStock(Asc).VictoryPoints - PointsBeforeEffects);
+	Player.RecordVictoryPoints(EDoEVictoryPointSource::Build, DoE::GAS::GetStock(Asc).VictoryPoints - VictoryPointsBeforeEffects);
 }
 
 UDoETradeAbility::UDoETradeAbility()

@@ -3,6 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "DoEGameTestWorld.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
 #include "Data/DoEBarbarianDefinition.h"
 #include "Presentation/DoEResultWidget.h"
 
@@ -26,8 +28,9 @@ namespace
 	}
 
 	/**
-	 * Plays a four-Player game to its end in which the first two Players of the play order, "Ann" and "Bo", tie on Victory Points
-	 * (2), City Completions and Gold (7); "Cy" has their Victory Points but 5 Gold; "Di" has 50 Gold but no Victory Points.
+	 * Plays a four-Player game to its end in which every Player has 2 Victory Points. The first two of the play order, "Ann"
+	 * and "Bo", tie on City Completions (1) and Gold (7) too; "Cy" has their City Completion but 5 Gold; "Di" has 50 Gold but
+	 * no City Completion.
 	 */
 	bool PlayToSharedWin(const FDoEGameTestWorld& Test, TFunctionRef<void()> BeforeLastTurn)
 	{
@@ -35,6 +38,8 @@ namespace
 		UDoETileDefinition* Wonder = Test.AddTile(TEXT("Pyramid"), EDoETileCategory::Wonder);
 		Wonder->Passive.Kind = EDoEPassiveKind::EndGameScore;
 		Wonder->Passive.VictoryPoints = 2;
+		UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+		UDoETileDefinition* Village = Test.AddTile(TEXT("Village"), EDoETileCategory::Settlement);
 		if (!PlayToLastTurnOfGame(Test, 4))
 		{
 			return false;
@@ -46,9 +51,15 @@ namespace
 		{
 			Players[Index]->SetPlayerName(Names[Index]);
 			FDoEGameTestWorld::GiveGold(Players[Index], Gold[Index] - FMath::RoundToInt32(FDoEGameTestWorld::GoldOf(Players[Index])));
+			FDoEGameTestWorld::Place(Players[Index], Wonder, FHex(1, 0));
 			if (Index < 3)
 			{
-				FDoEGameTestWorld::Place(Players[Index], Wonder, FHex(1, 0));
+				// A Village on the edge with its City Ring of three hexes full.
+				FDoEGameTestWorld::Place(Players[Index], Village, FHex(3, 0));
+				for (const FHex& Hex : { FHex(2, 0), FHex(3, -1), FHex(2, 1) })
+				{
+					FDoEGameTestWorld::Place(Players[Index], Farm, Hex);
+				}
 			}
 		}
 		BeforeLastTurn();
@@ -139,23 +150,43 @@ bool FDoEFinalResultsBreakdownTest::RunTest(const FString& Parameters)
 	}
 	const FDoEFinalResult& First = Results[0];
 	TestTrue(TEXT("The Builder leads"), First.Player == Builder && First.Place == 1);
-	TestEqual(TEXT("Build: the Manor's base 4"), First.Breakdown.Get(EDoEScoreSource::Build), 4);
-	TestEqual(TEXT("City Completion in the Ancient Era: 10"), First.Breakdown.Get(EDoEScoreSource::CityCompletion), 10);
-	TestEqual(TEXT("First Era Pioneer: 5"), First.Breakdown.Get(EDoEScoreSource::EraPioneer), 5);
-	TestEqual(TEXT("The Workshop's bonus for the Build: 1"), First.Breakdown.Get(EDoEScoreSource::Action), 1);
-	TestEqual(TEXT("Highest Culture in five Eras: 3 each"), First.Breakdown.Get(EDoEScoreSource::EraEnd), 15);
-	TestEqual(TEXT("The Wonder's end-game score: 6"), First.Breakdown.Get(EDoEScoreSource::EndGame), 6);
-	TestEqual(TEXT("The Barracks keep the Barbarians off"), First.Breakdown.Get(EDoEScoreSource::Barbarians), 0);
+	TestEqual(TEXT("Build: the Manor's base 4"), First.Breakdown.Get(EDoEVictoryPointSource::Build), 4);
+	TestEqual(TEXT("City Completion in the Ancient Era: 10"), First.Breakdown.Get(EDoEVictoryPointSource::CityCompletion), 10);
+	TestEqual(TEXT("First Era Pioneer: 5"), First.Breakdown.Get(EDoEVictoryPointSource::EraPioneer), 5);
+	TestEqual(TEXT("The Workshop's bonus for the Build: 1"), First.Breakdown.Get(EDoEVictoryPointSource::Action), 1);
+	TestEqual(TEXT("Highest Culture in five Eras: 3 each"), First.Breakdown.Get(EDoEVictoryPointSource::EraEnd), 15);
+	TestEqual(TEXT("The Wonder's end-game score: 6"), First.Breakdown.Get(EDoEVictoryPointSource::EndGame), 6);
+	TestEqual(TEXT("The Barracks keep the Barbarians off"), First.Breakdown.Get(EDoEVictoryPointSource::Barbarians), 0);
 	TestEqual(TEXT("Victory Points: 4 + 10 + 5 + 1 + 15 + 6"), First.VictoryPoints, 41);
 	TestEqual(TEXT("One City Completion"), First.CityCompletions, 1);
 	TestEqual(TEXT("Leftover Gold"), First.Gold, FMath::RoundToInt32(FDoEGameTestWorld::GoldOf(Builder)));
 
 	const FDoEFinalResult& Second = Results[1];
 	TestTrue(TEXT("The Seller is second"), Second.Player == Seller && Second.Place == 2);
-	TestEqual(TEXT("Two Wares at 3 each"), Second.Breakdown.Get(EDoEScoreSource::Action), 6);
-	TestEqual(TEXT("The Ancient Era's Barbarians took 2"), Second.Breakdown.Get(EDoEScoreSource::Barbarians), -2);
-	TestEqual(TEXT("Nothing from Builds"), Second.Breakdown.Get(EDoEScoreSource::Build), 0);
+	TestEqual(TEXT("Two Wares at 3 each"), Second.Breakdown.Get(EDoEVictoryPointSource::Action), 6);
+	TestEqual(TEXT("The Ancient Era's Barbarians took 2"), Second.Breakdown.Get(EDoEVictoryPointSource::Barbarians), -2);
+	TestEqual(TEXT("Nothing from Builds"), Second.Breakdown.Get(EDoEVictoryPointSource::Build), 0);
 	TestEqual(TEXT("Victory Points: 6 - 2"), Second.VictoryPoints, 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEBreakdownActionBonusTest, "DynastyOfEras.Game.GameMode.FinalResults.CountActionBonusesOfAnyAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEBreakdownActionBonusTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	UDoETileDefinition* Garden = Test.AddTile(TEXT("Garden"), EDoETileCategory::Building);
+	Garden->Passive.Kind = EDoEPassiveKind::ActionBonus;
+	Garden->Passive.BonusAction = EDoEBonusAction::Grow;
+	Garden->Passive.BonusVictoryPoints = 2;
+	Test.StartGame();
+	ADoEPlayerState* Player = Test.Active();
+	FDoEGameTestWorld::Place(Player, Garden, FHex(1, 0));
+	Test.GrowActive();
+	TestEqual(TEXT("The Grow's bonus counts as an action's"), Player->GetVictoryPointBreakdown().Get(EDoEVictoryPointSource::Action), 2);
+	TestEqual(TEXT("and is all the Player has"), DoE::GAS::GetStock(*Player->GetAbilitySystemComponent()).VictoryPoints, 2);
+	TestEqual(TEXT("The sources add up to it"), Player->GetVictoryPointBreakdown().Total(), 2);
 	return true;
 }
 
@@ -214,12 +245,12 @@ bool FDoEResultWidgetSharedWinTest::RunTest(const FString& Parameters)
 		FString(TEXT("순위 | 플레이어 | 승점 | 건설 | 도시 완성 | 시대 선구자 | 판매·행동 보너스 | 시대 끝 | 게임 끝 | 야만족 | 완성 도시 수 | 남은 금")));
 	// Ann and Bo tie in everything, so either may come first.
 	const TSet<FString> First = { ShownRow(Widget, 1), ShownRow(Widget, 2) };
-	TestTrue(TEXT("Ann shares first place"), First.Contains(TEXT("1위 | Ann | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 7")));
-	TestTrue(TEXT("Bo shares first place"), First.Contains(TEXT("1위 | Bo | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 7")));
-	TestEqual(TEXT("Cy has the same Victory Points but less Gold"), ShownRow(Widget, 3),
-		FString(TEXT("3위 | Cy | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 5")));
-	TestEqual(TEXT("Di's Gold does not make up for Victory Points"), ShownRow(Widget, 4),
-		FString(TEXT("4위 | Di | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50")));
+	TestTrue(TEXT("Ann shares first place"), First.Contains(TEXT("1위 | Ann | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 7")));
+	TestTrue(TEXT("Bo shares first place"), First.Contains(TEXT("1위 | Bo | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 7")));
+	TestEqual(TEXT("Cy ties on City Completions but has less Gold"), ShownRow(Widget, 3),
+		FString(TEXT("3위 | Cy | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 5")));
+	TestEqual(TEXT("Di's Gold does not make up for a City Completion"), ShownRow(Widget, 4),
+		FString(TEXT("4위 | Di | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 50")));
 	TestTrue(TEXT("No row after the last Player"), Widget->GetShownRow(5).IsEmpty());
 
 	const UDoEResultWidget* Late = MakeResultWidgetFor(Test.ControllerOf(Test.GameState->GetPlayOrder()[0]));
@@ -248,7 +279,19 @@ bool FDoEResultWidgetQuitTest::RunTest(const FString& Parameters)
 
 	int32 NumRequests = 0;
 	Widget->OnQuitRequested.AddLambda([&NumRequests] { ++NumRequests; });
-	Widget->ClickQuit();
+	TArray<UButton*> Buttons;
+	Widget->WidgetTree->ForEachWidget([&Buttons](UWidget* Child)
+	{
+		if (UButton* Button = Cast<UButton>(Child))
+		{
+			Buttons.Add(Button);
+		}
+	});
+	if (!TestEqual(TEXT("The quit button is the only one"), Buttons.Num(), 1))
+	{
+		return false;
+	}
+	Buttons[0]->OnClicked.Broadcast();
 	TestEqual(TEXT("The quit button asks to quit the game"), NumRequests, 1);
 	return true;
 }
