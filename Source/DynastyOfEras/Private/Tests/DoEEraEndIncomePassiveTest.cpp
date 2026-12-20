@@ -34,18 +34,18 @@ namespace
 		return Tile;
 	}
 
-	/** Starts a two-Player game and plays the Ancient Era (3 Rounds of four turns) up to its last turn. */
-	bool PlayToLastTurnOfEra(const FDoEGameTestWorld& Test)
+	/** Starts a two-Player game and plays it up to the last turn of Era; each Era is 3 Rounds of four turns. */
+	bool PlayToLastTurnOfEra(const FDoEGameTestWorld& Test, EDoEEra Era = EDoEEra::Ancient)
 	{
 		if (!Test.StartGame())
 		{
 			return false;
 		}
-		for (int32 Turn = 0; Turn < 11; ++Turn)
+		for (int32 Turn = 0; Turn < 12 * static_cast<int32>(Era) + 11; ++Turn)
 		{
 			Test.GrowActive();
 		}
-		return Test.GameState->GetProgress().Era == EDoEEra::Ancient && Test.Active() != nullptr;
+		return Test.GameState->GetProgress().Era == Era && Test.Active() != nullptr;
 	}
 }
 
@@ -133,6 +133,34 @@ bool FDoEEraEndIncomeLastTurnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The Mine is Built"), Builder->HandleActionOnServer(DoE::Tags::Event_Action_Build, Build.MakeHandle()).IsActivated());
 	TestEqual(TEXT("That Build ended the Era"), Test.GameState->GetProgress().Era, EDoEEra::Classical);
 	TestEqual(TEXT("The Mine counts itself at once"), EraEndStockOf(Builder).Population - Before, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEEraEndIncomeLastEraTest, "DynastyOfEras.Game.GameMode.Passive.EraEndIncome.LastEraPaysAsTheGameEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEEraEndIncomeLastEraTest::RunTest(const FString& Parameters)
+{
+	FDoEGameTestWorld Test(2);
+	UDoETileDefinition* Farm = Test.GameMode->Eras[0]->MarketTiles[0].Tile;
+	UDoETileDefinition* Treasury = Test.AddTile(TEXT("Treasury"), EDoETileCategory::Building);
+	Treasury->Passive.Kind = EDoEPassiveKind::EraEndIncome;
+	Treasury->Passive.Condition = EDoEPassiveCondition::TileCategory;
+	Treasury->Passive.ConditionCategory = EDoETileCategory::Development;
+	Treasury->Passive.BonusResources.Gold = 3;
+	if (!TestTrue(TEXT("The game reaches its last turn"), PlayToLastTurnOfEra(Test, EDoEEra::Industrial)))
+	{
+		return false;
+	}
+	ADoEPlayerState* Owner = Test.Waiting();
+	FDoEGameTestWorld::Place(Owner, Treasury, FHex(1, 0));
+	FDoEGameTestWorld::Place(Owner, Farm, FHex(0, 1));
+	FDoEGameTestWorld::Place(Owner, Farm, FHex(0, -1));
+	const int32 Before = EraEndStockOf(Owner).Resources.Gold;
+	Test.GrowActive();
+	TestEqual(TEXT("The game is over"), Test.GameState->GetProgress().Phase, EDoEGamePhase::GameOver);
+	TestEqual(TEXT("3 Gold for each of the two Developments, none for the Treasury, a Building"),
+		EraEndStockOf(Owner).Resources.Gold - Before, 6);
 	return true;
 }
 

@@ -74,10 +74,10 @@ namespace DoE::GAS
 		for (ADoEPlayerState* Player : ScoringPlayers(Players))
 		{
 			const auto Lookup = [&Host](FName TileId) { return Host.FindTileSpec(TileId); };
-			FPlayerStock Production = EraEndIncome(*Player->GetTerritory(), Lookup);
+			FPlayerStock Gain = EraEndIncome(*Player->GetTerritory(), Lookup);
 			// A learned Technology's extra Production comes with the Player's rule modifiers.
-			Production.Resources += TerritoryProduction(*Player->GetTerritory(), Lookup, Player->GetRuleModifiers());
-			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Production);
+			Gain.Resources += TerritoryProduction(*Player->GetTerritory(), Lookup, Player->GetRuleModifiers());
+			DoE::GAS::ApplyStockChange(*Player->GetAbilitySystemComponent(), Gain);
 		}
 	}
 
