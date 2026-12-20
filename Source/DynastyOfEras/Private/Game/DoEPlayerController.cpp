@@ -15,8 +15,10 @@
 #include "Presentation/DoEHudWidget.h"
 #include "Presentation/DoEMarketBoard.h"
 #include "Presentation/DoEPlayerPortraitBar.h"
+#include "Presentation/DoEResultWidget.h"
 #include "Presentation/DoETerritoryBoard.h"
 #include "Components/InputComponent.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "InputCoreTypes.h"
 
 ADoEPlayerController::ADoEPlayerController()
@@ -36,6 +38,7 @@ ADoEPlayerController::ADoEPlayerController()
 	WareKeepClass = UDoEWareKeepWidget::StaticClass();
 	SellKindClass = UDoESellKindWidget::StaticClass();
 	HudClass = UDoEHudWidget::StaticClass();
+	ResultClass = UDoEResultWidget::StaticClass();
 }
 
 void ADoEPlayerController::ReceivedPlayer()
@@ -84,6 +87,16 @@ void ADoEPlayerController::ReceivedPlayer()
 	{
 		HudWidget = CreateWidget<UDoEHudWidget>(this, HudClass);
 		HudWidget->AddToViewport();
+	}
+	if (ResultClass)
+	{
+		ResultWidget = CreateWidget<UDoEResultWidget>(this, ResultClass);
+		ResultWidget->OnQuitRequested.AddWeakLambda(this, [this]
+		{
+			UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, /*bIgnorePlatformRestrictions=*/false);
+		});
+		// Over every other widget, which stay up behind it.
+		ResultWidget->AddToViewport(1);
 	}
 	ConnectActionComposer();
 }
@@ -204,7 +217,7 @@ void ADoEPlayerController::RefreshBoardHighlight()
 
 void ADoEPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, PendingActionWidget, WareKeepWidget, SellKindWidget, HudWidget };
+	UUserWidget* const Widgets[] = { PortraitBar, ActionDiceWidget, GreatPersonChoiceWidget, GoldenAgeChoiceWidget, FreeActionWidget, PendingActionWidget, WareKeepWidget, SellKindWidget, HudWidget, ResultWidget };
 	for (UUserWidget* Widget : Widgets)
 	{
 		if (Widget)

@@ -7,10 +7,94 @@
 #include "Rules/DoEWares.h"
 #include "DoEReplicatedTypes.generated.h"
 
+class ADoEPlayerState;
+
 /**
  * Replicated mirrors of the pure rule-core board state (ADR-0004). The server rebuilds them from the rule-core state
  * after every change; clients convert them back to use the same rules (such as finding the hexes a tile can be Built on).
  */
+
+/** Where a Player's Victory Points came from. Every change of Victory Points in a game counts for exactly one source. */
+UENUM(BlueprintType)
+enum class EDoEScoreSource : uint8
+{
+	/** Builds: base Victory Points, Adjacency Bonuses and the Leader bonus. */
+	Build,
+	CityCompletion,
+	EraPioneer,
+	/** Sells, and the action bonus Passives of any action. */
+	Action,
+	/** Culture places at the end of each Era. */
+	EraEnd,
+	/** End-game scoring Passives and leftover Gold. */
+	EndGame,
+	/** Losses to Barbarians: 0 or less. */
+	Barbarians,
+};
+
+/** A Player's Victory Points by source. */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEScoreBreakdown
+{
+	GENERATED_BODY()
+
+	static constexpr int32 NumSources = static_cast<int32>(EDoEScoreSource::Barbarians) + 1;
+
+	FDoEScoreBreakdown() { VictoryPoints.SetNumZeroed(NumSources); }
+
+	int32 Get(EDoEScoreSource Source) const { return VictoryPoints[static_cast<int32>(Source)]; }
+	void Add(EDoEScoreSource Source, int32 Points) { VictoryPoints[static_cast<int32>(Source)] += Points; }
+
+	/** Every source added up. */
+	int32 Total() const
+	{
+		int32 Sum = 0;
+		for (const int32 Points : VictoryPoints)
+		{
+			Sum += Points;
+		}
+		return Sum;
+	}
+
+	/** The Victory Points of each source, indexed by EDoEScoreSource. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	TArray<int32> VictoryPoints;
+};
+
+/**
+ * One Player's line in the final results. It holds everything the result screen shows, so a line outlives its Player
+ * leaving and never mixes values that replicated at different times.
+ */
+USTRUCT(BlueprintType)
+struct DYNASTYOFERAS_API FDoEFinalResult
+{
+	GENERATED_BODY()
+
+	/** Null on a machine once the Player has left the game. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	TObjectPtr<ADoEPlayerState> Player;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	FString PlayerName;
+
+	/** 1 for a winner. Players still tied after the tie-breaks share the higher place, and the places they fill are skipped. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	int32 Place = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	int32 VictoryPoints = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	FDoEScoreBreakdown Breakdown;
+
+	/** The first tie-break. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	int32 CityCompletions = 0;
+
+	/** Leftover Gold, the second tie-break. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	int32 Gold = 0;
+};
 
 /** One slot of a Player's Stockpile. Mirrors DoE::Rules::FStockpileSlot. */
 USTRUCT(BlueprintType)

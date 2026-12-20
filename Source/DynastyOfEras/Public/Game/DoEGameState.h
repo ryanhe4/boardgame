@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Data/DoEDataTypes.h"
 #include "Game/DoEPendingActionKind.h"
+#include "Game/DoEReplicatedTypes.h"
 #include "GameFramework/GameStateBase.h"
 #include "Rules/DoEWares.h"
 #include "DoEGameState.generated.h"
@@ -274,7 +275,11 @@ public:
 
 	/** The winners once the game is over: every Player still tied after the tie-breaks. Empty until then. */
 	UFUNCTION(BlueprintPure, Category = "Game")
-	const TArray<ADoEPlayerState*>& GetWinners() const { return ToRawPtrTArrayUnsafe(Winners); }
+	TArray<ADoEPlayerState*> GetWinners() const;
+
+	/** Every Player's final line, best place first, once the game is over. Empty until then. */
+	UFUNCTION(BlueprintPure, Category = "Game")
+	const TArray<FDoEFinalResult>& GetFinalResults() const { return FinalResults; }
 
 	/** The tile ids in Market Sector 1 to 6; empty for any other Sector. */
 	UFUNCTION(BlueprintPure, Category = "Market")
@@ -319,7 +324,7 @@ public:
 		const TArray<FName>* NewBlackMarket = nullptr);
 	void SetMarket(const TArray<FDoEMarketSector>& InMarket);
 	void SetBlackMarket(const TArray<FName>& InBlackMarket);
-	void SetWinners(const TArray<ADoEPlayerState*>& InWinners);
+	void SetFinalResults(const TArray<FDoEFinalResult>& InFinalResults);
 	void SetBarbarianStrike(const FDoEBarbarianStrike& InStrike);
 
 	/** A new turn started, or the active Player's turn restarted its timer after an action that did not end it. */
@@ -363,7 +368,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Barbarians")
 	FDoEOnGameStateChanged OnBarbariansStruck;
 
-	/** The game ended; GetWinners holds the winners. */
+	/** The game ended; GetFinalResults holds every Player's line. */
 	UPROPERTY(BlueprintAssignable, Category = "Game")
 	FDoEOnGameStateChanged OnGameOver;
 
@@ -408,7 +413,7 @@ private:
 	TArray<TObjectPtr<ADoEPlayerState>> PlayOrder;
 
 	UPROPERTY(Replicated)
-	TArray<TObjectPtr<ADoEPlayerState>> Winners;
+	TArray<FDoEFinalResult> FinalResults;
 
 	UPROPERTY(ReplicatedUsing = OnRep_LeaderDefinition)
 	TObjectPtr<UDoELeaderDefinition> LeaderDefinition;

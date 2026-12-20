@@ -47,6 +47,30 @@ namespace DoE::Presentation
 		}
 	}
 
+	UVerticalBox* BuildFrame(UWidgetTree& Tree, bool bCentered, float TopPadding)
+	{
+		UVerticalBox* Root = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
+		Tree.RootWidget = Root;
+		UBorder* Frame = Tree.ConstructWidget<UBorder>(UBorder::StaticClass());
+		Frame->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.7f));
+		Frame->SetPadding(FMargin(16.f));
+		UVerticalBoxSlot* FrameSlot = Root->AddChildToVerticalBox(Frame);
+		FrameSlot->SetHorizontalAlignment(HAlign_Center);
+		if (bCentered)
+		{
+			FrameSlot->SetVerticalAlignment(VAlign_Center);
+			FrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+		else
+		{
+			FrameSlot->SetVerticalAlignment(VAlign_Top);
+			FrameSlot->SetPadding(FMargin(0.f, TopPadding, 0.f, 0.f));
+		}
+		UVerticalBox* Column = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		Frame->SetContent(Column);
+		return Column;
+	}
+
 	FText FromStringTableFile(FName TableId, const TCHAR* CsvPath, const TCHAR* Key)
 	{
 		if (!FStringTableRegistry::Get().FindStringTable(TableId).IsValid())
@@ -102,26 +126,7 @@ void UDoEComposerPanelWidget::RefreshComposer()
 
 UVerticalBox* UDoEComposerPanelWidget::BuildDefaultFrame(bool bCentered, float TopPadding)
 {
-	UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Root"));
-	WidgetTree->RootWidget = Root;
-	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Frame->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.7f));
-	Frame->SetPadding(FMargin(16.f));
-	UVerticalBoxSlot* FrameSlot = Root->AddChildToVerticalBox(Frame);
-	FrameSlot->SetHorizontalAlignment(HAlign_Center);
-	if (bCentered)
-	{
-		FrameSlot->SetVerticalAlignment(VAlign_Center);
-		FrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	}
-	else
-	{
-		FrameSlot->SetVerticalAlignment(VAlign_Top);
-		FrameSlot->SetPadding(FMargin(0.f, TopPadding, 0.f, 0.f));
-	}
-	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Frame->SetContent(Column);
-	return Column;
+	return DoE::Presentation::BuildFrame(*WidgetTree, bCentered, TopPadding);
 }
 
 UHorizontalBox* UDoEComposerPanelWidget::AddButtonRow(UVerticalBox& Column)

@@ -484,22 +484,20 @@ namespace DoE::Rules
 		return Income;
 	}
 
-	TArray<int32> FindWinners(TConstArrayView<FFinalStanding> Standings)
+	TArray<int32> FinalPlaces(TConstArrayView<FFinalStanding> Standings)
 	{
 		const auto Key = [](const FFinalStanding& Standing) { return MakeTuple(Standing.VictoryPoints, Standing.CityCompletions, Standing.Gold); };
-		TArray<int32> Winners;
-		for (int32 Index = 0; Index < Standings.Num(); ++Index)
+		TArray<int32> Places;
+		for (const FFinalStanding& Standing : Standings)
 		{
-			if (Winners.IsEmpty() || Key(Standings[Winners[0]]) < Key(Standings[Index]))
+			int32 Place = 1;
+			for (const FFinalStanding& Other : Standings)
 			{
-				Winners = { Index };
+				Place += Key(Standing) < Key(Other) ? 1 : 0;
 			}
-			else if (Key(Standings[Winners[0]]) == Key(Standings[Index]))
-			{
-				Winners.Add(Index);
-			}
+			Places.Add(Place);
 		}
-		return Winners;
+		return Places;
 	}
 
 	int32 FEraPioneers::RecordCityCompletion(EEra Era, int32 PlayerId, const FScoringRules& Rules)

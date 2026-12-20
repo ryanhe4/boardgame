@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/DoEReplicatedTypes.h"
 #include "Rules/DoEActions.h"
 
 class ADoEPlayerState;
@@ -41,8 +42,8 @@ namespace DoE::GAS
 	DYNASTYOFERAS_API void ApplyEndGameScoring(TConstArrayView<ADoEPlayerState*> Players, const IDoEActionHost& Host);
 
 	/**
-	 * The winners once all scoring is applied, in the order given: decided from the VictoryPoints attribute, ties broken
-	 * by City Completions, then by Gold (DoE::Rules::FindWinners). Every Player still tied wins.
+	 * Every Player's final line once all scoring is applied, best place first and tied Players in the order given. The
+	 * place is decided from the VictoryPoints attribute, ties broken by City Completions, then by Gold (DoE::Rules::FinalPlaces).
 	 */
-	DYNASTYOFERAS_API TArray<ADoEPlayerState*> FindWinners(TConstArrayView<ADoEPlayerState*> Players);
+	DYNASTYOFERAS_API TArray<FDoEFinalResult> FinalResults(TConstArrayView<ADoEPlayerState*> Players);
 }

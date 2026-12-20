@@ -381,20 +381,20 @@ bool FDoEScoringEndGameTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringWinnersTest, "DynastyOfEras.Rules.Scoring.EndGame.WinnerAndTieBreaks",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEScoringFinalPlacesTest, "DynastyOfEras.Rules.Scoring.EndGame.PlacesAndTieBreaks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FDoEScoringWinnersTest::RunTest(const FString& Parameters)
+bool FDoEScoringFinalPlacesTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("The most Victory Points wins"),
-		FindWinners({ FFinalStanding{ 30, 5, 9 }, FFinalStanding{ 41, 0, 0 }, FFinalStanding{ 12, 1, 1 } }), TArray<int32>{ 1 });
+		FinalPlaces({ FFinalStanding{ 30, 5, 9 }, FFinalStanding{ 41, 0, 0 }, FFinalStanding{ 12, 1, 1 } }), TArray<int32>{ 2, 1, 3 });
 	TestEqual(TEXT("Tied Victory Points go to more City Completions"),
-		FindWinners({ FFinalStanding{ 40, 2, 9 }, FFinalStanding{ 40, 3, 0 }, FFinalStanding{ 12, 9, 9 } }), TArray<int32>{ 1 });
+		FinalPlaces({ FFinalStanding{ 40, 2, 9 }, FFinalStanding{ 40, 3, 0 }, FFinalStanding{ 12, 9, 9 } }), TArray<int32>{ 2, 1, 3 });
 	TestEqual(TEXT("Then to more Gold"),
-		FindWinners({ FFinalStanding{ 40, 3, 4 }, FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 40, 2, 9 } }), TArray<int32>{ 1 });
-	TestEqual(TEXT("Still tied, every tied Player wins"),
-		FindWinners({ FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 39, 3, 7 }, FFinalStanding{ 40, 3, 7 } }), TArray<int32>{ 0, 2 });
-	TestEqual(TEXT("No Players, no winners"), FindWinners({}), TArray<int32>());
+		FinalPlaces({ FFinalStanding{ 40, 3, 4 }, FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 40, 2, 9 } }), TArray<int32>{ 2, 1, 3 });
+	TestEqual(TEXT("Still tied, they share the higher place and the next is skipped"),
+		FinalPlaces({ FFinalStanding{ 40, 3, 7 }, FFinalStanding{ 39, 3, 7 }, FFinalStanding{ 40, 3, 7 } }), TArray<int32>{ 1, 3, 1 });
+	TestEqual(TEXT("No Players, no places"), FinalPlaces({}), TArray<int32>());
 	return true;
 }
 

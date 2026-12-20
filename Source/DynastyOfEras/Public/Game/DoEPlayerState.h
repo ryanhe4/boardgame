@@ -316,6 +316,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Wares")
 	int32 GetSoldWares() const { return SoldWares; }
 
+	/**
+	 * This Player's Victory Points so far, by source. Kept on the server only: clients get it with the final results
+	 * (ADoEGameState::GetFinalResults).
+	 */
+	const FDoEScoreBreakdown& GetScoreBreakdown() const { return ScoreBreakdown; }
+
+	/** Counts Points (negative for a loss) under Source. Call it with every change of the VictoryPoints attribute. Server only. */
+	void RecordScore(EDoEScoreSource Source, int32 Points) { ScoreBreakdown.Add(Source, Points); }
+
 	/** Tallies a Sell of NumWares Wares of Kind (GetSoldWareKinds, GetSoldWares). Does nothing off the server, for None or for no Wares. Server only. */
 	void RecordSell(FName Kind, int32 NumWares);
 
@@ -519,6 +528,10 @@ private:
 
 	UPROPERTY(Replicated)
 	int32 SoldWares = 0;
+
+	/** Not replicated (GetScoreBreakdown). */
+	UPROPERTY()
+	FDoEScoreBreakdown ScoreBreakdown;
 
 	UFUNCTION()
 	void OnRep_PurchasedThisRound();

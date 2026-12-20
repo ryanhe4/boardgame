@@ -18,11 +18,12 @@ namespace
 		return Players.FilterByPredicate([](const ADoEPlayerState* Player) { return Player && Player->GetTerritory(); });
 	}
 
-	void AddVictoryPoints(ADoEPlayerState& Player, int32 VictoryPoints)
+	void AddVictoryPoints(ADoEPlayerState& Player, EDoEScoreSource Source, int32 VictoryPoints)
 	{
 		FPlayerStock Gain;
 		Gain.VictoryPoints = VictoryPoints;
 		DoE::GAS::ApplyStockChange(*Player.GetAbilitySystemComponent(), Gain);
+		Player.RecordScore(Source, VictoryPoints);
 	}
 }
 
@@ -45,6 +46,7 @@ namespace DoE::GAS
 			UAbilitySystemComponent& Asc = *Player->GetAbilitySystemComponent();
 			const FPlayerStock Loss = BarbarianLoss(Penalty, GetStock(Asc));
 			ApplyStockChange(Asc, Loss, -1);
+			Player->RecordScore(EDoEScoreSource::Barbarians, -Loss.VictoryPoints);
 			Struck.Add({ Player, Loss });
 		}
 		return Struck;
@@ -65,7 +67,7 @@ namespace DoE::GAS
 			Host.GetScoringRules(), Modifiers);
 		for (int32 Index = 0; Index < Scoring.Num(); ++Index)
 		{
-			AddVictoryPoints(*Scoring[Index], VictoryPoints[Index]);
+			AddVictoryPoints(*Scoring[Index], EDoEScoreSource::EraEnd, VictoryPoints[Index]);
 		}
 	}
 
@@ -86,13 +88,13 @@ namespace DoE::GAS
 		for (ADoEPlayerState* Player : ScoringPlayers(Players))
 		{
 			const FPlayerStock Stock = GetStock(*Player->GetAbilitySystemComponent());
-			AddVictoryPoints(*Player, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources.Gold,
+			AddVictoryPoints(*Player, EDoEScoreSource::EndGame, EndGameVictoryPoints(*Player->GetTerritory(), Stock.Resources.Gold,
 				[&Host](FName TileId) { return Host.FindTileSpec(TileId); }, Host.GetScoringRules(),
 				FSoldTally{ Player->GetSoldWareKinds().Num(), Player->GetSoldWares() }));
 		}
 	}
 
-	TArray<ADoEPlayerState*> FindWinners(TConstArrayView<ADoEPlayerState*> Players)
+	TArray<FDoEFinalResult> FinalResults(TConstArrayView<ADoEPlayerState*> Players)
 	{
 		const TArray<ADoEPlayerState*> Scoring = ScoringPlayers(Players);
 		TArray<FFinalStanding> Standings;
@@ -101,11 +103,20 @@ namespace DoE::GAS
 			const FPlayerStock Stock = GetStock(*Player->GetAbilitySystemComponent());
 			Standings.Add(FFinalStanding{ Stock.VictoryPoints, CountCityCompletions(*Player->GetTerritory()), Stock.Resources.Gold });
 		}
-		TArray<ADoEPlayerState*> Winners;
-		for (const int32 Index : DoE::Rules::FindWinners(Standings))
+		const TArray<int32> Places = FinalPlaces(Standings);
+		TArray<FDoEFinalResult> Results;
+		for (int32 Index = 0; Index < Scoring.Num(); ++Index)
 		{
-			Winners.Add(Scoring[Index]);
+			FDoEFinalResult& Result = Results.AddDefaulted_GetRef();
+			Result.Player = Scoring[Index];
+			Result.PlayerName = Scoring[Index]->GetPlayerName();
+			Result.Place = Places[Index];
+			Result.VictoryPoints = Standings[Index].VictoryPoints;
+			Result.Breakdown = Scoring[Index]->GetScoreBreakdown();
+			Result.CityCompletions = Standings[Index].CityCompletions;
+			Result.Gold = Standings[Index].Gold;
 		}
-		return Winners;
+		Results.StableSort([](const FDoEFinalResult& A, const FDoEFinalResult& B) { return A.Place < B.Place; });
+		return Results;
 	}
 }

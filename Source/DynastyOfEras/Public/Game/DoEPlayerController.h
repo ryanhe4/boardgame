@@ -18,6 +18,7 @@ class UDoEPendingActionWidget;
 class UDoEWareKeepWidget;
 class UDoESellKindWidget;
 class UDoEHudWidget;
+class UDoEResultWidget;
 class UDoEPlayerPortraitBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FDoEOnActionRejected, FGameplayTag, EventTag, EDoEActionRejection, Rejection);
@@ -121,6 +122,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
 	TSubclassOf<UDoEHudWidget> HudClass;
 
+	/** The result screen, shown once the game is over (#14). Null puts up none. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Board")
+	TSubclassOf<UDoEResultWidget> ResultClass;
+
 	/** The local player's HUD; null on any other machine. Its Holding Area slot clicks go out on OnHoldingAreaSlotPicked. */
 	UFUNCTION(BlueprintPure, Category = "Board")
 	UDoEHudWidget* GetHudWidget() const { return HudWidget; }
@@ -214,6 +219,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDoEHudWidget> HudWidget;
+
+	UPROPERTY()
+	TObjectPtr<UDoEResultWidget> ResultWidget;
 
 	/** Set once ReceivedPlayer has put up the board presentation, which happens once per controller. */
 	bool bBoardPresentationShown = false;
