@@ -47,9 +47,9 @@ struct DYNASTYOFERAS_API FDoEActionTargetData : public FGameplayAbilityTargetDat
 {
 	GENERATED_BODY()
 
-	/** The Action Die paying for the action: 1 or 2. */
+	/** The Action Die paying for the action: 1 or 2, or 0 when not given. An action that an Action Die pays for is then refused. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action")
-	uint8 ActionDie = 1;
+	uint8 ActionDie = 0;
 
 	/**
 	 * Steps to adjust the Action Die before it pays, + up and - down, wrapping 6 and 1; at most DoE::Rules::MaxDieSteps

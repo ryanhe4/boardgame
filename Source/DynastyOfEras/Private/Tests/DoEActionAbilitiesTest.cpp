@@ -111,6 +111,22 @@ bool FDoEActionDieChecksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionDieNotGivenTest, "DynastyOfEras.GAS.Actions.ActionDie.RejectsRequestWithoutDie",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionDieNotGivenTest::RunTest(const FString& Parameters)
+{
+	FActionsTest Test;
+	Test.Roll(3, 5);
+
+	const FDoEActionResult Result = Test.Act(DoE::Tags::Event_Action_Grow, FDoEActionTargetData());
+	TestEqual(TEXT("A request that names no Action Die is rejected"), Result.Rejection, EDoEActionRejection::InvalidActionDie);
+	TestEqual(TEXT("It gains nothing"), Test.Get(UDoEAttributeSet::GetPopulationAttribute()), 0.f);
+	TestFalse(TEXT("It spends no Action Die 1"), Test.World.HasTag(DoE::Tags::State_ActionDie_1_Used));
+	TestFalse(TEXT("It spends no Action Die 2"), Test.World.HasTag(DoE::Tags::State_ActionDie_2_Used));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEAcquireAbilityTest, "DynastyOfEras.GAS.Actions.Acquire.TakesTileFromMatchingSector",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
