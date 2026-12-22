@@ -28,9 +28,9 @@ enum class EDoEActionRejection : uint8
 	NotServer,
 	/** The event tag is not a child of Event.Action. */
 	NotActionEvent,
-	/** The Player does not own State.Turn.Active. */
+	/** An Ability handles the action, but the Player does not own State.Turn.Active. */
 	TurnNotActive,
-	/** No granted Ability accepted the event (none triggers on it, or its own activation checks failed). */
+	/** No granted Ability accepted the event: none triggers on it, on turn or off, or its own activation checks failed. */
 	NoAbilityActivated,
 
 	// Action rules: the same names, in the same order, as DOE_ACTION_RULE_REJECTIONS (Rules/DoEActions.h)
@@ -540,6 +540,9 @@ private:
 	bool bPurchasedThisRound = false;
 
 	bool bKeptOnDisconnect = false;
+
+	/** Whether a granted action Ability triggers on EventTag, whether or not it may activate now. */
+	bool HasActionAbilityFor(const FGameplayTag& EventTag) const;
 
 	/** The refusal an action Ability reported while HandleActionOnServer dispatched the current action. */
 	TOptional<EDoEActionRejection> CurrentActionRejection;

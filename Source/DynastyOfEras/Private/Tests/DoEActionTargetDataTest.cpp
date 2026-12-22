@@ -38,11 +38,10 @@ namespace
 		return Data;
 	}
 
-	/** Only the required field: die 1, no Market Sector, no Holding Area slot, no target hex. */
+	/** Nothing given: no Action Die, no Market Sector, no Holding Area slot, no target hex. */
 	FDoEActionTargetData MakeMinimalTargetData()
 	{
 		FDoEActionTargetData Data;
-		Data.ActionDie = 1;
 		return Data;
 	}
 
@@ -85,7 +84,7 @@ namespace
 		{
 			return;
 		}
-		Test.TestEqual(Where + TEXT(": Action Die"), Data->ActionDie, uint8(1));
+		Test.TestEqual(Where + TEXT(": Action Die"), Data->ActionDie, uint8(0));
 		Test.TestFalse(Where + TEXT(": no Market Sector"), Data->HasMarketSector());
 		Test.TestFalse(Where + TEXT(": no Holding Area slot"), Data->HasHoldingAreaSlot());
 		Test.TestFalse(Where + TEXT(": no target hex"), Data->GetTargetHex().IsSet());

@@ -39,6 +39,25 @@ bool FDoEActionEventOffTurnTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionEventNoAbilityTest, "DynastyOfEras.GAS.ActionEvent.NamesAMissingAbilityOnAndOffTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDoEActionEventNoAbilityTest::RunTest(const FString& Parameters)
+{
+	// Granted only an Ability for Event.Action.Acquire.
+	FDoEActionTestWorld Test({ UDoETestActionAbility::StaticClass() });
+
+	TestEqual(TEXT("Off turn, an action no Ability handles is rejected for that, not for the turn"),
+		Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Grow).Rejection, EDoEActionRejection::NoAbilityActivated);
+	TestEqual(TEXT("Off turn, an action with an Ability is rejected for the turn"),
+		Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Acquire).Rejection, EDoEActionRejection::TurnNotActive);
+
+	Test.StartTurn();
+	TestEqual(TEXT("On turn, an action no Ability handles is rejected for that"),
+		Test.PlayerState->HandleActionOnServer(DoE::Tags::Event_Action_Grow).Rejection, EDoEActionRejection::NoAbilityActivated);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDoEActionEventNonActionTagTest, "DynastyOfEras.GAS.ActionEvent.RejectsNonActionTag",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
