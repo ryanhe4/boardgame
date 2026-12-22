@@ -263,14 +263,14 @@ FDoEActionResult ADoEPlayerState::HandleActionOnServer(FGameplayTag EventTag, co
 		// The turn gate itself lives on the action Abilities (ActivationRequiredTags); this only names the reason. An
 		// action no Ability handles would be refused on the Player's own turn too, so the turn is not its reason.
 		const bool bTurnActive = AbilitySystemComponent->HasMatchingGameplayTag(DoE::Tags::State_Turn_Active);
-		Result.Rejection = !bTurnActive && HasAbilityFor(EventTag)
+		Result.Rejection = !bTurnActive && HasActionAbilityFor(EventTag)
 			? EDoEActionRejection::TurnNotActive
 			: EDoEActionRejection::NoAbilityActivated;
 	}
 	return Result;
 }
 
-bool ADoEPlayerState::HasAbilityFor(const FGameplayTag& EventTag) const
+bool ADoEPlayerState::HasActionAbilityFor(const FGameplayTag& EventTag) const
 {
 	return AbilitySystemComponent->GetActivatableAbilities().ContainsByPredicate([&EventTag](const FGameplayAbilitySpec& Spec)
 	{

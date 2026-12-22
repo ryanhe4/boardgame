@@ -542,7 +542,7 @@ private:
 	bool bKeptOnDisconnect = false;
 
 	/** Whether a granted action Ability triggers on EventTag, whether or not it may activate now. */
-	bool HasAbilityFor(const FGameplayTag& EventTag) const;
+	bool HasActionAbilityFor(const FGameplayTag& EventTag) const;
 
 	/** The refusal an action Ability reported while HandleActionOnServer dispatched the current action. */
 	TOptional<EDoEActionRejection> CurrentActionRejection;
